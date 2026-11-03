@@ -28,18 +28,52 @@ enum Subject {
   GEOGRAFIA
 }
 
-
 model Simulation {
-  id              String   @id @default(uuid()) 
-  publicId        String   @unique
-  title           String
-  description     String?
-  published       Boolean  @default(false)
-  createdAt       DateTime @default(now()) 
-  updatedAt       DateTime @updatedAt 
-  durationMinutes Int 
-  requiredPlan Plan @default(FREE)
-  subject Subject @default(GERAL)
+  id                     String   @id @default(uuid())
+  publicId               String   @unique
+  title                  String
+  description            String?
+  published              Boolean  @default(false)
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+  timePerQuestionsSecond Int
+  requiredPlan           Plan     @default(FREE)
+  subject                Subject  @default(GERAL)
+
+  questions Question[] /* Aqui aviso que tem questoes que pertence a ela na tabela Question */
+}
+
+model Question {
+  id           String     @id @default(uuid())
+  order        Int
+  statement    String
+  subject      Subject
+  topic        String
+  imageUrl     String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  /**
+   * Outras colunas vem aqui
+   */
+  simulationId String /* Guarda o id do dono das questoes */
+  simulation   Simulation @relation(fields: [simulationId], references: [id])
+
+  alternatives Alternative[]
+
+  @@unique([simulationId, order])
+}
+
+model Alternative {
+  id        String  @id @default(uuid())
+  letter    String
+  text      String
+  imageUrl  String?
+  isCorrect Boolean @default(false)
+
+  questionId String
+  question   Question @relation(fields: [questionId], references: [id])
+
+  @@unique([questionId, letter])
 }
 
 /**

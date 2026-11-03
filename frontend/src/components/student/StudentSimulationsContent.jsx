@@ -8,9 +8,11 @@ import {
 } from "lucide-react";
 
 import { planThemesSimulation } from "../../services/simulations/planTheme";
+import SimulationCard from "./SimulationCard";
 
-const StudentSimulationsContent = ({ student }) => {
+const StudentSimulationsContent = ({ student, simulations = [] }) => {
   const planKey = student?.planActive?.toLowerCase() ?? "free";
+  console.log(simulations)
 
   const currentPlan = planThemesSimulation[planKey] ? planKey : "free";
 
@@ -40,7 +42,7 @@ const StudentSimulationsContent = ({ student }) => {
               <ClipboardList className={["size-5", theme.icon].join(" ")} />
 
               <strong className="mt-4 block text-2xl font-bold text-blue-950">
-                —
+                {simulations.length}
               </strong>
 
               <p className="mt-1 text-xs font-medium text-slate-500">
@@ -131,29 +133,39 @@ const StudentSimulationsContent = ({ student }) => {
         </div>
 
         <div className="mt-5">
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {/* SimulationCard */}
-          </div>
+          {simulations.length > 0 ? (
+            
+              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+                {simulations.map((simulation) => (
+                  <SimulationCard
+                    key={simulation.publicId}
+                    simulation={simulation}
+                    studentPlan={student.planActive}
+                  />
+                ))}
+              </div>
+            
+          ) : (
+            <div className="flex min-h-64 flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 px-6 py-12 text-center">
+              <div
+                className={[
+                  "grid size-12 place-items-center rounded-xl border",
+                  theme.iconBox,
+                ].join(" ")}
+              >
+                <ClipboardList className="size-5" />
+              </div>
 
-          <div className="flex min-h-64 flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 px-6 py-12 text-center">
-            <div
-              className={[
-                "grid size-12 place-items-center rounded-xl border",
-                theme.iconBox,
-              ].join(" ")}
-            >
-              <ClipboardList className="size-5" />
+              <h3 className="mt-4 text-base font-bold text-blue-950">
+                Nenhum simulado para exibir
+              </h3>
+
+              <p className="mt-2 max-w-sm text-sm leading-6 text-slate-500">
+                Os simulados disponíveis serão exibidos aqui quando a listagem
+                estiver integrada.
+              </p>
             </div>
-
-            <h3 className="mt-4 text-base font-bold text-blue-950">
-              Nenhum simulado para exibir
-            </h3>
-
-            <p className="mt-2 max-w-sm text-sm leading-6 text-slate-500">
-              Os simulados disponíveis serão exibidos aqui quando a listagem
-              estiver integrada.
-            </p>
-          </div>
+          )}
         </div>
       </section>
 

@@ -9,7 +9,6 @@ import {
   LogOut,
   Menu,
   Notebook,
-  Route as RouteIcon,
   Trophy,
   UserRound,
   X,
@@ -47,9 +46,24 @@ const navItems = [
     Icon: BarChart3,
     minPlan: 1,
   },
-  { label: "Ranking", path: "/student/ranking", Icon: Trophy, minPlan: 1 },
-  { label: "Redação", path: "/student/redação", Icon: Notebook, minPlan: 3 },
-  { label: "Meu perfil", path: "/student/perfil", Icon: UserRound, minPlan: 1 },
+  {
+    label: "Ranking",
+    path: "/student/ranking",
+    Icon: Trophy,
+    minPlan: 1,
+  },
+  {
+    label: "Redação",
+    path: "/student/redação",
+    Icon: Notebook,
+    minPlan: 3,
+  },
+  {
+    label: "Meu perfil",
+    path: "/student/perfil",
+    Icon: UserRound,
+    minPlan: 1,
+  },
 ];
 
 const planLabels = {
@@ -64,8 +78,18 @@ const planLogos = {
   premium: LogoPremium,
 };
 
+const activeNavColors = {
+  free: "text-violet-600",
+  pro: "text-blue-600",
+  premium: "text-purple-700",
+};
+
+const premiumTextGradient =
+  "bg-linear-to-r from-purple-800 via-blue-700 to-teal-500 bg-clip-text text-transparent";
+
 const getVisibleNavItems = (items, currentPlanKey) => {
   const currentRank = planRank[currentPlanKey] ?? planRank.free;
+
   return items.filter((item) => currentRank >= (item.minPlan ?? planRank.free));
 };
 
@@ -73,11 +97,15 @@ const PanelAside = ({ student }) => {
   const [isOpen, setIsOpen] = useState(false);
   const navigate = useNavigate();
 
-  const currentPlanKey = student?.planActive?.toLowerCase() || "free";
-  const currentTheme = planThemesAside[currentPlanKey] || planThemesAside.free;
-  const currentPlan = planLabels[currentPlanKey] || planLabels.free;
-  const currentLogo = planLogos[currentPlanKey] || planLogos.free;
+  const planKey = student?.planActive?.toLowerCase() ?? "free";
+  const currentPlanKey = planThemesAside[planKey] ? planKey : "free";
+
+  const currentTheme = planThemesAside[currentPlanKey];
+  const currentPlan = planLabels[currentPlanKey];
+  const currentLogo = planLogos[currentPlanKey];
+
   const visibleNavItems = getVisibleNavItems(navItems, currentPlanKey);
+
   const iconStroke = currentTheme.gradientIcon
     ? `url(#${PREMIUM_GRADIENT_ID})`
     : "currentColor";
@@ -86,7 +114,9 @@ const PanelAside = ({ student }) => {
   const closeAside = () => setIsOpen(false);
 
   const handleAsideClick = () => {
-    if (window.innerWidth < 1280 && !isOpen) openAside();
+    if (window.innerWidth < 1280 && !isOpen) {
+      openAside();
+    }
   };
 
   const handleExitUser = () => navigate("/login");
@@ -99,11 +129,9 @@ const PanelAside = ({ student }) => {
     ? "justify-start gap-3"
     : "justify-center gap-0 xl:group-hover:justify-start xl:group-hover:gap-3";
 
-  const headerLayout = itemLayout;
-
   return (
     <>
-      {/* Gradiente dos ícones Premium */}
+      {/* Gradiente Premium */}
       {currentTheme.gradientIcon && (
         <svg
           aria-hidden="true"
@@ -113,14 +141,15 @@ const PanelAside = ({ student }) => {
           <defs>
             <linearGradient
               id={PREMIUM_GRADIENT_ID}
-              x1="0%"
-              y1="0%"
-              x2="100%"
-              y2="0%"
+              x1="0"
+              y1="0"
+              x2="24"
+              y2="24"
+              gradientUnits="userSpaceOnUse"
             >
-              <stop offset="0%" stopColor="#6b21a8" />
-              <stop offset="50%" stopColor="#1d4ed8" />
-              <stop offset="100%" stopColor="#14b8a6" />
+              <stop offset="0%" stopColor="#7c3aed" />
+              <stop offset="50%" stopColor="#2563eb" />
+              <stop offset="100%" stopColor="#0d9488" />
             </linearGradient>
           </defs>
         </svg>
@@ -161,7 +190,9 @@ const PanelAside = ({ student }) => {
         ].join(" ")}
       >
         <div className="pointer-events-none absolute inset-x-3 top-0 h-px bg-linear-to-r from-transparent via-slate-200 to-transparent" />
+
         <div className="pointer-events-none absolute -top-20 left-4 size-32 rounded-full bg-violet-100/50 blur-3xl" />
+
         <div className="pointer-events-none absolute -bottom-24 right-2 size-36 rounded-full bg-blue-100/50 blur-3xl" />
 
         {/* Cabeçalho */}
@@ -169,7 +200,7 @@ const PanelAside = ({ student }) => {
           <div
             className={[
               "flex min-w-0 flex-1 items-center transition-[gap] duration-200 ease-out",
-              headerLayout,
+              itemLayout,
             ].join(" ")}
           >
             <img
@@ -187,6 +218,7 @@ const PanelAside = ({ student }) => {
               <p className="truncate text-sm font-bold text-slate-950">
                 Vestibule
               </p>
+
               <p
                 className={[
                   "truncate text-xs font-semibold",
@@ -230,25 +262,42 @@ const PanelAside = ({ student }) => {
               className={({ isActive }) =>
                 [
                   "flex h-11 w-full items-center overflow-hidden rounded-lg px-1.5 text-sm font-bold",
-                  "transition-[gap,background-color,color,box-shadow,transform] duration-200 ease-out hover:-translate-y-0.5",
+                  "transition-[gap,background-color,color,transform] duration-200 ease-out hover:-translate-y-0.5",
                   itemLayout,
                   isActive
-                    ? `${currentTheme.active} shadow-sm`
-                    : `text-slate-400 ${currentTheme.hover}`,
+                    ? `bg-slate-100/70 ${activeNavColors[currentPlanKey]}`
+                    : `text-slate-400 hover:bg-slate-50 ${currentTheme.hover}`,
+                  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current",
                 ].join(" ")
               }
             >
-              <span className="grid size-11 shrink-0 place-items-center">
-                <Icon className="size-5" />
-              </span>
-              <span
-                className={[
-                  "overflow-hidden whitespace-nowrap transition-[width,opacity] duration-200 ease-out",
-                  labelVisibility,
-                ].join(" ")}
-              >
-                {label}
-              </span>
+              {({ isActive }) => (
+                <>
+                  <span className="grid size-11 shrink-0 place-items-center">
+                    <Icon
+                      className="size-5"
+                      stroke={
+                        isActive && currentPlanKey === "premium"
+                          ? `url(#${PREMIUM_GRADIENT_ID})`
+                          : "currentColor"
+                      }
+                      strokeWidth={isActive ? 2.3 : 2}
+                    />
+                  </span>
+
+                  <span
+                    className={[
+                      "overflow-hidden whitespace-nowrap transition-[width,opacity] duration-200 ease-out",
+                      labelVisibility,
+                      isActive && currentPlanKey === "premium"
+                        ? premiumTextGradient
+                        : "",
+                    ].join(" ")}
+                  >
+                    {label}
+                  </span>
+                </>
+              )}
             </NavLink>
           ))}
         </nav>
@@ -272,6 +321,7 @@ const PanelAside = ({ student }) => {
               )}
               stroke={iconStroke}
             />
+
             <div
               className={[
                 "flex min-w-0 flex-col justify-center overflow-hidden text-left transition-[width,opacity] duration-200 ease-out",
@@ -281,6 +331,7 @@ const PanelAside = ({ student }) => {
               <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">
                 Assinatura
               </p>
+
               <div className="flex items-center gap-2">
                 <span
                   className={[
@@ -288,6 +339,7 @@ const PanelAside = ({ student }) => {
                     currentTheme.planDot,
                   ].join(" ")}
                 />
+
                 <p
                   className={[
                     "truncate text-xs font-bold",
@@ -315,6 +367,7 @@ const PanelAside = ({ student }) => {
             <span className="grid size-11 shrink-0 place-items-center">
               <LogOut className="size-5" />
             </span>
+
             <span
               className={[
                 "overflow-hidden whitespace-nowrap transition-[width,opacity] duration-200 ease-out",
