@@ -12,25 +12,27 @@ import Plans from "./pages/landing/Plans";
 /* Contato */
 /* Termos e Privacidade */
 
+/* ============= Student ============= */
+import StudentPanel from "./pages/student/StudentPanel";
+//Dashboard
+import StudentDashboard from "./pages/student/dashboard/StudentDashboard";
+import StudentRelatorio from "./pages/student/dashboard/StudentReport.jsx";
+//Performance
+import StudentPerformance from "./pages/student/performance/StudentPerformance";
+//Profile
+import StudentProfile from "./pages/student/profile/StudentProfile.jsx";
+//Ranking
+import StudentRanking from "./pages/student/ranking/studentRanking.jsx";
+//Simulations
+import StudentSimulationExam from "./pages/student/simulations/StudentSimulationExam.jsx";
+import StudentSimulationCatalog from "./pages/student/simulations/StudentSimulationCatalog.jsx";
+import StudentSimulationResult from "./pages/student/simulations/StudentSimulationResult";
 
-/* Student */
-import StudentPanel from "./pages/student/studentPanel";
-import StudentDashboard from "./pages/student/studentDashboard";
-import StudentRelatorio from "./pages/student/studentRelatorio";
-import StudentSimulation from "./pages/student/studentSimulation";
-import StudentSimulations from "./pages/student/studentSimulations";
-import StudentSimulationResult from "./pages/student/studentSimulationResult";
-import StudentPerformance from "./pages/student/studentPerformance";
-import StudentPlanLearning from "./pages/student/studentPlanLearning";
-import StudentProfile from "./pages/student/studentProfile";
-import StudentRanking from "./pages/student/studentRanking";
-import StudentTrail from "./pages/student/studentTrail";
+/* ============= Teacher ============= */
 
-/* Teacher */
+/* ============= Admin ============= */
 
-/* Admin */
-
-/* Institution */
+/* ============= Instituition ============= */
 
 export default function App() {
   return (
@@ -43,31 +45,36 @@ export default function App() {
       <Route path="/planos" element={<Plans />} />
       <Route path="/enterprise" element={<Enterprise />} />
 
-      {/* Student */}
+      {/* ============= Student ============= */}
       <Route path="/student" element={<StudentPanel />}>
+        {/* Dashboard */}
         <Route index element={<Navigate to="/student/dashboard" replace />} />
-
         <Route path="dashboard" element={<StudentDashboard />}>
           <Route path="relatorio" element={<StudentRelatorio />} />
         </Route>
 
-        <Route path="simulados" element={<StudentSimulations />} />
-        <Route path="simulados/:simulationId" element={<StudentSimulation />} />
-
+        {/* Simulados */}
+        <Route path="simulados" element={<StudentSimulationCatalog />} />
+        <Route
+          path="simulados/:simulationId"
+          element={<StudentSimulationExam />}
+        />
         <Route
           path="simulados/:simulationId/resultado"
           element={<StudentSimulationResult />}
         />
 
+        {/* Performance */}
         <Route path="desempenho" element={<StudentPerformance />} />
-        <Route path="plano-de-estudos" element={<StudentPlanLearning />} />
 
+        {/* Perfil */}
         <Route path="perfil" element={<StudentProfile />} />
+
+        {/* Ranking */}
         <Route path="ranking" element={<StudentRanking />} />
-        <Route path="trilhas" element={<StudentTrail />} />
       </Route>
 
-      {/* Teacher */}
+      {/* ============= Teacher ============= */}
 
       {/* Institution */}
 

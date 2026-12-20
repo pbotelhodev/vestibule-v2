@@ -9,11 +9,11 @@ import { useEffect, useRef, useState } from "react";
 import {
   
   /* submitSimulationAnswers, getSimulationResolved, */
-} from "../../services/simulations/serviceSimulations";
+} from "../../../services/simulations/serviceSimulations";
 
-import StudentSimulationResultContent from "../../components/student/studentSimulationResultContent";
+import StudentSimulationResultContent from "../../../components/student/simulations/StudentSimulationResultContent";
 
-import Loading from "../../components/ui/Loading";
+import Loading from "../../../components/ui/Loading";
 
 const StudentSimulationResult = () => {
   const location = useLocation();

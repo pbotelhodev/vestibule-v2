@@ -4,12 +4,12 @@ import { useEffect, useState } from "react";
 /* Const Assets */
 
 /* Const components */
-import FreeDashboard from "../../components/student/free/FreeDashboard";
-import PremiumDashboard from "../../components/student/premium/PremiuimDashboard";
-import ProDashboard from "../../components/student/pro/ProDashboard";
+import FreeDashboard from "../../../components/student/dashboard/free/FreeDashboard";
+import PremiumDashboard from "../../../components/student/dashboard/premium/PremiuimDashboard";
+import ProDashboard from "../../../components/student/dashboard/pro/ProDashboard";
 
 /* Import services */
-import { getStudentResults } from "../../services/dashboard/callDashboard";
+import { getStudentResults } from "../../../services/dashboard/callDashboard";
 
 const StudentDashboard = () => {
   const { student } = useOutletContext();

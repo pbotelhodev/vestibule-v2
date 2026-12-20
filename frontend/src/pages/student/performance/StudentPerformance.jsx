@@ -10,13 +10,13 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { useOutletContext, useNavigate } from "react-router-dom";
 
-import { getStudentResults } from "../../services/dashboard/callDashboard";
+import { getStudentResults } from "../../../services/dashboard/callDashboard";
 
 import {
   planRank,
   planThemes,
   fallbackSubjects,
-} from "../../services/performace/servicesPerformace";
+} from "../../../services/performace/servicesPerformace";
 
 const PREMIUM_GRADIENT_ID = "performance-premium-gradient";
 const premiumIconStroke = `url(#${PREMIUM_GRADIENT_ID})`;

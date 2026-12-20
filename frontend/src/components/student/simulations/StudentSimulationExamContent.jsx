@@ -20,8 +20,8 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { timePerQuestions } from "../../services/simulations/timePerQuestions";
-import { planTheme } from "../../services/simulations/planTheme";
+import { timePerQuestions } from "../../../services/simulations/timePerQuestions";
+import { planTheme } from "../../../services/simulations/planTheme";
 
 const alphabet = ["A", "B", "C", "D", "E"];
 

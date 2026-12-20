@@ -3,7 +3,7 @@ import { ArrowLeft, Eye, EyeOff } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { usePageTitle } from "../../hooks/usePageTitle";
+import { usePageTitle } from "../../components/hooks/usePageTitle";
 
 /* imports components */
 import Loading from "../../components/ui/Loading";

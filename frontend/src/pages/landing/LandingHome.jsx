@@ -1,7 +1,7 @@
 /* Componentes */
-import Header from "../../components/Header";
-import Footer from "../../components/Footer";
-import HeroMockup from "../../components/HeroMockup";
+import Header from "../../components/ui/Header";
+import Footer from "../../components/ui/Footer";
+import HeroMockup from "../../components/ui/HeroMockup";
 
 /* Icons */
 import { ChevronRight, Building2, GraduationCap, School } from "lucide-react";

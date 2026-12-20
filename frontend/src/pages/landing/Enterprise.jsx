@@ -17,7 +17,6 @@ import { useState } from "react";
 
 /* Imports Components */
 import Logo from "../../components/ui/Logo";
-import Footer from "../../components/Footer";
 import Demo from "../../components/ui/demo";
 
 const EnterprisePage = () => {

@@ -38,7 +38,7 @@ import { useOutletContext } from "react-router-dom";
 import {
   planThemesProfile,
   planBenefits,
-} from "../../services/profile/services.js";
+} from "../../../services/profile/services.js";
 
 const PREMIUM_GRADIENT_ID = "profile-premium-gradient";
 const premiumIconStroke = `url(#${PREMIUM_GRADIENT_ID})`;

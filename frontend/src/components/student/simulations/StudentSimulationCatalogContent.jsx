@@ -7,7 +7,7 @@ import {
   Sparkles,
 } from "lucide-react";
 
-import { planThemesSimulation } from "../../services/simulations/planTheme";
+import { planThemesSimulation } from "../../../services/simulations/planTheme";
 import SimulationCard from "./SimulationCard";
 
 const StudentSimulationsContent = ({ student, simulations = [] }) => {
@@ -137,7 +137,8 @@ const StudentSimulationsContent = ({ student, simulations = [] }) => {
             
               <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                 {simulations.map((simulation) => (
-                  <SimulationCard
+                  <SimulationCard 
+                    onCard
                     key={simulation.publicId}
                     simulation={simulation}
                     studentPlan={student.planActive}
@@ -194,7 +195,7 @@ const StudentSimulationsContent = ({ student, simulations = [] }) => {
 
                 <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-500">
                   {currentPlan === "pro"
-                    ? "Descubra os recursos avançados previstos para o plano Premium."
+                    ? "Descubra os recursos avançados previstos do plano Premium."
                     : "Conheça os planos Pro e Premium e descubra novas possibilidades para sua preparação."}
                 </p>
               </div>

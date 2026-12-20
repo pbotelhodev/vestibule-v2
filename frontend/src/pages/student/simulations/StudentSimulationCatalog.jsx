@@ -3,11 +3,11 @@ import { useOutletContext } from "react-router-dom";
 import { useEffect, useState } from "react";
 
 /* Components */
-import StudentSimulationsContent from "../../components/student/StudentSimulationsContent";
-import Loading from "../../components/ui/Loading";
+import StudentSimulationCatalogContent from "../../../components/student/simulations/StudentSimulationCatalogContent";
+import Loading from "../../../components/ui/Loading";
 
 /* Import Service */
-import { getSimulations } from "../../services/simulations/serviceSimulations";
+import { getSimulations } from "../../../services/simulations/serviceSimulations";
 
 const StudentSimulations = () => {
   /* State */
@@ -39,7 +39,7 @@ const StudentSimulations = () => {
   }
 
   return (
-    <StudentSimulationsContent student={student} simulations={simulations} />
+    <StudentSimulationCatalogContent student={student} simulations={simulations} />
   );
 };
 

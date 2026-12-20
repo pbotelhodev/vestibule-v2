@@ -15,8 +15,11 @@ import {
   Microscope,
   Palette,
 } from "lucide-react";
+
 import { useNavigate } from "react-router-dom";
-import { timePerQuestions } from "../../services/simulations/timePerQuestions";
+import { timePerQuestions } from "../../../services/simulations/timePerQuestions";
+
+// Ícones das matérias
 const areaIcons = {
   matematica: Calculator,
   linguas: Languages,
@@ -36,6 +39,8 @@ const areaIcons = {
   "ciencias-natureza": Atom,
   geral: BookOpenCheck,
 };
+
+// Nomes das matérias
 const subjectLabel = {
   matematica: "Matemática",
   linguas: "Línguas",
@@ -55,6 +60,8 @@ const subjectLabel = {
   "ciencias-natureza": "Ciências da Natureza",
   geral: "Geral",
 };
+
+// Cores das matérias
 const subjectIconColor = {
   matematica: "text-violet-600",
   linguas: "text-sky-600",
@@ -74,44 +81,78 @@ const subjectIconColor = {
   "ciencias-natureza": "text-green-600",
   geral: "text-slate-500",
 };
-const planRank = { free: 1, pro: 2, premium: 3 };
-const requiredPlanLabel = { free: "Free", pro: "Pro", premium: "Premium" };
+
+// Configurações dos planos
+const planRank = {
+  free: 1,
+  pro: 2,
+  premium: 3,
+};
+
+const requiredPlanLabel = {
+  free: "Free",
+  pro: "Pro",
+  premium: "Premium",
+};
+
 const themeByPlan = {
   free: {
     cardHover: "hover:border-violet-200 hover:shadow-violet-950/10",
+
     subjectText: "text-violet-600",
+
     dot: "bg-violet-600",
+
     button: "text-white bg-violet-600 shadow-violet-600/25",
   },
+
   pro: {
     cardHover: "hover:border-blue-200 hover:shadow-blue-950/10",
+
     subjectText: "text-blue-700",
+
     dot: "bg-blue-700",
+
     button: "text-white bg-blue-700 shadow-blue-700/25",
   },
+
   premium: {
-    cardHover: "hover:border-purple-300 hover:shadow-purple-950/15",
+    cardHover: "hover:border-teal-300 hover:shadow-teal-950/15",
+
     subjectText:
-      "bg-linear-to-r from-purple-800 via-blue-700 to-teal-500 bg-clip-text text-transparent",
-    dot: "bg-linear-to-r from-purple-800 via-blue-700 to-teal-500",
+      "bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500 bg-clip-text text-transparent",
+
+    dot: "bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500",
+
     button:
-      "text-white bg-linear-to-r from-purple-800 via-blue-700 to-teal-500 shadow-purple-700/25",
+      "text-white bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500 shadow-teal-700/25",
   },
 };
+
 const SimulationCard = ({ simulation, studentPlan }) => {
   const navigate = useNavigate();
+
   const studentPlanKey = studentPlan?.toLowerCase() || "free";
+
   const currentTheme = themeByPlan[studentPlanKey] || themeByPlan.free;
+
   const requiredPlan = simulation.requiredPlan?.toLowerCase() || "free";
+
   const subject = simulation.subject?.toLowerCase() || "geral";
+
   const userPlanLevel = planRank[studentPlanKey] || 1;
+
   const simulationPlanLevel = planRank[requiredPlan] || 1;
+
   const isLockedByPlan = userPlanLevel < simulationPlanLevel;
+
   const finalStatus = isLockedByPlan
     ? "locked"
     : simulation.alreadyDone === true
       ? "done"
       : "available";
+
+  // Estados do simulado
   const statusConfig = {
     available: {
       label: "Novo",
@@ -119,18 +160,21 @@ const SimulationCard = ({ simulation, studentPlan }) => {
       badge: "bg-slate-100 text-slate-600 ring-slate-200",
       buttonLabel: "Começar",
     },
+
     progress: {
       label: "Em andamento",
       Icon: Clock3,
       badge: "bg-blue-50 text-blue-700 ring-blue-100",
       buttonLabel: "Continuar",
     },
+
     done: {
       label: "Finalizado",
       Icon: CheckCircle2,
       badge: "bg-emerald-50 text-emerald-700 ring-emerald-100",
       buttonLabel: "Ver resultado",
     },
+
     locked: {
       label: `Plano ${requiredPlanLabel[requiredPlan] || "superior"}`,
       Icon: Lock,
@@ -138,28 +182,40 @@ const SimulationCard = ({ simulation, studentPlan }) => {
       buttonLabel: "Bloqueado",
     },
   };
+
   const currentStatus = statusConfig[finalStatus] || statusConfig.available;
+
   const AreaIcon = areaIcons[subject] || BookOpenCheck;
+
   const CardIcon = finalStatus === "locked" ? Lock : AreaIcon;
+
   const iconColor =
     finalStatus === "locked"
       ? "text-slate-400"
       : subjectIconColor[subject] || subjectIconColor.geral;
+
   const quantQuestions = simulation.questions?.length || 0;
+
   const duration = timePerQuestions(
     simulation.timePerQuestionsSecond,
     quantQuestions,
   );
+
+  // Navegação
   const handleAction = () => {
     if (finalStatus === "locked") return;
+
     if (finalStatus === "done") {
       navigate(`/student/simulados/${simulation.publicId}/resultado`, {
         state: { publicId: simulation.publicId },
       });
+
       return;
     }
+
     navigate(`/student/simulados/${simulation.publicId}`);
   };
+
   return (
     <article
       className={[
@@ -170,8 +226,10 @@ const SimulationCard = ({ simulation, studentPlan }) => {
       ].join(" ")}
     >
       <div className="pointer-events-none absolute inset-x-8 top-0 h-px bg-linear-to-r from-transparent via-slate-200 to-transparent" />
+
       <div className="relative z-10 flex flex-1 flex-col">
         <div className="flex-1">
+          {/* Ícone e status */}
           <div className="flex items-start justify-between gap-4">
             <div
               className={[
@@ -181,6 +239,7 @@ const SimulationCard = ({ simulation, studentPlan }) => {
             >
               <CardIcon className="size-5 xl:size-4.75 2xl:size-5" />
             </div>
+
             <span
               className={[
                 "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ring-1 transition-all duration-300 xl:px-2.5 xl:text-[0.68rem] 2xl:px-3 2xl:text-xs",
@@ -188,9 +247,12 @@ const SimulationCard = ({ simulation, studentPlan }) => {
               ].join(" ")}
             >
               <currentStatus.Icon className="size-3.5 xl:size-3 2xl:size-3.5" />
+
               {currentStatus.label}
             </span>
           </div>
+
+          {/* Informações do simulado */}
           <div className="mt-5 xl:mt-4 2xl:mt-5">
             <div className="flex items-center gap-2">
               <span
@@ -199,6 +261,7 @@ const SimulationCard = ({ simulation, studentPlan }) => {
                   finalStatus === "locked" ? "bg-slate-300" : currentTheme.dot,
                 ].join(" ")}
               />
+
               <p
                 className={[
                   "line-clamp-1 text-xs font-extrabold uppercase tracking-[0.16em] xl:text-[0.68rem] 2xl:text-xs",
@@ -212,34 +275,44 @@ const SimulationCard = ({ simulation, studentPlan }) => {
                   : subjectLabel[subject] || "Geral"}
               </p>
             </div>
+
             <h3 className="mt-2 line-clamp-2 text-[1.05rem] font-bold leading-snug text-slate-950 xl:text-[0.98rem] 2xl:text-lg">
               {simulation.title}
             </h3>
+
             <p className="mt-2 line-clamp-2 text-sm leading-6 text-slate-500 xl:text-xs xl:leading-5 2xl:text-sm 2xl:leading-6">
               {simulation.description}
             </p>
           </div>
         </div>
+
+        {/* Informações complementares */}
         <div className="mt-5 xl:mt-4 2xl:mt-5">
           <div className="grid grid-cols-2 gap-2.5 xl:gap-2 2xl:gap-2.5">
+            {/* Quantidade de questões */}
             <div className="rounded-2xl border border-slate-200 bg-slate-50/70 px-3 py-3 transition-all duration-300 xl:px-2.5 xl:py-2.5 2xl:px-3 2xl:py-3">
               <p className="text-[0.67rem] font-bold text-slate-500 2xl:text-xs">
                 Questões
               </p>
+
               <p className="mt-1 text-base font-bold text-slate-950 xl:text-sm 2xl:text-base">
                 {quantQuestions}
               </p>
             </div>
+
+            {/* Tempo */}
             <div className="rounded-2xl border border-slate-200 bg-slate-50/70 px-3 py-3 transition-all duration-300 xl:px-2.5 xl:py-2.5 2xl:px-3 2xl:py-3">
               <p className="text-[0.67rem] font-bold text-slate-500 2xl:text-xs">
                 Tempo
               </p>
+
               <p className="mt-1 text-base font-bold text-slate-950 xl:text-sm 2xl:text-base">
                 {duration}
               </p>
             </div>
-            
           </div>
+
+          {/* Botão de ação */}
           <button
             type="button"
             onClick={handleAction}
@@ -252,6 +325,7 @@ const SimulationCard = ({ simulation, studentPlan }) => {
             ].join(" ")}
           >
             {currentStatus.buttonLabel}
+
             {finalStatus !== "locked" && (
               <ArrowRight className="size-4 transition group-hover:translate-x-0.5 xl:size-3.5 2xl:size-4" />
             )}
@@ -261,4 +335,5 @@ const SimulationCard = ({ simulation, studentPlan }) => {
     </article>
   );
 };
+
 export default SimulationCard;

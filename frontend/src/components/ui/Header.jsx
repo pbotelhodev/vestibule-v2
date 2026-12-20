@@ -6,7 +6,7 @@ import { Menu, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 /* Component */
-import Logo from "./ui/Logo";
+import Logo from "./Logo";
 
 const navItems = [
   {

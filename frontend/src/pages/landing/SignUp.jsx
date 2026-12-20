@@ -12,7 +12,7 @@ import Alert from "../../components/ui/Alert";
 
 /* import services */
 import { registerStudent } from "../../services/authServices";
-import { usePageTitle } from "../../hooks/usePageTitle";
+import { usePageTitle } from "../../components/hooks/usePageTitle";
 
 const RegisterPage = () => {
   /* navigate */
@@ -67,7 +67,7 @@ const RegisterPage = () => {
   };
 
   /* Hooks */
-  usePageTitle("Criar conta")
+  usePageTitle("Criar conta");
 
   /* Effects */
   useEffect(() => {

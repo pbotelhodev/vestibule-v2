@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { Instagram, Linkedin, Mail } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 /* Component */
-import Logo from "./ui/Logo";
+import Logo from "./Logo";
 
 const footerColumns = [
   {

@@ -1,13 +1,13 @@
 import { ArrowLeft, Home } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 
-import logo from "../../assets/logo.png";
-import { usePageTitle } from "../../hooks/usePageTitle";
+import { usePageTitle } from "../../components/hooks/usePageTitle";
+import Logo from "../../components/ui/Logo";
 
 const ErrorPage = () => {
   const navigate = useNavigate();
 
-  usePageTitle("Página não encontrada")
+  usePageTitle("Página não encontrada");
 
   return (
     <main className="relative grid min-h-dvh place-items-center overflow-hidden bg-white px-6 text-slate-900">
@@ -80,7 +80,7 @@ const ErrorPage = () => {
 
       {/* Logo */}
       <Link to="/" className="absolute top-6 left-6 z-10 flex items-center">
-        <img src={logo} alt="Vestibule" className="h-15 w-auto" />
+        <Logo />
       </Link>
 
       {/* Conteúdo */}

@@ -1,3 +1,4 @@
+// Tema da resolução de simulados
 export const planTheme = {
   free: {
     name: "Free",
@@ -31,64 +32,72 @@ export const planTheme = {
 
   pro: {
     name: "Pro",
-    badge: "bg-blue-50 text-blue-700 border-blue-100",
-    softBadge: "bg-blue-50 text-blue-600",
-    imageBadge: "bg-blue-50 text-blue-700",
-    iconBox: "bg-blue-50 text-blue-600",
+    badge: "bg-teal-50 text-teal-700 border-teal-100",
+    softBadge: "bg-teal-50 text-teal-600",
+    imageBadge: "bg-teal-50 text-teal-700",
+    iconBox: "bg-teal-50 text-teal-600",
     title: "text-blue-950",
-    mutedIcon: "text-blue-700",
-    backButton: "hover:border-blue-100 hover:bg-blue-50 hover:text-blue-700",
-    timerBox: "border-blue-100 bg-blue-50 text-blue-700",
-    timerIcon: "text-blue-700",
+    mutedIcon: "text-teal-700",
+    backButton: "hover:border-teal-100 hover:bg-teal-50 hover:text-teal-700",
+    timerBox: "border-teal-100 bg-teal-50 text-teal-700",
+    timerIcon: "text-teal-700",
     button:
-      "bg-blue-700 text-white hover:bg-blue-800 focus-visible:ring-blue-200",
-    lightButton: "border-blue-100 bg-white text-blue-700 hover:bg-blue-50",
-    activeQuestion: "border-blue-500 bg-blue-700 text-white shadow-blue-200",
+      "bg-teal-600 text-white hover:bg-teal-700 focus-visible:ring-teal-200",
+    lightButton: "border-teal-100 bg-white text-teal-700 hover:bg-teal-50",
+    activeQuestion: "border-teal-500 bg-teal-600 text-white shadow-teal-200",
     answeredQuestion:
-      "border-blue-100 bg-blue-50 text-blue-700 hover:border-blue-200",
+      "border-teal-100 bg-teal-50 text-teal-700 hover:border-teal-200",
     reviewQuestion:
       "border-amber-200 bg-amber-50 text-amber-700 hover:border-amber-300",
     selectedAlternative:
-      "border-blue-400 bg-blue-50 shadow-sm ring-4 ring-blue-100",
-    selectedLetter: "bg-blue-700 text-white",
-    selectedCheck: "text-blue-700",
-    hoverAlternative: "hover:border-blue-200 hover:bg-blue-50/40",
-    progress: "bg-blue-700",
+      "border-teal-400 bg-teal-50 shadow-sm ring-4 ring-teal-100",
+    selectedLetter: "bg-teal-600 text-white",
+    selectedCheck: "text-teal-700",
+    hoverAlternative: "hover:border-teal-200 hover:bg-teal-50/40",
+    progress: "bg-teal-600",
   },
 
   premium: {
     name: "Premium",
-    badge: "bg-amber-50 text-amber-700 border-amber-200",
-    softBadge: "bg-amber-50 text-amber-700",
-    imageBadge: "bg-amber-50 text-amber-700",
-    iconBox: "bg-amber-50 text-amber-600",
+    badge: "bg-teal-50 text-teal-800 border-teal-200",
+    softBadge: "bg-cyan-50 text-teal-700",
+    imageBadge: "bg-emerald-50 text-teal-800",
+    iconBox: "bg-teal-50 text-teal-700",
     title: "text-blue-950",
-    mutedIcon: "text-amber-600",
-    backButton: "hover:border-amber-200 hover:bg-amber-50 hover:text-amber-700",
-    timerBox: "border-amber-200 bg-amber-50 text-amber-700",
-    timerIcon: "text-amber-600",
+    mutedIcon: "text-teal-700",
+    backButton: "hover:border-teal-200 hover:bg-teal-50 hover:text-teal-800",
+    timerBox: "border-teal-200 bg-teal-50 text-teal-800",
+    timerIcon: "text-teal-700",
 
     button:
-      "bg-blue-950 text-white hover:bg-violet-700 focus-visible:ring-amber-200",
-    lightButton: "border-amber-200 bg-white text-amber-700 hover:bg-amber-50",
+      "bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500 text-white hover:opacity-90 focus-visible:ring-teal-200",
+
+    lightButton: "border-teal-200 bg-white text-teal-800 hover:bg-teal-50",
 
     activeQuestion:
-      "border-amber-400 bg-amber-400 text-blue-950 shadow-amber-200",
+      "border-teal-600 bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500 text-white shadow-teal-200",
+
     answeredQuestion:
-      "border-amber-200 bg-amber-50 text-amber-700 hover:border-amber-300",
+      "border-teal-200 bg-teal-50 text-teal-800 hover:border-teal-300",
+
     reviewQuestion:
-      "border-violet-200 bg-violet-50 text-violet-700 hover:border-violet-300",
+      "border-amber-200 bg-amber-50 text-amber-700 hover:border-amber-300",
 
     selectedAlternative:
-      "border-amber-300 bg-amber-50 shadow-sm ring-4 ring-amber-100",
-    selectedLetter: "bg-amber-400 text-blue-950",
-    selectedCheck: "text-amber-700",
-    hoverAlternative: "hover:border-amber-200 hover:bg-amber-50/50",
+      "border-teal-400 bg-teal-50 shadow-sm ring-4 ring-teal-100",
 
-    progress: "bg-amber-400",
+    selectedLetter:
+      "bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500 text-white",
+
+    selectedCheck: "text-teal-700",
+
+    hoverAlternative: "hover:border-teal-200 hover:bg-teal-50/50",
+
+    progress: "bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500",
   },
 };
 
+// Tema da página de resultados
 export const planThemeResult = {
   free: {
     name: "Free",
@@ -108,40 +117,50 @@ export const planThemeResult = {
   pro: {
     name: "Pro",
     title: "text-blue-950",
-    badge: "border-blue-100 bg-blue-50 text-blue-700",
-    iconBox: "border-blue-100 bg-blue-50 text-blue-700",
-    iconText: "text-blue-700",
+    badge: "border-teal-100 bg-teal-50 text-teal-700",
+    iconBox: "border-teal-100 bg-teal-50 text-teal-700",
+    iconText: "text-teal-700",
     gradientIcon: false,
-    softBox: "border-blue-100 bg-blue-50",
-    progress: "bg-blue-700",
-    button: "text-white bg-blue-700 shadow-blue-700/25",
-    lightButton: "border-blue-100 bg-white text-blue-700 bg-blue-50",
-    accentText: "text-blue-700",
-    backButton: "border-blue-200 bg-blue-50 text-blue-800",
+    softBox: "border-teal-100 bg-teal-50",
+    progress: "bg-teal-600",
+    button: "text-white bg-teal-600 shadow-teal-600/25",
+    lightButton: "border-teal-100 bg-teal-50 text-teal-700",
+    accentText: "text-teal-700",
+    backButton: "border-teal-200 bg-teal-50 text-teal-800",
   },
 
   premium: {
     name: "Premium",
     title: "text-blue-950",
-    badge:
-      "border-purple-200 bg-white bg-linear-to-r from-purple-800 via-blue-700 to-teal-500 bg-clip-text text-transparent",
+
+    badge: "border-teal-200 bg-teal-50 text-teal-800",
+
     iconBox:
-      "border-purple-200 bg-white text-purple-700 shadow-sm shadow-purple-950/5",
-    iconText: "text-purple-700",
+      "border-teal-200 bg-white text-teal-700 shadow-sm shadow-teal-950/5",
+
+    iconText: "text-teal-700",
     gradientIcon: true,
-    softBox: "border-purple-200 bg-white",
-    progress: "bg-linear-to-r from-purple-800 via-blue-700 to-teal-500",
+
+    softBox:
+      "border-teal-200 bg-linear-to-br from-teal-50 via-cyan-50 to-emerald-50",
+
+    progress: "bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500",
+
     button:
-      "text-white bg-linear-to-r from-purple-800 via-blue-700 to-teal-500 shadow-purple-700/25",
+      "text-white bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500 shadow-teal-700/25 hover:opacity-90",
+
     lightButton:
-      "border-purple-200 bg-white bg-linear-to-r from-purple-800 via-blue-700 to-teal-500 bg-clip-text text-transparent border-blue-300 shadow-purple-950/10",
+      "border-teal-200 bg-white text-teal-800 hover:bg-teal-50 shadow-teal-950/10",
+
     accentText:
-      "bg-linear-to-r from-purple-800 via-blue-700 to-teal-500 bg-clip-text text-transparent",
+      "bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500 bg-clip-text text-transparent",
+
     backButton:
-      "border-purple-300 bg-white text-purple-700 shadow-purple-950/10",
+      "border-teal-200 bg-white text-teal-800 shadow-teal-950/10 hover:bg-teal-50",
   },
 };
 
+// Tema da barra lateral
 export const planThemesAside = {
   free: {
     active: "bg-violet-600 text-white shadow-violet-950/10",
@@ -162,47 +181,59 @@ export const planThemesAside = {
   },
 
   pro: {
-    active: "bg-blue-700 text-white shadow-blue-950/10",
-    hover: "hover:bg-blue-50 hover:text-blue-700",
-    iconBox: "border-blue-100 bg-blue-50 text-blue-700",
-    avatar: "bg-blue-700 text-white shadow-blue-950/15",
-    border: "border-blue-100",
-    softBorder: "border-blue-200",
-    card: "from-blue-50 via-white to-violet-50",
-    text: "text-blue-700",
-    textStrong: "text-blue-800",
-    button: "bg-blue-700 hover:bg-blue-800",
-    mobileButton: "border-blue-100 text-blue-700 hover:bg-blue-50",
-    planDot: "bg-blue-700",
-    iconText: "text-blue-700",
+    active: "bg-teal-600 text-white shadow-teal-950/10",
+    hover: "hover:bg-teal-50 hover:text-teal-700",
+    iconBox: "border-teal-100 bg-teal-50 text-teal-700",
+    avatar: "bg-teal-600 text-white shadow-teal-950/15",
+    border: "border-teal-100",
+    softBorder: "border-teal-200",
+    card: "from-teal-50 via-white to-cyan-50",
+    text: "text-teal-700",
+    textStrong: "text-teal-800",
+    button: "bg-teal-600 hover:bg-teal-700",
+    mobileButton: "border-teal-100 text-teal-700 hover:bg-teal-50",
+    planDot: "bg-teal-600",
+    iconText: "text-teal-700",
     gradientIcon: false,
-    ring: "ring-blue-100",
+    ring: "ring-teal-100",
   },
 
   premium: {
     active:
-      "bg-linear-to-r from-purple-800 via-blue-700 to-teal-500 text-white shadow-purple-950/15",
-    hover: "hover:bg-purple-50 hover:text-purple-700",
+      "bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500 text-white shadow-teal-950/15",
+
+    hover: "hover:bg-teal-50 hover:text-teal-700",
+
     iconBox:
-      "border-purple-200 bg-white text-purple-700 shadow-sm shadow-purple-950/5",
+      "border-teal-200 bg-white text-teal-700 shadow-sm shadow-teal-950/5",
+
     avatar:
-      "bg-linear-to-r from-purple-800 via-blue-700 to-teal-500 text-white shadow-purple-950/20",
-    border: "border-purple-100",
-    softBorder: "border-purple-200",
-    card: "from-purple-50 via-white to-blue-50",
-    text: "bg-linear-to-r from-purple-800 via-blue-700 to-teal-500 bg-clip-text text-transparent",
+      "bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500 text-white shadow-teal-950/20",
+
+    border: "border-teal-100",
+    softBorder: "border-teal-200",
+
+    card: "from-teal-50 via-cyan-50 to-emerald-50",
+
+    text: "bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500 bg-clip-text text-transparent",
+
     textStrong:
-      "bg-linear-to-r from-purple-800 via-blue-700 to-teal-500 bg-clip-text text-transparent",
+      "bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500 bg-clip-text text-transparent",
+
     button:
-      "bg-linear-to-r from-purple-800 via-blue-700 to-teal-500 hover:shadow-purple-700/25",
-    mobileButton: "border-purple-200 text-purple-700 hover:bg-purple-50",
-    planDot: "bg-linear-to-r from-purple-800 via-blue-700 to-teal-500",
-    iconText: "text-purple-700",
+      "bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500 hover:shadow-teal-700/25",
+
+    mobileButton: "border-teal-200 text-teal-700 hover:bg-teal-50",
+
+    planDot: "bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500",
+
+    iconText: "text-teal-700",
     gradientIcon: true,
-    ring: "ring-purple-100",
+    ring: "ring-teal-100",
   },
 };
 
+// Tema da listagem de simulados
 export const planThemesSimulation = {
   free: {
     name: "Free",
@@ -220,31 +251,29 @@ export const planThemesSimulation = {
 
   pro: {
     name: "Pro",
-    accent: "text-blue-700",
-    heading: "text-blue-700",
-    icon: "text-blue-600",
-    iconBox: "border-blue-100 bg-blue-50 text-blue-600",
-    badge: "border-blue-200 bg-blue-50 text-blue-700",
-    filter: "border-blue-200 bg-blue-50 text-blue-700",
-    filterHover: "hover:border-blue-200 hover:text-blue-700",
-    focus: "focus-within:border-blue-400 focus-within:ring-blue-100",
-    button: "bg-blue-600 text-white hover:bg-blue-700",
-    banner: "border-blue-100 bg-blue-50/60",
+    accent: "text-teal-700",
+    heading: "text-teal-700",
+    icon: "text-teal-600",
+    iconBox: "border-teal-100 bg-teal-50 text-teal-600",
+    badge: "border-teal-200 bg-teal-50 text-teal-700",
+    filter: "border-teal-200 bg-teal-50 text-teal-700",
+    filterHover: "hover:border-teal-200 hover:text-teal-700",
+    focus: "focus-within:border-teal-400 focus-within:ring-teal-100",
+    button: "bg-teal-600 text-white hover:bg-teal-700",
+    banner: "border-teal-100 bg-teal-50/60",
   },
 
   premium: {
     name: "Premium",
-    accent: "text-purple-700",
-    heading:
-      "bg-linear-to-r from-purple-800 via-blue-700 to-teal-500 bg-clip-text text-transparent",
-    icon: "text-purple-700",
-    iconBox: "border-purple-200 bg-purple-50 text-purple-700",
-    badge: "border-purple-200 bg-purple-50 text-purple-700",
-    filter: "border-purple-200 bg-purple-50 text-purple-700",
-    filterHover: "hover:border-purple-200 hover:text-purple-700",
-    focus: "focus-within:border-purple-400 focus-within:ring-purple-100",
-    button:
-      "bg-linear-to-r from-purple-800 via-blue-700 to-teal-500 text-white hover:opacity-90",
-    banner: "border-purple-100 bg-purple-50/50",
+    accent: "text-teal-700",
+    heading:"bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500 bg-clip-text text-transparent",
+    icon: "text-teal-700",
+    iconBox: "border-teal-200 bg-teal-50 text-teal-700",
+    badge: "border-teal-200 bg-teal-50 text-teal-800",
+    filter: "border-teal-200 bg-teal-50 text-teal-800",
+    filterHover: "hover:border-teal-200 hover:text-teal-700",
+    focus: "focus-within:border-teal-400 focus-within:ring-teal-100",
+    button:"bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500 text-white hover:opacity-90",
+    banner:"border-teal-100 bg-linear-to-br from-teal-50 via-cyan-50 to-emerald-50",
   },
 };

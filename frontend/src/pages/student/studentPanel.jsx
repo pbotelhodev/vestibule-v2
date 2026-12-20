@@ -1,6 +1,6 @@
 import { Outlet } from "react-router-dom";
 
-import PanelAside from "../../components/student/panelAside";
+import PanelAside from "../../components/student/panelAside/StudentPanelAside";
 
 const StudentPanel = () => {
   const student = {

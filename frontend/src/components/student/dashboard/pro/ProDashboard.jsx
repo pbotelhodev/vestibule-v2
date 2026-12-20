@@ -370,7 +370,7 @@ const ProDashboard = () => {
             </div>
           </article>
 
-          <article className="relative overflow-hidden rounded-2xl border border-purple-700/30 bg-linear-to-r from-purple-800 via-blue-700 to-teal-500 p-5 text-white shadow-sm shadow-purple-950/15 2xl:p-6">
+          <article className="relative overflow-hidden rounded-2xl border border-teal-700/30 bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500 p-5 text-white shadow-sm shadow-teal-950/15 2xl:p-6">
             <div className="pointer-events-none absolute -right-12 -top-12 size-36 rounded-full border border-white/10" />
             <div className="pointer-events-none absolute -right-6 -top-6 size-24 rounded-full border border-white/10" />
 
@@ -390,7 +390,7 @@ const ProDashboard = () => {
 
               <button
                 type="button"
-                className="mt-5 inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-purple-800 shadow-sm transition-all duration-200 hover:bg-purple-50 hover:shadow-md active:scale-[0.98]"
+                className="mt-5 inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-teal-800 shadow-sm transition-all duration-200 hover:bg-teal-50 hover:shadow-md active:scale-[0.98]"
               >
                 Conhecer Premium
                 <ArrowRight className="size-4" />

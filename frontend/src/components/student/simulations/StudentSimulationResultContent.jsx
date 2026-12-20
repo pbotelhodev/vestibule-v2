@@ -20,12 +20,12 @@ import {
 
 import { useNavigate } from "react-router-dom";
 
-import { planThemeResult } from "../../services/simulations/planTheme";
+import { planThemeResult } from "../../../services/simulations/planTheme";
 import {
   planRank,
   resultStatus,
   dicMaterias,
-} from "../../services/simulations/servicesResult";
+} from "../../../services/simulations/servicesResult";
 
 const PREMIUM_GRADIENT_ID = "premium-result-gradient";
 
