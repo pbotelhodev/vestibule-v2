@@ -9,7 +9,7 @@ import Loading from "../../../components/ui/Loading";
 /* Import Service */
 import { getSimulations } from "../../../services/simulations/serviceSimulations";
 
-const StudentSimulations = () => {
+const StudentSimulationCatalog = () => {
   /* State */
   const [simulations, setSimulations] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -43,4 +43,4 @@ const StudentSimulations = () => {
   );
 };
 
-export default StudentSimulations;
+export default StudentSimulationCatalog;

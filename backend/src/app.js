@@ -12,6 +12,7 @@ const allowedOrigins = [
   "https://vestibule-two.vercel.app",
   "http://localhost:5173",
   "http://localhost:3000",
+  "http://localhost:3333",
   "http://192.168.10.14:5173",
   "http://192.168.1.9:5173",
 ];
@@ -34,6 +35,7 @@ app.use(
 app.use(express.json());
 
 app.use("/api/simulations", simulationRoutes);
+app.use("/api/simulations/:publicId", simulationRoutes)
 
 app.get("/api/health", (req, res) => {
   res.json({ status: "ok", service: "Backend vestibule ativo 🟢" });

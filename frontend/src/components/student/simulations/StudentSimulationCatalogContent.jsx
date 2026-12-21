@@ -10,7 +10,7 @@ import {
 import { planThemesSimulation } from "../../../services/simulations/planTheme";
 import SimulationCard from "./SimulationCard";
 
-const StudentSimulationsContent = ({ student, simulations = [] }) => {
+const StudentSimulationCatalogContent = ({ student, simulations = [] }) => {
   const planKey = student?.planActive?.toLowerCase() ?? "free";
   console.log(simulations)
 
@@ -219,4 +219,4 @@ const StudentSimulationsContent = ({ student, simulations = [] }) => {
   );
 };
 
-export default StudentSimulationsContent;
+export default StudentSimulationCatalogContent;

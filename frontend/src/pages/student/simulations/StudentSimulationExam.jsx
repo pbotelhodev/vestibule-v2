@@ -59,7 +59,7 @@ const instructions = [
 const letters = ["A", "B", "C", "D", "E"];
 const visualQuestions = [1, 2, 3];
 
-const StudentSimulation = () => {
+const StudentSimulationExam = () => {
   const outletContext = useOutletContext();
   const student = outletContext?.student;
 
@@ -345,4 +345,4 @@ const StudentSimulation = () => {
   );
 };
 
-export default StudentSimulation;
+export default StudentSimulationExam;
