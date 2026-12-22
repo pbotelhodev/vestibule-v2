@@ -21,8 +21,9 @@ const StudentSimulationContent = ({ simulation }) => {
     simulation?.timePerQuestionsSecond,
     quantQuestions,
   );
-
   const questions = simulation?.questions;
+  const alternativeIndex = ["A", "B", "C", "D", "E"];
+
   return (
     <section className="mx-auto flex w-full max-w-450 flex-col gap-4 px-3 py-3 sm:gap-5 sm:px-5 sm:py-4 md:px-6 lg:px-6 lg:py-5 xl:gap-6 2xl:px-8 2xl:py-6 min-[1920px]:max-w-480 min-[1920px]:px-10">
       {/* Cabeçalho */}
@@ -250,7 +251,6 @@ const StudentSimulationContent = ({ simulation }) => {
         )}
 
         {/* Caderno de prova */}
-        {/* TODO: CONDITION - Exibir após iniciar o simulado */}
         {instructions === false && (
           <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
             {/* Identificação do caderno */}
@@ -280,15 +280,12 @@ const StudentSimulationContent = ({ simulation }) => {
 
                       <span className="h-4 w-px bg-slate-200" />
 
-                      <span className="text-xs font-medium text-slate-500 2xl:text-sm">
-                        {/* TODO: DATA - Matéria da questão */}
-                        Matemática
+                      <span className="text-xs capitalize font-medium text-slate-500 2xl:text-sm">
+                        {question?.subject?.toLowerCase()}
                       </span>
 
-                      {/* TODO: CONDITION - Exibir caso exista tópico */}
                       <span className="text-xs text-slate-400 2xl:text-sm">
-                        {/* TODO: DATA - Tópico da questão */}
-                        Álgebra
+                        {question?.topic}
                       </span>
                     </div>
 
@@ -310,50 +307,50 @@ const StudentSimulationContent = ({ simulation }) => {
                       {question?.statement}
                     </p>
 
-                    {question.imageUrl && (
+                    {question?.imageUrl && (
                       <figure className="my-5 sm:my-7 2xl:my-8">
                         <img
-                          src={question.imageUrl}
+                          src={question?.imageUrl}
                           alt="Imagem da questão"
-                          className="mx-auto max-h-72 max-w-full object-contain sm:max-h-96 lg:max-h-112 2xl:max-h-128"
+                          className="mx-auto max-h-72 max-w-full object-contain"
                         />
                       </figure>
                     )}
                   </div>
 
                   {/* Alternativas */}
-                  <div className="mt-5 space-y-1 sm:mt-7 sm:space-y-2 2xl:mt-8">
-                    {/* TODO: LOOP - Renderizar alternativas da questão */}
-
-                    {/* TODO: ACTION - Selecionar alternativa */}
-                    {/* TODO: CONDITION - Estilo da alternativa selecionada */}
-                    {/* TODO: THEME - Cor da alternativa selecionada */}
-                    <button
-                      type="button"
-                      className="group flex min-h-12 w-full cursor-pointer items-start gap-3 rounded-lg border border-transparent px-2 py-3 text-left transition-colors hover:border-slate-200 hover:bg-slate-50 sm:gap-4 sm:px-3 lg:px-4 2xl:gap-5 2xl:py-3.5"
-                    >
-                      <span className="grid size-8 shrink-0 place-items-center rounded-full border border-slate-300 bg-white text-xs font-semibold text-slate-600 transition-colors group-hover:border-slate-400 2xl:size-9 2xl:text-sm">
-                        {/* TODO: DATA - Letra da alternativa */}A
-                      </span>
-
-                      <span className="min-w-0 flex-1 pt-0.5 2xl:pt-1">
-                        {/* TODO: CONDITION - Exibir imagem da alternativa */}
-                        {/* TODO: DATA - URL e descrição da imagem */}
-                        {/*
-                    <img
-                      src=""
-                      alt=""
-                      className="mb-3 max-h-48 max-w-full object-contain sm:max-h-64 2xl:max-h-80"
-                    />
-                    */}
-
-                        <span className="block whitespace-pre-wrap wrap-break-word text-sm leading-7 text-slate-700 sm:text-[15px] 2xl:text-base 2xl:leading-8 min-[1920px]:text-[17px]">
-                          {/* TODO: DATA - Texto da alternativa */}
-                          Texto da alternativa.
+                  {question?.alternatives?.map((alternative, index) => (
+                    <div className="mt-5 space-y-1 sm:mt-7 sm:space-y-2 2xl:mt-8">
+                      {/* TODO: ACTION - Selecionar alternativa */}
+                      {/* TODO: CONDITION - Estilo da alternativa selecionada */}
+                      {/* TODO: THEME - Cor da alternativa selecionada */}
+                      <button
+                        type="button"
+                        className="group flex min-h-12 w-full cursor-pointer items-start gap-3 rounded-lg border border-transparent px-2 py-3 text-left transition-colors hover:border-slate-200 hover:bg-slate-50 sm:gap-4 sm:px-3 lg:px-4 2xl:gap-5 2xl:py-3.5"
+                      >
+                        <span className="grid size-8 shrink-0 place-items-center rounded-full border border-slate-300 bg-white text-xs font-semibold text-slate-600 transition-colors group-hover:border-slate-400 2xl:size-9 2xl:text-sm">
+                          {alternativeIndex[index]}
                         </span>
-                      </span>
-                    </button>
-                  </div>
+
+                        <span className="min-w-0 flex-1 pt-0.5 2xl:pt-1">
+                          {alternative?.imageUrl && (
+                            <figure className="my-5 sm:my-7 2xl:my-8">
+                              <img
+                                src={question.imageUrl}
+                                alt="Imagem da questão"
+                                className="mb-3 max-h-48 max-w-full object-contain sm:max-h-64 2xl:max-h-80"
+                              />
+                            </figure>
+                          )}
+
+                          <span className="block whitespace-pre-wrap wrap-break-word text-sm leading-7 text-slate-700 sm:text-[15px] 2xl:text-base 2xl:leading-8 min-[1920px]:text-[17px]">
+                            {/* TODO: DATA - Texto da alternativa */}
+                            {alternative?.text}
+                          </span>
+                        </span>
+                      </button>
+                    </div>
+                  ))}
                 </article>
               ))}
             </div>
