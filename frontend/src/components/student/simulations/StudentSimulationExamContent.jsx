@@ -22,8 +22,6 @@ const StudentSimulationContent = ({ simulation }) => {
     quantQuestions,
   );
 
-  const image = simulation?.imageUrl
-
   const questions = simulation?.questions;
   return (
     <section className="mx-auto flex w-full max-w-450 flex-col gap-4 px-3 py-3 sm:gap-5 sm:px-5 sm:py-4 md:px-6 lg:px-6 lg:py-5 xl:gap-6 2xl:px-8 2xl:py-6 min-[1920px]:max-w-480 min-[1920px]:px-10">
@@ -56,7 +54,7 @@ const StudentSimulationContent = ({ simulation }) => {
                 </span>
               </div>
 
-              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 2xl:text-sm">
+              <div className="mt-2 flex flex-wrap capitalize items-center gap-x-2 gap-y-1 text-xs text-slate-500 2xl:text-sm">
                 <span>{subject}</span>
 
                 <span className="size-1 rounded-full bg-slate-300" />
@@ -236,7 +234,6 @@ const StudentSimulationContent = ({ simulation }) => {
                 A contagem do tempo começa ao iniciar o simulado.
               </p>
 
-        
               {/* TODO: THEME - Botão principal */}
               <button
                 onClick={() => {
@@ -313,25 +310,15 @@ const StudentSimulationContent = ({ simulation }) => {
                       {question?.statement}
                     </p>
 
-                    {image ? (
+                    {question.imageUrl && (
                       <figure className="my-5 sm:my-7 2xl:my-8">
-                        {/* TODO: DATA - URL e descrição da imagem */}
-                        {/* 
-                  <img
-                    src=""
-                    alt=""
-                    className="mx-auto max-h-72 max-w-full object-contain sm:max-h-96 lg:max-h-112 2xl:max-h-128 min-[1920px]:max-h-144"
-                  />
-                  */}
-
-                        {/* TODO: CONDITION - Exibir legenda quando existir */}
-                        {/*
-                  <figcaption className="mt-3 text-center text-xs leading-5 text-slate-500 2xl:text-sm">
-                    Legenda da imagem
-                  </figcaption>
-                  */}
+                        <img
+                          src={question.imageUrl}
+                          alt="Imagem da questão"
+                          className="mx-auto max-h-72 max-w-full object-contain sm:max-h-96 lg:max-h-112 2xl:max-h-128"
+                        />
                       </figure>
-                    ) : null}
+                    )}
                   </div>
 
                   {/* Alternativas */}

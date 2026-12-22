@@ -15,6 +15,7 @@ const allowedOrigins = [
   "http://localhost:3333",
   "http://192.168.10.14:5173",
   "http://192.168.1.9:5173",
+  "http://192.168.10.12:5173",
 ];
 
 app.use(helmet());
