@@ -312,8 +312,11 @@ const StudentSimulationContent = ({ simulation }) => {
                         <img
                           src={question?.imageUrl}
                           alt="Imagem da questão"
-                          className="mx-auto max-h-72 max-w-full object-contain"
+                          className="mx-auto max-h-60 max-w-full object-contain"
                         />
+                        <p className="mx-auto max-w-full object-contain italic">
+                          {question?.photoLegend}
+                        </p>
                       </figure>
                     )}
                   </div>
@@ -338,7 +341,7 @@ const StudentSimulationContent = ({ simulation }) => {
                               <img
                                 src={question.imageUrl}
                                 alt="Imagem da questão"
-                                className="mb-3 max-h-48 max-w-full object-contain sm:max-h-64 2xl:max-h-80"
+                                className="mb-3 max-h-30 max-w-full object-contain sm:max-h-40 2xl:max-h-50"
                               />
                             </figure>
                           )}

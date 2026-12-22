@@ -44,19 +44,22 @@ model Simulation {
 }
 
 model Question {
-  id           String     @id @default(uuid())
-  order        Int
-  statement    String
-  subject      Subject
-  topic        String
-  imageUrl     String?
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
+  id                  String     @id @default(uuid())
+  order               Int
+  statement           String
+  subject             Subject
+  topic               String
+  imageUrl            String?
+  imageCaption        String?
+  statementAfterImage String?
+  imageAlt            String?
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
   /**
    * Outras colunas vem aqui
    */
-  simulationId String /* Guarda o id do dono das questoes */
-  simulation   Simulation @relation(fields: [simulationId], references: [id])
+  simulationId        String /* Guarda o id do dono das questoes */
+  simulation          Simulation @relation(fields: [simulationId], references: [id])
 
   alternatives Alternative[]
 
@@ -64,11 +67,12 @@ model Question {
 }
 
 model Alternative {
-  id        String  @id @default(uuid())
-  letter    String
-  text      String
-  imageUrl  String?
-  isCorrect Boolean @default(false)
+  id           String  @id @default(uuid())
+  letter       String
+  text         String
+  imageUrl     String?
+  imageCaption String?
+  isCorrect    Boolean @default(false)
 
   questionId String
   question   Question @relation(fields: [questionId], references: [id])
