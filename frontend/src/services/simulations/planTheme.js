@@ -291,29 +291,30 @@ export const simulationTheme = {
     badge: "border-violet-100 bg-violet-50 text-violet-700",
     selectedAlternative: "border-violet-400 bg-violet-50",
     selectedLetter: "border-violet-600 bg-violet-600 text-white",
+    progressBar: "bg-violet-700",
   },
 
   pro: {
     button: "bg-blue-700 text-white hover:bg-blue-800",
-    buttonBack:
-      "hover:border-blue-100 hover:bg-blue-50 hover:text-blue-600",
+    buttonBack: "hover:border-blue-100 hover:bg-blue-50 hover:text-blue-600",
     timerBox: "border-blue-100 bg-blue-50 text-blue-700",
     timerIcon: "text-blue-700",
     badge: "border-blue-100 bg-blue-50 text-blue-700",
     selectedAlternative: "border-blue-400 bg-blue-50",
     selectedLetter: "border-blue-700 bg-blue-700 text-white",
+    progressBar: "bg-blue-700",
   },
 
   premium: {
     button:
       "bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500 text-white hover:opacity-90",
-    buttonBack:
-      "hover:border-teal-100 hover:bg-teal-50 hover:text-teal-600",
+    buttonBack: "hover:border-teal-100 hover:bg-teal-50 hover:text-teal-600",
     timerBox: "border-teal-200 bg-teal-50 text-teal-800",
     timerIcon: "text-teal-700",
     badge: "border-teal-200 bg-teal-50 text-teal-800",
     selectedAlternative: "border-teal-400 bg-teal-50",
     selectedLetter:
-      "border-transparent bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500 text-white",
+      "border-transparent bg-linear-to-r from-teal-600 via-cyan-600 to-emerald-400 text-white",
+    progressBar: "bg-linear-to-r from-teal-600 via-cyan-600 to-emerald-400",
   },
 };

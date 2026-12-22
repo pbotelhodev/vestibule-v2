@@ -25,6 +25,10 @@ const StudentSimulationContent = ({ simulation, student }) => {
     quantQuestions,
   );
   const questions = simulation?.questions;
+  const progress =
+    quantQuestions > 0
+      ? (Object.keys(answers).length / quantQuestions) * 100
+      : 0;
   const alternativeIndex = ["A", "B", "C", "D", "E"];
 
   /* Funções */
@@ -50,91 +54,110 @@ const StudentSimulationContent = ({ simulation, student }) => {
   return (
     <section className="mx-auto flex w-full max-w-450 flex-col gap-4 px-3 py-3 sm:gap-5 sm:px-5 sm:py-4 md:px-6 lg:px-6 lg:py-5 xl:gap-6 2xl:px-8 2xl:py-6 min-[1920px]:max-w-480 min-[1920px]:px-10">
       {/* Cabeçalho */}
-      <header className="rounded-xl border border-slate-200 bg-white px-4 py-4 sm:px-5 lg:px-6 2xl:px-7 2xl:py-5">
-        <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between 2xl:gap-8">
-          {/* Identificação do simulado */}
-          <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-            {/* TODO: ACTION - Voltar para simulados */}
 
+      <header className="sticky top-0 z-50 rounded-xl border border-slate-200 bg-white px-3 py-3 shadow-sm sm:px-5 sm:py-4 lg:px-6 2xl:px-7 2xl:py-5">
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between xl:gap-6 2xl:gap-8">
+          {/* Identificação e cronômetro mobile/tablet */}
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-4">
+            {/* Voltar */}
             <button
               onClick={() => navigate(-1)}
               type="button"
               aria-label="Voltar para simulados"
-              className={`grid size-10 shrink-0 cursor-pointer place-items-center rounded-lg border border-slate-200 text-slate-500 transition-colors 2xl:size-11 ${theme.buttonBack}`}
+              className={`grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg border border-slate-200 text-slate-500 transition-colors sm:size-10 2xl:size-11 ${theme.buttonBack}`}
             >
-              <ArrowLeft className="size-5" strokeWidth={1.8} />
+              <ArrowLeft className="size-4.5 sm:size-5" strokeWidth={1.8} />
             </button>
 
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <h1 className="wrap-break-word text-base font-bold tracking-tight text-blue-950 sm:text-lg 2xl:text-xl min-[1920px]:text-2xl">
+            {/* Identificação */}
+            <div className="min-w-0 flex-1">
+              <div className="flex min-w-0 items-center gap-2 xl:flex-wrap">
+                <h1 className="min-w-0 truncate text-sm font-bold tracking-tight text-blue-950 sm:text-lg 2xl:text-xl min-[1920px]:text-2xl">
                   {title}
                 </h1>
 
                 <span
-                  className={`shrink-0 capitalize rounded-md border  px-2.5 py-1 text-[11px] font-semibold  2xl:text-xs ${theme.badge}`}
+                  className={`hidden shrink-0 rounded-md border px-2.5 py-1 text-[11px] font-semibold capitalize sm:inline-flex 2xl:text-xs ${theme.badge}`}
                 >
                   Plano {plan}
                 </span>
               </div>
 
-              <div className="mt-2 flex flex-wrap capitalize items-center gap-x-2 gap-y-1 text-xs text-slate-500 2xl:text-sm">
-                <span>{subject}</span>
+              <div className="mt-1 flex min-w-0 items-center gap-1.5 text-[11px] text-slate-500 sm:mt-2 sm:gap-2 sm:text-xs 2xl:text-sm">
+                <span className="truncate capitalize">{subject}</span>
 
-                <span className="size-1 rounded-full bg-slate-300" />
+                <span className="size-1 shrink-0 rounded-full bg-slate-300" />
 
-                <span>{quantQuestions} Questões</span>
+                <span className="shrink-0">{quantQuestions} questões</span>
 
-                <span className="size-1 rounded-full bg-slate-300" />
+                <span className="hidden size-1 shrink-0 rounded-full bg-slate-300 sm:block" />
 
-                <span className="flex gap-1">
-                  {duration.hours > 0 && <span>{duration.hours} h</span>}
-                  <span>{duration.minutes} min</span>
-                  <span>{duration.seconds} s</span>
+                <span className="hidden shrink-0 gap-1 sm:flex">
+                  {duration.hours > 0 && <span>{duration.hours}h</span>}
+                  {duration.minutes > 0 && <span>{duration.minutes}m</span>}
+                  {(duration.seconds > 0 ||
+                    (duration.hours === 0 && duration.minutes === 0)) && (
+                    <span>{duration.seconds}s</span>
+                  )}
                 </span>
               </div>
+            </div>
+
+            {/* Cronômetro mobile/tablet — estático */}
+            <div className="flex shrink-0 items-center gap-1.5 rounded-lg border border-violet-100 bg-violet-50 px-2.5 py-2 text-violet-700 sm:gap-2 sm:px-3 sm:py-2.5 xl:hidden">
+              <Timer
+                className="size-4 shrink-0 text-violet-600"
+                strokeWidth={1.8}
+              />
+
+              <span className="text-xs font-semibold tabular-nums sm:text-sm">
+                01:55:30
+              </span>
             </div>
           </div>
 
           {/* Indicadores */}
-          <div className="grid grid-cols-[1fr_1fr_auto] items-center gap-x-4 gap-y-4 border-t border-slate-100 pt-4 sm:flex sm:flex-wrap sm:gap-5 xl:shrink-0 xl:border-0 xl:pt-0 2xl:gap-6">
+          <div className="flex min-w-0 items-center gap-3 border-t border-slate-100 pt-3 sm:gap-5 sm:pt-4 xl:shrink-0 xl:border-0 xl:pt-0 2xl:gap-6">
             {/* Progresso */}
-            <div className="col-span-3 min-w-0 sm:min-w-40 sm:flex-1 xl:w-40 2xl:w-52 min-[1920px]:w-60">
-              <div className="mb-2 flex items-center justify-between gap-3 text-xs">
+            <div className="min-w-0 flex-1 xl:w-40 xl:flex-none 2xl:w-52 min-[1920px]:w-60">
+              <div className="mb-1.5 flex items-center justify-between gap-2 text-[10px] sm:mb-2 sm:text-xs">
                 <span className="font-medium text-slate-500">Progresso</span>
 
-                <span className="font-semibold text-slate-700">
-                  {/* TODO: DATA - Percentual de progresso */}
-                  0%
+                <span className="font-semibold tabular-nums text-slate-700">
+                  {progress}%
                 </span>
               </div>
 
               <div className="h-1.5 overflow-hidden rounded-full bg-slate-100 2xl:h-2">
-                {/* TODO: DATA - Largura da barra de progresso */}
-                {/* TODO: THEME - Cor da barra de progresso */}
-                <div className="h-full w-[0%] rounded-full bg-violet-600" />
+                <div
+                  style={{ width: `${progress}%` }}
+                  className={`h-full rounded-full ${theme.progressBar} transition-[width] duration-300`}
+                />
               </div>
             </div>
 
-            <div className="hidden h-8 w-px bg-slate-200 lg:block" />
+            <div className="hidden h-8 w-px bg-slate-200 xl:block" />
 
-            {/* Respondidas */}
+            {/* Respondidas — contador estático */}
             <div
               title="Questões respondidas"
-              className="flex items-center gap-2 text-xs font-medium text-slate-600 sm:text-sm"
+              className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-slate-600 sm:gap-2 sm:text-sm"
             >
               <CheckCircle2
                 className="size-4 shrink-0 text-emerald-600"
                 strokeWidth={1.8}
               />
 
-              <span className="tabular-nums">0/{quantQuestions}</span>
+              <span className="tabular-nums">
+                {/* TODO: DATA - Questões respondidas */}
+                0/{quantQuestions}
+              </span>
             </div>
 
-            {/* Revisão */}
+            {/* Revisão — contador estático */}
             <div
               title="Questões marcadas para revisão"
-              className="flex items-center gap-2 text-xs font-medium text-slate-600 sm:text-sm"
+              className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-slate-600 sm:gap-2 sm:text-sm"
             >
               <Flag
                 className="size-4 shrink-0 text-amber-500"
@@ -146,16 +169,14 @@ const StudentSimulationContent = ({ simulation, student }) => {
               </span>
             </div>
 
-            {/* Cronômetro */}
-            {/* TODO: THEME - Cores do cronômetro */}
-            <div className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-violet-100 bg-violet-50 px-3 py-2.5 text-violet-700 sm:px-4 2xl:px-5 2xl:py-3">
+            {/* Cronômetro desktop — estático */}
+            <div className="hidden shrink-0 items-center gap-2 rounded-lg border border-violet-100 bg-violet-50 px-4 py-2.5 text-violet-700 xl:inline-flex 2xl:px-5 2xl:py-3">
               <Timer
                 className="size-4 shrink-0 text-violet-600"
                 strokeWidth={1.8}
               />
 
               <span className="text-sm font-semibold tabular-nums 2xl:text-base">
-                {/* TODO: DATA - Tempo restante */}
                 01:55:30
               </span>
             </div>
@@ -315,7 +336,7 @@ const StudentSimulationContent = ({ simulation, student }) => {
                       </div>
 
                       {/* Marcar questão para revisão */}
-                      {studentPlan   === "premium" && (
+                      {studentPlan === "premium" && (
                         <button
                           onClick={() => handleSelectReview(question?.id)}
                           type="button"
