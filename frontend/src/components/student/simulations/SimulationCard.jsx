@@ -197,7 +197,7 @@ const SimulationCard = ({ simulation, studentPlan }) => {
   const quantQuestions = simulation.questions?.length || 0;
 
   const duration = timePerQuestions(
-    simulation.timePerQuestionsSecond,
+    simulation?.timePerQuestionsSecond,
     quantQuestions,
   );
 
@@ -306,8 +306,10 @@ const SimulationCard = ({ simulation, studentPlan }) => {
                 Tempo
               </p>
 
-              <p className="mt-1 text-base font-bold text-slate-950 xl:text-sm 2xl:text-base">
-                {duration}
+              <p className="mt-1 inline-flex gap-2 text-base font-bold text-slate-950 xl:text-sm 2xl:text-base">
+                {duration.hours > 0 && <span>{duration.hours} h</span>}
+                <span>{duration.minutes} min</span>
+                <span>{duration.seconds} s</span>
               </p>
             </div>
           </div>

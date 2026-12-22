@@ -39,7 +39,7 @@ const StudentSimulationExam = () => {
     return <Loading />;
   }
 
-  return <StudentSimulationExamContent simulationExam={simulation} />;
+  return <StudentSimulationExamContent simulation={simulation} />;
 };
 
 export default StudentSimulationExam;

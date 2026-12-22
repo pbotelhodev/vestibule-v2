@@ -266,14 +266,54 @@ export const planThemesSimulation = {
   premium: {
     name: "Premium",
     accent: "text-teal-700",
-    heading:"bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500 bg-clip-text text-transparent",
+    heading:
+      "bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500 bg-clip-text text-transparent",
     icon: "text-teal-700",
     iconBox: "border-teal-200 bg-teal-50 text-teal-700",
     badge: "border-teal-200 bg-teal-50 text-teal-800",
     filter: "border-teal-200 bg-teal-50 text-teal-800",
     filterHover: "hover:border-teal-200 hover:text-teal-700",
     focus: "focus-within:border-teal-400 focus-within:ring-teal-100",
-    button:"bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500 text-white hover:opacity-90",
-    banner:"border-teal-100 bg-linear-to-br from-teal-50 via-cyan-50 to-emerald-50",
+    button:
+      "bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500 text-white hover:opacity-90",
+    banner:
+      "border-teal-100 bg-linear-to-br from-teal-50 via-cyan-50 to-emerald-50",
+  },
+};
+
+export const simulationTheme = {
+  free: {
+    button: "bg-violet-600 text-white hover:bg-violet-700",
+    buttonBack:
+      "hover:border-violet-100 hover:bg-violet-50 hover:text-violet-600",
+    timerBox: "border-violet-100 bg-violet-50 text-violet-700",
+    timerIcon: "text-violet-600",
+    badge: "border-violet-100 bg-violet-50 text-violet-700",
+    selectedAlternative: "border-violet-400 bg-violet-50",
+    selectedLetter: "border-violet-600 bg-violet-600 text-white",
+  },
+
+  pro: {
+    button: "bg-blue-700 text-white hover:bg-blue-800",
+    buttonBack:
+      "hover:border-blue-100 hover:bg-blue-50 hover:text-blue-600",
+    timerBox: "border-blue-100 bg-blue-50 text-blue-700",
+    timerIcon: "text-blue-700",
+    badge: "border-blue-100 bg-blue-50 text-blue-700",
+    selectedAlternative: "border-blue-400 bg-blue-50",
+    selectedLetter: "border-blue-700 bg-blue-700 text-white",
+  },
+
+  premium: {
+    button:
+      "bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500 text-white hover:opacity-90",
+    buttonBack:
+      "hover:border-teal-100 hover:bg-teal-50 hover:text-teal-600",
+    timerBox: "border-teal-200 bg-teal-50 text-teal-800",
+    timerIcon: "text-teal-700",
+    badge: "border-teal-200 bg-teal-50 text-teal-800",
+    selectedAlternative: "border-teal-400 bg-teal-50",
+    selectedLetter:
+      "border-transparent bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500 text-white",
   },
 };
