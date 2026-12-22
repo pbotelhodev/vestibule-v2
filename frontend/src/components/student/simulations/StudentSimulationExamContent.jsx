@@ -20,10 +20,16 @@ const StudentSimulationContent = ({ simulation, student }) => {
   const title = simulation?.title;
   const subject = simulation?.subject?.toLowerCase();
   const quantQuestions = simulation?.questions?.length;
+
   const duration = timePerQuestions(
     simulation?.timePerQuestionsSecond,
     quantQuestions,
   );
+  const totalSeconds =
+    duration.hours * 3600 + duration.minutes * 60 + duration.seconds;
+
+  const [remainingSeconds, setRemainingSeconds] = useState(totalSeconds);
+
   const questions = simulation?.questions;
   const progress =
     quantQuestions > 0
@@ -36,6 +42,24 @@ const StudentSimulationContent = ({ simulation, student }) => {
       : 0;
 
   const alternativeIndex = ["A", "B", "C", "D", "E"];
+
+  useEffect(() => {
+    if (instructions || remainingSeconds <= 0) return;
+
+    const interval = setInterval(() => {
+      setRemainingSeconds((previous) => Math.max(0, previous - 1));
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [instructions, remainingSeconds]);
+
+  const hours = Math.floor(remainingSeconds / 3600);
+  const minutes = Math.floor((remainingSeconds % 3600) / 60);
+  const seconds = remainingSeconds % 60;
+
+  const formattedTime = [hours, minutes, seconds]
+    .map((value) => String(value).padStart(2, "0"))
+    .join(":");
 
   /* Funções */
 
@@ -52,10 +76,6 @@ const StudentSimulationContent = ({ simulation, student }) => {
       [questionId]: !previousReview[questionId],
     }));
   };
-
-  useEffect(() => {
-    console.log(review);
-  }, [review]);
 
   return (
     <section className="mx-auto flex w-full max-w-450 flex-col gap-4 px-3 py-3 sm:gap-5 sm:px-5 sm:py-4 md:px-6 lg:px-6 lg:py-5 xl:gap-6 2xl:px-8 2xl:py-6 min-[1920px]:max-w-480 min-[1920px]:px-10">
@@ -110,14 +130,14 @@ const StudentSimulationContent = ({ simulation, student }) => {
             </div>
 
             {/* Cronômetro mobile/tablet — estático */}
-            <div className="flex shrink-0 items-center gap-1.5 rounded-lg border border-violet-100 bg-violet-50 px-2.5 py-2 text-violet-700 sm:gap-2 sm:px-3 sm:py-2.5 xl:hidden">
+            <div className="flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-100 bg-slate-50 px-2.5 py-2 text-slate-700 sm:gap-2 sm:px-3 sm:py-2.5 xl:hidden">
               <Timer
-                className="size-4 shrink-0 text-violet-600"
+                className="size-4 shrink-0 text-slate-600"
                 strokeWidth={1.8}
               />
 
               <span className="text-xs font-semibold tabular-nums sm:text-sm">
-                01:55:30
+                {formattedTime}
               </span>
             </div>
           </div>
@@ -144,7 +164,6 @@ const StudentSimulationContent = ({ simulation, student }) => {
 
             <div className="hidden h-8 w-px bg-slate-200 xl:block" />
 
-            {/* Respondidas — contador estático */}
             <div
               title="Questões respondidas"
               className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-slate-600 sm:gap-2 sm:text-sm"
@@ -155,12 +174,11 @@ const StudentSimulationContent = ({ simulation, student }) => {
               />
 
               <span className="tabular-nums">
-                {/* TODO: DATA - Questões respondidas */}
+                {/* Questões respondidas */}
                 {quantAnswers}/{quantQuestions}
               </span>
             </div>
 
-            {/* Revisão — contador estático */}
             <div
               title="Questões marcadas para revisão"
               className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-slate-600 sm:gap-2 sm:text-sm"
@@ -173,15 +191,14 @@ const StudentSimulationContent = ({ simulation, student }) => {
               <span className="tabular-nums">{quantReview}</span>
             </div>
 
-            {/* Cronômetro desktop — estático */}
-            <div className="hidden shrink-0 items-center gap-2 rounded-lg border border-violet-100 bg-violet-50 px-4 py-2.5 text-violet-700 xl:inline-flex 2xl:px-5 2xl:py-3">
+            <div className="hidden shrink-0 items-center gap-2 rounded-lg border border-slate-100 bg-slate-50 px-4 py-2.5 text-slate-700 xl:inline-flex 2xl:px-5 2xl:py-3">
               <Timer
-                className="size-4 shrink-0 text-violet-600"
+                className="size-4 shrink-0 text-slate-600"
                 strokeWidth={1.8}
               />
 
               <span className="text-sm font-semibold tabular-nums 2xl:text-base">
-                01:55:30
+                <span>{formattedTime}</span>
               </span>
             </div>
           </div>
@@ -473,7 +490,7 @@ const StudentSimulationContent = ({ simulation, student }) => {
                 {/* TODO: THEME - Botão principal */}
                 <button
                   type="button"
-                  className="inline-flex w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg bg-violet-600 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-violet-700 sm:w-auto 2xl:px-8 2xl:py-3.5"
+                  className="inline-flex w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg bg-slate-600 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-violet-700 sm:w-auto 2xl:px-8 2xl:py-3.5"
                 >
                   Finalizar simulado
                   <Send className="size-4" strokeWidth={1.8} />
