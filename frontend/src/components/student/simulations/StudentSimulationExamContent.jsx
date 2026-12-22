@@ -1,12 +1,14 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { ArrowLeft, CheckCircle2, Flag, Timer, Play, Send } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import { simulationTheme } from "../../../services/simulations/planTheme";
 import { timePerQuestions } from "../../../services/simulations/timePerQuestions";
 
-const StudentSimulationContent = ({ simulation }) => {
+const StudentSimulationContent = ({ simulation, student }) => {
   const [instructions, setInstructions] = useState(true);
+  const [answers, setAnswers] = useState({});
+  const [review, setReview] = useState({});
 
   const navigate = useNavigate();
 
@@ -14,6 +16,7 @@ const StudentSimulationContent = ({ simulation }) => {
     simulationTheme[simulation?.requiredPlan?.toLowerCase()] ??
     simulationTheme.free;
   const plan = simulation?.requiredPlan?.toLowerCase();
+  const studentPlan = student.planActive;
   const title = simulation?.title;
   const subject = simulation?.subject?.toLowerCase();
   const quantQuestions = simulation?.questions?.length;
@@ -23,6 +26,26 @@ const StudentSimulationContent = ({ simulation }) => {
   );
   const questions = simulation?.questions;
   const alternativeIndex = ["A", "B", "C", "D", "E"];
+
+  /* Funções */
+
+  const handleSelectAnswer = (questionId, alternativSelected) => {
+    setAnswers((previousAlt) => ({
+      ...previousAlt,
+      [questionId]: alternativSelected,
+    }));
+  };
+
+  const handleSelectReview = (questionId) => {
+    setReview((previousReview) => ({
+      ...previousReview,
+      [questionId]: !previousReview[questionId],
+    }));
+  };
+
+  useEffect(() => {
+    console.log(review);
+  }, [review]);
 
   return (
     <section className="mx-auto flex w-full max-w-450 flex-col gap-4 px-3 py-3 sm:gap-5 sm:px-5 sm:py-4 md:px-6 lg:px-6 lg:py-5 xl:gap-6 2xl:px-8 2xl:py-6 min-[1920px]:max-w-480 min-[1920px]:px-10">
@@ -266,96 +289,146 @@ const StudentSimulationContent = ({ simulation }) => {
 
             {/* Questões */}
             <div className="divide-y divide-slate-200">
-              {questions.map((question) => (
-                <article
-                  key={question?.id}
-                  className="min-w-0 px-4 py-6 sm:px-6 sm:py-8 md:px-8 lg:px-10 lg:py-9 2xl:px-12 2xl:py-10 min-[1920px]:px-14 min-[1920px]:py-12"
-                >
-                  {/* Cabeçalho da questão */}
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-                    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-                      <h3 className="text-sm font-bold uppercase tracking-wide text-blue-950 2xl:text-base">
-                        Questão {question?.order}
-                      </h3>
+              {questions.map((question) => {
+                const isSelectedReview = review[question.id] === true;
+                return (
+                  <article
+                    key={question?.id}
+                    className="min-w-0 px-4 py-6 sm:px-6 sm:py-8 md:px-8 lg:px-10 lg:py-9 2xl:px-12 2xl:py-10 min-[1920px]:px-14 min-[1920px]:py-12"
+                  >
+                    {/* Cabeçalho da questão */}
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+                      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+                        <h3 className="text-sm font-bold uppercase tracking-wide text-blue-950 2xl:text-base">
+                          Questão {question?.order}
+                        </h3>
 
-                      <span className="h-4 w-px bg-slate-200" />
+                        <span className="h-4 w-px bg-slate-200" />
 
-                      <span className="text-xs capitalize font-medium text-slate-500 2xl:text-sm">
-                        {question?.subject?.toLowerCase()}
-                      </span>
+                        <span className="text-xs capitalize font-medium text-slate-500 2xl:text-sm">
+                          {question?.subject?.toLowerCase()}
+                        </span>
 
-                      <span className="text-xs text-slate-400 2xl:text-sm">
-                        {question?.topic}
-                      </span>
+                        <span className="text-xs text-slate-400 2xl:text-sm">
+                          {question?.topic}
+                        </span>
+                      </div>
+
+                      {/* Marcar questão para revisão */}
+                      {studentPlan   === "premium" && (
+                        <button
+                          onClick={() => handleSelectReview(question?.id)}
+                          type="button"
+                          className={`inline-flex min-h-10 w-fit shrink-0 cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-xs font-medium transition-colors 2xl:text-sm ${
+                            isSelectedReview
+                              ? "bg-amber-100 text-amber-700 hover:bg-amber-200"
+                              : "text-slate-500 hover:bg-amber-50 hover:text-amber-700"
+                          }`}
+                        >
+                          <Flag className="size-4 shrink-0" strokeWidth={1.8} />
+                          Marcar para revisar
+                        </button>
+                      )}
                     </div>
 
-                    {/* TODO: ACTION - Marcar questão para revisão */}
-                    {/* TODO: CONDITION - Estilo da questão marcada */}
-                    <button
-                      type="button"
-                      className="inline-flex min-h-10 w-fit shrink-0 cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-xs font-medium text-slate-500 transition-colors hover:bg-amber-50 hover:text-amber-700 2xl:text-sm"
-                    >
-                      <Flag className="size-4 shrink-0" strokeWidth={1.8} />
-                      Marcar para revisar
-                    </button>
-                  </div>
+                    {/* Enunciado */}
+                    <div className="mt-4 sm:mt-6 2xl:mt-7">
+                      <p className="whitespace-pre-wrap wrap-break-word text-[15px] leading-7 text-slate-800 sm:text-base sm:leading-8 2xl:text-[17px] 2xl:leading-8 min-[1920px]:text-lg min-[1920px]:leading-9">
+                        {/* Enunciado da questão */}
+                        {question?.statement}
+                      </p>
 
-                  {/* Enunciado */}
-                  <div className="mt-4 sm:mt-6 2xl:mt-7">
-                    <p className="whitespace-pre-wrap wrap-break-word text-[15px] leading-7 text-slate-800 sm:text-base sm:leading-8 2xl:text-[17px] 2xl:leading-8 min-[1920px]:text-lg min-[1920px]:leading-9">
-                      {/* TODO: DATA - Enunciado da questão */}
-                      {question?.statement}
-                    </p>
+                      {/* Se houver imagem exibe */}
+                      {question?.imageUrl && (
+                        <figure className="my-5 flex justify-center sm:my-7 2xl:my-8">
+                          <div className="inline-flex max-w-full flex-col items-center gap-2">
+                            <img
+                              src={question?.imageUrl}
+                              alt={question?.imageAlt || "Imagem da questão"}
+                              className="max-h-60 max-w-full rounded-md object-contain"
+                            />
 
-                    {question?.imageUrl && (
-                      <figure className="my-5 sm:my-7 2xl:my-8">
-                        <img
-                          src={question?.imageUrl}
-                          alt="Imagem da questão"
-                          className="mx-auto max-h-60 max-w-full object-contain"
-                        />
-                        <p className="mx-auto max-w-full object-contain italic">
-                          {question?.photoLegend}
+                            {question?.imageCaption && (
+                              <figcaption className="max-w-full text-center text-xs leading-5 italic text-slate-500 sm:text-sm">
+                                {question.imageCaption}
+                              </figcaption>
+                            )}
+                          </div>
+                        </figure>
+                      )}
+                      {/* Caso haja um segundo enunciado após as imagens */}
+                      {question?.statementAfterImage ?? (
+                        <p className="whitespace-pre-wrap wrap-break-word text-[15px] leading-7 text-slate-800 sm:text-base sm:leading-8 2xl:text-[17px] 2xl:leading-8 min-[1920px]:text-lg min-[1920px]:leading-9">
+                          {/* Enunciado da questão */}
+                          {question?.statementAfterImage}
                         </p>
-                      </figure>
-                    )}
-                  </div>
-
-                  {/* Alternativas */}
-                  {question?.alternatives?.map((alternative, index) => (
-                    <div className="mt-5 space-y-1 sm:mt-7 sm:space-y-2 2xl:mt-8">
-                      {/* TODO: ACTION - Selecionar alternativa */}
-                      {/* TODO: CONDITION - Estilo da alternativa selecionada */}
-                      {/* TODO: THEME - Cor da alternativa selecionada */}
-                      <button
-                        type="button"
-                        className="group flex min-h-12 w-full cursor-pointer items-start gap-3 rounded-lg border border-transparent px-2 py-3 text-left transition-colors hover:border-slate-200 hover:bg-slate-50 sm:gap-4 sm:px-3 lg:px-4 2xl:gap-5 2xl:py-3.5"
-                      >
-                        <span className="grid size-8 shrink-0 place-items-center rounded-full border border-slate-300 bg-white text-xs font-semibold text-slate-600 transition-colors group-hover:border-slate-400 2xl:size-9 2xl:text-sm">
-                          {alternativeIndex[index]}
-                        </span>
-
-                        <span className="min-w-0 flex-1 pt-0.5 2xl:pt-1">
-                          {alternative?.imageUrl && (
-                            <figure className="my-5 sm:my-7 2xl:my-8">
-                              <img
-                                src={question.imageUrl}
-                                alt="Imagem da questão"
-                                className="mb-3 max-h-30 max-w-full object-contain sm:max-h-40 2xl:max-h-50"
-                              />
-                            </figure>
-                          )}
-
-                          <span className="block whitespace-pre-wrap wrap-break-word text-sm leading-7 text-slate-700 sm:text-[15px] 2xl:text-base 2xl:leading-8 min-[1920px]:text-[17px]">
-                            {/* TODO: DATA - Texto da alternativa */}
-                            {alternative?.text}
-                          </span>
-                        </span>
-                      </button>
+                      )}
                     </div>
-                  ))}
-                </article>
-              ))}
+
+                    {/* Alternativas */}
+                    {question?.alternatives?.map((alternative, index) => {
+                      const isSelected =
+                        answers[question.id] === alternative.id;
+                      return (
+                        <div
+                          key={alternative.id}
+                          className="mt-5 space-y-1 sm:mt-7 sm:space-y-2 2xl:mt-8"
+                        >
+                          <button
+                            onClick={() =>
+                              handleSelectAnswer(question?.id, alternative.id)
+                            }
+                            type="button"
+                            className={`group flex min-h-12 w-full cursor-pointer items-start gap-3 rounded-lg border px-2 py-3 text-left transition-colors sm:gap-4 sm:px-3 lg:px-4 2xl:gap-5 2xl:py-3.5 ${
+                              isSelected
+                                ? theme.selectedAlternative
+                                : "border-transparent hover:border-slate-200 hover:bg-slate-50"
+                            }`}
+                          >
+                            <span
+                              className={`grid size-8 shrink-0 place-items-center rounded-full border border-slate-300 bg-white text-xs font-semibold text-slate-600 transition-colors group-hover:border-slate-400 2xl:size-9 2xl:text-sm ${
+                                isSelected
+                                  ? theme.selectedLetter
+                                  : "bg-white text-slate-600"
+                              }`}
+                            >
+                              {alternativeIndex[index]}
+                            </span>
+
+                            <span className="min-w-0 flex-1 pt-0.5 2xl:pt-1">
+                              {alternative?.imageUrl && (
+                                <figure className="my-5 inline-flex max-w-full flex-col items-start gap-2 sm:my-7 2xl:my-8">
+                                  {/* Imagem da alternativa caso exista */}
+                                  <img
+                                    src={alternative.imageUrl}
+                                    alt={
+                                      alternative?.imageAlt ||
+                                      "Imagem da alternativa"
+                                    }
+                                    className="max-h-30 max-w-full rounded-md object-contain sm:max-h-40 2xl:max-h-50"
+                                  />
+
+                                  {/* Caso exista uma legenda da foto da alternativa */}
+                                  {alternative?.imageCaption && (
+                                    <figcaption className="max-w-full text-left text-xs leading-4 italic text-slate-500 sm:text-xs">
+                                      {alternative.imageCaption}
+                                    </figcaption>
+                                  )}
+                                </figure>
+                              )}
+
+                              <span className="block whitespace-pre-wrap wrap-break-word text-sm leading-7 text-slate-700 sm:text-[15px] 2xl:text-base 2xl:leading-8 min-[1920px]:text-[17px]">
+                                {/* Texto da alternativa */}
+                                {alternative?.text}
+                              </span>
+                            </span>
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </article>
+                );
+              })}
             </div>
 
             {/* Finalização */}

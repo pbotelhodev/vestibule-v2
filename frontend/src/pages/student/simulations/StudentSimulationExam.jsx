@@ -1,5 +1,5 @@
 /* Tools */
-import { useParams } from "react-router-dom";
+import { useOutletContext, useParams } from "react-router-dom";
 import { useEffect, useState } from "react";
 
 /* Components */
@@ -11,10 +11,12 @@ import { getSimulationExam } from "../../../services/simulations/serviceSimulati
 
 const StudentSimulationExam = () => {
   /* State */
-  const [simulation, setSimulation] = useState([]);
+  const [simulation, setSimulation] = useState(null);
   const [loading, setLoading] = useState(true);
 
-   const { simulationId } = useParams();
+  const { student } = useOutletContext();
+
+  const { simulationId } = useParams();
   /* Effects */
 
   useEffect(() => {
@@ -23,7 +25,7 @@ const StudentSimulationExam = () => {
       try {
         const data = await getSimulationExam(publicId);
         setSimulation(data);
-        console.log(data)
+        console.log(data);
       } catch (error) {
         console.error("Erro ao buscar o simulado", error);
       } finally {
@@ -32,14 +34,20 @@ const StudentSimulationExam = () => {
     };
 
     loadSimulationExam(simulationId);
-    console.log(simulationId)
+    console.log(simulationId);
   }, [simulationId]);
 
   if (loading) {
     return <Loading />;
   }
 
-  return <StudentSimulationExamContent simulation={simulation} />;
+  if (!simulation) {
+    return <p>Não foi possível carregar o simulado.</p>;
+  }
+
+  return (
+    <StudentSimulationExamContent simulation={simulation} student={student} />
+  );
 };
 
 export default StudentSimulationExam;

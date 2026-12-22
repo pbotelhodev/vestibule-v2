@@ -12,7 +12,6 @@ import SimulationCard from "./SimulationCard";
 
 const StudentSimulationCatalogContent = ({ student, simulations = [] }) => {
   const planKey = student?.planActive?.toLowerCase() ?? "free";
-  console.log(simulations)
 
   const currentPlan = planThemesSimulation[planKey] ? planKey : "free";
 
@@ -134,18 +133,16 @@ const StudentSimulationCatalogContent = ({ student, simulations = [] }) => {
 
         <div className="mt-5">
           {simulations.length > 0 ? (
-            
-              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-                {simulations.map((simulation) => (
-                  <SimulationCard 
-                    onCard
-                    key={simulation.publicId}
-                    simulation={simulation}
-                    studentPlan={student.planActive}
-                  />
-                ))}
-              </div>
-            
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+              {simulations.map((simulation) => (
+                <SimulationCard
+                  onCard
+                  key={simulation.publicId}
+                  simulation={simulation}
+                  studentPlan={student.planActive}
+                />
+              ))}
+            </div>
           ) : (
             <div className="flex min-h-64 flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 px-6 py-12 text-center">
               <div

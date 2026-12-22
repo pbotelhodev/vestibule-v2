@@ -194,7 +194,7 @@ const SimulationCard = ({ simulation, studentPlan }) => {
       ? "text-slate-400"
       : subjectIconColor[subject] || subjectIconColor.geral;
 
-  const quantQuestions = simulation.questions?.length || 0;
+  const quantQuestions = simulation?.questions?.length || 0;
 
   const duration = timePerQuestions(
     simulation?.timePerQuestionsSecond,
@@ -306,10 +306,17 @@ const SimulationCard = ({ simulation, studentPlan }) => {
                 Tempo
               </p>
 
-              <p className="mt-1 inline-flex gap-2 text-base font-bold text-slate-950 xl:text-sm 2xl:text-base">
-                {duration.hours > 0 && <span>{duration.hours} h</span>}
-                <span>{duration.minutes} min</span>
-                <span>{duration.seconds} s</span>
+              <p className="mt-1 inline-flex flex-wrap items-baseline gap-x-1.5 text-base font-bold text-slate-950 xl:text-sm 2xl:text-base">
+                {duration.hours > 0 && <span>{duration.hours}h</span>}
+
+                {(duration.minutes > 0 || duration.hours > 0) && (
+                  <span>{duration.minutes}m</span>
+                )}
+
+                {(duration.seconds > 0 ||
+                  (duration.hours === 0 && duration.minutes === 0)) && (
+                  <span>{duration.seconds}s</span>
+                )}
               </p>
             </div>
           </div>

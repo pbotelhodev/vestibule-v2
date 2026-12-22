@@ -14,7 +14,7 @@ const listSimulations = async (req, res) => {
 };
 
 const simulationExam  = async (req, res) => {
-  try{
+  try {
     const showExam = await findSimulationExam(req.params.publicId);
     if (!showExam) {
       return res.status(404).json({
@@ -22,8 +22,9 @@ const simulationExam  = async (req, res) => {
       });
     }
     return res.status(200).json(showExam);
-  }
-  catch(error){
+  } catch (error) {
+    console.error("Erro ao buscar simulado:", error);
+
     return res.status(500).json({
       error: "Erro ao buscar o simulado",
     });

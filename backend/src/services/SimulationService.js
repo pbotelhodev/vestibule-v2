@@ -5,6 +5,9 @@ const findSimulationCatalog = async () => {
     where: {
       published: true,
     },
+    include: {
+      questions: true,
+    },
   });
 
   return foundSimulationCatalog;
@@ -32,10 +35,19 @@ const findSimulationExam = async (publicId) => {
           subject: true,
           topic: true,
           imageUrl: true,
+          imageCaption: true,
+          imageAlt: true,
           order: true,
           statement: true,
+          statementAfterImage: true,
+
           alternatives: {
-            select: { id: true, text: true, imageUrl: true },
+            select: {
+              id: true,
+              text: true,
+              imageUrl: true,
+              imageCaption: true,
+            },
           },
         },
       },
