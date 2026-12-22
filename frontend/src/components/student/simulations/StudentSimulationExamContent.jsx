@@ -29,6 +29,12 @@ const StudentSimulationContent = ({ simulation, student }) => {
     quantQuestions > 0
       ? (Object.keys(answers).length / quantQuestions) * 100
       : 0;
+  const quantAnswers = quantQuestions > 0 ? Object.keys(answers).length : 0;
+  const quantReview =
+    quantQuestions > 0
+      ? Object.values(review).filter((value) => value === true).length
+      : 0;
+
   const alternativeIndex = ["A", "B", "C", "D", "E"];
 
   /* Funções */
@@ -150,7 +156,7 @@ const StudentSimulationContent = ({ simulation, student }) => {
 
               <span className="tabular-nums">
                 {/* TODO: DATA - Questões respondidas */}
-                0/{quantQuestions}
+                {quantAnswers}/{quantQuestions}
               </span>
             </div>
 
@@ -164,9 +170,7 @@ const StudentSimulationContent = ({ simulation, student }) => {
                 strokeWidth={1.8}
               />
 
-              <span className="tabular-nums">
-                {/* TODO: DATA - Quantidade marcada para revisão */}0
-              </span>
+              <span className="tabular-nums">{quantReview}</span>
             </div>
 
             {/* Cronômetro desktop — estático */}
