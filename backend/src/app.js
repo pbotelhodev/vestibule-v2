@@ -5,6 +5,7 @@ const app = express();
 
 /* Imports dos Routes */
 const simulationRoutes = require("./routes/SimulationsRoutes");
+const attemptRoutes = require("./routes/AttemptRoute");
 
 /* Origens permitidas */
 const allowedOrigins = [
@@ -35,12 +36,19 @@ app.use(
 
 app.use(express.json());
 
+/* Rotas dos simulados */
 app.use("/api/simulations", simulationRoutes);
-app.use("/api/simulations/:publicId", simulationRoutes)
-app.use("/api/simulations/:publicId/:attemptId", attemptRoutes)
+app.use("/api/simulations/:publicId", simulationRoutes);
 
+/* Rotas das tentativas */
+app.use("/api/simulations/:publicId/attempts", attemptRoutes);
+
+/* Verificação da API */
 app.get("/api/health", (req, res) => {
-  res.json({ status: "ok", service: "Backend vestibule ativo 🟢" });
+  res.json({
+    status: "ok",
+    service: "Backend vestibule ativo 🟢",
+  });
 });
 
 module.exports = app;

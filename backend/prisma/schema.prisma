@@ -35,7 +35,7 @@ enum Reason {
 
 model Simulation {
   id                     String   @id @default(uuid())
-  publicId               String   @unique
+  publicId               String   @unique 
   title                  String
   description            String?
   published              Boolean  @default(false)

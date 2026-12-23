@@ -8,7 +8,7 @@ import {
 const StudentSimulationResult = () => {
 /* Recupera dos dados da URL */
 
-const {publicId, attemptId} = useParams()
+const {simulationId, attemptId} = useParams()
 
 /* Recupera os dados do contexto */
 const {student} = useOutletContext()
@@ -18,7 +18,7 @@ const location = useLocation()
 const dataExam = location.state?.dataExam;
 
 
-console.log(publicId, attemptId, dataExam, student)
+console.log(simulationId, attemptId, dataExam, student)
 
 };
 

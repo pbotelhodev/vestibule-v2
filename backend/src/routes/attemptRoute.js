@@ -1,18 +1,15 @@
-// Importa o framework Express.
 const express = require("express");
 
-// Cria um roteador para organizar endpoints relacionados.
-const router = express.Router();
+const router = express.Router({ mergeParams: true });
 
-// Importa o Controller responsável pela listagem de livros.
-const { listarLivros } = require("../controllers/bookController");
+const { registerAttempt } = require("../controllers/AttemptController");
 
-// Registra uma rota GET no caminho "/".
-// Quando acessada, o Express executa listarLivros.
-// Passamos a referência da função, sem parênteses.
-router.get("/", listarLivros);
+// Registrar uma tentativa
+router.post("/", registerAttempt);
 
-// Exporta o roteador para registrá-lo no app.js.
+// Buscar uma tentativa (implementação futura)
+// router.get("/:attemptId", findAttempt);
+
 module.exports = router;
 
 /*

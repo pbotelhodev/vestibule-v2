@@ -17,6 +17,8 @@ import { userPlansData } from "../../../services/userPlans";
 import { simulationTheme } from "../../../services/simulations/planTheme";
 import { timePerQuestions } from "../../../services/simulations/timePerQuestions";
 
+import { setAttemptExam } from "../../../services/simulations/serviceSimulations";
+
 const StudentSimulationContent = ({ simulation, student }) => {
   const [instructions, setInstructions] = useState(true);
   const [answers, setAnswers] = useState({});
@@ -34,6 +36,7 @@ const StudentSimulationContent = ({ simulation, student }) => {
   const title = simulation?.title;
   const subject = simulation?.subject?.toLowerCase();
   const quantQuestions = simulation?.questions?.length;
+  const publicId = simulation?.publicId;
 
   const duration = timePerQuestions(
     simulation?.timePerQuestionsSecond,
@@ -97,26 +100,32 @@ const StudentSimulationContent = ({ simulation, student }) => {
     }));
   };
 
-  const handleSendData = (reason) => {
-    /* Aqui inserimos todos os dados necesários em um objeto */
+  const handleSendData = async (reason) => {
     const dataExam = {
       userData: student,
       simulation,
       answers,
       review,
-      startedAt: startedAt,
+      startedAt,
       finishedAt: new Date().toISOString(),
       finishReason: reason,
     };
 
-    /* Aqui geraremos e incluiremos a atividade no banco de dados */
-    const attemptId = crypto.randomUUID();
+    try {
+      const response = await setAttemptExam(publicId, dataExam);
 
-    /* Aqui direcionamos a uma nova pagina */
-    navigate(`/student/simulados/${simulation.publicId}/${attemptId}`, {
-      state: { dataExam },
-      replace: true,
-    });
+      // Navega somente após o banco confirmar o registro
+      navigate(`/student/simulados/${publicId}/${response.attemptId}`, {
+        state: { dataExam },
+        replace: true,
+      });
+    } catch (error) {
+      console.error("Erro completo:", error);
+      console.error("Status HTTP:", error.response?.status);
+      console.error("Resposta do backend:", error.response?.data);
+
+      alert("Erro ao registrar a tentativa.");
+    }
   };
 
   const planIsBlocked = () => {

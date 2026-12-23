@@ -25,7 +25,6 @@ const StudentSimulationExam = () => {
       try {
         const data = await getSimulationExam(publicId);
         setSimulation(data);
-        console.log(data);
       } catch (error) {
         console.error("Erro ao buscar o simulado", error);
       } finally {
@@ -34,7 +33,6 @@ const StudentSimulationExam = () => {
     };
 
     loadSimulationExam(simulationId);
-    console.log(simulationId);
   }, [simulationId]);
 
   if (loading) {
