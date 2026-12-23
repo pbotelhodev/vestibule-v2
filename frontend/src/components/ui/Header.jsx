@@ -22,16 +22,16 @@ const navItems = [
     path: "#recursos",
   },
   {
-    label: "Instituições",
-    path: "/enterprise",
-  },
-  {
     label: "Planos",
     path: "/planos",
   },
   {
     label: "FAQs",
     path: "#perguntas",
+  },
+  {
+    label: "Instituições",
+    path: "/enterprise",
   },
 ];
 
