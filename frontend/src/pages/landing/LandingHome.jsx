@@ -4,7 +4,7 @@ import Footer from "../../components/ui/Footer";
 import HeroMockup from "../../components/ui/HeroMockup";
 
 /* Icons */
-import { ChevronRight, Building2, GraduationCap, School, Check, ChevronDown } from "lucide-react";
+import { ChevronRight, Building2, GraduationCap, School, Check, ChevronDown, ArrowRight, ArrowUpRight, LayoutDashboard, ClipboardList, ChartNoAxesColumnIncreasing, Trophy, UserRound, BookOpenCheck, Target, BarChart3, Clock3, Sparkles } from "lucide-react";
 
 /* Services */
 import { recursos } from "../../services/recursos";
@@ -19,13 +19,49 @@ const publicPlanStyle = {
   Enterprise: { card:"border-slate-800 bg-slate-900 text-white shadow-xl", badge:"bg-white/10 text-white", accent:"text-teal-300", button:"bg-white text-slate-900 hover:bg-slate-100" },
 };
 
+function DashboardPreview() {
+  // Explicitly illustrative: the composition mirrors StudentDashboard, not a live student's record.
+  const metrics = [{label:"Simulados",value:"12",Icon:BookOpenCheck},{label:"Acertos",value:"78%",Icon:Target},{label:"Questões",value:"360",Icon:BarChart3},{label:"Tempo",value:"8h 20min",Icon:Clock3}];
+  const subjects = [{name:"Linguagens",value:86},{name:"Matemática",value:68},{name:"Ciências Humanas",value:82},{name:"Ciências da Natureza",value:75}];
+  const nav = [{Icon:LayoutDashboard,label:"Dashboard"},{Icon:ClipboardList,label:"Simulados"},{Icon:ChartNoAxesColumnIncreasing,label:"Desempenho"},{Icon:Trophy,label:"Ranking"},{Icon:UserRound,label:"Perfil"}];
+  return <figure className="relative mx-auto w-full max-w-3xl">
+    <div aria-hidden="true" className="absolute -inset-8 rounded-[3rem] bg-linear-to-br from-violet-100 via-blue-100/70 to-teal-100/80 blur-3xl opacity-65"/>
+    <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_24px_75px_-30px_rgba(30,41,59,.35)] sm:rounded-3xl">
+      <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-3 py-2.5 sm:px-4"><div className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-slate-300"/><span className="size-2 rounded-full bg-slate-300"/><span className="size-2 rounded-full bg-slate-300"/></div><span className="truncate text-[10px] font-semibold tracking-wider text-slate-500 sm:text-xs">Vestibule · Área do aluno</span><span className="rounded-full bg-teal-50 px-2 py-1 text-[9px] font-bold text-teal-800 sm:text-[10px]">DEMO</span></div>
+      <div className="flex min-w-0 bg-white">
+        <aside aria-hidden="true" className="hidden w-[94px] shrink-0 flex-col items-center gap-5 border-r border-slate-100 bg-white py-4 min-[480px]:flex sm:w-[107px]">
+          <span className="text-[15px] font-black tracking-[-.09em] text-violet-700">Vestibule</span><div className="grid w-full gap-1 px-2">{nav.map(({Icon,label},i)=><div key={label} className={"flex items-center gap-1.5 rounded-lg px-2 py-2 text-[8px] font-semibold sm:text-[9px] "+(i===0?"bg-teal-50 text-teal-800":"text-slate-500")}><Icon className="size-3.5 shrink-0"/><span>{label}</span></div>)}</div>
+        </aside>
+        <div className="min-w-0 flex-1 space-y-2.5 bg-[linear-gradient(135deg,#f0fdfa,#fff,#f5f3ff)] p-3 sm:space-y-3 sm:p-4">
+          <div className="rounded-xl border border-teal-100 bg-linear-to-br from-teal-50 via-white to-cyan-50 p-3 sm:p-4"><div className="flex items-start justify-between gap-3"><div><p className="text-[8px] font-bold uppercase tracking-[.15em] text-teal-800">Preparação premium</p><h2 className="mt-2 text-lg font-bold leading-tight tracking-tight text-blue-950 sm:text-[22px]">Olá, estudante.<span className="mt-1 block text-teal-800">A próxima conquista começa agora.</span></h2><p className="mt-2 max-w-xs text-[9px] leading-relaxed text-slate-500 sm:text-[10px]">Seu centro de preparação, estratégia e resultados.</p></div><div className="hidden min-w-24 rounded-lg border border-white bg-white/90 p-2.5 shadow-sm sm:block"><p className="text-[7px] font-bold uppercase tracking-wider text-slate-400">Seu plano</p><p className="mt-1 text-sm font-bold text-teal-800">Premium</p><p className="mt-2 text-[8px] text-slate-500">Ilimitado</p></div></div>
+            <span className="mt-3 inline-flex items-center gap-2 rounded-md bg-linear-to-r from-teal-700 to-cyan-700 px-3 py-2 text-[9px] font-bold text-white">Explorar simulados <ArrowRight className="size-3"/></span>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{metrics.map(({label,value,Icon})=><div key={label} className="min-w-0 rounded-lg border border-slate-200 bg-white p-2 sm:p-2.5"><div className="flex items-center gap-1.5 text-teal-700"><Icon className="size-3.5 shrink-0"/><span className="truncate text-[8px] text-slate-500">{label}</span></div><strong className="mt-1.5 block text-base font-bold tracking-tight text-blue-950">{value}</strong></div>)}</div>
+          <div className="grid grid-cols-1 gap-2 min-[480px]:grid-cols-[1.35fr_1fr]">
+            <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-3"><p className="flex items-center gap-1.5 text-[11px] font-bold text-blue-950"><BarChart3 className="size-3 text-teal-700"/>Desempenho por matéria</p><p className="mt-1 text-[8px] text-slate-500">Acertos nas questões realizadas.</p><div className="mt-3 space-y-2.5">{subjects.map(s=><div key={s.name}><div className="flex items-center justify-between gap-2 text-[8px] font-semibold text-slate-600"><span className="truncate">{s.name}</span><span className="text-teal-800">{s.value}%</span></div><div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-linear-to-r from-teal-700 to-teal-400" style={{width:s.value+"%"}}/></div></div>)}</div></div>
+            <div className="grid min-w-0 gap-2"><div className="rounded-xl border border-teal-100 bg-white p-3"><p className="flex items-center gap-1.5 text-[11px] font-bold text-blue-950"><Sparkles className="size-3 text-teal-700"/>Prioridades de estudo</p><p className="mt-2 inline-block rounded-full bg-amber-50 px-2 py-1 text-[8px] font-semibold text-amber-800">Prioridade alta</p><p className="mt-2 text-[10px] font-bold text-blue-950">Revisar matemática</p><p className="mt-1 text-[8px] leading-relaxed text-slate-500">Explore temas com mais erros.</p></div><div className="rounded-xl bg-linear-to-br from-teal-950 to-cyan-800 p-3 text-white"><p className="text-[8px] uppercase tracking-widest text-teal-200">Seu objetivo</p><p className="mt-1 text-[11px] font-bold">Meta de aprovação</p><p className="mt-2 text-lg font-bold">800 <span className="text-[8px] font-medium text-teal-200">pontos</span></p></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <figcaption className="relative mt-3 flex items-center justify-center gap-2 text-center text-xs text-slate-500"><span className="size-1.5 rounded-full bg-teal-500"/>Prévia ilustrativa da interface Premium. Dados demonstrativos.</figcaption>
+  </figure>;
+}
+
+const solutions = [
+  {key:"student", Icon:GraduationCap, label:"Para estudantes", headline:"Sua preparação, com direção.", description:"Treine com simulados, acompanhe sua evolução e entenda exatamente onde melhorar.", items:[["Metas","Acompanhe seu progresso."],["Trilhas","Estude seus pontos fracos."],["Simulados","Treine com foco e clareza."]], button:"Acessar como aluno",to:"/signup"},
+  {key:"institution", Icon:School, label:"Para escolas e cursinhos", headline:"Resultados que orientam decisões.",description:"Crie simulados, acompanhe turmas e transforme resultados em decisões pedagógicas.",items:[["Turmas","Organize alunos por grupos."],["Provas","Crie e aplique simulados."],["Relatórios","Visualize resultados com clareza."]],button:"Solicitar acesso institucional",to:"/planos",state:{view:"enterprise"}},
+];
+
+const primaryBtn = "inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-violet-600 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-violet-700";
+
 const LandingPage = () => {
   const navigate = useNavigate();
   const markups =
     "inline-flex w-fit rounded-full bg-violet-100 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wide text-violet-700";
 
   return (
-    <div id="produto" className="min-h-dvh overflow-x-hidden bg-white">
+    <div className="min-h-dvh overflow-x-hidden bg-white">
       <Header />
 
       <main>
@@ -48,9 +84,7 @@ const LandingPage = () => {
           <div className="relative z-10 mx-auto flex min-h-[calc(100dvh-64px)] w-full max-w-7xl flex-col items-center justify-center gap-9 px-4 pt-10 pb-10 sm:min-h-[calc(100dvh-72px)] sm:gap-10 sm:px-6 sm:pt-14 sm:pb-14 lg:max-w-5xl lg:gap-14 lg:py-18 xl:min-h-[calc(100dvh-72px)] xl:max-w-6xl xl:flex-row xl:justify-between xl:gap-8 xl:py-8 2xl:max-w-360 2xl:gap-14 2xl:px-8">
             {/* Hero Title */}
             <div className="w-full max-w-md text-center sm:max-w-xl xl:max-w-lg xl:text-left 2xl:max-w-xl">
-              <span className="inline-flex rounded-full border border-violet-200 bg-violet-50 px-3 py-1.5 text-[11px] font-bold text-violet-600 sm:px-5 sm:py-2 sm:text-sm">
-                Uma plataforma completa para sua aprovação.
-              </span>
+
 
               <h1 className="mt-5 text-3xl leading-[1.06] font-extrabold tracking-tight text-slate-950 sm:text-5xl lg:text-5xl xl:text-5xl 2xl:text-7xl">
                 Gabarite o ENEM e alcance a sua{" "}
@@ -89,187 +123,28 @@ const LandingPage = () => {
         </section>
 
         {/* Solutions */}
-        <section
-          id="solucoes"
-          className="relative mx-auto flex max-w-7xl flex-col justify-center px-4 py-14 sm:px-6 sm:py-16 lg:max-w-5xl lg:py-18 xl:max-w-6xl xl:py-18 2xl:max-w-360 2xl:px-8 2xl:py-24"
-        >
-          {/* Header da seção */}
-          <div className="flex flex-col items-center gap-4 text-center lg:items-start lg:text-left">
-            <div className={markups}>Soluções</div>
+        <section id="produto" className="scroll-mt-24 border-t border-slate-100 bg-linear-to-b from-white via-violet-50/45 to-white py-14 sm:py-20"><div className="mx-auto grid w-full max-w-7xl items-center gap-10 px-5 sm:px-8 lg:grid-cols-[.7fr_1.3fr] lg:gap-12 xl:px-12 2xl:max-w-360"><div><span className={markups}>Conheça o Vestibule</span><h2 className="mt-4 text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl 2xl:text-5xl">Sua evolução, em um único lugar.</h2><p className="mt-5 max-w-md text-sm leading-7 text-slate-500 sm:text-base">Encontre seus simulados, acompanhe resultados por matéria e saiba o que revisar. Um painel criado para tornar cada sessão de estudo mais clara.</p><div className="mt-5 grid gap-3 text-sm font-semibold text-slate-700"><span className="flex items-center gap-2"><Check className="size-4 text-violet-600"/> Histórico e taxa de acertos</span><span className="flex items-center gap-2"><Check className="size-4 text-violet-600"/> Evolução por matéria nos planos Pro e Premium</span><span className="flex items-center gap-2"><Check className="size-4 text-violet-600"/> Recomendações personalizadas no Premium</span></div><Link to="/signup" className={"mt-7 "+primaryBtn}>Conhecer na prática <ArrowRight className="size-4"/></Link></div><DashboardPreview/></div></section>
 
-            <h2 className="max-w-2xl text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl lg:text-4xl xl:text-4xl 2xl:text-5xl">
-              Para quem estuda. Para quem acompanha.
-            </h2>
+      <section id="solucoes" className="relative mx-auto flex max-w-7xl flex-col justify-center px-4 py-14 sm:px-6 sm:py-16 lg:max-w-5xl lg:py-18 xl:max-w-6xl xl:py-18 2xl:max-w-360 2xl:px-8 2xl:py-24"><div className={markups}>Soluções</div><div className="mt-4 flex flex-wrap items-end justify-between gap-3"><h2 className="max-w-2xl text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl lg:text-5xl">Para quem estuda.<br/>Para quem acompanha.</h2><p className="max-w-sm text-sm leading-6 text-slate-500 sm:text-base">Uma plataforma, dois caminhos para transformar a preparação em progresso.</p></div>
+        <div className="mt-8 grid gap-4 lg:grid-cols-2 lg:gap-6">
+          {solutions.map(s=>{const dark=s.key==="institution";return <article key={s.key} className={"relative flex flex-col overflow-hidden rounded-2xl border p-6 sm:p-8 "+(dark?"border-violet-950 bg-linear-to-br from-violet-600 to-violet-700 text-white":"border-slate-200 bg-white text-slate-950")}>
+            <div className="relative flex items-center justify-between gap-2"><span className={"inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest "+(dark?"text-violet-200":"text-violet-700")}><s.Icon className="size-5"/>{s.label}</span><ArrowUpRight className={"size-5 "+(dark?"text-violet-300":"text-violet-700")}/></div>
+            <h3 className="relative mt-6 max-w-[17em] text-2xl font-bold tracking-tight sm:text-3xl">{s.headline}</h3><p className={"relative mt-3 max-w-lg text-sm leading-6 "+(dark?"text-violet-100":"text-slate-600")}>{s.description}</p>
+            <div className={"relative my-7 grid gap-4 border-t pt-6 sm:grid-cols-3 "+(dark?"border-white/20":"border-slate-200")}>{s.items.map(([title,desc])=><div key={title}><h4 className="text-sm font-bold">{title}</h4><p className={"mt-1 text-xs leading-5 "+(dark?"text-violet-200":"text-slate-500")}>{desc}</p></div>)}</div>
+            <Link to={s.to} state={s.state} className={"relative mt-auto w-fit "+(dark?"inline-flex min-h-12 items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-violet-700 hover:bg-violet-50":primaryBtn)}>{s.button}<ArrowRight className="size-4"/></Link>
+          </article>})}
+        </div>
+      </section>
+
+      <section id="recursos" className="border-y border-slate-100 bg-slate-50/75 py-16 sm:py-24">
+        <div className="mx-auto w-full max-w-7xl px-5 sm:px-8 xl:px-12 2xl:max-w-360"><div className={markups}>Recursos</div><h2 className="mt-4 max-w-2xl text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl lg:text-5xl">Mais foco.<br/>Menos distrações.</h2><p className="mt-4 max-w-xl text-sm leading-6 text-slate-600 sm:text-base">Ferramentas para estudar, visualizar resultados e organizar o acompanhamento pedagógico em um só lugar.</p>
+          <div className="mt-10 grid grid-cols-1 gap-0 overflow-hidden rounded-2xl border border-slate-200 bg-white sm:grid-cols-2 lg:grid-cols-3">
+            {recursos.map((r,index)=><article key={r.title} className={"min-w-0 p-6 sm:p-8 "+(index!==recursos.length-1?"border-b border-slate-100":"")+" sm:border-r lg:border-r"}><div className="flex items-center justify-between gap-3"><r.Icon className="size-6 text-violet-700" strokeWidth={1.8}/><span className="text-xs font-semibold tracking-widest text-slate-400">{String(index+1).padStart(2,"0")}</span></div><h3 className="mt-5 text-lg font-bold tracking-tight">{r.title}</h3><p className="mt-2 max-w-xs text-sm leading-6 text-slate-500">{r.description}</p></article>)}
           </div>
+        </div>
+      </section>
 
-          {/* Cards principais */}
-          <div className="mt-8 grid gap-5 lg:grid-cols-2 lg:gap-6 xl:gap-7 2xl:gap-10">
-            {/* Campo Aluno */}
-            <div className="flex flex-col gap-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm transition-all hover:-translate-y-1 hover:shadow-xl sm:p-6 xl:p-6 2xl:gap-6 2xl:p-7">
-              {/* Header */}
-              <div className="flex w-full items-center justify-between gap-4">
-                <div className="flex items-center text-violet-600">
-                  <GraduationCap className="size-5 2xl:size-6" />
-                </div>
-
-                <div className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-violet-600">
-                  B2C
-                </div>
-              </div>
-
-              {/* Title */}
-              <div className="flex flex-col gap-3">
-                <h3 className="text-xl font-extrabold sm:text-2xl">
-                  Para alunos
-                </h3>
-
-                <p className="max-w-xl text-sm leading-6 text-slate-500 sm:text-base">
-                  Treine com simulados, acompanhe sua evolução e entenda
-                  exatamente onde melhorar.
-                </p>
-              </div>
-
-              {/* Mini cards */}
-              <div className="grid gap-3 sm:grid-cols-3 2xl:gap-4">
-                <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:shadow-md xl:p-3.5 2xl:p-4">
-                  <h2 className="text-sm font-bold sm:text-base">Metas</h2>
-                  <p className="mt-1 text-xs leading-5 text-slate-500">
-                    Acompanhe seu progresso.
-                  </p>
-                </div>
-
-                <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:shadow-md xl:p-3.5 2xl:p-4">
-                  <h2 className="text-sm font-bold sm:text-base">Trilhas</h2>
-                  <p className="mt-1 text-xs leading-5 text-slate-500">
-                    Estude pelos seus pontos fracos.
-                  </p>
-                </div>
-
-                <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:shadow-md xl:p-3.5 2xl:p-4">
-                  <h2 className="text-sm font-bold sm:text-base">Simulados</h2>
-                  <p className="mt-1 text-xs leading-5 text-slate-500">
-                    Treine com foco e clareza.
-                  </p>
-                </div>
-              </div>
-
-              {/* Botão */}
-              <button
-                onClick={() => navigate("signup")}
-                className="flex w-full cursor-pointer items-center justify-center rounded-xl bg-violet-600 px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-violet-700 sm:w-fit xl:py-2.5 2xl:py-3"
-              >
-                Acessar como aluno
-                <ChevronRight className="ml-1 size-4" />
-              </button>
-            </div>
-
-            {/* Campo Instituição */}
-            <div className="flex flex-col gap-5 rounded-3xl border border-violet-500 bg-linear-to-br from-violet-600 to-violet-700 p-5 text-white shadow-sm transition-all hover:-translate-y-1 hover:shadow-xl sm:p-6 xl:p-6 2xl:gap-6 2xl:p-7">
-              {/* Header */}
-              <div className="flex w-full items-center justify-between gap-4">
-                <div className="flex items-center text-amber-100">
-                  <School className="size-5 2xl:size-6" />
-                </div>
-
-                <div className="rounded-full bg-white/10 px-2.5 py-1 text-xs font-bold text-amber-300">
-                  B2B
-                </div>
-              </div>
-
-              {/* Title */}
-              <div className="flex flex-col gap-3">
-                <h3 className="text-xl font-extrabold sm:text-2xl">
-                  Para instituições
-                </h3>
-
-                <p className="max-w-xl text-sm leading-6 text-white/90 sm:text-base">
-                  Crie simulados, acompanhe turmas e transforme resultados em
-                  decisões pedagógicas.
-                </p>
-              </div>
-
-              {/* Mini cards */}
-              <div className="grid gap-3 sm:grid-cols-3 2xl:gap-4">
-                <div className="rounded-2xl border border-violet-400/70 bg-white/15 p-4 shadow-sm transition hover:shadow-md xl:p-3.5 2xl:p-4">
-                  <h2 className="text-sm font-bold sm:text-base">Turmas</h2>
-                  <p className="mt-1 text-xs leading-5 text-slate-200">
-                    Organize alunos por grupos.
-                  </p>
-                </div>
-
-                <div className="rounded-2xl border border-violet-600 bg-white/10 p-4 shadow-sm transition hover:shadow-md xl:p-3.5 2xl:p-4">
-                  <h2 className="text-sm font-bold sm:text-base">Provas</h2>
-                  <p className="mt-1 text-xs leading-5 text-slate-200">
-                    Crie e aplique simulados.
-                  </p>
-                </div>
-
-                <div className="rounded-2xl border border-violet-600 bg-white/10 p-4 shadow-sm transition hover:shadow-md xl:p-3.5 2xl:p-4">
-                  <h2 className="text-sm font-bold sm:text-base">Relatórios</h2>
-                  <p className="mt-1 text-xs leading-5 text-slate-200">
-                    Visualize resultados com clareza.
-                  </p>
-                </div>
-              </div>
-
-              {/* Botão */}
-              <button
-                onClick={() =>
-                  navigate("/planos", { state: { view: "enterprise" } })
-                }
-                className="flex w-full cursor-pointer items-center justify-center rounded-xl bg-white px-5 py-3 text-sm font-bold text-violet-800 transition-colors hover:bg-slate-100 sm:w-fit xl:py-2.5 2xl:py-3"
-              >
-                Solicitar acesso institucional
-                <ChevronRight className="ml-1 size-4" />
-              </button>
-            </div>
-          </div>
-        </section>
-
-        {/* Recursos */}
-        <section
-          id="recursos"
-          className="relative mx-auto flex max-w-7xl flex-col justify-center border-t border-dotted border-violet-100 px-4 py-14 sm:px-6 sm:py-16 lg:max-w-5xl lg:py-18 xl:max-w-6xl xl:py-18 2xl:max-w-360 2xl:px-8 2xl:py-24"
-        >
-          {/* Header da seção */}
-          <div className="mx-auto flex max-w-2xl flex-col items-center gap-4 text-center">
-            <div className={markups}>Recursos</div>
-
-            <h2 className="text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl lg:text-4xl 2xl:text-5xl">
-              Recursos úteis, sem poluir a experiência.
-            </h2>
-
-            <p className="max-w-lg text-sm leading-6 text-slate-500 sm:text-base">
-              Ferramentas para estudar com clareza, acompanhar resultados e evoluir
-              a cada simulado.
-            </p>
-          </div>
-
-          {/* Conteúdo */}
-          <div className="mx-auto mt-8 grid w-full max-w-7xl grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3 lg:gap-5 xl:mt-9 xl:gap-5 2xl:mt-10 2xl:gap-6">
-            {recursos.map((recurso, index) => (
-              <div
-                key={index}
-                className="flex min-h-40 flex-col gap-3 rounded-3xl border border-violet-100 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:border-violet-200 hover:shadow-lg sm:p-6 xl:min-h-40 xl:p-5 2xl:min-h-44 2xl:p-6"
-              >
-                <div className="flex items-center text-violet-600">
-                  <recurso.Icon className="size-5 sm:size-6" />
-                </div>
-
-                <h3 className="text-base font-bold text-slate-950 sm:text-lg">
-                  {recurso.title}
-                </h3>
-
-                <p className="text-sm leading-6 text-slate-500">
-                  {recurso.description}
-                </p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* Planos */}
-        <section
+      <section
           id="planos"
           className="relative mx-auto flex max-w-7xl flex-col justify-center border-t border-dotted border-violet-100 px-4 py-14 sm:px-6 sm:py-16 lg:max-w-5xl lg:py-18 xl:max-w-6xl xl:py-18 2xl:max-w-360 2xl:px-8 2xl:py-24"
         >
