@@ -1,5 +1,5 @@
 const db = require("../db/prisma");
-const { normalizePlan, canAccessPlan, getQuota } = require("./attemptQuota");
+const { normalizePlan, canAccessPlan, canRepeatSimulation, getQuota } = require("./attemptQuota");
 
 /* ======================================================
    CONFIGURAÇÕES
@@ -106,7 +106,7 @@ const createAttempt = async (publicId, data, authenticatedStudent) => {
     },
   });
 
-  if (!simulation) {
+  if (!simulation || !simulation.published) {
     throw createError("Simulado não encontrado.", 404);
   }
 
@@ -169,6 +169,12 @@ const createAttempt = async (publicId, data, authenticatedStudent) => {
         async (tx) => {
           const registeredAt = new Date();
           const quota = await getQuota(tx, access, registeredAt);
+          if (!canRepeatSimulation(access.plan) && await tx.attempt.findFirst({
+            where: { studentId: access.studentId, simulationId: simulation.id },
+            select: { id: true },
+          })) {
+            throw createError("Somente o plano Premium permite refazer um simulado já concluído.", 403);
+          }
           if (!quota.unlimited && quota.remaining === 0) {
             throw createError("Você já utilizou as 2 tentativas Free deste mês. Novos simulados serão liberados no próximo mês.", 403);
           }
@@ -538,7 +544,7 @@ const getAttemptResult = async (
 
     attemptAccess: {
       ...quota,
-      canRetry: canAccessPlan(access.plan, attempt.simulation.requiredPlan) && (quota.unlimited || quota.remaining > 0),
+      canRetry: canRepeatSimulation(access.plan) && canAccessPlan(access.plan, attempt.simulation.requiredPlan),
       canViewSubjects: access.canViewSubjects,
       canViewRecommendations: access.canViewRecommendations,
     },
@@ -614,7 +620,7 @@ const getAttemptOverview = async (authenticatedStudent) => {
     ...quota,
     plan: access.plan,
     counts: Object.fromEntries(simulations.map(s => [s.publicId, s._count.attempts])),
-    canStart: Object.fromEntries(simulations.map(s => [s.publicId, canAccessPlan(access.plan, s.requiredPlan) && (quota.unlimited || quota.remaining > 0)])),
+    canStart: Object.fromEntries(simulations.map(s => [s.publicId, canAccessPlan(access.plan, s.requiredPlan) && (quota.unlimited || quota.remaining > 0) && (canRepeatSimulation(access.plan) || s._count.attempts === 0)])),
   };
 };
 

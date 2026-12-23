@@ -6,6 +6,8 @@ const normalizePlan = (value) => {
   return Object.hasOwn(PLAN_RANK, plan) ? plan : "free";
 };
 
+const canRepeatSimulation = (plan) => normalizePlan(plan) === "premium";
+
 const canAccessPlan = (plan, requiredPlan) =>
   PLAN_RANK[normalizePlan(plan)] >= PLAN_RANK[normalizePlan(requiredPlan)];
 
@@ -36,4 +38,4 @@ const getQuota = async (client, access, now = new Date()) => {
   return { unlimited: false, limit: FREE_MONTHLY_LIMIT, used, remaining: Math.max(0, FREE_MONTHLY_LIMIT - used), resetsAt: end };
 };
 
-module.exports = { normalizePlan, canAccessPlan, monthWindow, getQuota };
+module.exports = { normalizePlan, canAccessPlan, canRepeatSimulation, monthWindow, getQuota };

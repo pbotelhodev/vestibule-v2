@@ -31,7 +31,7 @@ const StudentSimulationContent = ({ simulation, student }) => {
   const navigate = useNavigate();
 
   const theme =
-    simulationTheme[simulation?.requiredPlan?.toLowerCase()] ??
+    simulationTheme[student?.planActive?.toLowerCase()] ??
     simulationTheme.free;
   const plan = simulation?.requiredPlan?.toLowerCase();
   const studentPlan = student?.planActive?.toLowerCase() ?? "free";
@@ -798,10 +798,10 @@ const StudentSimulationContent = ({ simulation, student }) => {
                             }`}
                           >
                             <span
-                              className={`grid size-8 shrink-0 place-items-center rounded-full border border-slate-300 bg-white text-xs font-semibold text-slate-600 transition-colors group-hover:border-slate-400 2xl:size-9 2xl:text-sm ${
+                              className={`grid size-8 shrink-0 place-items-center rounded-full border text-xs font-semibold transition-colors 2xl:size-9 2xl:text-sm ${
                                 isSelected
                                   ? theme.selectedLetter
-                                  : "bg-white text-slate-600"
+                                  : "border-slate-300 bg-white text-slate-600 group-hover:border-slate-400"
                               }`}
                             >
                               {alternativeIndex[index]}

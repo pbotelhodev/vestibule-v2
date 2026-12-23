@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   ArrowRight,
   CheckCircle2,
@@ -14,6 +15,7 @@ import SimulationCard from "./SimulationCard";
 import { getSimulationStatus, matchesSimulationSearch } from "../../../services/simulations/simulationStatus";
 
 const StudentSimulationCatalogContent = ({ student, simulations = [], quota }) => {
+  const navigate = useNavigate();
   const planKey = quota?.plan ?? simulations.find(s => s.attemptPlan)?.attemptPlan ?? student?.planActive?.toLowerCase() ?? "free";
   const [query, setQuery] = useState("");
   const [activeFilter, setActiveFilter] = useState("all");
@@ -21,16 +23,18 @@ const StudentSimulationCatalogContent = ({ student, simulations = [], quota }) =
   const currentPlan = planThemesSimulation[planKey] ? planKey : "free";
 
   const theme = planThemesSimulation[currentPlan];
+  useEffect(() => { if (currentPlan === "premium" && activeFilter === "locked") setActiveFilter("all"); }, [currentPlan, activeFilter]);
+  const selectedFilter = currentPlan === "premium" && activeFilter === "locked" ? "all" : activeFilter;
   const filters = [
     { id: "all", label: "Todos" },
     { id: "available", label: "Disponíveis" },
     { id: "done", label: "Finalizados" },
-    { id: "locked", label: "Bloqueados" },
+    ...(currentPlan !== "premium" ? [{ id: "locked", label: "Bloqueados" }] : []),
   ];
   const byStatus = status => simulations.filter(simulation => getSimulationStatus(simulation, currentPlan) === status);
   const counts = { all: simulations.length, available: byStatus("available").length, done: byStatus("done").length, locked: byStatus("locked").length };
   const visibleSimulations = simulations.filter(simulation =>
-    (activeFilter === "all" || getSimulationStatus(simulation, currentPlan) === activeFilter) &&
+    (selectedFilter === "all" || getSimulationStatus(simulation, currentPlan) === selectedFilter) &&
     matchesSimulationSearch(simulation, query)
   );
   const resetSearch = () => { setQuery(""); setActiveFilter("all"); };
@@ -54,7 +58,7 @@ const StudentSimulationCatalogContent = ({ student, simulations = [], quota }) =
             </p>
           </div>
 
-          <div className="grid grid-cols-3 gap-2 sm:gap-3 xl:w-96">
+          <div className={`grid gap-2 sm:gap-3 xl:w-96 ${currentPlan === "premium" ? "grid-cols-2" : "grid-cols-3"}`}>
             <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:p-4">
               <ClipboardList className={["size-5", theme.icon].join(" ")} />
 
@@ -79,7 +83,7 @@ const StudentSimulationCatalogContent = ({ student, simulations = [], quota }) =
               </p>
             </div>
 
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:p-4">
+            {currentPlan !== "premium" && (<div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:p-4">
               <LockKeyhole className="size-5 text-slate-400" />
 
               <strong className="mt-4 block text-2xl font-bold text-blue-950">
@@ -89,7 +93,7 @@ const StudentSimulationCatalogContent = ({ student, simulations = [], quota }) =
               <p className="mt-1 text-xs font-medium text-slate-500">
                 Bloqueados
               </p>
-            </div>
+            </div>)}
           </div>
         </div>
       </section>
@@ -147,9 +151,9 @@ const StudentSimulationCatalogContent = ({ student, simulations = [], quota }) =
               <button
                 key={filter.id}
                 type="button"
-                aria-pressed={activeFilter === filter.id}
+                aria-pressed={selectedFilter === filter.id}
                 onClick={() => setActiveFilter(filter.id)}
-                className={["inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-4 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-violet-500", activeFilter === filter.id ? theme.filter : `border-slate-200 bg-white text-slate-500 ${theme.filterHover}`].join(" ")}
+                className={["inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-4 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-violet-500", selectedFilter === filter.id ? theme.filter : `border-slate-200 bg-white text-slate-500 ${theme.filterHover}`].join(" ")}
               >
                 {filter.label}<span className="rounded-full bg-slate-100/80 px-1.5 py-0.5 text-[10px] tabular-nums text-slate-600">{counts[filter.id]}</span>
               </button>

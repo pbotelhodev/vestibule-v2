@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { monthWindow, getQuota, canAccessPlan } = require("../src/services/attemptQuota");
+const { monthWindow, getQuota, canAccessPlan, canRepeatSimulation } = require("../src/services/attemptQuota");
 
 test("monthly interval changes at midnight Brasília, including year rollover", () => {
   const before = monthWindow(new Date("2027-01-01T02:59:59Z"));
@@ -29,4 +29,11 @@ test("plan hierarchy still applies to simulation access",()=>{
   assert(canAccessPlan("premium","PRO"));
   assert(!canAccessPlan("pro","PREMIUM"));
   assert(!canAccessPlan("free","PRO"));
+});
+
+test("only Premium can repeat completed simulations, including after downgrade", () => {
+  assert.equal(canRepeatSimulation("free"), false);
+  assert.equal(canRepeatSimulation("PRO"), false);
+  assert.equal(canRepeatSimulation("PREMIUM"), true);
+  assert.equal(canRepeatSimulation(undefined), false);
 });

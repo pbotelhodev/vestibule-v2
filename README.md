@@ -233,7 +233,16 @@ Este arquivo deve acompanhar todos os novos projetos criados a partir deste temp
 - Configure a conexão PostgreSQL em `backend/.env` (use `backend/env.exemple` como referência). Não publique o arquivo .env.
 - Na raiz: `npm run db:migrate`, `npm run db:generate`, `npm run dev`.
 - Cadastre uma conta em /signup e faça login. O painel consulta /api/auth/me; o plano vem da tabela Student. Para testar Pro/Premium localmente, altere planActive do usuário no Prisma Studio, não no StudentPanel.
-- Free: duas entregas mensais no total, renovadas à meia-noite em Brasília no primeiro dia do mês. Pro e Premium: ilimitadas nos simulados do respectivo plano.
+- Free: duas entregas mensais no total, renovadas à meia-noite em Brasília no primeiro dia do mês. Pro e Premium: sem limite mensal nos simulados permitidos pelo plano; somente Premium permite refazer simulados concluídos.
 - Histórico antigo sem plano de origem é preservado e não consome retroativamente a franquia. As tentativas do estudante fictício anterior não são atribuídas automaticamente a novas contas.
-- Cadastro local, login, sessão revogável, perfil, metas e troca de senha autenticada estão implementados. OAuth Google, verificação/recuperação via e-mail, ranking e redação ainda dependem de implementação/configuração específica.
+- Cadastro local, login, sessão revogável, perfil, metas e troca de senha autenticada estão implementados. OAuth Google, verificação/recuperação via e-mail, checkout de assinatura e redação ainda dependem de implementação/configuração específica.
 - Testes de franquia: `npm test`.
+
+## Atualização de 23/12/2026
+
+- Dashboards Free, Pro e Premium com dados reais, cards e skeletons; cores consistentes por plano.
+- Free: histórico e sugestões gratuitas, duas tentativas mensais; Pro: evolução mensal, matérias e novos simulados; Premium: recomendações personalizadas por erros/acertos e repetição ilimitada.
+- Desempenho, ranking mensal (melhor tentativa por simulado), perfil, meta e benefícios de assinatura integrados. Notas percentuais são estimativas, não TRI oficial.
+- Catálogo com pesquisa e filtros por plano, upgrade contextual e sem filtro Bloqueados para Premium; resultados com rolagem.
+- JWT assinado HS256 com validação de emissor, público, validade e revogação persistida. Configure JWT_SECRET aleatório de pelo menos 32 bytes no .env; JWT_EXPIRES_IN controla a duração. Sessões antigas exigem novo login. Rotas protegidas retornam ao login se a sessão for inválida.
+- Validação: testes automatizados, build e contas sintéticas Free/Pro/Premium testadas na API e no navegador; contas de QA removidas.

@@ -14,7 +14,7 @@ import {
 
 import StudentSimulationResultContent from "../../../components/student/simulations/StudentSimulationResultContent";
 import SimulationStateCard from "../../../components/student/simulations/SimulationStateCard";
-import Loading from "../../../components/ui/Loading";
+import CardSkeleton from "../../../components/ui/CardSkeleton";
 import {
   getAttemptResult,
   getSimulationAttempts,
@@ -84,7 +84,7 @@ const StudentSimulationResult = () => {
     return () => { active = false; };
   }, [simulationId, attemptId, studentId, student?.planActive, retry]);
 
-  if (loading) return <Loading />;
+  if (loading) return <CardSkeleton layout={attemptId ? "result" : "history"} count={6} />;
 
   if (error || (attemptId && !result)) {
     const notFound = error === "not-found" || !error;
@@ -109,7 +109,7 @@ const StudentSimulationResult = () => {
   }
 
   if (!attemptId) {
-    const canRetry = attempts.length > 0 && attemptAccess?.canStart?.[simulationId] === true;
+    const canRetry = attempts.length > 0 && attemptAccess?.plan === "premium" && attemptAccess?.canStart?.[simulationId] === true;
     return (
       <section className="mx-auto w-full max-w-5xl space-y-4 px-2 py-3 sm:px-3">
         <header className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">

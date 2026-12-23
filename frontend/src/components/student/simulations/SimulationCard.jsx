@@ -139,7 +139,9 @@ const SimulationCard = ({ simulation, studentPlan }) => {
   const finalStatus = getSimulationStatus(simulation, studentPlanKey);
 
   const completed = finalStatus === "done";
-  const canRetry = completed && simulation.canStart === true;
+  const canRetry = completed && studentPlanKey === "premium" && simulation.canStart === true;
+  const rank = { free: 1, pro: 2, premium: 3 };
+  const upgradeNeeded = finalStatus === "locked" && (rank[studentPlanKey] ?? 1) < (rank[requiredPlan] ?? 1);
 
   // Estados do simulado
   const statusConfig = {
@@ -165,7 +167,7 @@ const SimulationCard = ({ simulation, studentPlan }) => {
     },
 
     locked: {
-      label: simulation.monthlyBlocked ? "Limite mensal" : `Plano ${requiredPlanLabel[requiredPlan] || "superior"}`,
+      label: upgradeNeeded ? `Plano ${requiredPlanLabel[requiredPlan]}` : simulation.monthlyBlocked ? "Limite mensal" : "Indisponível",
       Icon: Lock,
       badge: "bg-slate-100 text-slate-500 ring-slate-200",
       buttonLabel: "Bloqueado",
@@ -192,7 +194,7 @@ const SimulationCard = ({ simulation, studentPlan }) => {
 
   // Navegação
   const handleAction = () => {
-    if (finalStatus === "locked") return;
+    if (finalStatus === "locked") { if (upgradeNeeded) navigate("/planos"); return; }
 
     if (finalStatus === "done") {
       navigate(`/student/simulados/${simulation.publicId}/resultado`, {
@@ -318,15 +320,15 @@ const SimulationCard = ({ simulation, studentPlan }) => {
           <button
             type="button"
             onClick={handleAction}
-            disabled={finalStatus === "locked"}
+            disabled={finalStatus === "locked" && !upgradeNeeded}
             className={[
               "inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-sm font-bold transition-all duration-300 focus-visible:outline-2 focus-visible:outline-teal-500 xl:min-h-10 xl:text-xs 2xl:min-h-11 2xl:text-sm",
               finalStatus === "locked"
-                ? "bg-slate-100 text-slate-400"
+                ? upgradeNeeded ? "bg-slate-100 text-slate-700 hover:bg-slate-200" : "bg-slate-100 text-slate-400 cursor-not-allowed"
                 : `${currentTheme.button} hover:-translate-y-0.5 hover:shadow-lg`,
             ].join(" ")}
           >
-            {currentStatus.buttonLabel}
+            {upgradeNeeded ? (<><span className="group-hover:hidden group-focus-within:hidden">Bloqueado</span><span className="hidden group-hover:inline group-focus-within:inline">Adquirir plano {requiredPlanLabel[requiredPlan]}</span></>) : currentStatus.buttonLabel}
 
             {finalStatus !== "locked" && (
               <ArrowRight className="size-4 transition group-hover:translate-x-0.5 xl:size-3.5 2xl:size-4" />

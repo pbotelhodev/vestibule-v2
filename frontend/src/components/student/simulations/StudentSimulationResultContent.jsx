@@ -107,7 +107,7 @@ const LockedFeature = ({ title, description, requiredPlan = "Premium" }) => {
         }`}
       >
         <LockKeyhole className="size-3.5" />
-        Plano {requiredPlan} ou superior
+        Acesso com plano {requiredPlan}
       </span>
     </div>
   );
@@ -139,7 +139,7 @@ const StudentSimulationResultContent = ({
 
   /* Dados recebidos do backend */
   const summary = result?.summary ?? null;
-  const canRetry = result?.attemptAccess?.canRetry === true;
+  const canRetry = result?.plan === "premium" && result?.attemptAccess?.canRetry === true;
   const simulation = result?.simulation ?? null;
   const correction = result?.correction ?? [];
 
@@ -232,8 +232,9 @@ const StudentSimulationResultContent = ({
           </div>
 
           {/* Ações */}
+          {}
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center xl:shrink-0">
-            {/* TODO: BACKEND — Controle de novas tentativas */}
+            {canRetry && (
             <button
               type="button"
               disabled={!canRetry}
@@ -243,7 +244,7 @@ const StudentSimulationResultContent = ({
             >
               <RotateCcw className="size-4" strokeWidth={1.8} />
               Refazer simulado
-            </button>
+            </button>)}
 
             <button
               type="button"

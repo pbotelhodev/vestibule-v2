@@ -41,6 +41,11 @@ app.get("/api/student/results", require("./middlewares/attemptIdentity"), async 
   catch (error) { next(error); }
 });
 
+app.get("/api/student/ranking", require("./middlewares/attemptIdentity"), async (req,res,next) => {
+  try { res.json(await require("./services/studentRanking").getStudentRanking(require("./db/prisma"), req.user)); }
+  catch (error) { next(error); }
+});
+
 /* Rotas dos simulados */
 app.get("/api/simulations/attempt-summary",
   require("./middlewares/attemptIdentity"),

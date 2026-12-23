@@ -1,0 +1,155 @@
+const assert = require("node:assert/strict");
+const { test } = require("node:test");
+const { summarizeMonthly, recommendations, subjectsPerformance } = require("../src/services/studentAnalytics");
+const { calculateRanking, getStudentRanking } = require("../src/services/studentRanking");
+
+const ans = (id, correct, topic="Álgebra", subject="MATEMATICA") => ({
+  question:{id, subject, topic}, alternative:correct === null ? null : {isCorrect:correct},
+});
+const attempt = (id, registeredAt, answers) => ({
+  id, registeredAt:new Date(registeredAt), startedAt:new Date("2026-12-23T12:00:00Z"), finishedAt:new Date("2026-12-23T12:02:00Z"), answers,
+});
+
+test("Brasilia month boundaries and weighted rates; unknown delta stays null", () => {
+  const previous = attempt("a","2026-12-01T02:59:59.999Z",[ans("1",true)]);
+  const current = attempt("b","2026-12-01T03:00:00Z",[ans("2",false),ans("3",true),ans("4",null)]);
+  const outside = attempt("c","2026-10-30T03:00:00Z",[ans("5",false)]);
+  const result = summarizeMonthly([previous,current,outside],new Date("2026-12-23"));
+  assert.deepEqual(result.delta,{attempts:0,averageHitRate:-67,durationSeconds:0});
+  assert.equal(result.current.totalQuestions,3);
+  assert.equal(result.current.totalCorrect,1);
+  assert.equal(result.current.durationSeconds,120);
+  assert.equal(summarizeMonthly([current],new Date("2026-12-23")).delta.averageHitRate,null);
+});
+
+test("subject breakdown counts blanks as questions and distinct simulations", () => {
+  const a = attempt("a","2026-12-03",[ans("1",true),ans("2",null),ans("3",false,"Gramática","PORTUGUES")]);
+  const b = attempt("b","2026-12-05",[ans("4",true)]);
+  const results = subjectsPerformance([a,b]);
+  assert.deepEqual(results[0],{name:"Matemática",percent:67,totalSimulations:2,totalQuestions:3,totalCorrect:2,blankAnswers:1});
+  assert.equal(results[1].percent,0);
+});
+
+test("recommendations are personalized and recent success clears an old mistake", () => {
+  const a = attempt("a","2026-12-03",[ans("1",false),ans("2",false),ans("3",null)]);
+  const b = attempt("b","2026-12-05",[ans("1",true),ans("4",false)]);
+  const recs = recommendations([a,b]);
+  assert.equal(recs.length,1);
+  assert.equal(recs[0].percentage,25);
+  assert.equal(recs[0].affectedQuestions,3);
+  assert.equal(recs[0].priority,"high");
+  assert.equal(recs[0].sampleSize,"adequate");
+  assert.deepEqual(recommendations([attempt("c","2026-12-06",[ans("1",true)])]),[]);
+  assert.equal(recommendations([attempt("d","2026-12-07",[ans("1",false)])])[0].sampleSize,"limited");
+});
+
+test("ranking uses best distinct simulation, anonymized name, no student id, no orphan", () => {
+  const student = [{id:"1",name:"Ana Exemplo"},{id:"2",name:"Bruno Teste"},{id:"3",name:"Carol"}];
+  const row = (studentId,simulationId,answers)=>({studentId,simulationId,answers:answers.map((a,i)=>ans(i,a))});
+  const result = calculateRanking(student,[
+    row("1","x",[true,false]),
+    row("1","x",[true,true]),
+    row("1","x",[true,true]),
+    row("2","x",[true,true]),
+    row("2","y",[true]),
+    row("no-user","x",[true,true,true,true]),
+  ],"1");
+  assert.equal(result.myRank,2);
+  assert.equal(result.ranking[0].displayName,"Bruno T.");
+  assert.equal(result.ranking[1].totalCorrect,2);
+  assert.equal(result.ranking[1].attempts,1);
+  assert.equal(result.ranking[1].isCurrentStudent,true);
+  assert.equal(result.ranking[1].studentId,undefined);
+  assert.equal(result.ranking.length,2);
+});
+
+test("ranking service queries actual monthly window and returns honest empty state", async () => {
+  const db = {attempt:{findMany:async q=>{
+    assert.equal(q.where.registeredAt.gte.toISOString(),"2026-12-01T03:00:00.000Z");
+    assert.equal(q.where.registeredAt.lt.toISOString(),"2027-01-01T03:00:00.000Z");
+    return [];
+  }},student:{findMany:async ()=>{ throw new Error("No reason to query students"); }}};
+  const result = await getStudentRanking(db,{id:"1"},new Date("2026-12-23"));
+  assert.deepEqual(result.ranking,[]);
+  assert.equal(result.myRank,null);
+  assert.match(result.period.label,/dezembro/);
+});
+
+test("Express route handlers require a valid session and respect plan analytics gates", async () => {
+  const crypto = require("node:crypto");
+  process.env.JWT_SECRET = "test-only-analytics-fixture-secret-32bytes";
+  process.env.JWT_EXPIRES_IN = "1h";
+  const { issueSessionToken } = require("../src/services/sessionJwt");
+  const { token } = issueSessionToken("student");
+  const hash = crypto.createHash("sha256").update(token).digest("hex");
+  const prismaPath = require.resolve("../src/db/prisma");
+  const fixture = {
+    ...attempt("1",new Date().toISOString(),[ans("1",false)]),
+    studentId:"student",simulationId:"sim",simulation:{publicId:"public-sim",title:"Simulado"},
+  };
+  let planActive = "FREE";
+  // Intercept only the Prisma singleton; real route, middleware and session
+  // lookup code execute against a disposable in-memory fixture.
+  require.cache[prismaPath] = { id:prismaPath, filename:prismaPath, loaded:true, exports:{
+    studentSession:{findUnique:async q => q.where.tokenHash === hash ? {id:"session",expiresAt:new Date(Date.now()+60000),student:{id:"student",name:"Ana Exemplo",status:"ACTIVE",role:"STUDENT",planActive}} : null},
+    attempt:{findMany:async () => [fixture],count:async ()=>1,groupBy:async ()=>[{simulationId:"sim"}]},
+    student:{findMany:async () => [{id:"student",name:"Ana Exemplo"}]},
+    simulation:{
+      findMany:async q => { assert.deepEqual(q.include.questions,{select:{id:true}}); return [{id:"sim",questions:[{id:"q1"}]}]; },
+      findFirst:async q => q.where.published ? {id:"sim",publicId:"public-sim",requiredPlan:"PREMIUM"} : null,
+      findUnique:async () => ({id:"sim",questions:[{id:"q1",statement:"Question"}]}),
+    },
+  }};
+  const app = require("../src/app");
+  // Invoke the registered Express route stack directly; no listening socket
+  // or network access is required for this integration test.
+  const invoke = async(path, authorized) => {
+    const layer = app.router.stack.find(l=>l.route?.path === path);
+    assert.ok(layer, "Expected registered route " + path);
+    const req = {get:name => name === "authorization" && authorized ? "Bearer " + token : ""};
+    let status = 200, body;
+    const res = {status:value=>{status=value;return res;},json:value=>{body=value;return res;}};
+    let i = 0, failure;
+    const next = async error => {
+      if (error) { failure=error; return; }
+      const handler=layer.route.stack[i++]?.handle;
+      if (handler) await handler(req,res,next);
+    };
+    await next(); if (failure) throw failure;
+    return {status,body};
+  };
+  try {
+    assert.equal((await invoke("/api/student/results",false)).status,401);
+    assert.equal((await invoke("/api/student/ranking",false)).status,401);
+    const get = async(path)=> {
+      const response = await invoke(path,true);
+      assert.equal(response.status,200);
+      return response.body;
+    };
+    const { findSimulationCatalog, findSimulationExam } = require("../src/services/SimulationService");
+    assert.deepEqual((await findSimulationCatalog())[0].questions,[{id:"q1"}]);
+    assert.deepEqual((await findSimulationExam("public-sim",{id:"student",planActive:"FREE"})).questions,[]);
+    assert.deepEqual((await findSimulationExam("public-sim",{id:"student",planActive:"PRO"})).questions,[]);
+    assert.equal((await findSimulationExam("public-sim",{id:"student",planActive:"PREMIUM"})).questions[0].statement,"Question");
+    const free = (await get("/api/student/results")).results;
+    assert.equal(free.quota.remaining,1);
+    assert.equal(free.monthly,null);
+    assert.deepEqual(free.subjectsPerformance,[]);
+    planActive="PRO";
+    const pro = (await get("/api/student/results")).results;
+    assert.equal(pro.monthly.current.attempts,1);
+    assert.equal(pro.subjectsPerformance[0].name,"Matemática");
+    assert.deepEqual(pro.recommendations,[]);
+    planActive="PREMIUM";
+    const premium = (await get("/api/student/results")).results;
+    assert.equal(premium.recommendations.length,1);
+    const rank = await get("/api/student/ranking");
+    assert.equal(rank.myRank,1);
+    assert.equal(rank.ranking[0].displayName,"Ana E.");
+    assert.equal(rank.ranking[0].email,undefined);
+  } finally {
+
+
+    delete require.cache[prismaPath];
+  }
+});

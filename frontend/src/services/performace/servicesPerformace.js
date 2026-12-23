@@ -1,195 +1,40 @@
-import {
-  BookOpenCheck,
-  Brain,
-  Sparkles,
-  Target,
-  Timer,
-  TrendingDown,
-  TrendingUp,
-} from "lucide-react";
+import api from "../api";
 
-export const planRank = {
-  free: 1,
-  pro: 2,
-  premium: 3,
-};
+export const planRank = { free: 1, pro: 2, premium: 3 };
 
 export const planThemes = {
   free: {
-    name: "Free",
-    eyebrow: "text-violet-600",
-    border: "border-violet-100",
-    borderStrong: "border-violet-200",
-    softBg: "bg-violet-50",
-    softBgAlt: "bg-violet-50/70",
-    hoverBg: "hover:bg-violet-50/40",
-    text: "text-violet-600",
-    textStrong: "text-violet-700",
-    button: "bg-violet-600 hover:bg-violet-700",
-    progress: "bg-violet-600",
-    progressSoft: "bg-violet-100",
-    iconBox: "border-violet-100 bg-white text-violet-600",
-    gradient: false,
+    name: "Free", color: "#7C3AED", dark: "#6D28D9", tint: "#F5F3FF", border: "#DDD6FE",
+    text: "text-violet-700", button: "bg-violet-600 hover:bg-violet-700", progress: "bg-violet-600",
   },
-
   pro: {
-    name: "Pro",
-    eyebrow: "text-blue-700",
-    border: "border-blue-100",
-    borderStrong: "border-blue-200",
-    softBg: "bg-blue-50",
-    softBgAlt: "bg-blue-50/70",
-    hoverBg: "hover:bg-blue-50/40",
-    text: "text-blue-700",
-    textStrong: "text-blue-800",
-    button: "bg-blue-700 hover:bg-blue-800",
-    progress: "bg-blue-700",
-    progressSoft: "bg-blue-100",
-    iconBox: "border-blue-100 bg-white text-blue-700",
-    gradient: false,
+    name: "Pro", color: "#2563EB", dark: "#1D4ED8", tint: "#EFF6FF", border: "#DBEAFE",
+    text: "text-blue-700", button: "bg-blue-600 hover:bg-blue-700", progress: "bg-blue-600",
   },
-
   premium: {
-    name: "Premium",
-    eyebrow:
-      "bg-linear-to-r from-purple-800 via-blue-700 to-teal-500 bg-clip-text text-transparent",
-    border: "border-purple-200",
-    borderStrong: "border-purple-300",
-    softBg: "bg-purple-50",
-    softBgAlt: "bg-purple-50/70",
-    hoverBg: "hover:bg-purple-50/40",
-    text: "bg-linear-to-r from-purple-800 via-blue-700 to-teal-500 bg-clip-text text-transparent",
-    textStrong:
-      "bg-linear-to-r from-purple-800 via-blue-700 to-teal-500 bg-clip-text text-transparent",
-    button:
-      "bg-linear-to-r from-purple-800 via-blue-700 to-teal-500 hover:shadow-purple-700/25",
-    progress: "bg-linear-to-r from-purple-800 via-blue-700 to-teal-500",
-    progressSoft: "bg-purple-100",
-    iconBox: "border-purple-200 bg-white text-purple-700",
-    gradient: true,
+    name: "Premium", color: "#14B8A6", dark: "#0F766E", tint: "#F0FDFA", border: "#CCFBF1",
+    text: "text-teal-700", button: "bg-teal-700 hover:bg-teal-800", progress: "bg-teal-500",
   },
 };
 
-export const stats = [
-  {
-    label: "Simulados feitos",
-    value: "18",
-    helper: "Total concluído",
-    Icon: BookOpenCheck,
-  },
-  {
-    label: "Acerto geral",
-    value: "76%",
-    helper: "Média estimada",
-    Icon: Target,
-  },
-  {
-    label: "Tempo estudado",
-    value: "26h",
-    helper: "Últimos 30 dias",
-    Icon: Timer,
-  },
-  {
-    label: "Evolução",
-    value: "+12%",
-    helper: "Comparativo mensal",
-    Icon: TrendingUp,
-  },
-];
+export const getStudentRanking = async () => {
+  const { data } = await api.get("/student/ranking");
+  return data;
+};
 
-export const subjects = [
-  {
-    name: "Matemática",
-    percent: 74,
-    status: "Boa evolução",
-    color: "bg-violet-600",
-    textColor: "text-violet-700",
-  },
-  {
-    name: "Biologia",
-    percent: 86,
-    status: "Melhor matéria",
-    color: "bg-blue-700",
-    textColor: "text-blue-700",
-  },
-  {
-    name: "História",
-    percent: 68,
-    status: "Média estável",
-    color: "bg-amber-400",
-    textColor: "text-amber-600",
-  },
-  {
-    name: "Física",
-    percent: 59,
-    status: "Precisa revisar",
-    color: "bg-slate-800",
-    textColor: "text-slate-700",
-  },
-];
+export const formatPercent = (value) => value == null || !Number.isFinite(Number(value))
+  ? "—" : `${Number(value).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
 
-export const history = [
-  {
-    title: "Simulado de Matemática",
-    date: "Último resultado",
-    score: "740",
-    percent: 74,
-  },
-  {
-    title: "Simulado de Biologia",
-    date: "Semana passada",
-    score: "860",
-    percent: 86,
-  },
-  {
-    title: "Simulado de História",
-    date: "Há 12 dias",
-    score: "680",
-    percent: 68,
-  },
-];
+export const formatDuration = (value) => {
+  const seconds = Number(value);
+  if (value == null || !Number.isFinite(seconds)) return "—";
+  if (seconds > 0 && seconds < 60) return "< 1 min";
+  const minutes = Math.floor(Math.max(0, seconds) / 60);
+  return minutes >= 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}min` : `${minutes}min`;
+};
 
-export const premiumInsights = [
-  {
-    title: "Prioridade da semana",
-    description: "Revisar Física antes de avançar para simulados completos.",
-    Icon: Sparkles,
-  },
-  {
-    title: "Risco de queda",
-    description: "Matemática pode cair se você ficar muitos dias sem revisar.",
-    Icon: TrendingDown,
-  },
-  {
-    title: "Meta sugerida",
-    description: "Buscar acerto geral acima de 80% nos próximos simulados.",
-    Icon: Brain,
-  },
-];
-
-export const fallbackSubjects = [
-  {
-    name: "Linguagens",
-    percent: 0,
-    totalSimulations: 0,
-    status: "Aguardando dados",
-  },
-  {
-    name: "Matemática",
-    percent: 0,
-    totalSimulations: 0,
-    status: "Aguardando dados",
-  },
-  {
-    name: "Humanas",
-    percent: 0,
-    totalSimulations: 0,
-    status: "Aguardando dados",
-  },
-  {
-    name: "Natureza",
-    percent: 0,
-    totalSimulations: 0,
-    status: "Aguardando dados",
-  },
-];
+export const formatDate = (value) => {
+  if (!value) return "Data indisponível";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "Data indisponível" : date.toLocaleDateString("pt-BR");
+};

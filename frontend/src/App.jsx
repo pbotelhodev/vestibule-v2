@@ -78,6 +78,7 @@ export default function App() {
         {/* Ranking */}
         <Route path="ranking" element={<StudentRanking />} />
         <Route path="redação" element={<StudentEssays />} />
+        <Route path="*" element={<Navigate to="/student/dashboard" replace />} />
       </Route>
 
       {/* ============= Teacher ============= */}

@@ -16,6 +16,7 @@ const StudentSimulationExam = () => {
   const [simulation, setSimulation] = useState(null);
   const [loading, setLoading] = useState(true);
   const [limitReached, setLimitReached] = useState(false);
+  const [completedBlocked, setCompletedBlocked] = useState(false);
   const [plan, setPlan] = useState(null);
   const [resetDate, setResetDate] = useState(null);
   const [loadError, setLoadError] = useState(null);
@@ -29,12 +30,14 @@ const StudentSimulationExam = () => {
   useEffect(() => {
     setLoading(true);
     setLimitReached(false);
+    setCompletedBlocked(false);
     setLoadError(null);
     const loadSimulationExam = async (publicId) => {
       try {
         const data = await getSimulationExam(publicId);
         const overview = await getAttemptOverview();
         setLimitReached(overview.plan === 'free' && overview.remaining === 0);
+        setCompletedBlocked(overview.plan !== 'premium' && Number(overview.counts?.[publicId] ?? 0) > 0);
         setPlan(overview.plan);
         setResetDate(overview.resetsAt);
         setSimulation(data);
@@ -52,6 +55,14 @@ const StudentSimulationExam = () => {
 
   if (loading) {
     return <Loading />;
+  }
+
+  if (completedBlocked) {
+    return (
+      <SimulationStateCard icon={LockKeyhole} eyebrow="Simulado concluído" title="Você já concluiu este simulado" description="Refazer um simulado é exclusivo do plano Premium. Seu resultado continua disponível.">
+        <Link className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-slate-700 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800" to={`/student/simulados/${simulationId}/resultado`}><History className="size-4" /> Ver tentativas anteriores</Link>
+      </SimulationStateCard>
+    );
   }
 
   if (limitReached) {

@@ -2,7 +2,7 @@ import { Outlet, Navigate, useLocation } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { getMe } from "../../services/authServices";
 import { getSessionToken, clearSessionToken } from "../../services/authSession";
-import Loading from "../../components/ui/Loading";
+import CardSkeleton from "../../components/ui/CardSkeleton";
 
 import PanelAside from "../../components/student/panelAside/StudentPanelAside";
 
@@ -15,8 +15,11 @@ const StudentPanel = () => {
 
   useEffect(() => {
     let active = true;
-    const onExpired = () => { setStudent(null); setLoading(false); setFailed(false); };
+    const onExpired = () => { clearSessionToken(); setStudent(null); setLoading(false); setFailed(false); };
     window.addEventListener("vestibule:session-expired", onExpired);
+    const verifyLocalExpiry = () => { if (!getSessionToken()) onExpired(); };
+    window.addEventListener("focus", verifyLocalExpiry);
+    const expiryTimer = setInterval(verifyLocalExpiry, 15000);
     const loadStudent = async () => {
       if (!getSessionToken()) { onExpired(); return; }
       setLoading(true);
@@ -31,10 +34,32 @@ const StudentPanel = () => {
       } finally { if (active) setLoading(false); }
     };
     loadStudent();
-    return () => { active = false; window.removeEventListener("vestibule:session-expired", onExpired); };
+    return () => { active = false; clearInterval(expiryTimer); window.removeEventListener("focus", verifyLocalExpiry); window.removeEventListener("vestibule:session-expired", onExpired); };
   }, [retry]);
 
-  if (loading) return <Loading />;
+  useEffect(() => {
+    if (!student?.id) return;
+    let active = true;
+    if (!getSessionToken()) { setStudent(null); return; }
+    getMe().then(account => { if (active) setStudent(account); }).catch(error => {
+      if (active && error.response?.status === 401) { clearSessionToken(); setStudent(null); }
+    });
+    return () => { active = false; };
+  }, [location.pathname, student?.id]);
+
+  useEffect(() => {
+    if (!student) return;
+    const root = document.documentElement;
+    root.dataset.studentPlan = student.planActive ?? "free";
+    return () => { delete root.dataset.studentPlan; };
+  }, [student?.planActive]);
+
+  if (loading) return (
+    <main className="min-h-dvh bg-slate-50 px-4 py-6 md:pl-24 md:pr-6">
+      <div aria-hidden="true" className="fixed inset-y-0 left-0 hidden w-20 border-r border-slate-200 bg-white p-3 md:block"><div className="mx-auto size-10 rounded-xl bg-slate-100" /><div className="mt-8 space-y-4">{Array.from({length:5},(_,i)=><div key={i} className="h-12 rounded-lg bg-slate-100 motion-safe:animate-pulse" />)}</div></div>
+      <CardSkeleton layout={location.pathname.includes("/simulados") ? "catalog" : location.pathname.includes("/desempenho") ? "performance" : location.pathname.includes("/ranking") ? "ranking" : location.pathname.includes("/perfil") ? "profile" : "dashboard"} student={student} />
+    </main>
+  );
   if (failed) return (
     <main className="grid min-h-dvh place-items-center bg-slate-50 p-6">
       <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center">
@@ -51,20 +76,20 @@ const StudentPanel = () => {
       {/* Fundo fixo */}
       <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-white">
         {/* Fundo quadriculado suave */}
-        <div className="absolute inset-0 bg-[linear-gradient(to_right,#ede9fe_1px,transparent_1px),linear-gradient(to_bottom,#ede9fe_1px,transparent_1px)] bg-size-[56px_56px] opacity-45" />
+        <div className="absolute inset-0 student-grid-bg bg-size-[56px_56px] opacity-45" />
 
         {/* Pontinhos sutis */}
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_1px_1px,#8b5cf6_1px,transparent_0)] bg-size-[28px_28px] opacity-10" />
+        <div className="absolute inset-0 student-dot-bg bg-size-[28px_28px] opacity-10" />
 
         {/* Bolas sólidas grandes */}
-        <div className="absolute -top-28 right-10 size-72 rounded-full bg-violet-200/70 md:size-88 2xl:size-104 animate-[floatSoft_9s_ease-in-out_infinite]" />
-        <div className="absolute top-1/3 -left-36 size-72 rounded-full bg-blue-100/80 md:size-88 2xl:size-100 animate-[floatReverse_11s_ease-in-out_infinite]" />
-        <div className="absolute right-87 bottom-12 size-60 rounded-full bg-amber-100/80 md:size-76 2xl:size-88 animate-[floatSoft_10s_ease-in-out_infinite]" />
+        <div className="absolute -top-28 right-10 size-72 rounded-full bg-(--student-orb-a) md:size-88 2xl:size-104 animate-[floatSoft_9s_ease-in-out_infinite]" />
+        <div className="absolute top-1/3 -left-36 size-72 rounded-full bg-(--student-orb-b) md:size-88 2xl:size-100 animate-[floatReverse_11s_ease-in-out_infinite]" />
+        <div className="absolute right-87 bottom-12 size-60 rounded-full bg-(--student-orb-c) md:size-76 2xl:size-88 animate-[floatSoft_10s_ease-in-out_infinite]" />
 
         {/* Bolinhas pequenas */}
-        <div className="absolute top-24 left-28 hidden size-3 rounded-full bg-violet-500/60 md:block animate-[dotFloat_6s_ease-in-out_infinite]" />
-        <div className="absolute top-40 right-44 hidden size-2.5 rounded-full bg-blue-500/50 lg:block animate-[dotFloat_7s_ease-in-out_infinite]" />
-        <div className="absolute top-[46%] left-[34%] hidden size-2 rounded-full bg-amber-400/75 md:block animate-[dotFloat_8s_ease-in-out_infinite]" />
+        <div className="absolute top-24 left-28 hidden size-3 rounded-full bg-(--student-dot-a) md:block animate-[dotFloat_6s_ease-in-out_infinite]" />
+        <div className="absolute top-40 right-44 hidden size-2.5 rounded-full bg-(--student-dot-b) lg:block animate-[dotFloat_7s_ease-in-out_infinite]" />
+        <div className="absolute top-[46%] left-[34%] hidden size-2 rounded-full bg-(--student-dot-c) md:block animate-[dotFloat_8s_ease-in-out_infinite]" />
       </div>
 
       <PanelAside student={student} />

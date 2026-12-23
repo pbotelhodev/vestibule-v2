@@ -4,13 +4,20 @@ import Footer from "../../components/ui/Footer";
 import HeroMockup from "../../components/ui/HeroMockup";
 
 /* Icons */
-import { ChevronRight, Building2, GraduationCap, School } from "lucide-react";
+import { ChevronRight, Building2, GraduationCap, School, Check } from "lucide-react";
 
 /* Services */
 import { recursos } from "../../services/recursos";
 import { planos } from "../../services/planos";
 import { faqs } from "../../services/faqs";
 import { Link, useNavigate } from "react-router-dom";
+
+const publicPlanStyle = {
+  Free: { card:"border-violet-200 bg-white text-slate-950 shadow-sm", badge:"bg-violet-50 text-violet-700", accent:"text-violet-600", button:"border border-violet-200 bg-white text-violet-700 hover:bg-violet-50" },
+  Pro: { card:"border-blue-200 bg-white text-slate-950 shadow-sm", badge:"bg-blue-50 text-blue-700", accent:"text-blue-600", button:"bg-blue-600 text-white hover:bg-blue-700" },
+  Premium: { card:"border-teal-200 bg-white text-slate-950 shadow-lg shadow-teal-950/10 ring-1 ring-teal-100", badge:"bg-teal-50 text-teal-800", accent:"text-teal-700", button:"bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500 text-white hover:opacity-90" },
+  Enterprise: { card:"border-slate-800 bg-slate-900 text-white shadow-xl", badge:"bg-white/10 text-white", accent:"text-teal-300", button:"bg-white text-slate-900 hover:bg-slate-100" },
+};
 
 const LandingPage = () => {
   const navigate = useNavigate();
@@ -282,98 +289,29 @@ const LandingPage = () => {
 
           {/* Cards */}
           <div className="mx-auto mt-8 grid w-full grid-cols-1 gap-5 sm:grid-cols-2 xl:mt-9 xl:grid-cols-4 xl:gap-4 2xl:mt-10 2xl:gap-5">
-            {planos.map((plan) => (
-              <div
-                key={plan.name}
-                className={`relative flex flex-col rounded-4xl p-5 transition hover:-translate-y-1 2xl:p-6 ${
-                  plan.dark
-                    ? "border border-violet-800 bg-violet-800 text-white shadow-xl shadow-violet-950/20 hover:shadow-2xl"
-                    : plan.highlighted
-                      ? "border border-violet-200 bg-white text-slate-950 shadow-xl shadow-violet-600/10 ring-1 ring-violet-100 hover:shadow-2xl"
-                      : "border border-slate-200 bg-white text-slate-950 shadow-sm hover:shadow-xl"
-                }`}
-              >
-                {plan.badge && (
-                  <div className="absolute top-5 right-5 rounded-full bg-violet-100 px-3 py-1 text-[10px] font-extrabold tracking-wide text-violet-700 uppercase">
-                    {plan.badge}
+            {planos.map((plan) => {
+              const palette = publicPlanStyle[plan.name] ?? publicPlanStyle.Free;
+              return (
+                <article key={plan.name} className={`relative flex min-w-0 flex-col rounded-3xl border p-5 transition hover:-translate-y-1 hover:shadow-xl 2xl:p-6 ${palette.card}`}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-lg font-extrabold 2xl:text-xl">{plan.name}</h3>
+                    {plan.badge && <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide ${palette.badge}`}>{plan.badge}</span>}
                   </div>
-                )}
-
-                <div>
-                  <h3 className="text-lg font-extrabold 2xl:text-xl">
-                    {plan.name}
-                  </h3>
-
-                  <p
-                    className={`mt-2 text-sm leading-6 ${
-                      plan.dark ? "text-white/70" : "text-slate-500"
-                    }`}
-                  >
-                    {plan.description}
-                  </p>
-                </div>
-
-                <div className="mt-6 2xl:mt-7">
-                  <div className="flex items-end gap-1">
-                    <span className="text-3xl font-extrabold tracking-tight 2xl:text-4xl">
-                      {plan.price}
-                    </span>
-
-                    {plan.period && (
-                      <span
-                        className={`pb-1 text-sm font-medium ${
-                          plan.dark ? "text-white/60" : "text-slate-500"
-                        }`}
-                      >
-                        {plan.period}
-                      </span>
-                    )}
+                  <p className={`mt-2 text-sm leading-6 ${plan.dark ? "text-white/75" : "text-slate-500"}`}>{plan.description}</p>
+                  <div className="mt-6">
+                    <div className="flex items-end gap-1">
+                      <span className="text-3xl font-extrabold tracking-tight 2xl:text-4xl">{plan.price}</span>
+                      {plan.period && <span className={`pb-1 text-sm font-medium ${plan.dark ? "text-white/60" : "text-slate-500"}`}>{plan.period}</span>}
+                    </div>
+                    <p className={`mt-2 text-sm ${plan.dark ? "text-white/60" : "text-slate-500"}`}>{plan.caption}</p>
                   </div>
-
-                  <p
-                    className={`mt-2 text-sm ${
-                      plan.dark ? "text-white/60" : "text-slate-500"
-                    }`}
-                  >
-                    {plan.caption}
-                  </p>
-                </div>
-
-                <ul
-                  className={`mt-6 flex flex-col gap-2.5 text-sm 2xl:mt-7 2xl:gap-3 ${
-                    plan.dark ? "text-white/85" : "text-slate-700"
-                  }`}
-                >
-                  {plan.features.map((feature) => (
-                    <li key={feature} className="flex gap-3">
-                      <span
-                        className={
-                          plan.dark ? "text-amber-300" : "text-violet-600"
-                        }
-                      >
-                        ✓
-                      </span>
-                      <span>{feature}</span>
-                    </li>
-                  ))}
-                </ul>
-
-                <a
-                  onClick={() =>
-                    navigate(plan.url, { state: { view: plan.view } })
-                  }
-                  className={`mt-6 flex w-full items-center justify-center rounded-2xl px-5 py-3 text-sm font-bold transition hover:-translate-y-0.5 2xl:mt-7 ${
-                    plan.dark
-                      ? "bg-white text-violet-950 hover:bg-slate-100"
-                      : plan.highlighted || plan.name === "Pro"
-                        ? "bg-violet-600 text-white shadow-lg shadow-violet-600/20 hover:bg-violet-700"
-                        : "border border-slate-200 bg-white text-violet-600 hover:border-violet-200 hover:bg-violet-50"
-                  }`}
-                >
-                  {plan.button}
-                </a>
-              </div>
-            ))}
+                  <ul className={`my-6 flex flex-1 flex-col gap-2.5 text-sm ${plan.dark ? "text-white/85" : "text-slate-700"}`}>
+                    {plan.features.map(feature => <li key={feature} className="flex items-start gap-2.5"><Check className={`mt-0.5 size-4 shrink-0 ${palette.accent}`} aria-hidden="true" /><span>{feature}</span></li>)}
+                  </ul>
+                  <Link to={plan.url} state={{view:plan.view}} className={`mt-auto flex min-h-11 w-full items-center justify-center rounded-xl px-4 py-2.5 text-sm font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 ${palette.button}`}>{plan.button}</Link>
+                </article>
+              );
+            })}
           </div>
         </section>
 

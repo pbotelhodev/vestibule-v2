@@ -1,32 +1,17 @@
 import { GraduationCap } from "lucide-react";
 
-const themes = {
-  free: {
-    primary: "text-violet-600",
-    background: "bg-violet-600",
-    soft: "bg-violet-100",
-  },
-  pro: {
-    primary: "text-blue-600",
-    background: "bg-blue-600",
-    soft: "bg-blue-100",
-  },
-  premium: {
-    primary: "text-purple-700",
-    background: "bg-linear-to-r from-purple-800 via-blue-700 to-teal-500",
-    soft: "bg-purple-100",
-  },
-};
+import { useOutletContext } from "react-router-dom";
+import { getPlanPalette } from "../../styles/planPalette";
 
 const Loading = ({ student }) => {
-  const plan = student?.planActive?.toLowerCase() ?? "free";
-  const theme = themes[plan] ?? themes.free;
+  const context = useOutletContext();
+  const theme = getPlanPalette((student ?? context?.student)?.planActive);
 
   return (
     <div
       role="status"
       aria-label="Carregando conteúdo"
-      className="fixed inset-0 z-9999 flex min-h-dvh w-full flex-col items-center justify-center gap-5 bg-white/20 backdrop-blur-sm"
+      className="fixed inset-0 z-9999 flex min-h-dvh w-full flex-col items-center justify-center gap-5 bg-white/55 backdrop-blur-sm"
     >
       {/* Animação */}
       <div className="relative grid size-24 place-items-center">

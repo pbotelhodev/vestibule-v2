@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 /* Components */
 import StudentSimulationCatalogContent from "../../../components/student/simulations/StudentSimulationCatalogContent";
-import Loading from "../../../components/ui/Loading";
+import CardSkeleton from "../../../components/ui/CardSkeleton";
 
 /* Import Service */
 import { getSimulations, getAttemptOverview } from "../../../services/simulations/serviceSimulations";
@@ -51,7 +51,7 @@ const StudentSimulationCatalog = () => {
   }, [student?.planActive]);
 
   if (loading) {
-    return <Loading />;
+    return <CardSkeleton layout="catalog" count={8} />;
   }
 
   return (

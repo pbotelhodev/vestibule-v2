@@ -1,22 +1,32 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useOutletContext } from "react-router-dom";
-import { UserRound, Mail, Phone, Target, ShieldCheck, CalendarDays, CreditCard, KeyRound, LogOut, Save } from "lucide-react";
+import { UserRound, Target, ShieldCheck, CreditCard, KeyRound, LogOut, Save, Check, TrendingUp } from "lucide-react";
 import { updateMe, changePassword, logoutStudent } from "../../../services/authServices";
 
+import { getStudentResults } from "../../../services/dashboard/callDashboard";
+import { userPlansData } from "../../../services/userPlans";
+import CardSkeleton from "../../../components/ui/CardSkeleton";
+
 const themes = {
-  free: { color:"text-violet-700", soft:"bg-violet-50 border-violet-100 text-violet-700", button:"bg-violet-600 hover:bg-violet-700", avatar:"bg-violet-600" },
-  pro: { color:"text-blue-700", soft:"bg-blue-50 border-blue-100 text-blue-700", button:"bg-blue-700 hover:bg-blue-800", avatar:"bg-blue-700" },
-  premium: { color:"text-teal-700", soft:"bg-teal-50 border-teal-100 text-teal-700", button:"bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500 hover:opacity-90", avatar:"bg-teal-700" },
+  free: { color:"text-violet-700", soft:"bg-violet-50 border-violet-100 text-violet-700", button:"bg-[#7C3AED] hover:bg-violet-700", avatar:"bg-[#7C3AED]", focus:"focus:border-violet-400 focus:ring-violet-100", bar:"bg-[#7C3AED]" },
+  pro: { color:"text-blue-700", soft:"bg-blue-50 border-blue-100 text-blue-700", button:"bg-[#2563EB] hover:bg-blue-700", avatar:"bg-[#2563EB]", focus:"focus:border-blue-400 focus:ring-blue-100", bar:"bg-[#2563EB]" },
+  premium: { color:"text-teal-700", soft:"bg-teal-50 border-teal-100 text-teal-700", button:"bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500 hover:opacity-90", avatar:"bg-teal-700", focus:"focus:border-teal-400 focus:ring-teal-100", bar:"bg-[#14B8A6]" },
 };
-const inputClass = "mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-blue-950 outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100";
+const baseInputClass = "mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-blue-950 outline-none focus:ring-2";
 const cardClass = "rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6";
 const formatDate = value => value ? new Date(value).toLocaleDateString("pt-BR") : "Não informado";
-const formatPhone = value => value || "Não informado";
 
 export default function StudentProfile(){
   const {student,setStudent} = useOutletContext();
   const navigate = useNavigate();
   const theme = themes[student.planActive] ?? themes.free;
+  const inputClass = baseInputClass + " " + theme.focus;
+  const [results,setResults] = useState(null);
+  const [resultsStatus,setResultsStatus] = useState("loading");
+  useEffect(()=>{ let active=true; getStudentResults().then(data=>{ if(active){setResults(data);setResultsStatus("ready")} }).catch(()=>{ if(active)setResultsStatus("error") }); return ()=>{active=false}; },[]);
+  const activePlan = userPlansData.find(plan=>plan.name.toLowerCase()===student.planActive) || userPlansData[0];
+  const estimatedScore = Number(results?.completedAttempts)>0 && Number.isFinite(Number(results?.averageHitRate)) ? Math.round(Math.min(100,Math.max(0,Number(results.averageHitRate)))*10) : null;
+  const savedGoal = student.targetScore == null ? null : Number(student.targetScore);
   const [name,setName] = useState(student.name);
   const [phone,setPhone] = useState(student.phone ?? "");
   const [course,setCourse] = useState(student.targetCourse ?? "");
@@ -28,17 +38,18 @@ export default function StudentProfile(){
   const initials = student.name.split(/\s+/).filter(Boolean).slice(0,2).map(s=>s[0].toUpperCase()).join("");
   const save = async (event, fields) => {
     event.preventDefault(); if(busy) return; setBusy(true); setMessage(null);
-    try { setStudent(await updateMe(fields)); setMessage({success:true,text:"Alterações salvas."}); }
+    try { const updated = await updateMe(fields); setStudent(updated); if (Object.hasOwn(fields,"name")) {setName(updated.name);setPhone(updated.phone ?? "")} if (Object.hasOwn(fields,"targetCourse")) {setCourse(updated.targetCourse ?? "");setScore(updated.targetScore ?? "")} setMessage({success:true,text:"Alterações salvas."}); }
     catch(e){console.error("Falha ao salvar perfil:", e);setMessage({success:false,text:e.response?.data?.message ?? "Não foi possível salvar as alterações."});}
     finally{setBusy(false)}
   };
   const submitPassword = async event => {
-    event.preventDefault(); if(busy) return; setBusy(true);setMessage(null);
+    event.preventDefault(); if(busy) return; if(passwords.newPassword!==passwords.confirmPassword){setMessage({success:false,text:"As senhas não coincidem."});return} setBusy(true);setMessage(null);
     try{await changePassword(passwords);navigate("/login",{replace:true,state:{alert:{type:"success",title:"Senha alterada",message:"Entre novamente com a nova senha."}}});}
     catch(e){setMessage({success:false,text:e.response?.data?.message ?? "Não foi possível alterar a senha."});}
     finally{setBusy(false)}
   };
-  const exit = async () => {try{await logoutStudent()}catch{}navigate("/login",{replace:true})};
+  const exit = async () => {try{await logoutStudent()}catch(error){console.warn("Não foi possível encerrar a sessão no servidor.",error)}navigate("/login",{replace:true})};
+  if (resultsStatus === "loading") return <CardSkeleton layout="profile" student={student}/>;
   return (
     <section className="mx-auto w-full max-w-450 space-y-4 pb-8">
       <header className={cardClass}>
@@ -50,7 +61,7 @@ export default function StudentProfile(){
       </header>
       {message && <div role="status" className={`rounded-xl border p-3 text-sm font-medium ${message.success?"border-emerald-100 bg-emerald-50 text-emerald-700":"border-rose-100 bg-rose-50 text-rose-700"}`}>{message.text}</div>}
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)]">
-        <form className={cardClass} onSubmit={e=>save(e,{name,phone})}>
+        <form className={cardClass} onSubmit={e=>save(e,{name:name.trim(),phone:phone.trim()})}>
           <div className="flex items-center gap-3"><div className={`grid size-10 place-items-center rounded-lg border ${theme.soft}`}><UserRound className="size-5"/></div><div><h2 className="text-lg font-bold text-blue-950">Dados pessoais</h2><p className="text-xs text-slate-500">Edite seus dados de identificação.</p></div></div>
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
             <label className="text-xs font-semibold text-slate-600">Nome completo<input className={inputClass} value={name} onChange={e=>setName(e.target.value)} required minLength={2} maxLength={120}/></label>
@@ -59,13 +70,14 @@ export default function StudentProfile(){
           </div>
           <button type="submit" disabled={busy} className={`mt-5 inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60 ${theme.button}`}><Save className="size-4"/> Salvar dados</button>
         </form>
-        <form className={cardClass} onSubmit={e=>save(e,{targetCourse:course||null,targetScore:score===""?null:Number(score)})}>
+        <form className={cardClass} onSubmit={e=>save(e,{targetCourse:course.trim()||null,targetScore:score===""?null:Number(score)})}>
           <div className="flex items-center gap-3"><div className={`grid size-10 place-items-center rounded-lg border ${theme.soft}`}><Target className="size-5"/></div><div><h2 className="text-lg font-bold text-blue-950">Meta de aprovação</h2><p className="text-xs text-slate-500">Personalize seu objetivo de estudo.</p></div></div>
           <div className="mt-5 grid gap-4">
             <label className="text-xs font-semibold text-slate-600">Curso desejado<input className={inputClass} value={course} onChange={e=>setCourse(e.target.value)} maxLength={120} placeholder="Ex.: Medicina"/></label>
             <label className="text-xs font-semibold text-slate-600">Nota meta (0 a 1000)<input className={inputClass} value={score} onChange={e=>setScore(e.target.value)} type="number" min="0" max="1000" step="1" placeholder="Ex.: 750"/></label>
           </div>
           <button type="submit" disabled={busy} className={`mt-5 inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60 ${theme.button}`}><Save className="size-4"/> Salvar meta</button>
+          <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4"><div className="flex items-center gap-2"><TrendingUp className={`size-4 ${theme.color}`}/><h3 className="text-sm font-bold text-blue-950">Acompanhamento da meta</h3></div><p className="mt-2 text-xs text-slate-500">{student.targetCourse || "Curso ainda não definido"}</p>{resultsStatus==="loading" ? <p className="mt-3 text-xs text-slate-500">Consultando seus resultados...</p> : resultsStatus==="error" ? <p className="mt-3 text-xs text-slate-500">Não foi possível consultar o desempenho agora.</p> : estimatedScore===null ? <p className="mt-3 text-xs text-slate-500">Conclua seu primeiro simulado para acompanhar a evolução.</p> : <><div className="mt-3 flex flex-wrap items-end justify-between gap-2"><div><p className="text-xs text-slate-500">Pontuação estimada</p><p className="text-xl font-bold text-blue-950">{estimatedScore}<span className="text-xs text-slate-500"> / 1000</span></p></div><div className="text-right"><p className="text-xs text-slate-500">Meta cadastrada</p><p className="font-bold text-blue-950">{savedGoal ?? "—"}</p></div></div><div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-label="Pontuação estimada" aria-valuemin={0} aria-valuemax={1000} aria-valuenow={estimatedScore}><div className={`h-full rounded-full ${theme.bar}`} style={{width:`${estimatedScore/10}%`}} /></div>{savedGoal!==null && <p className="mt-2 text-xs font-semibold text-slate-700">{estimatedScore>=savedGoal ? "Estimativa acima da meta" : `Faltam ${savedGoal-estimatedScore} pontos estimados para a meta.`}</p>}<p className="mt-2 text-[11px] leading-relaxed text-slate-500">Estimativa simples baseada no percentual médio de acertos. Não é nota TRI nem previsão de aprovação.</p></>}</div>
         </form>
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
@@ -77,9 +89,7 @@ export default function StudentProfile(){
         </article>
         <article className={cardClass}>
           <h2 className="flex items-center gap-2 text-lg font-bold text-blue-950"><CreditCard className={`size-5 ${theme.color}`}/> Assinatura</h2>
-          <div className={`mt-4 rounded-xl border p-4 ${theme.soft}`}><p className="text-sm font-bold capitalize">Plano {student.planActive}</p><p className="mt-1 text-xs">{student.planActive==="free"?"Duas tentativas mensais, compartilhadas entre os simulados.":"Tentativas ilimitadas nos simulados disponíveis."}</p></div>
-          <Link to="/planos" className={`mt-4 inline-flex items-center rounded-lg px-4 py-2.5 text-sm font-semibold text-white ${theme.button}`}>Ver planos</Link>
-          <p className="mt-4 text-xs text-slate-500">O plano é definido na conta e validado no servidor.</p>
+          <div className={`mt-4 rounded-xl border p-4 ${theme.soft}`}><div className="flex items-center justify-between gap-3"><p className="text-sm font-bold">Plano {activePlan.name}</p><span className="rounded-full bg-white/70 px-2.5 py-1 text-xs font-bold">Atual</span></div><p className="mt-1 text-xs">{activePlan.description}</p></div><ul className="mt-4 space-y-3">{activePlan.features.map(feature=><li key={feature} className="flex items-center gap-2 text-sm text-slate-600"><Check className={`size-4 shrink-0 ${theme.color}`}/>{feature}</li>)}</ul><Link to="/planos" className={`mt-5 inline-flex items-center rounded-lg px-4 py-2.5 text-sm font-semibold text-white ${theme.button}`}>Comparar planos</Link><p className="mt-3 text-xs text-slate-500">A contratação de novos planos ainda não está disponível na plataforma.</p>
         </article>
       </div>
       <section className={cardClass}>

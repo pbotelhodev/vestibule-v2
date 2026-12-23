@@ -1,6 +1,7 @@
 /* eslint-disable no-unused-vars */
 import { useId, useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
+import { getPlanPalette } from "../../../styles/planPalette";
 import { logoutStudent } from "../../../services/authServices";
 
 import {
@@ -37,10 +38,10 @@ const planConfig = {
     rank: 2,
     iconLogo: IconLogoPro,
 
-    text: "text-teal-600",
-    hover: "hover:text-teal-600",
-    border: "border-teal-100",
-    badge: "border-teal-100 bg-teal-50",
+    text: "text-blue-700",
+    hover: "hover:text-blue-700",
+    border: "border-blue-100",
+    badge: "border-blue-100 bg-blue-50",
   },
 
   premium: {
@@ -108,7 +109,7 @@ const PanelAside = ({ student }) => {
 
   const planKey = student?.planActive?.toLowerCase() ?? "free";
   const currentPlan = planConfig[planKey] ? planKey : "free";
-  const theme = planConfig[currentPlan];
+  const theme = { ...planConfig[currentPlan], ...getPlanPalette(currentPlan) };
 
   const isPremium = currentPlan === "premium";
 
@@ -142,7 +143,7 @@ const PanelAside = ({ student }) => {
               gradientUnits="userSpaceOnUse"
             >
               <stop offset="0%" stopColor="#115E59" />
-              <stop offset="50%" stopColor="#0891B2" />
+              <stop offset="50%" stopColor="#14B8A6" />
               <stop offset="100%" stopColor="#10B981" />
             </linearGradient>
           </defs>
@@ -222,7 +223,7 @@ const PanelAside = ({ student }) => {
                 [
                   "flex h-15 w-full shrink-0 flex-col items-center justify-center gap-1 rounded-xl px-0.5 transition-colors duration-200",
                   isActive
-                    ? `bg-slate-100 ${theme.text}`
+                    ? `${theme.active} ${theme.text}`
                     : `text-slate-400 hover:bg-slate-50 ${theme.hover}`,
                   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current",
                 ].join(" ")

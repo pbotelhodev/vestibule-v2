@@ -1,6 +1,7 @@
 const db = require("../db/prisma");
 const bcrypt = require("bcrypt");
-const { randomBytes, createHash } = require("node:crypto");
+const { createHash } = require("node:crypto");
+const { issueSessionToken, verifySessionToken } = require("./sessionJwt");
 const { getQuota, normalizePlan } = require("./attemptQuota");
 
 const publicSelect = {
@@ -9,7 +10,6 @@ const publicSelect = {
   avatarUrl: true, phone: true, emailVerifiedAt: true, lastLoginAt: true,
   createdAt: true, updatedAt: true, planActive: true, targetCourse: true, targetScore: true,
 };
-const sessionDurationMs = 7 * 24 * 60 * 60 * 1000;
 const tokenHash = token => createHash("sha256").update(token).digest("hex");
 const error = (message, statusCode = 400) => Object.assign(new Error(message), { statusCode });
 
@@ -50,8 +50,7 @@ const loginStudent = async (data = {}) => {
   if (!student?.passwordHash || !(await bcrypt.compare(password, student.passwordHash)) || student.status !== "ACTIVE" || student.role !== "STUDENT") {
     throw error("E-mail ou senha inválidos.", 401);
   }
-  const token = randomBytes(32).toString("hex");
-  const expiresAt = new Date(Date.now() + sessionDurationMs);
+  const { token, expiresAt } = issueSessionToken(student.id);
   const updated = await db.$transaction(async tx => {
     await tx.studentSession.deleteMany({ where: { studentId: student.id, expiresAt: { lte: new Date() } } });
     await tx.studentSession.create({ data: { tokenHash: tokenHash(token), studentId: student.id, expiresAt } });
@@ -61,9 +60,10 @@ const loginStudent = async (data = {}) => {
 };
 
 const getSession = async (token) => {
-  if (typeof token !== "string" || !/^[a-f0-9]{64}$/.test(token)) return null;
+  const claims = verifySessionToken(token);
+  if (!claims) return null;
   const session = await db.studentSession.findUnique({ where: { tokenHash: tokenHash(token) }, include: { student: { select: publicSelect } } });
-  if (!session || session.expiresAt <= new Date() || session.student.status !== "ACTIVE" || session.student.role !== "STUDENT") return null;
+  if (!session || session.student?.id !== claims.sub || session.expiresAt <= new Date() || session.student.status !== "ACTIVE" || session.student.role !== "STUDENT") return null;
   return session;
 };
 

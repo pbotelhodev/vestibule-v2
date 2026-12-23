@@ -50,6 +50,46 @@ h6 {
   }
 }
 
+/* Plan identity tokens are scoped to the signed-in student shell. */
+:root {
+  --vestibule-scroll-thumb: #7c3aed;
+  --vestibule-scroll-hover: #6d28d9;
+  --student-grid: #ede9fe;
+  --student-dot-a: #8b5cf699;
+  --student-dot-b: #a78bfa80;
+  --student-dot-c: #6366f199;
+  --student-orb-a: #ddd6fe99;
+  --student-orb-b: #e0e7ff99;
+  --student-orb-c: #f3e8ffb3;
+}
+html[data-student-plan="pro"] {
+  --vestibule-scroll-thumb: #2563eb;
+  --vestibule-scroll-hover: #1d4ed8;
+  --student-grid: #dbeafe;
+  --student-dot-a: #2563eb99;
+  --student-dot-b: #60a5fa80;
+  --student-dot-c: #38bdf899;
+  --student-orb-a: #bfdbfe99;
+  --student-orb-b: #dbeafe99;
+  --student-orb-c: #e0f2feb3;
+}
+html[data-student-plan="premium"] {
+  --vestibule-scroll-thumb: #14b8a6;
+  --vestibule-scroll-hover: #0f766e;
+  --student-grid: #ccfbf1;
+  --student-dot-a: #14b8a699;
+  --student-dot-b: #06b6d480;
+  --student-dot-c: #10b98199;
+  --student-orb-a: #99f6e499;
+  --student-orb-b: #cffafe99;
+  --student-orb-c: #d1fae5b3;
+}
+.student-grid-bg {
+  background-image: linear-gradient(to right, var(--student-grid) 1px, transparent 1px), linear-gradient(to bottom, var(--student-grid) 1px, transparent 1px);
+}
+.student-dot-bg {
+  background-image: radial-gradient(circle at 1px 1px, var(--student-dot-a) 1px, transparent 0);
+}
 /* Scrollbar global */
 ::-webkit-scrollbar {
   width: 10px;
@@ -61,11 +101,11 @@ h6 {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #7c3aed;
+  background: var(--vestibule-scroll-thumb);
   border-radius: 999px;
   border: 3px solid #ffffff;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #6d28d9;
+  background: var(--vestibule-scroll-hover);
 }

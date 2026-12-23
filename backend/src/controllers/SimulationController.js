@@ -15,7 +15,7 @@ const listSimulations = async (req, res) => {
 
 const simulationExam  = async (req, res) => {
   try {
-    const showExam = await findSimulationExam(req.params.publicId);
+    const showExam = await findSimulationExam(req.params.publicId, req.user);
     if (!showExam) {
       return res.status(404).json({
         error: "Simulado não encontrado",

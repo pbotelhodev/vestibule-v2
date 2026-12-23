@@ -28,7 +28,6 @@ const PlansPage = () => {
       ? "user"
       : state?.view,
   );
-  console.log(isView)
 
   return (
     <main className="relative isolate flex min-h-dvh flex-col overflow-x-hidden bg-white text-slate-900">
@@ -64,7 +63,7 @@ const PlansPage = () => {
               >
                 <School className="size-3.5 xl:size-4" />
                 <span className="hidden sm:inline">
-                  Solicitar plano intitucional
+                  Solicitar plano institucional
                 </span>
               </div>
             )}
@@ -81,7 +80,7 @@ const PlansPage = () => {
         </div>
       </header>
 
-      <div className="flex flex-1 flex-col xl:h-[calc(100dvh-4rem)] xl:items-center xl:justify-center xl:overflow-hidden">
+      <div className="flex flex-1 flex-col xl:items-center xl:justify-start">
         {isView === "user" && <UserPlans />}
         {isView === "enterprise" && <EnterprisePlans />}
         {/* {isView !== "user" && isView !== "enterprise" && <UserPlans />} */}
@@ -127,16 +126,16 @@ const UserPlans = () => {
               key={name}
               className={`relative flex w-full flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white/90 p-5 shadow-sm shadow-violet-950/5 backdrop-blur-xl xl:rounded-4xl xl:p-4 2xl:p-5 ${
                 name === "Pro"
-                  ? "border-violet-200 shadow-xl shadow-violet-950/10"
+                  ? "border-blue-200 shadow-xl shadow-blue-950/10"
                   : ""
               } ${
                 name === "Premium"
-                  ? "border-amber-200 bg-linear-to-b from-amber-50/70 via-white to-white shadow-xl shadow-amber-500/10 ring-1 ring-amber-100"
+                  ? "border-teal-200 bg-linear-to-b from-teal-50/70 via-white to-white shadow-xl shadow-teal-500/10 ring-1 ring-teal-100"
                   : ""
               }`}
             >
               {name === "Pro" && (
-                <div className="absolute inset-x-0 top-0 h-1 bg-linear-to-r from-violet-700 via-violet-500 to-amber-400" />
+                <div className="absolute inset-x-0 top-0 h-1 bg-linear-to-r from-blue-700 via-blue-500 to-blue-400" />
               )}
               <div className="flex-1">
                 <div className="flex items-center justify-between gap-3">
@@ -177,17 +176,12 @@ const UserPlans = () => {
 
                 <ul className="mt-4 space-y-2 text-sm text-slate-500 xl:mt-3 xl:space-y-1.5 xl:text-xs 2xl:space-y-2 2xl:text-sm">
                   {features.map((feature) => (
-                    <PlanItem key={feature}>{feature}</PlanItem>
+                    <PlanItem key={feature} color={name === "Premium" ? "text-teal-600" : name === "Pro" ? "text-blue-600" : "text-violet-600"}>{feature}</PlanItem>
                   ))}
                 </ul>
               </div>
               <div className="">
-                <Link
-                  to={buttonTo}
-                  className={`mt-5 w-full inline-flex items-center justify-center rounded-xl px-4 py-2 text-sm font-bold transition xl:py-1.5 xl:text-sm 2xl:py-2 2xl:text-sm ${buttonClass}`}
-                >
-                  {buttonLabel}
-                </Link>
+                <>{buttonTo ? <Link to={buttonTo} className={`mt-5 w-full inline-flex items-center justify-center rounded-xl px-4 py-2 text-sm font-bold transition ${buttonClass}`}>{buttonLabel}</Link> : <button type="button" disabled className="mt-5 w-full rounded-xl border border-slate-200 bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-500">{buttonLabel}</button>}</>
               </div>
             </article>
           ),
@@ -470,9 +464,9 @@ const QuoteLine = ({ label, value }) => (
   </div>
 );
 
-const PlanItem = ({ children }) => (
+const PlanItem = ({ children, color = "text-violet-600" }) => (
   <li className="flex items-center gap-2">
-    <Check className="size-3.5 shrink-0 text-violet-500 2xl:size-4" />
+    <Check className={`size-3.5 shrink-0 2xl:size-4 ${color}`} />
     <span>{children}</span>
   </li>
 );

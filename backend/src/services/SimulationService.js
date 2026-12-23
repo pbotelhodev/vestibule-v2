@@ -6,17 +6,30 @@ const findSimulationCatalog = async () => {
       published: true,
     },
     include: {
-      questions: true,
+      questions: { select: { id: true } },
     },
   });
 
   return foundSimulationCatalog;
 };
 
-const findSimulationExam = async (publicId) => {
+const findSimulationExam = async (publicId, student) => {
+  const { canAccessPlan, canRepeatSimulation, normalizePlan, getQuota } = require("./attemptQuota");
+  const metadata = await db.simulation.findFirst({
+    where: { publicId, published: true },
+    select: { id: true, publicId: true, title: true, description: true, subject: true, timePerQuestionsSecond: true, requiredPlan: true },
+  });
+  if (!metadata) return null;
+  const plan = normalizePlan(student.planActive);
+  const quota = await getQuota(db, { studentId: student.id, plan });
+  const alreadyDone = !canRepeatSimulation(plan) && await db.attempt.count({ where: { studentId: student.id, simulationId: metadata.id } }) > 0;
+  if (!canAccessPlan(plan, metadata.requiredPlan) || (!quota.unlimited && quota.remaining === 0) || alreadyDone) {
+    return { ...metadata, questions: [] };
+  }
   const foundSimulationExam = await db.simulation.findUnique({
     where: {
       publicId,
+      published: true,
     },
     select: {
       id: true,

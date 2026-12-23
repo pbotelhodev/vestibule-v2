@@ -5,7 +5,7 @@ const { getSession } = require("../services/UserService");
 module.exports = async function attemptIdentity(req, res, next) {
   try {
     const authorization = req.get("authorization") || "";
-    const token = authorization.match(/^Bearer ([a-f0-9]{64})$/i)?.[1];
+    const token = authorization.match(/^Bearer ([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/i)?.[1];
     const session = await getSession(token);
     if (!session) return res.status(401).json({ error: "Sessão inválida ou expirada.", message: "Sessão inválida ou expirada." });
     req.user = session.student;
