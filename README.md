@@ -255,3 +255,10 @@ Este arquivo deve acompanhar todos os novos projetos criados a partir deste temp
 - Nova página 404 responsiva, botões Premium com contraste revisado e cabeçalhos sem ícones decorativos redundantes.
 - Card de redação direciona à rota existente e identifica a correção por IA como recurso futuro.
 - Validação: 14 testes aprovados, build de produção e ranking/login dos usuários de teste conferidos no banco e API locais.
+
+### Landing page aprovada
+
+- Identidade pública teal, hero original com card de simulado reutilizado e flutuação sutil.
+- Seção Produto com demonstração responsiva em computador (16:9), tablet (3:4) e celular (9:20), proporções verificadas e conteúdo sem rolagem interna.
+- Seções e etiquetas padronizadas; Pro destacado; FAQ com abertura exclusiva; contatos públicos informados pelo responsável.
+- Layout conferido no navegador e build de produção aprovado.

@@ -1,10 +1,13 @@
+import { useEffect, useRef, useState } from "react";
+
 /* Componentes */
 import Header from "../../components/ui/Header";
 import Footer from "../../components/ui/Footer";
 import HeroMockup from "../../components/ui/HeroMockup";
+import previewIcon from "../../assets/vestibule-icon-green.png";
 
 /* Icons */
-import { ChevronRight, Building2, GraduationCap, School, Check, ChevronDown, ArrowRight, ArrowUpRight, LayoutDashboard, ClipboardList, ChartNoAxesColumnIncreasing, Trophy, UserRound, BookOpenCheck, Target, BarChart3, Clock3, Sparkles } from "lucide-react";
+import { ChevronRight, Building2, GraduationCap, School, Check, ChevronDown, ArrowRight, ArrowUpRight, LayoutDashboard, ClipboardList, ChartNoAxesColumnIncreasing, Trophy, UserRound, BookOpenCheck, Target, BarChart3, Clock3, Sparkles, Monitor, Tablet, Smartphone, Menu, LogOut, FilePenLine } from "lucide-react";
 
 /* Services */
 import { recursos } from "../../services/recursos";
@@ -20,45 +23,56 @@ const publicPlanStyle = {
 };
 
 function DashboardPreview() {
-  // Explicitly illustrative: the composition mirrors StudentDashboard, not a live student's record.
-  const metrics = [{label:"Simulados",value:"12",Icon:BookOpenCheck},{label:"Acertos",value:"78%",Icon:Target},{label:"Questões",value:"360",Icon:BarChart3},{label:"Tempo",value:"8h 20min",Icon:Clock3}];
-  const subjects = [{name:"Linguagens",value:86},{name:"Matemática",value:68},{name:"Ciências Humanas",value:82},{name:"Ciências da Natureza",value:75}];
-  const nav = [{Icon:LayoutDashboard,label:"Dashboard"},{Icon:ClipboardList,label:"Simulados"},{Icon:ChartNoAxesColumnIncreasing,label:"Desempenho"},{Icon:Trophy,label:"Ranking"},{Icon:UserRound,label:"Perfil"}];
-  return <figure className="relative mx-auto w-full max-w-3xl">
-    <div aria-hidden="true" className="absolute -inset-8 rounded-[3rem] bg-linear-to-br from-violet-100 via-blue-100/70 to-teal-100/80 blur-3xl opacity-65"/>
-    <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_24px_75px_-30px_rgba(30,41,59,.35)] sm:rounded-3xl">
-      <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-3 py-2.5 sm:px-4"><div className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-slate-300"/><span className="size-2 rounded-full bg-slate-300"/><span className="size-2 rounded-full bg-slate-300"/></div><span className="truncate text-[10px] font-semibold tracking-wider text-slate-500 sm:text-xs">Vestibule · Área do aluno</span><span className="rounded-full bg-teal-50 px-2 py-1 text-[9px] font-bold text-teal-800 sm:text-[10px]">DEMO</span></div>
-      <div className="flex min-w-0 bg-white">
-        <aside aria-hidden="true" className="hidden w-[94px] shrink-0 flex-col items-center gap-5 border-r border-slate-100 bg-white py-4 min-[480px]:flex sm:w-[107px]">
-          <span className="text-[15px] font-black tracking-[-.09em] text-violet-700">Vestibule</span><div className="grid w-full gap-1 px-2">{nav.map(({Icon,label},i)=><div key={label} className={"flex items-center gap-1.5 rounded-lg px-2 py-2 text-[8px] font-semibold sm:text-[9px] "+(i===0?"bg-teal-50 text-teal-800":"text-slate-500")}><Icon className="size-3.5 shrink-0"/><span>{label}</span></div>)}</div>
-        </aside>
-        <div className="min-w-0 flex-1 space-y-2.5 bg-[linear-gradient(135deg,#f0fdfa,#fff,#f5f3ff)] p-3 sm:space-y-3 sm:p-4">
-          <div className="rounded-xl border border-teal-100 bg-linear-to-br from-teal-50 via-white to-cyan-50 p-3 sm:p-4"><div className="flex items-start justify-between gap-3"><div><p className="text-[8px] font-bold uppercase tracking-[.15em] text-teal-800">Preparação premium</p><h2 className="mt-2 text-lg font-bold leading-tight tracking-tight text-blue-950 sm:text-[22px]">Olá, estudante.<span className="mt-1 block text-teal-800">A próxima conquista começa agora.</span></h2><p className="mt-2 max-w-xs text-[9px] leading-relaxed text-slate-500 sm:text-[10px]">Seu centro de preparação, estratégia e resultados.</p></div><div className="hidden min-w-24 rounded-lg border border-white bg-white/90 p-2.5 shadow-sm sm:block"><p className="text-[7px] font-bold uppercase tracking-wider text-slate-400">Seu plano</p><p className="mt-1 text-sm font-bold text-teal-800">Premium</p><p className="mt-2 text-[8px] text-slate-500">Ilimitado</p></div></div>
-            <span className="mt-3 inline-flex items-center gap-2 rounded-md bg-linear-to-r from-teal-700 to-cyan-700 px-3 py-2 text-[9px] font-bold text-white">Explorar simulados <ArrowRight className="size-3"/></span>
-          </div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{metrics.map(({label,value,Icon})=><div key={label} className="min-w-0 rounded-lg border border-slate-200 bg-white p-2 sm:p-2.5"><div className="flex items-center gap-1.5 text-teal-700"><Icon className="size-3.5 shrink-0"/><span className="truncate text-[8px] text-slate-500">{label}</span></div><strong className="mt-1.5 block text-base font-bold tracking-tight text-blue-950">{value}</strong></div>)}</div>
-          <div className="grid grid-cols-1 gap-2 min-[480px]:grid-cols-[1.35fr_1fr]">
-            <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-3"><p className="flex items-center gap-1.5 text-[11px] font-bold text-blue-950"><BarChart3 className="size-3 text-teal-700"/>Desempenho por matéria</p><p className="mt-1 text-[8px] text-slate-500">Acertos nas questões realizadas.</p><div className="mt-3 space-y-2.5">{subjects.map(s=><div key={s.name}><div className="flex items-center justify-between gap-2 text-[8px] font-semibold text-slate-600"><span className="truncate">{s.name}</span><span className="text-teal-800">{s.value}%</span></div><div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-linear-to-r from-teal-700 to-teal-400" style={{width:s.value+"%"}}/></div></div>)}</div></div>
-            <div className="grid min-w-0 gap-2"><div className="rounded-xl border border-teal-100 bg-white p-3"><p className="flex items-center gap-1.5 text-[11px] font-bold text-blue-950"><Sparkles className="size-3 text-teal-700"/>Prioridades de estudo</p><p className="mt-2 inline-block rounded-full bg-amber-50 px-2 py-1 text-[8px] font-semibold text-amber-800">Prioridade alta</p><p className="mt-2 text-[10px] font-bold text-blue-950">Revisar matemática</p><p className="mt-1 text-[8px] leading-relaxed text-slate-500">Explore temas com mais erros.</p></div><div className="rounded-xl bg-linear-to-br from-teal-950 to-cyan-800 p-3 text-white"><p className="text-[8px] uppercase tracking-widest text-teal-200">Seu objetivo</p><p className="mt-1 text-[11px] font-bold">Meta de aprovação</p><p className="mt-2 text-lg font-bold">800 <span className="text-[8px] font-medium text-teal-200">pontos</span></p></div></div>
+  const detect = () => typeof window === "undefined" ? "desktop" : window.innerWidth < 640 ? "mobile" : window.innerWidth < 1024 ? "tablet" : "desktop";
+  const [automatic,setAutomatic] = useState(detect);
+  const [selected,setSelected] = useState(null);
+  useEffect(() => { const update=()=>setAutomatic(detect()); window.addEventListener("resize",update); return ()=>window.removeEventListener("resize",update); }, []);
+  const mode=selected || automatic, mobile=mode==="mobile", desktop=mode==="desktop";
+  const w=mobile?240:desktop?860:390, h=mobile?240*20/9:desktop?860*9/16:390*4/3;
+  const frameRef=useRef(null);const [measured,setMeasured]=useState(0);
+  useEffect(()=>{const el=frameRef.current;if(!el)return;const measure=()=>setMeasured(el.clientWidth);measure();const observer=new ResizeObserver(measure);observer.observe(el);return()=>observer.disconnect()},[mode]);
+  const scale=measured?Math.min(1,measured/w):1;
+  const devices=[{key:"desktop",label:"Computador",Icon:Monitor},{key:"tablet",label:"Tablet",Icon:Tablet},{key:"mobile",label:"Celular",Icon:Smartphone}];
+  const metrics=[{label:"Simulados concluídos",value:"12",Icon:BookOpenCheck},{label:"Taxa de acertos",value:"78%",Icon:Target},{label:"Questões respondidas",value:"360",Icon:BarChart3},{label:"Tempo de estudo",value:"8h 20min",Icon:Clock3}];
+  const subjects=[{name:"Linguagens",value:86},{name:"Matemática",value:94},{name:"Geografia",value:56},{name:"Ciências da Natureza",value:76}];
+  const nav=[{Icon:LayoutDashboard,label:"Dashboard"},{Icon:ClipboardList,label:"Simulados"},{Icon:ChartNoAxesColumnIncreasing,label:"Desempenho"},{Icon:Trophy,label:"Ranking"},{Icon:FilePenLine,label:"Redação"},{Icon:UserRound,label:"Perfil"}];
+  return <figure className="mx-auto w-full max-w-[860px]">
+    <div className="mb-3 flex justify-center"><div role="group" aria-label="Escolha o dispositivo para visualizar" className="inline-flex flex-wrap justify-center gap-1 rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm">{devices.map(({key,label,Icon})=><button type="button" key={key} onClick={()=>setSelected(key)} aria-pressed={mode===key} className={"inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-teal-500 sm:px-4 sm:text-sm "+(mode===key?"bg-teal-50 text-teal-800 ring-1 ring-teal-200":"text-slate-600 hover:bg-slate-50")}><Icon className="size-4"/>{label}</button>)}</div></div>
+    <div ref={frameRef} className="relative mx-auto w-full overflow-hidden rounded-2xl ring-1 ring-slate-200 shadow-sm" style={{maxWidth:w,aspectRatio:w+"/"+h}}>
+      <div className="absolute top-0 left-0 flex origin-top-left flex-col bg-white" style={{width:w,height:h,transform:"scale("+scale+")"}}>
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2.5 sm:px-4"><div aria-hidden="true" className="flex shrink-0 items-center gap-1.5"><span className="size-2 rounded-full bg-rose-300"/><span className="size-2 rounded-full bg-amber-300"/><span className="size-2 rounded-full bg-emerald-300"/></div><span className="truncate text-xs font-semibold text-slate-600">Vestibule · Área do aluno</span><span className="shrink-0 rounded-full border border-teal-200 bg-teal-50 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-teal-800">Demo</span></div>
+        <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+          {!mobile&&<aside aria-label="Prévia do menu" className="flex w-14 shrink-0 flex-col border-r border-slate-200 bg-white"><div className="grid h-10 shrink-0 place-items-center border-b border-slate-100"><img src={previewIcon} alt="Vestibule" className="size-7 object-contain"/></div><div className="grid min-w-0 grid-cols-1 gap-0.5 px-1 py-1">{nav.map(({Icon,label},i)=><div key={label} title={label} aria-label={label} className={"flex h-9 min-w-0 flex-col items-center justify-center gap-0.5 overflow-hidden rounded-lg "+(i===0?"bg-teal-50 text-teal-800":"text-slate-500")}><Icon className="size-4"/><span className="block max-w-full text-center text-[8px] leading-3 font-semibold">{label}</span></div>)}</div><div className="mt-auto flex h-8 shrink-0 flex-col items-center justify-center gap-0.5 border-t border-slate-100 text-slate-500"><LogOut className="size-4"/><span className="text-[10px] font-semibold">Sair</span></div></aside>}
+          <div aria-label="Conteúdo demonstrativo" style={{zoom:mobile?0.82:desktop?0.95:0.75}} className={"min-w-0 min-h-0 flex-1 bg-slate-50/80 "+(mobile?"space-y-1.5 p-2":"space-y-2 p-2.5")}>
+            {mobile&&<div className="flex items-center gap-2"><span className="grid size-6 place-items-center rounded-lg border border-teal-100 bg-white text-teal-700"><Menu className="size-3.5"/></span><span className="text-[10px] font-bold text-blue-950">Dashboard</span></div>}
+            <div className={"rounded-xl border border-teal-100 bg-linear-to-br from-teal-50 via-white to-cyan-50 "+(mobile?"p-2":"p-2.5")}><div className={"grid items-center gap-3 "+(desktop?"grid-cols-[minmax(0,1fr)_125px]":mobile?"":"grid-cols-[minmax(0,1fr)_92px]")}>
+              <div><p className="text-[10px] font-bold uppercase tracking-widest text-teal-800">Preparação premium</p><h3 className={"mt-2 font-bold leading-tight tracking-tight text-blue-950 "+(mobile?"text-sm":desktop?"text-xl":"text-base")}>Olá, Pedro.<span className="mt-1 block text-teal-800">A próxima conquista começa agora.</span></h3><p className={"mt-1 text-slate-500 "+(mobile?"hidden":"text-xs leading-4")}>Estratégia, resultados e recomendações personalizadas.</p><span className={"mt-1.5 inline-flex items-center gap-1 rounded-md bg-teal-700 px-2 py-1.5 font-semibold text-white "+(mobile?"text-[9px]":"text-xs")}>Explorar simulados <ArrowRight className="size-3.5"/></span></div>
+              {!mobile&&<div className={"rounded-xl border border-teal-100 bg-white shadow-sm "+(desktop?"p-2.5":"p-2")}><p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Seu plano</p><p className="mt-1 text-base font-bold text-teal-800">Premium</p><p className="mt-2 border-t border-slate-100 pt-2 text-xs font-semibold text-blue-950">Simulados ilimitados</p><p className={"mt-0.5 text-slate-500 "+(mobile?"text-[8px]":"text-[10px]")}>Refaça suas provas.</p></div>}
+            </div></div>
+            <div className={"grid "+(mobile?"grid-cols-1 gap-1":desktop?"grid-cols-4 gap-2":"grid-cols-2 gap-1.5")}>{metrics.map(({label,value,Icon})=><div key={label} className={"flex min-w-0 items-center gap-2 rounded-lg border border-slate-200 bg-white "+(mobile?"px-2 py-1":desktop?"p-2.5":"p-2")}>{!mobile&&<Icon className="size-4 shrink-0 text-teal-700"/>}<div className={"min-w-0 "+(mobile?"flex w-full items-center justify-between gap-2":"")}><strong className={"block shrink-0 font-bold tabular-nums leading-tight text-blue-950 "+(mobile?"text-xs order-2":desktop?"text-xl":"text-base")}>{value}</strong><span className={"block text-slate-500 "+(mobile?"text-[10px] leading-3":"mt-0.5 text-[10px] leading-4")}>{label}</span></div></div>)}</div>
+            <div className={"grid "+(mobile?"gap-1 ":desktop?"gap-3 ":"gap-2 ")+(desktop?"grid-cols-[1.1fr_1fr]":"grid-cols-1")}>
+              <div className={"rounded-xl border border-slate-200 bg-white "+(mobile?"p-2":"p-2.5")}><h3 className={"flex items-center gap-1 font-bold text-blue-950 "+(mobile?"text-[11px]":"text-sm")}><BarChart3 className="size-4 shrink-0 text-teal-700"/>Desempenho por matéria</h3><p className={"mt-0.5 text-slate-500 "+(mobile?"text-[8px]":"text-[10px]")}>Acertos nas questões realizadas</p><div className={"grid "+(mobile?"grid-cols-1 mt-1 gap-1":"grid-cols-2 mt-2 gap-2")}>{subjects.map(s=><div key={s.name} className="min-w-0"><div className={"flex items-center justify-between gap-1 font-semibold text-slate-700 "+(mobile?"text-[9px] leading-3":"text-xs")}><span>{s.name}</span><strong className="shrink-0 text-teal-800">{s.value}%</strong></div><div className={"overflow-hidden rounded-full bg-slate-100 "+(mobile?"mt-0.5 h-0.5":"mt-1 h-1.5")}><div className="h-full rounded-full bg-linear-to-r from-teal-700 to-teal-400" style={{width:s.value+"%"}}/></div></div>)}</div></div>
+              <div className={"rounded-xl border border-teal-100 bg-white "+(mobile?"p-2":"p-2.5")}><h3 className={"flex items-center gap-1 font-bold text-blue-950 "+(mobile?"text-[11px]":"text-sm")}><Sparkles className="size-4 text-teal-700"/>Prioridades de estudo</h3><p className={"mt-0.5 text-slate-500 "+(mobile?"text-[8px]":"text-[10px]")}>Orientadas pelo seu desempenho</p><div className={"rounded-lg border border-teal-100 bg-teal-50/60 "+(mobile?"mt-1.5 p-1.5":"mt-2 p-2")}><div className="flex items-center justify-between gap-2"><span className={"rounded-full bg-amber-100 px-1.5 py-0.5 font-bold text-amber-800 "+(mobile?"text-[8px]":"text-[10px]")}>Prioridade alta</span><strong className={"font-bold text-teal-800 "+(mobile?"text-[9px]":"text-xs")}>56% de acertos</strong></div><p className={"mt-1.5 font-bold text-blue-950 "+(mobile?"text-[10px]":"text-sm")}>Revise geografia</p><p className={"mt-1 text-slate-600 "+(mobile?"hidden":"text-xs leading-5")}>Reforce os conteúdos que mais precisam de atenção.</p><span className={"mt-1.5 inline-flex items-center gap-1 font-bold text-teal-800 "+(mobile?"text-[9px]":"text-xs")}>Explorar simulados <ArrowUpRight className="size-3.5"/></span></div></div>
+            </div>
           </div>
         </div>
       </div>
     </div>
-    <figcaption className="relative mt-3 flex items-center justify-center gap-2 text-center text-xs text-slate-500"><span className="size-1.5 rounded-full bg-teal-500"/>Prévia ilustrativa da interface Premium. Dados demonstrativos.</figcaption>
+    <figcaption className="sr-only">Prévia ilustrativa com dados demonstrativos. Proporções reais de cada dispositivo.</figcaption>
   </figure>;
 }
 
 const solutions = [
-  {key:"student", Icon:GraduationCap, label:"Para estudantes", headline:"Sua preparação, com direção.", description:"Treine com simulados, acompanhe sua evolução e entenda exatamente onde melhorar.", items:[["Metas","Acompanhe seu progresso."],["Trilhas","Estude seus pontos fracos."],["Simulados","Treine com foco e clareza."]], button:"Acessar como aluno",to:"/signup"},
+  {key:"student", Icon:GraduationCap, label:"Para estudantes", headline:"Sua preparação, com direção.", description:"Treine com simulados, acompanhe sua evolução e entenda exatamente onde melhorar.", items:[["Metas","Acompanhe seu progresso."],["Revisão","Identifique conteúdos que precisam de atenção."],["Simulados","Treine com foco e clareza."]], button:"Acessar como aluno",to:"/signup"},
   {key:"institution", Icon:School, label:"Para escolas e cursinhos", headline:"Resultados que orientam decisões.",description:"Crie simulados, acompanhe turmas e transforme resultados em decisões pedagógicas.",items:[["Turmas","Organize alunos por grupos."],["Provas","Crie e aplique simulados."],["Relatórios","Visualize resultados com clareza."]],button:"Solicitar acesso institucional",to:"/planos",state:{view:"enterprise"}},
 ];
 
-const primaryBtn = "inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-violet-600 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-violet-700";
+const primaryBtn = "inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-teal-800";
 
 const LandingPage = () => {
   const navigate = useNavigate();
   const markups =
-    "inline-flex w-fit rounded-full bg-violet-100 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wide text-violet-700";
+    "inline-flex h-7 w-[148px] shrink-0 items-center justify-center rounded-full bg-teal-100 px-3 text-center text-[10px] font-extrabold uppercase tracking-wide text-teal-800";
 
   return (
     <div className="min-h-dvh overflow-x-hidden bg-white">
@@ -76,7 +90,7 @@ const LandingPage = () => {
           <div className="absolute -bottom-24 -left-16 size-52 animate-[floatReverse_11s_ease-in-out_infinite] rounded-full border border-amber-200/70 bg-amber-100/70 shadow-[0_30px_120px_rgba(245,158,11,0.18)] sm:left-8 sm:size-64 xl:size-64 2xl:size-80" />
 
           {/* Pontos discretos */}
-          <div className="absolute top-40 left-1/2 hidden size-2 animate-[dotFloat_5s_ease-in-out_infinite] rounded-full bg-violet-500/50 md:block" />
+          <div className="absolute top-40 left-1/2 hidden size-2 animate-[dotFloat_5s_ease-in-out_infinite] rounded-full bg-teal-600/50 md:block" />
 
           <div className="absolute right-1/3 bottom-40 hidden size-2 animate-[dotFloat_6s_ease-in-out_infinite_reverse] rounded-full bg-blue-500/40 md:block" />
 
@@ -88,18 +102,17 @@ const LandingPage = () => {
 
               <h1 className="mt-5 text-3xl leading-[1.06] font-extrabold tracking-tight text-slate-950 sm:text-5xl lg:text-5xl xl:text-5xl 2xl:text-7xl">
                 Gabarite o ENEM e alcance a sua{" "}
-                <span className="text-violet-600">aprovação.</span>
+                <span className="text-teal-700">aprovação.</span>
               </h1>
 
               <p className="mx-auto mt-4 max-w-md text-sm leading-6 text-slate-500 sm:mt-5 sm:max-w-lg sm:text-base sm:leading-7 xl:mx-0 2xl:text-lg 2xl:leading-8">
-                Simulados inteligentes, desempenho por matéria e trilhas de
-                estudo para evoluir com clareza.
+                Pratique com simulados, acompanhe seus acertos e transforme cada erro em uma chance de evoluir. Sua aprovação começa com a próxima questão.
               </p>
 
               <div className="mt-6 flex w-full flex-col items-center gap-3 sm:mt-8 sm:flex-row sm:justify-center xl:justify-start">
                 <Link
                   to="/signup"
-                  className="flex w-full items-center justify-center rounded-full bg-violet-600 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-violet-600/20 transition hover:-translate-y-0.5 hover:bg-violet-700 sm:w-fit sm:px-6"
+                  className="flex w-full items-center justify-center rounded-full bg-teal-700 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-teal-700/20 transition hover:-translate-y-0.5 hover:bg-teal-800 sm:w-fit sm:px-6"
                 >
                   Começar como aluno
                   <ChevronRight className="ml-1 size-4" />
@@ -107,7 +120,7 @@ const LandingPage = () => {
 
                 <Link
                   to="/enterprise"
-                  className="flex w-full items-center justify-center rounded-full border border-slate-200 bg-white px-5 py-3 text-sm font-bold text-slate-600 shadow-sm transition hover:-translate-y-0.5 hover:border-violet-200 hover:text-violet-600 sm:w-fit sm:px-6"
+                  className="flex w-full items-center justify-center rounded-full border border-slate-200 bg-white px-5 py-3 text-sm font-bold text-slate-600 shadow-sm transition hover:-translate-y-0.5 hover:border-teal-200 hover:text-teal-700 sm:w-fit sm:px-6"
                 >
                   Sou cursinho ou escola
                   <Building2 className="ml-2 size-4" />
@@ -123,30 +136,35 @@ const LandingPage = () => {
         </section>
 
         {/* Solutions */}
-        <section id="produto" className="scroll-mt-24 border-t border-slate-100 bg-linear-to-b from-white via-violet-50/45 to-white py-14 sm:py-20"><div className="mx-auto grid w-full max-w-7xl items-center gap-10 px-5 sm:px-8 lg:grid-cols-[.7fr_1.3fr] lg:gap-12 xl:px-12 2xl:max-w-360"><div><span className={markups}>Conheça o Vestibule</span><h2 className="mt-4 text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl 2xl:text-5xl">Sua evolução, em um único lugar.</h2><p className="mt-5 max-w-md text-sm leading-7 text-slate-500 sm:text-base">Encontre seus simulados, acompanhe resultados por matéria e saiba o que revisar. Um painel criado para tornar cada sessão de estudo mais clara.</p><div className="mt-5 grid gap-3 text-sm font-semibold text-slate-700"><span className="flex items-center gap-2"><Check className="size-4 text-violet-600"/> Histórico e taxa de acertos</span><span className="flex items-center gap-2"><Check className="size-4 text-violet-600"/> Evolução por matéria nos planos Pro e Premium</span><span className="flex items-center gap-2"><Check className="size-4 text-violet-600"/> Recomendações personalizadas no Premium</span></div><Link to="/signup" className={"mt-7 "+primaryBtn}>Conhecer na prática <ArrowRight className="size-4"/></Link></div><DashboardPreview/></div></section>
+        <section id="produto" className="scroll-mt-24 border-y border-teal-100 bg-linear-to-b from-teal-50/55 via-white to-white py-12 sm:py-16">
+    <div className="mx-auto w-full max-w-7xl px-5 sm:px-8 xl:px-12 2xl:max-w-360">
+      <div className="mx-auto mb-4 max-w-3xl text-center sm:mb-5"><span className={markups}>Produto</span><h2 className="mt-4 text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl lg:text-5xl">Seu desempenho, em foco.</h2><p className="mx-auto mt-4 max-w-xl text-sm leading-7 text-slate-600 sm:text-base">Simulados, histórico e análise por matéria em um único painel. Descubra onde melhorar e prepare-se com clareza.</p></div>
+      <DashboardPreview/>
+    </div>
+  </section>
 
-      <section id="solucoes" className="relative mx-auto flex max-w-7xl flex-col justify-center px-4 py-14 sm:px-6 sm:py-16 lg:max-w-5xl lg:py-18 xl:max-w-6xl xl:py-18 2xl:max-w-360 2xl:px-8 2xl:py-24"><div className={markups}>Soluções</div><div className="mt-4 flex flex-wrap items-end justify-between gap-3"><h2 className="max-w-2xl text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl lg:text-5xl">Para quem estuda.<br/>Para quem acompanha.</h2><p className="max-w-sm text-sm leading-6 text-slate-500 sm:text-base">Uma plataforma, dois caminhos para transformar a preparação em progresso.</p></div>
+      <section id="solucoes" className="relative mx-auto flex w-full max-w-7xl flex-col justify-center px-5 py-12 sm:px-8 sm:py-16 xl:px-12 2xl:max-w-360"><div className={markups}>Soluções</div><div className="mt-4 flex flex-col items-start gap-3"><h2 className="max-w-2xl text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl lg:text-5xl">Para quem estuda.<br/>Para quem acompanha.</h2><p className="max-w-xl text-sm leading-6 text-slate-500 sm:text-base">Uma plataforma, dois caminhos para transformar a preparação em progresso.</p></div>
         <div className="mt-8 grid gap-4 lg:grid-cols-2 lg:gap-6">
-          {solutions.map(s=>{const dark=s.key==="institution";return <article key={s.key} className={"relative flex flex-col overflow-hidden rounded-2xl border p-6 sm:p-8 "+(dark?"border-violet-950 bg-linear-to-br from-violet-600 to-violet-700 text-white":"border-slate-200 bg-white text-slate-950")}>
-            <div className="relative flex items-center justify-between gap-2"><span className={"inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest "+(dark?"text-violet-200":"text-violet-700")}><s.Icon className="size-5"/>{s.label}</span><ArrowUpRight className={"size-5 "+(dark?"text-violet-300":"text-violet-700")}/></div>
-            <h3 className="relative mt-6 max-w-[17em] text-2xl font-bold tracking-tight sm:text-3xl">{s.headline}</h3><p className={"relative mt-3 max-w-lg text-sm leading-6 "+(dark?"text-violet-100":"text-slate-600")}>{s.description}</p>
-            <div className={"relative my-7 grid gap-4 border-t pt-6 sm:grid-cols-3 "+(dark?"border-white/20":"border-slate-200")}>{s.items.map(([title,desc])=><div key={title}><h4 className="text-sm font-bold">{title}</h4><p className={"mt-1 text-xs leading-5 "+(dark?"text-violet-200":"text-slate-500")}>{desc}</p></div>)}</div>
-            <Link to={s.to} state={s.state} className={"relative mt-auto w-fit "+(dark?"inline-flex min-h-12 items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-violet-700 hover:bg-violet-50":primaryBtn)}>{s.button}<ArrowRight className="size-4"/></Link>
+          {solutions.map(s=>{const dark=s.key==="institution";return <article key={s.key} className={"relative flex flex-col overflow-hidden rounded-2xl border p-6 sm:p-8 "+(dark?"border-teal-950 bg-linear-to-br from-teal-700 to-teal-800 text-white":"border-slate-200 bg-white text-slate-950")}>
+            <div className="relative flex items-center justify-between gap-2"><span className={"inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest "+(dark?"text-teal-200":"text-teal-800")}><s.Icon className="size-5"/>{s.label}</span><ArrowUpRight className={"size-5 "+(dark?"text-teal-300":"text-teal-800")}/></div>
+            <h3 className="relative mt-6 max-w-[17em] text-2xl font-bold tracking-tight sm:text-3xl">{s.headline}</h3><p className={"relative mt-3 max-w-lg text-sm leading-6 "+(dark?"text-teal-100":"text-slate-600")}>{s.description}</p>
+            <div className={"relative my-7 grid gap-4 border-t pt-6 sm:grid-cols-3 "+(dark?"border-white/20":"border-slate-200")}>{s.items.map(([title,desc])=><div key={title}><h4 className="text-sm font-bold">{title}</h4><p className={"mt-1 text-xs leading-5 "+(dark?"text-teal-200":"text-slate-500")}>{desc}</p></div>)}</div>
+            <Link to={s.to} state={s.state} className={"relative mt-auto w-fit "+(dark?"inline-flex min-h-12 items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-teal-800 hover:bg-teal-50":primaryBtn)}>{s.button}<ArrowRight className="size-4"/></Link>
           </article>})}
         </div>
       </section>
 
-      <section id="recursos" className="border-y border-slate-100 bg-slate-50/75 py-16 sm:py-24">
+      <section id="recursos" className="border-y border-slate-100 bg-slate-50/75 py-12 sm:py-16">
         <div className="mx-auto w-full max-w-7xl px-5 sm:px-8 xl:px-12 2xl:max-w-360"><div className={markups}>Recursos</div><h2 className="mt-4 max-w-2xl text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl lg:text-5xl">Mais foco.<br/>Menos distrações.</h2><p className="mt-4 max-w-xl text-sm leading-6 text-slate-600 sm:text-base">Ferramentas para estudar, visualizar resultados e organizar o acompanhamento pedagógico em um só lugar.</p>
           <div className="mt-10 grid grid-cols-1 gap-0 overflow-hidden rounded-2xl border border-slate-200 bg-white sm:grid-cols-2 lg:grid-cols-3">
-            {recursos.map((r,index)=><article key={r.title} className={"min-w-0 p-6 sm:p-8 "+(index!==recursos.length-1?"border-b border-slate-100":"")+" sm:border-r lg:border-r"}><div className="flex items-center justify-between gap-3"><r.Icon className="size-6 text-violet-700" strokeWidth={1.8}/><span className="text-xs font-semibold tracking-widest text-slate-400">{String(index+1).padStart(2,"0")}</span></div><h3 className="mt-5 text-lg font-bold tracking-tight">{r.title}</h3><p className="mt-2 max-w-xs text-sm leading-6 text-slate-500">{r.description}</p></article>)}
+            {recursos.map((r,index)=><article key={r.title} className={"min-w-0 p-6 sm:p-8 "+(index!==recursos.length-1?"border-b border-slate-100":"")+" sm:border-r lg:border-r"}><div className="flex items-center justify-between gap-3"><r.Icon className="size-6 text-teal-800" strokeWidth={1.8}/><span className="text-xs font-semibold tracking-widest text-slate-400">{String(index+1).padStart(2,"0")}</span></div><h3 className="mt-5 text-lg font-bold tracking-tight">{r.title}</h3><p className="mt-2 max-w-xs text-sm leading-6 text-slate-500">{r.description}</p></article>)}
           </div>
         </div>
       </section>
 
       <section
           id="planos"
-          className="relative mx-auto flex max-w-7xl flex-col justify-center border-t border-dotted border-violet-100 px-4 py-14 sm:px-6 sm:py-16 lg:max-w-5xl lg:py-18 xl:max-w-6xl xl:py-18 2xl:max-w-360 2xl:px-8 2xl:py-24"
+          className="relative mx-auto flex w-full max-w-7xl flex-col justify-center border-t border-dotted border-teal-100 px-5 py-12 sm:px-8 sm:py-16 xl:px-12 2xl:max-w-360"
         >
           {/* Header */}
           <div className="mx-auto flex max-w-2xl flex-col items-center gap-4 text-center">
@@ -191,9 +209,9 @@ const LandingPage = () => {
         </section>
 
         {/* Perguntas frequentes */}
-        <section id="perguntas" className="relative mx-auto max-w-7xl border-t border-dotted border-purple-100 px-4 py-14 sm:px-6 sm:py-16 lg:max-w-5xl lg:py-18 xl:max-w-6xl xl:py-18 2xl:max-w-360 2xl:px-8 2xl:py-24"><div className="grid gap-10 lg:grid-cols-[.72fr_1.28fr] lg:gap-16">
-        <div><div className={markups}>Perguntas frequentes</div><h2 className="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-5xl">Dúvidas antes de começar?</h2><p className="mt-4 max-w-sm text-sm leading-6 text-slate-600 sm:text-base">Entenda como o Vestibule funciona para alunos, escolas, cursinhos e equipes pedagógicas.</p></div>
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">{faqs.map((faq,index)=><details key={faq.question} className={"group p-5 sm:px-6 "+(index>0?"border-t border-slate-200":"")}><summary className="flex cursor-pointer list-none items-start justify-between gap-4 text-sm font-semibold text-slate-950 sm:text-base [&::-webkit-details-marker]:hidden"><span>{faq.question}</span><ChevronDown className="mt-0.5 size-5 shrink-0 text-violet-700 transition group-open:rotate-180"/></summary><p className="mt-3 pr-6 text-sm leading-6 text-slate-500">{faq.answer}</p></details>)}</div>
+        <section id="perguntas" className="relative mx-auto w-full max-w-7xl border-t border-dotted border-teal-100 px-5 py-12 sm:px-8 sm:py-16 xl:px-12 2xl:max-w-360"><div className="grid gap-10 lg:grid-cols-[.72fr_1.28fr] lg:gap-16">
+        <div><div className={markups.replace("w-[148px]","w-[190px]")+" whitespace-nowrap"}>Perguntas frequentes</div><h2 className="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-5xl">Dúvidas antes de começar?</h2><p className="mt-4 max-w-sm text-sm leading-6 text-slate-600 sm:text-base">Entenda como o Vestibule funciona para alunos, escolas, cursinhos e equipes pedagógicas.</p></div>
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">{faqs.map((faq,index)=><details name="vestibule-faq" key={faq.question} className={"group p-5 sm:px-6 "+(index>0?"border-t border-slate-200":"")}><summary className="flex cursor-pointer list-none items-start justify-between gap-4 text-sm font-semibold text-slate-950 sm:text-base [&::-webkit-details-marker]:hidden"><span>{faq.question}</span><ChevronDown className="mt-0.5 size-5 shrink-0 text-teal-800 transition group-open:rotate-180"/></summary><p className="mt-3 pr-6 text-sm leading-6 text-slate-500">{faq.answer}</p></details>)}</div>
       </div></section>
       </main>
 

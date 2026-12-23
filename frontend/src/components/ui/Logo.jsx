@@ -1,6 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import LogoImg from "../../assets/vestibule-logo.png";
-const Logo = () => {
+import TealLogo from "../../assets/vestibule-logo-green.png";
+const Logo = ({ variant }) => {
   const navigate = useNavigate();
   return (
     <div
@@ -9,7 +10,7 @@ const Logo = () => {
       }}
       className="flex cursor-pointer items-center gap-2"
     >
-      <img src={LogoImg} alt="Vestibule" className="h-15 w-auto" />
+      <img src={variant === "teal" ? TealLogo : LogoImg} alt="Vestibule" className="h-15 w-auto" />
 
     </div>
   );

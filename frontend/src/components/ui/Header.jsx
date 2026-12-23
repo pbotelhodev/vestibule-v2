@@ -84,7 +84,7 @@ const Header = () => {
           className="shrink-0"
           aria-label="Ir para o início"
         >
-          <Logo />
+          <Logo variant="teal" />
         </button>
 
         {/* Menu desktop */}
@@ -96,8 +96,8 @@ const Header = () => {
               className="
                 group relative overflow-hidden whitespace-nowrap rounded-xl px-3.5 py-2
                 text-sm font-bold text-slate-500 transition-all duration-300
-                hover:-translate-y-0.5 hover:bg-linear-to-r hover:from-violet-100 hover:via-purple-100 hover:to-blue-100
-                hover:text-violet-700 hover:shadow-sm
+                hover:-translate-y-0.5 hover:bg-linear-to-r hover:from-teal-50 hover:via-teal-100 hover:to-cyan-50
+                hover:text-teal-800 hover:shadow-sm
                 2xl:px-5
               "
             >
@@ -119,10 +119,10 @@ const Header = () => {
             type="button"
             onClick={handlePortalClick}
             className="
-              group relative overflow-hidden whitespace-nowrap rounded-2xl bg-violet-50 px-4 py-2.5
-              text-sm font-bold text-violet-600 shadow-sm transition-all duration-300
-              hover:-translate-y-0.5 hover:bg-linear-to-r hover:from-violet-100 hover:via-purple-100 hover:to-blue-100
-              hover:text-violet-700 hover:shadow-md
+              group relative overflow-hidden whitespace-nowrap rounded-2xl bg-teal-50 px-4 py-2.5
+              text-sm font-bold text-teal-700 shadow-sm transition-all duration-300
+              hover:-translate-y-0.5 hover:bg-linear-to-r hover:from-teal-50 hover:via-teal-100 hover:to-cyan-50
+              hover:text-teal-800 hover:shadow-md
               2xl:px-5 2xl:py-3
             "
           >
@@ -142,7 +142,7 @@ const Header = () => {
             className="
               group relative overflow-hidden whitespace-nowrap rounded-2xl bg-blue-950 px-4 py-2.5
               text-sm font-bold text-white shadow-sm transition-all duration-300
-              hover:-translate-y-0.5 hover:bg-linear-to-r hover:from-violet-600 hover:via-purple-500 hover:to-blue-600
+              hover:-translate-y-0.5 hover:bg-linear-to-r hover:from-teal-800 hover:via-teal-700 hover:to-cyan-800
               hover:shadow-xl
               2xl:px-5 2xl:py-3
             "
@@ -164,7 +164,7 @@ const Header = () => {
           onClick={() => setMenuOpen((prev) => !prev)}
           className="
             flex size-11 shrink-0 items-center justify-center rounded-2xl border border-slate-200
-            bg-white text-slate-700 shadow-sm transition hover:bg-violet-50 hover:text-violet-600 xl:hidden
+            bg-white text-slate-700 shadow-sm transition hover:bg-teal-50 hover:text-teal-700 xl:hidden
           "
           aria-label={menuOpen ? "Fechar menu" : "Abrir menu"}
           aria-expanded={menuOpen}
@@ -191,8 +191,8 @@ const Header = () => {
                   className="
                     group relative overflow-hidden rounded-2xl px-4 py-3
                     text-sm font-bold text-slate-500 transition-all duration-300
-                    hover:bg-linear-to-r hover:from-violet-100 hover:via-purple-100 hover:to-blue-100
-                    hover:text-violet-700
+                    hover:bg-linear-to-r hover:from-teal-50 hover:via-teal-100 hover:to-cyan-50
+                    hover:text-teal-800
                     lg:px-3 lg:py-2.5 lg:text-center
                   "
                 >
@@ -213,10 +213,10 @@ const Header = () => {
                 type="button"
                 onClick={handlePortalClick}
                 className="
-                  group relative overflow-hidden rounded-2xl bg-violet-50 px-4 py-3
-                  text-center text-sm font-bold text-violet-600 shadow-sm transition-all duration-300
-                  hover:bg-linear-to-r hover:from-violet-100 hover:via-purple-100 hover:to-blue-100
-                  hover:text-violet-700
+                  group relative overflow-hidden rounded-2xl bg-teal-50 px-4 py-3
+                  text-center text-sm font-bold text-teal-700 shadow-sm transition-all duration-300
+                  hover:bg-linear-to-r hover:from-teal-50 hover:via-teal-100 hover:to-cyan-50
+                  hover:text-teal-800
                   lg:py-2.5
                 "
               >
@@ -238,7 +238,7 @@ const Header = () => {
                 className="
                   group relative overflow-hidden rounded-2xl bg-blue-950 px-4 py-3
                   text-center text-sm font-bold text-white shadow-sm transition-all duration-300
-                  hover:bg-linear-to-r hover:from-violet-600 hover:via-purple-500 hover:to-blue-600
+                  hover:bg-linear-to-r hover:from-teal-800 hover:via-teal-700 hover:to-cyan-800
                   hover:shadow-lg
                   lg:py-2.5
                 "

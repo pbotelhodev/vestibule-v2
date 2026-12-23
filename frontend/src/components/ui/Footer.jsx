@@ -46,17 +46,17 @@ const footerColumns = [
 const socialLinks = [
   {
     label: "Instagram",
-    href: "#",
+    href: "https://www.instagram.com/ppdbotelho_/",
     icon: Instagram,
   },
   {
     label: "LinkedIn",
-    href: "#",
+    href: "https://www.linkedin.com/in/pbotelhodev/",
     icon: Linkedin,
   },
   {
     label: "Email",
-    href: "mailto:contato@vestibule.com.br",
+    href: "mailto:pbotelhodev@gmail.com",
     icon: Mail,
   },
 ];
@@ -97,7 +97,7 @@ const Footer = () => {
         <div className="grid gap-10 lg:grid-cols-[0.9fr_1.7fr] lg:items-start xl:gap-12 2xl:grid-cols-[0.85fr_1.85fr] 2xl:gap-16">
           {/* Marca */}
           <div className="flex flex-col items-center text-center lg:items-start lg:text-left">
-            <Logo />
+            <Logo variant="teal" />
 
             <p className="mt-5 max-w-sm text-sm leading-6 text-slate-500 2xl:max-w-md 2xl:text-base 2xl:leading-7">
               Simulados online, desempenho em tempo real e trilhas de estudo
@@ -138,8 +138,8 @@ const Footer = () => {
             <a
               href="https://smarttex.com.br"
               target="_blank"
-              rel="noreferrer"
-              className="font-bold text-violet-600 transition hover:text-violet-700"
+              rel="noopener noreferrer"
+              className="font-bold text-teal-700 transition hover:text-teal-800"
             >
               Smarttex
             </a>
@@ -164,10 +164,10 @@ const FooterColumn = ({ title, links }) => {
               to={link.href}
               className="
                 group inline-flex items-center gap-2 text-sm font-medium text-slate-500
-                transition-all duration-300 hover:translate-x-1 hover:text-violet-600
+                transition-all duration-300 hover:translate-x-1 hover:text-teal-700
               "
             >
-              <span className="size-1.5 rounded-full bg-violet-300 opacity-0 transition-all duration-300 group-hover:opacity-100" />
+              <span className="size-1.5 rounded-full bg-teal-300 opacity-0 transition-all duration-300 group-hover:opacity-100" />
               {link.label}
             </Link>
           </li>
@@ -181,13 +181,15 @@ const SocialButton = ({ href, label, children }) => {
   return (
     <a
       href={href}
+      target={href.startsWith("https://") ? "_blank" : undefined}
+      rel={href.startsWith("https://") ? "noopener noreferrer" : undefined}
       aria-label={label}
       className="
         group relative flex size-10 items-center justify-center overflow-hidden rounded-2xl
         border border-slate-200 bg-white text-slate-500 shadow-sm transition-all duration-300
-        hover:-translate-y-0.5 hover:border-violet-200 hover:bg-linear-to-br
-        hover:from-violet-50 hover:via-purple-50 hover:to-blue-50
-        hover:text-violet-600 hover:shadow-md
+        hover:-translate-y-0.5 hover:border-teal-200 hover:bg-linear-to-br
+        hover:from-teal-50 hover:via-white hover:to-cyan-50
+        hover:text-teal-700 hover:shadow-md
         2xl:size-11
       "
     >
