@@ -2,12 +2,10 @@
 import {
   ArrowRight,
   BarChart3,
-  Building2,
   CheckCircle2,
   ClipboardList,
   GraduationCap,
   LineChart,
-  ShieldCheck,
   Sparkles,
   UsersRound,
   X,
@@ -62,20 +60,20 @@ const EnterprisePage = () => {
       {/* Header */}
       <header className="relative z-20 border-b border-slate-100 bg-white/85 backdrop-blur-xl">
         <div className="mx-auto flex max-w-6xl h-18 items-center justify-between gap-3 px-4 sm:px-6 xl:px-8 2xl:max-w-360">
-          <Link to={"/"}>
+          <Link to="/" className="min-w-0 shrink [&_img]:h-11 sm:[&_img]:h-15">
             <Logo variant="teal" />
           </Link>
 
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             <Link
               to="/login"
-              className="hidden text-sm font-bold text-slate-600 transition hover:text-teal-600 sm:inline"
+              className="inline-flex min-h-10 items-center justify-center whitespace-nowrap rounded-xl bg-teal-700 px-3 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-teal-600 sm:px-5 sm:py-2.5"
             >
               Entrar
             </Link>
 
             <a href={contactHref}
-              className="rounded-xl bg-teal-700 px-4 py-2.5 text-xs font-bold text-white shadow-sm shadow-teal-950/10 transition hover:-translate-y-0.5 hover:bg-teal-600 hover:shadow-xl hover:shadow-teal-950/15 sm:text-sm xl:py-2 2xl:py-2.5"
+              className="inline-flex min-h-10 items-center justify-center whitespace-nowrap rounded-xl border border-teal-200 bg-white px-2.5 py-2 text-xs font-bold text-teal-800 transition hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-teal-600 sm:px-4 sm:text-sm"
             >
               Solicitar proposta
             </a>
@@ -87,19 +85,15 @@ const EnterprisePage = () => {
       <section className="relative z-10 mx-auto grid max-w-6xl items-center gap-10 px-4 py-12 text-center sm:px-6 sm:py-16 xl:min-h-[calc(100dvh-72px)] xl:grid-cols-[1fr_0.9fr] xl:gap-10 xl:px-8 xl:py-8 xl:text-left 2xl:max-w-360 2xl:min-h-[calc(100dvh-72px)] 2xl:gap-16 2xl:py-12">
         {/* Content */}
         <div className="mx-auto max-w-3xl xl:mx-0 xl:max-w-none">
-          <span className="inline-flex items-center gap-2 rounded-full bg-teal-100 px-4 py-1.5 text-xs font-extrabold text-teal-800">
-            <Building2 className="size-4" />
-            Para escolas, cursinhos e instituições
-          </span>
 
-          <h1 className="mx-auto mt-6 max-w-3xl text-4xl leading-[1.05] font-bold tracking-tight text-blue-950 sm:text-5xl xl:mx-0 xl:text-5xl 2xl:text-6xl">
+          <h1 className="mx-auto max-w-3xl text-4xl leading-[1.05] font-bold tracking-tight text-blue-950 sm:text-5xl xl:mx-0 xl:text-5xl 2xl:text-6xl">
             Simulados inteligentes para acompanhar alunos com mais clareza.
           </h1>
 
           <p className="mx-auto mt-4 max-w-2xl text-base leading-7 text-slate-600 sm:text-lg sm:leading-8 xl:mx-0 xl:text-sm xl:leading-6 2xl:mt-5 2xl:text-lg 2xl:leading-8">
             O Vestibule conecta a preparação dos alunos ao trabalho pedagógico:
             simulados digitais, desempenho por matéria e evolução individual,
-            em uma experiência simples para a comunidade escolar.
+            em uma experiência simples para escolas, cursinhos e instituições.
           </p>
 
           <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row xl:mt-6 xl:justify-start 2xl:mt-8">
@@ -240,11 +234,8 @@ const EnterprisePage = () => {
         className="relative z-10 mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-14 xl:px-8 xl:py-14 2xl:max-w-360 2xl:py-20"
       >
         <div className="max-w-2xl">
-          <span className="inline-flex items-center gap-2 rounded-full bg-teal-100 px-4 py-1.5 text-xs font-extrabold text-teal-800">
-            Solução institucional
-          </span>
 
-          <h2 className="mt-5 text-3xl font-bold tracking-tight text-blue-950 sm:text-4xl xl:text-4xl 2xl:text-5xl">
+          <h2 className="text-3xl font-bold tracking-tight text-blue-950 sm:text-4xl xl:text-4xl 2xl:text-5xl">
             Benefícios para sua instituição
           </h2>
 
@@ -321,11 +312,8 @@ const EnterprisePage = () => {
       <section className="relative z-10 mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-14 xl:px-8 xl:py-14 2xl:max-w-360 2xl:py-20">
         <div className="grid gap-8 xl:grid-cols-[0.9fr_1.1fr] xl:items-center 2xl:gap-10">
           <div>
-            <span className="inline-flex items-center justify-center rounded-full bg-teal-100 px-4 py-1.5 text-xs font-extrabold text-teal-800">
-              Fluxo simples
-            </span>
 
-            <h2 className="mt-5 text-3xl font-bold tracking-tight text-blue-950 sm:text-4xl xl:text-4xl 2xl:text-5xl">
+            <h2 className="text-3xl font-bold tracking-tight text-blue-950 sm:text-4xl xl:text-4xl 2xl:text-5xl">
               Da aplicação do simulado ao acompanhamento pedagógico.
             </h2>
 
@@ -412,12 +400,7 @@ const EnterprisePage = () => {
               <div className="absolute bottom-12 right-20 -z-10 size-2 rounded-full bg-amber-300/80" />
               <div className="absolute top-28 left-12 -z-10 size-1.5 rounded-full bg-white/70" />
 
-              <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/15 px-3 py-1.5 text-xs font-bold text-white shadow-sm backdrop-blur-md">
-                <ShieldCheck className="size-4" />
-                Para decisão pedagógica
-              </span>
-
-              <h2 className="mt-5 text-3xl font-bold tracking-tight sm:text-4xl xl:text-4xl">
+              <h2 className="text-3xl font-bold tracking-tight sm:text-4xl xl:text-4xl">
                 Menos achismo. Mais clareza sobre onde agir.
               </h2>
 
@@ -499,12 +482,8 @@ const EnterprisePage = () => {
 
           <div className="grid gap-8 xl:grid-cols-[1fr_auto] xl:items-center">
             <div>
-              <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/15 px-3 py-1.5 text-xs font-bold text-white shadow-sm backdrop-blur-md">
-                <ShieldCheck className="size-4" />
-                Gestão educacional com clareza
-              </div>
 
-              <h2 className="mt-5 max-w-3xl text-3xl font-bold tracking-tight sm:text-4xl xl:text-4xl 2xl:text-5xl">
+              <h2 className="max-w-3xl text-3xl font-bold tracking-tight sm:text-4xl xl:text-4xl 2xl:text-5xl">
                 Leve o Vestibule para sua escola, cursinho ou instituição.
               </h2>
 
