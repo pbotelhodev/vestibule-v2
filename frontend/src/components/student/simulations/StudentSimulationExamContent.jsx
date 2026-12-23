@@ -1,4 +1,3 @@
-/* eslint-disable react-hooks/immutability */
 /* eslint-disable no-unused-vars */
 import { useState, useEffect } from "react";
 import {
@@ -99,6 +98,7 @@ const StudentSimulationContent = ({ simulation, student }) => {
   };
 
   const handleSendData = (reason) => {
+    /* Aqui inserimos todos os dados necesários em um objeto */
     const dataExam = {
       userData: student,
       simulation,
@@ -109,7 +109,14 @@ const StudentSimulationContent = ({ simulation, student }) => {
       finishReason: reason,
     };
 
-    console.log(dataExam)
+    /* Aqui geraremos e incluiremos a atividade no banco de dados */
+    const attemptId = crypto.randomUUID();
+
+    /* Aqui direcionamos a uma nova pagina */
+    navigate(`/student/simulados/${simulation.publicId}/${attemptId}`, {
+      state: { dataExam },
+      replace: true,
+    });
   };
 
   const planIsBlocked = () => {

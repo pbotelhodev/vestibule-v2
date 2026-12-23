@@ -60,7 +60,7 @@ export default function App() {
           element={<StudentSimulationExam />}
         />
         <Route
-          path="simulados/:simulationId/resultado"
+          path="simulados/:simulationId/:attemptId"
           element={<StudentSimulationResult />}
         />
 
