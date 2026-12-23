@@ -22,6 +22,10 @@ const navItems = [
     path: "#recursos",
   },
   {
+    label: "Instituições",
+    path: "/enterprise",
+  },
+  {
     label: "Planos",
     path: "/planos",
   },
@@ -94,11 +98,11 @@ const Header = () => {
               key={item.path}
               href={item.path}
               className="
-                group relative overflow-hidden whitespace-nowrap rounded-xl px-3.5 py-2
+                group relative overflow-hidden whitespace-nowrap rounded-xl px-2.5 py-2
                 text-sm font-bold text-slate-500 transition-all duration-300
                 hover:-translate-y-0.5 hover:bg-linear-to-r hover:from-teal-50 hover:via-teal-100 hover:to-cyan-50
                 hover:text-teal-800 hover:shadow-sm
-                2xl:px-5
+                2xl:px-4
               "
             >
               <span className="relative z-10">{item.label}</span>
@@ -182,7 +186,7 @@ const Header = () => {
               max-lg:max-h-[calc(100dvh-64px)] max-lg:overflow-y-auto max-lg:overscroll-contain
             "
           >
-            <nav className="grid gap-2 lg:grid-cols-5 lg:gap-2">
+            <nav className="grid gap-2 lg:grid-cols-6 lg:gap-2">
               {navItems.map((item) => (
                 <a
                   key={item.path}
