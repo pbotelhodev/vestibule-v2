@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/immutability */
 /* eslint-disable no-unused-vars */
 import { useState, useEffect } from "react";
 import {
@@ -9,9 +10,7 @@ import {
   Play,
   Send,
   LockKeyhole,
-  Sparkles,
   Check,
-  ClipboardCheck,
 } from "lucide-react";
 import { useNavigate, Link } from "react-router-dom";
 
@@ -24,6 +23,7 @@ const StudentSimulationContent = ({ simulation, student }) => {
   const [answers, setAnswers] = useState({});
   const [review, setReview] = useState({});
   const [checkout, setCheckout] = useState(false);
+  const [startedAt, setStartedAt] = useState(null);
 
   const navigate = useNavigate();
 
@@ -76,11 +76,11 @@ const StudentSimulationContent = ({ simulation, student }) => {
   }, [instructions, remainingSeconds]);
 
   useEffect(() => {
-    if (formattedTime === "00:00:00") {
-      handleSendData();
-      return;
+    if (!instructions && remainingSeconds === 0) {
+      handleSendData("timeout");
     }
-  }, [formattedTime]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [instructions, remainingSeconds]);
 
   /* Funções */
 
@@ -98,8 +98,18 @@ const StudentSimulationContent = ({ simulation, student }) => {
     }));
   };
 
-  const handleSendData = () => {
-    setCheckout(true);
+  const handleSendData = (reason) => {
+    const dataExam = {
+      userData: student,
+      simulation,
+      answers,
+      review,
+      startedAt: startedAt,
+      finishedAt: new Date().toISOString(),
+      finishReason: reason,
+    };
+
+    console.log(dataExam)
   };
 
   const planIsBlocked = () => {
@@ -398,7 +408,9 @@ const StudentSimulationContent = ({ simulation, student }) => {
             </button>
 
             <button
-              onClick={() => handleSendData()}
+              onClick={() => {
+                handleSendData("manual");
+              }}
               type="button"
               className="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-lg bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-violet-800"
             >
@@ -639,6 +651,7 @@ const StudentSimulationContent = ({ simulation, student }) => {
               <button
                 onClick={() => {
                   setInstructions(false);
+                  setStartedAt(new Date().toISOString());
                 }}
                 type="button"
                 className={`inline-flex w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg  px-6 py-3 text-sm font-semibold text-white transition-colors sm:w-auto 2xl:px-8 2xl:py-3.5 ${theme.button}`}
