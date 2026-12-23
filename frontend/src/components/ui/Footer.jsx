@@ -1,7 +1,6 @@
 /* eslint-disable no-unused-vars */
-import { useEffect } from "react";
 import { Instagram, Linkedin, Mail } from "lucide-react";
-import { Link, useLocation } from "react-router-dom";
+import { Link } from "react-router-dom";
 /* Component */
 import Logo from "./Logo";
 
@@ -63,33 +62,6 @@ const socialLinks = [
 
 const Footer = () => {
   const year = new Date().getFullYear();
-  const { pathname, hash } = useLocation();
-
-  useEffect(() => {
-    // Se o usuário clicar em uma rota comum sem hash, sobe para o topo imediatamente
-    if (!hash) {
-      window.scrollTo(0, 0);
-      return;
-    }
-
-    const targetId = hash.replace("#", "");
-
-    // Função interna que tenta localizar o elemento e aplicar o scroll
-    const scrollToElement = () => {
-      const element = document.getElementById(targetId);
-
-      if (element) {
-        element.scrollIntoView({ behavior: "smooth", block: "start" });
-      } else {
-        // Se a página mudou mas o React ainda não desenhou a div,
-        // o requestAnimationFrame joga a tentativa para o próximo frame visual do navegador
-        requestAnimationFrame(scrollToElement);
-      }
-    };
-
-    // Inicia o processo de busca e rolagem assim que o pathname ou hash mudarem
-    requestAnimationFrame(scrollToElement);
-  }, [pathname, hash]);
 
   return (
     <footer className="border-t border-slate-200 bg-white">

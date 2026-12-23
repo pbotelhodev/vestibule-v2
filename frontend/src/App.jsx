@@ -1,4 +1,5 @@
 import { Routes, Route, Navigate } from "react-router-dom";
+import RouteScroll from "./components/ui/RouteScroll";
 
 /* Landing Page */
 import LandingHome from "./pages/landing/LandingHome";
@@ -37,6 +38,8 @@ import StudentSimulationResult from "./pages/student/simulations/StudentSimulati
 
 export default function App() {
   return (
+    <>
+    <RouteScroll />
     <Routes>
       {/* Landing Page */}
       <Route path="/" element={<LandingHome />} />
@@ -45,6 +48,8 @@ export default function App() {
       <Route path="/signup" element={<SigUpPage />} />
       <Route path="/planos" element={<Plans />} />
       <Route path="/enterprise" element={<Enterprise />} />
+      <Route path="/portal" element={<Navigate to="/student/dashboard" replace />} />
+      <Route path="/faq" element={<Navigate to="/#perguntas" replace />} />
 
       {/* ============= Student ============= */}
       <Route path="/student" element={<StudentPanel />}>
@@ -88,5 +93,6 @@ export default function App() {
       {/* Error Page */}
       <Route path="*" element={<ErrorPage />} />
     </Routes>
+    </>
   );
 }
