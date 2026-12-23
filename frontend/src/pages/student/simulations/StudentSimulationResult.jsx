@@ -1,19 +1,25 @@
 import {
   useLocation,
-  useNavigate,
-  useOutletContext,
   useParams,
+  useOutletContext
 } from "react-router-dom";
-import { useEffect, useRef, useState } from "react";
 
-
-
-import StudentSimulationResultContent from "../../../components/student/simulations/StudentSimulationResultContent";
-
-import Loading from "../../../components/ui/Loading";
 
 const StudentSimulationResult = () => {
- 
+/* Recupera dos dados da URL */
+
+const {publicId, attemptId} = useParams()
+
+/* Recupera os dados do contexto */
+const {student} = useOutletContext()
+
+/* Recupera os do state */
+const location = useLocation()
+const dataExam = location.state?.dataExam;
+
+
+console.log(publicId, attemptId, dataExam, student)
+
 };
 
 export default StudentSimulationResult;

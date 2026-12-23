@@ -37,6 +37,7 @@ app.use(express.json());
 
 app.use("/api/simulations", simulationRoutes);
 app.use("/api/simulations/:publicId", simulationRoutes)
+app.use("/api/simulations/:publicId/:attemptId", attemptRoutes)
 
 app.get("/api/health", (req, res) => {
   res.json({ status: "ok", service: "Backend vestibule ativo 🟢" });
