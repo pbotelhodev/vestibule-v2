@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars */
 import {
   ArrowLeft,
   BookOpenCheck,
@@ -11,68 +12,243 @@ import {
   Target,
   TrendingUp,
   XCircle,
+  CircleMinus,
+  Crown,
+  CalendarDays,
+  Sparkles,
 } from "lucide-react";
 
-const StudentSimulationResultContent = () => {
+import { useNavigate } from "react-router-dom";
+
+/* ======================================================
+   IDENTIDADE VISUAL DOS PLANOS
+====================================================== */
+
+const planThemes = {
+  free: {
+    name: "Free",
+    primary: "text-violet-600",
+    badge: "border-violet-100 bg-violet-50 text-violet-700",
+    button: "bg-violet-600 hover:bg-violet-700",
+    soft: "border-violet-100 bg-violet-50 text-violet-700",
+    icon: "bg-violet-50 text-violet-600",
+    progress: "bg-violet-600",
+    ring: "border-violet-100",
+    header: "border-slate-200 bg-white",
+    featured: "border-violet-100 bg-violet-50/40",
+  },
+
+  pro: {
+    name: "Pro",
+    primary: "text-blue-700",
+    badge: "border-blue-100 bg-blue-50 text-blue-700",
+    button: "bg-blue-700 hover:bg-blue-800",
+    soft: "border-blue-100 bg-blue-50 text-blue-700",
+    icon: "bg-blue-50 text-blue-700",
+    progress: "bg-blue-700",
+    ring: "border-blue-100",
+    header: "border-slate-200 bg-white",
+    featured: "border-blue-100 bg-blue-50/40",
+  },
+
+  premium: {
+    name: "Premium",
+    primary: "text-teal-800",
+    badge: "border-teal-200 bg-teal-50 text-teal-800",
+    button:
+      "bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500 hover:opacity-90",
+    soft: "border-teal-200 bg-teal-50 text-teal-800",
+    icon: "bg-teal-50 text-teal-700",
+    progress: "bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500",
+    ring: "border-teal-100",
+    header: "border-slate-200 bg-white",
+    featured: "border-teal-100 bg-teal-50/40",
+  },
+};
+
+/* ======================================================
+   COMPONENTE DE RECURSO BLOQUEADO
+====================================================== */
+
+// Limita apenas as listas; os títulos e indicadores continuam visíveis.
+const ResultScrollArea = ({ label, children, className = "", compact = false, heightClassName }) => (
+  <div
+    role="region"
+    aria-label={label}
+    tabIndex={0}
+    className={`min-w-0 min-h-0 overflow-y-auto rounded-lg pr-2 pb-1 [scrollbar-width:thin] [scrollbar-color:var(--result-scroll-thumb)_transparent] [scrollbar-gutter:stable] hover:[scrollbar-color:var(--result-scroll-hover)_transparent] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-400 ${heightClassName ?? (compact ? "max-h-[clamp(8rem,19dvh,12rem)]" : "max-h-[clamp(15rem,34dvh,22rem)]")} ${className}`}
+  >
+    {children}
+  </div>
+);
+
+const LockedFeature = ({ title, description, requiredPlan = "Premium" }) => {
+  const premium = requiredPlan === "Premium";
+
   return (
-    <section className="mx-auto flex w-full max-w-450 flex-col gap-4 px-3 py-3 sm:gap-5 sm:px-5 sm:py-4 lg:px-6 lg:py-5 2xl:gap-6 2xl:px-8 2xl:py-6 min-[1920px]:max-w-480 min-[1920px]:px-10">
-      {/* CABEÇALHO */}
-      <header className="rounded-xl border border-slate-200 bg-white px-4 py-4 sm:px-6 sm:py-5 lg:px-8">
-        <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
-          <div className="flex min-w-0 items-start gap-3 sm:items-center">
-            {/* TODO: LOGIC — Navegar de volta para simulados */}
+    <div className="flex h-full flex-col items-center justify-center rounded-lg border border-dashed border-slate-200 bg-slate-50 px-5 py-8 text-center 2xl:py-10">
+      <div className="grid size-11 place-items-center rounded-xl border border-slate-200 bg-white text-slate-400">
+        <LockKeyhole className="size-5" strokeWidth={1.7} />
+      </div>
+
+      <h3 className="mt-4 text-sm font-semibold text-blue-950 2xl:text-base">
+        {title}
+      </h3>
+
+      <p className="mt-2 max-w-sm text-xs leading-6 text-slate-500 2xl:text-sm">
+        {description}
+      </p>
+
+      <span
+        className={`mt-4 inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-xs font-semibold ${
+          premium
+            ? "border-teal-200 bg-teal-50 text-teal-800"
+            : "border-blue-100 bg-blue-50 text-blue-700"
+        }`}
+      >
+        <LockKeyhole className="size-3.5" />
+        Plano {requiredPlan} ou superior
+      </span>
+    </div>
+  );
+};
+
+/* ======================================================
+   COMPONENTE PRINCIPAL
+====================================================== */
+
+const StudentSimulationResultContent = ({
+  simulationId,
+  attemptId,
+  student,
+  result,
+}) => {
+  const navigate = useNavigate();
+
+  /* Plano do estudante */
+  const studentPlan = result?.plan ?? student?.planActive?.toLowerCase() ?? "free";
+
+  const plan = ["free", "pro", "premium"].includes(studentPlan)
+    ? studentPlan
+    : "free";
+
+  const theme = planThemes[plan];
+
+  const isPro = plan === "pro" || plan === "premium";
+  const isPremium = plan === "premium";
+
+  /* Dados recebidos do backend */
+  const summary = result?.summary ?? null;
+  const canRetry = result?.attemptAccess?.canRetry === true;
+  const simulation = result?.simulation ?? null;
+  const correction = result?.correction ?? [];
+
+  const percentage = summary?.percentage ?? null;
+
+  const finishedAt = result?.finishedAt
+    ? new Date(result.finishedAt).toLocaleString("pt-BR")
+    : "—";
+
+  /* Questões incorretas, em branco ou marcadas */
+  const reviewQuestions = correction.filter(
+    (question) =>
+      question.status !== "correct" || question.markedForReview === true,
+  );
+
+  const markedQuestions = correction.filter(
+    (question) => question.markedForReview === true,
+  );
+
+  /* Quantidade de questões em branco */
+  const blankAnswers = summary?.blankAnswers ?? 0;
+
+  /* Análises calculadas pelo backend para esta tentativa */
+  const subjectPerformance = result?.analysis?.subjectPerformance ?? [];
+  const recommendations = result?.analysis?.recommendations ?? [];
+  const weakTopics = subjectPerformance.filter(
+    (topic) => topic.percentage < 80,
+  );
+  const strongTopics = subjectPerformance.filter(
+    (topic) => topic.percentage >= 80,
+  );
+
+  const priorityLabels = {
+    high: "Alta prioridade",
+    medium: "Média prioridade",
+    low: "Bom desempenho",
+  };
+
+  const priorityStyles = {
+    high: "border-rose-100 bg-rose-50 text-rose-700",
+    medium: "border-blue-100 bg-blue-50 text-blue-700",
+    low: "border-teal-100 bg-teal-50 text-teal-700",
+  };
+
+  return (
+    <section style={{ "--result-scroll-thumb": plan === "premium" ? "#a7dcd4" : plan === "pro" ? "#bfdbfe" : "#ddd6fe", "--result-scroll-hover": plan === "premium" ? "#5eaaa0" : plan === "pro" ? "#93c5fd" : "#a78bfa" }} className="mx-auto flex w-full min-w-0 max-w-450 flex-col gap-4 px-2 py-2 sm:px-3 sm:py-3 lg:py-4 2xl:gap-5 2xl:px-5 min-[1920px]:max-w-480 min-[1920px]:px-10">
+      {/* ======================================================
+          CABEÇALHO
+      ====================================================== */}
+
+      <header
+        className={`overflow-hidden rounded-xl border px-4 py-3 sm:px-5 sm:py-4 2xl:px-6 ${theme.header}`}
+      >
+        <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between 2xl:gap-8">
+          {/* Identificação */}
+          <div className="flex min-w-0 items-start gap-3 sm:items-center sm:gap-4">
             <button
               type="button"
-              aria-label="Voltar para simulados"
-              className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-lg border border-slate-200 text-slate-600 transition-colors hover:bg-slate-50 hover:text-violet-700"
+              aria-label="Voltar para tentativas"
+              onClick={() => navigate(`/student/simulados/${simulationId}/resultado`)}
+              className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 hover:text-blue-950 2xl:size-11"
             >
               <ArrowLeft className="size-5" strokeWidth={1.8} />
             </button>
 
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2.5">
-                {/* TODO: DATA — Título do simulado */}
-                <h1 className="text-lg font-bold tracking-tight text-blue-950 sm:text-xl 2xl:text-2xl">
-                  Resultado · Nome do simulado
+                <h1 className="wrap-break-word text-lg font-bold tracking-tight text-blue-950 sm:text-xl 2xl:text-2xl">
+                  Resultado · {simulation?.title ?? "Simulado"}
                 </h1>
-
-                {/* TODO: PLAN — Cor e nome do plano */}
-                <span className="rounded-md border border-violet-200 bg-violet-50 px-2.5 py-1 text-[11px] font-semibold text-violet-700">
-                  Plano Pro
-                </span>
               </div>
 
               <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-slate-500 sm:text-sm">
-                {/* TODO: DATA — Matéria */}
-                <span>Matéria</span>
+                <span className="capitalize">
+                  {simulation?.subject?.toLowerCase() ?? "—"}
+                </span>
 
                 <span className="size-1 rounded-full bg-slate-300" />
 
-                {/* TODO: DATA — Quantidade de questões */}
-                <span>— questões</span>
+                <span>{summary?.totalQuestions ?? "—"} questões</span>
 
                 <span className="size-1 rounded-full bg-slate-300" />
 
-                {/* TODO: DATA — Data de finalização */}
-                <span>Finalizado em —</span>
+                <span className="inline-flex items-center gap-1.5">
+                  <CalendarDays className="size-3.5" />
+                  {finishedAt}
+                </span>
               </div>
             </div>
           </div>
 
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            {/* TODO: LOGIC / PLAN — Permissão para refazer simulado */}
+          {/* Ações */}
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center xl:shrink-0">
+            {/* TODO: BACKEND — Controle de novas tentativas */}
             <button
               type="button"
-              className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+              disabled={!canRetry}
+              onClick={() => navigate(`/student/simulados/${simulationId}`)}
+              title={canRetry ? "Iniciar nova tentativa" : "Limite de tentativas atingido"}
+              className={`inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold sm:w-auto 2xl:px-5 ${canRetry ? "cursor-pointer bg-white text-blue-950 hover:bg-slate-50" : "cursor-not-allowed bg-slate-50 text-slate-400"}`}
             >
               <RotateCcw className="size-4" strokeWidth={1.8} />
               Refazer simulado
             </button>
 
-            {/* TODO: LOGIC — Navegação */}
             <button
               type="button"
-              className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-violet-800"
+              onClick={() => navigate("/student/simulados")}
+              className={`inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-white transition-colors sm:w-auto 2xl:px-5 ${theme.button}`}
             >
               Ver simulados
               <ChevronRight className="size-4" />
@@ -81,301 +257,577 @@ const StudentSimulationResultContent = () => {
         </div>
       </header>
 
-      {/* RESULTADO PRINCIPAL */}
-      <div className="grid items-stretch gap-4 lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[minmax(0,1fr)_21rem] 2xl:grid-cols-[minmax(0,1fr)_25rem]">
-        <main className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-6 lg:p-7 2xl:p-8">
-          <div className="grid gap-6 md:grid-cols-[13rem_minmax(0,1fr)] xl:grid-cols-[14rem_minmax(0,1fr)] 2xl:grid-cols-[16rem_minmax(0,1fr)]">
-            {/* APROVEITAMENTO */}
-            <div className="flex flex-col items-center justify-center rounded-xl border border-slate-200 bg-slate-50 p-5 text-center">
-              <div className="grid size-32 place-items-center rounded-full border-8 border-violet-100 bg-white sm:size-36">
-                <div>
-                  {/* TODO: DATA — Percentual real */}
-                  <strong className="block text-4xl font-bold tracking-tight text-violet-700">
-                    —%
+      {/* ======================================================
+          RESULTADO PRINCIPAL
+      ====================================================== */}
+
+      <div className="grid items-stretch gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(19rem,0.42fr)] 2xl:gap-5">
+        <main className="min-w-0 rounded-xl border border-slate-200 bg-white p-3.5">
+          <div className="grid h-full items-center gap-4 md:grid-cols-[11rem_minmax(0,1fr)] 2xl:grid-cols-[13rem_minmax(0,1fr)] 2xl:gap-5">
+            {/* Aproveitamento */}
+            <div
+              className={`flex min-w-0 flex-col items-center justify-center rounded-xl border px-4 py-4 ${theme.featured}`}
+            >
+              <div
+                className={`grid size-28 place-items-center rounded-full border-[6px] bg-white sm:size-32 2xl:size-36 ${theme.ring}`}
+              >
+                <div className="text-center">
+                  <strong
+                    className={`block text-3xl font-bold tracking-tight tabular-nums 2xl:text-4xl ${theme.primary}`}
+                  >
+                    {percentage !== null ? `${percentage}%` : "—"}
                   </strong>
 
-                  <span className="mt-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  <span className="mt-1 block text-[10px] font-semibold uppercase tracking-wider text-slate-500 2xl:text-xs">
                     Aproveitamento
                   </span>
                 </div>
               </div>
 
-              {/* TODO: DATA — Largura da barra proporcional ao percentual */}
-              <div className="mt-5 h-2 w-full overflow-hidden rounded-full bg-slate-200">
-                <div className="h-full w-0 rounded-full bg-violet-600" />
+              {/* Barra de progresso */}
+              <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 2xl:mt-6">
+                <div
+                  className={`h-full rounded-full transition-[width] duration-300 ${theme.progress}`}
+                  style={{
+                    width: `${
+                      percentage !== null
+                        ? Math.min(100, Math.max(0, Number(percentage) || 0))
+                        : 0
+                    }%`,
+                  }}
+                />
               </div>
 
-              {/* TODO: LOGIC — Situação conforme desempenho */}
-              <span className="mt-4 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600">
-                <TrendingUp className="size-4" />
-                Aguardando resultado
+              <span className="mt-3 inline-flex items-center justify-center gap-2 text-center text-xs font-medium text-slate-600">
+                <TrendingUp className="size-4 shrink-0" />
+
+                {summary ? "Correção concluída" : "Aguardando resultado"}
               </span>
             </div>
 
-            {/* RESUMO */}
-            <div className="flex min-w-0 flex-col justify-between gap-5">
+            {/* Resumo */}
+            <div className="flex min-w-0 flex-col justify-between gap-4">
               <div>
-                <span className="inline-flex items-center gap-2 rounded-md border border-violet-100 bg-violet-50 px-3 py-1.5 text-xs font-semibold text-violet-700">
-                  <BookOpenCheck className="size-4" />
-                  Simulado concluído
-                </span>
-
-                {/* TODO: DATA — Acertos e total de questões */}
-                <h2 className="mt-4 text-2xl font-bold tracking-tight text-blue-950 sm:text-3xl 2xl:text-4xl">
-                  Você acertou — de — questões.
+                <h2 className="text-xl font-bold tracking-tight text-blue-950 sm:text-2xl 2xl:text-2xl">
+                  Você acertou {summary?.correctAnswers ?? "—"} de{" "}
+                  {summary?.totalQuestions ?? "—"} questões.
                 </h2>
 
-                {/* TODO: LOGIC — Mensagem conforme desempenho */}
-                <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-500 2xl:text-base">
-                  Confira seu desempenho, identifique os assuntos que precisam
-                  de atenção e revise as questões do simulado.
+                <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
+                  Confira seu desempenho, identifique os conteúdos que precisam
+                  de atenção e revise suas respostas.
                 </p>
               </div>
 
-              {/* INDICADORES */}
-              <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5">
+              {/* Indicadores */}
+              <div className="grid grid-cols-2 gap-2 lg:grid-cols-4 xl:grid-cols-2 2xl:grid-cols-4">
+                {/* Pontuação */}
+                <div className="min-w-0 rounded-lg border border-slate-200 bg-slate-50 p-3">
                   <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
-                    <Target className="size-4" />
+                    <Target className="size-4 shrink-0" />
                     Pontuação
                   </div>
 
-                  {/* TODO: DATA — Pontuação calculada pelo backend */}
-                  <strong className="mt-2 block text-2xl font-bold text-blue-950">
-                    —
+                  <strong className="mt-1.5 block text-xl font-bold tabular-nums text-blue-950 2xl:text-2xl">
+                    {summary
+                      ? `${summary.correctAnswers}/${summary.totalQuestions}`
+                      : "—"}
                   </strong>
                 </div>
 
-                <div className="rounded-lg border border-emerald-100 bg-emerald-50 p-3.5">
+                {/* Acertos */}
+                <div className="min-w-0 rounded-lg border border-emerald-100 bg-emerald-50 p-3">
                   <div className="flex items-center gap-2 text-xs font-medium text-emerald-700">
-                    <CheckCircle2 className="size-4" />
+                    <CheckCircle2 className="size-4 shrink-0" />
                     Acertos
                   </div>
 
-                  {/* TODO: DATA — Quantidade de acertos */}
-                  <strong className="mt-2 block text-2xl font-bold text-emerald-700">
-                    —
+                  <strong className="mt-1.5 block text-xl font-bold tabular-nums text-emerald-700 2xl:text-2xl">
+                    {summary?.correctAnswers ?? "—"}
                   </strong>
                 </div>
 
-                <div className="rounded-lg border border-rose-100 bg-rose-50 p-3.5">
+                {/* Erros */}
+                <div className="min-w-0 rounded-lg border border-rose-100 bg-rose-50 p-3">
                   <div className="flex items-center gap-2 text-xs font-medium text-rose-700">
-                    <XCircle className="size-4" />
+                    <XCircle className="size-4 shrink-0" />
                     Erros
                   </div>
 
-                  {/* TODO: DATA — Quantidade de erros */}
-                  <strong className="mt-2 block text-2xl font-bold text-rose-700">
-                    —
+                  <strong className="mt-1.5 block text-xl font-bold tabular-nums text-rose-700 2xl:text-2xl">
+                    {summary?.incorrectAnswers ?? "—"}
                   </strong>
                 </div>
 
-                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5">
+                {/* Tempo */}
+                <div className="min-w-0 rounded-lg border border-slate-200 bg-slate-50 p-3">
                   <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
-                    <Clock3 className="size-4" />
+                    <Clock3 className="size-4 shrink-0" />
                     Tempo
                   </div>
 
-                  {/* TODO: DATA — Tempo gasto na prova */}
-                  <strong className="mt-2 block text-xl font-bold text-blue-950">
-                    --:--:--
+                  <strong className="mt-2 block wrap-break-word text-xl font-bold tabular-nums text-blue-950 2xl:text-2xl">
+                    {summary?.durationFormatted ?? "—"}
                   </strong>
                 </div>
               </div>
+
+              {summary && blankAnswers > 0 && (
+                <p className="inline-flex items-center gap-2 text-xs text-slate-500 2xl:text-sm">
+                  <CircleMinus className="size-3.5 shrink-0" />
+                  {blankAnswers} questões deixadas em branco.
+                </p>
+              )}
             </div>
           </div>
         </main>
 
-        {/* FOCO DE REVISÃO */}
-        {/* TODO: PLAN — Exibir conforme acesso do estudante */}
-        <aside className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 2xl:p-7">
-          <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-4">
+        {/* ======================================================
+            FOCO DE REVISÃO — PREMIUM
+        ====================================================== */}
+
+        <aside
+          className={`flex min-w-0 flex-col rounded-xl border p-4 sm:p-5 ${
+            isPremium ? "border-teal-100 bg-white" : "border-slate-200 bg-white"
+          }`}
+        >
+          <div className="flex items-start justify-between gap-4 border-b border-slate-200/70 pb-3">
             <div>
-              <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+              <span className="text-xs font-medium text-slate-500">
                 Análise de desempenho
               </span>
 
-              <h3 className="mt-1 text-lg font-bold text-blue-950">
+              <h3 className="mt-1 text-lg font-bold tracking-tight text-blue-950 2xl:text-xl">
                 Foco de revisão
               </h3>
             </div>
 
-            <div className="grid size-10 place-items-center rounded-lg border border-violet-100 bg-violet-50 text-violet-700">
-              <Lightbulb className="size-5" strokeWidth={1.8} />
+            <div
+              className={`grid size-10 shrink-0 place-items-center rounded-lg border 2xl:size-11 ${
+                isPremium
+                  ? "border-teal-100 bg-teal-50 text-teal-700"
+                  : "border-slate-200 bg-slate-50 text-slate-400"
+              }`}
+            >
+              {isPremium ? (
+                <Lightbulb className="size-5" strokeWidth={1.8} />
+              ) : (
+                <LockKeyhole className="size-5" strokeWidth={1.8} />
+              )}
             </div>
           </div>
 
-          <p className="mt-4 text-sm leading-6 text-slate-500">
-            Os assuntos com menor aproveitamento aparecerão nesta área.
-          </p>
+          {isPremium ? (
+            <>
+              <p className="mt-3 text-xs leading-5 text-slate-500 sm:text-sm">
+                Priorize os assuntos com menor aproveitamento.
+              </p>
 
-          {/* TODO: DATA / LOGIC — Renderizar assuntos mais fracos */}
-          <div className="mt-5 rounded-lg border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center">
-            <Lightbulb className="mx-auto size-5 text-slate-400" />
-            <p className="mt-2 text-sm font-medium text-slate-600">
-              Assuntos para revisar
-            </p>
-            <p className="mt-1 text-xs leading-5 text-slate-400">
-              Aguardando dados da correção.
-            </p>
-          </div>
-
-          {/* TODO: PLAN — No Free, substituir este bloco por publicidade,
-              se essa regra comercial for mantida. */}
+              {subjectPerformance.length === 0 ? (
+                <div className="mt-5 flex flex-1 flex-col items-center justify-center rounded-lg border border-dashed border-teal-200 bg-white px-4 py-6 text-center 2xl:py-8">
+                  <Lightbulb className="size-5 text-teal-600" />
+                  <p className="mt-3 text-sm font-semibold text-blue-950">
+                    Nenhuma análise disponível
+                  </p>
+                  <p className="mt-2 max-w-xs text-xs leading-5 text-slate-500 2xl:text-sm 2xl:leading-6">
+                    Não há dados de desempenho por assunto nesta tentativa.
+                  </p>
+                </div>
+              ) : (
+                <div className="mt-3 min-h-0 flex-1 space-y-2">
+                  <div className="flex flex-wrap justify-between gap-2 text-xs text-slate-500">
+                    <span>{weakTopics.length} assuntos para melhorar</span>
+                    <span>{strongTopics.length} com 80% ou mais</span>
+                  </div>
+                  {weakTopics.length === 0 ? (
+                    <div className="rounded-lg border border-teal-100 bg-white p-4 text-sm leading-6 text-teal-800">
+                      Todos os assuntos avaliados tiveram pelo menos 80% de
+                      acertos.
+                    </div>
+                  ) : (
+                    <ResultScrollArea label="Assuntos para melhorar" compact className="space-y-2">
+                    {weakTopics.map((topic) => (
+                      <article
+                        key={topic.id}
+                        className="rounded-lg border border-teal-100 bg-white p-3"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="wrap-break-word text-sm font-semibold text-blue-950">
+                              {topic.topic}
+                            </p>
+                            <p className="mt-1 text-xs text-slate-500">
+                              {topic.subject}
+                            </p>
+                          </div>
+                          <span
+                            className={`shrink-0 rounded-md border px-2 py-1 text-xs font-semibold ${priorityStyles[topic.priority] ?? priorityStyles.medium}`}
+                          >
+                            {topic.percentage}%
+                          </span>
+                        </div>
+                        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                          <div
+                            className={`h-full rounded-full ${theme.progress}`}
+                            style={{
+                              width: `${Math.min(100, Math.max(0, topic.percentage))}%`,
+                            }}
+                          />
+                        </div>
+                        <p className="mt-2 text-xs text-slate-500">
+                          {topic.correctAnswers} de {topic.totalQuestions}{" "}
+                          acertos
+                          {topic.sampleSize === "limited"
+                            ? " · Amostra pequena"
+                            : ""}
+                        </p>
+                      </article>
+                    ))}
+                    </ResultScrollArea>
+                  )}
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="mt-5 flex-1">
+              <LockedFeature
+                title="Foco de revisão avançado"
+                description="A análise detalhada de prioridades de estudo é um recurso planejado para o Premium."
+              />
+            </div>
+          )}
         </aside>
       </div>
 
-      {/* DESEMPENHO POR ASSUNTO */}
-      <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6 lg:p-8">
-        <div className="flex flex-col gap-3 border-b border-slate-100 pb-5 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+      <div className="grid min-w-0 grid-cols-1 gap-4 2xl:gap-5">
+      {/* ======================================================
+          RESULTADO POR ASSUNTO — PRO E PREMIUM
+      ====================================================== */}
+
+      <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-3.5">
+        <div className="flex flex-col gap-4 border-b border-slate-200 pb-3 sm:flex-row sm:items-center sm:justify-between 2xl:pb-4">
+          <div className="min-w-0">
+            <span className="text-xs font-medium text-slate-500">
               Desempenho
             </span>
 
-            <h2 className="mt-1 text-xl font-bold text-blue-950">
+            <h2 className="mt-1 text-lg font-bold tracking-tight text-blue-950 sm:text-xl 2xl:text-2xl">
               Resultado por assunto
             </h2>
 
-            <p className="mt-2 text-sm leading-6 text-slate-500">
+            <p className="mt-2 text-sm leading-6 text-slate-500 2xl:text-base">
               Identifique seus pontos fortes e os conteúdos que precisam de mais
               atenção.
             </p>
           </div>
-
-          {/* TODO: PLAN — Controle de acesso ao detalhamento */}
-          <span className="inline-flex w-fit items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-500">
-            <LockKeyhole className="size-4" />
-            Disponibilidade conforme plano
-          </span>
         </div>
 
-        {/* TODO: DATA / LOGIC — Substituir pelo map de desempenho por assunto */}
-        <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-5 py-8 text-center md:col-span-2 xl:col-span-3">
-            <Target className="mx-auto size-6 text-slate-400" />
-            <h3 className="mt-3 text-sm font-semibold text-slate-700">
-              Desempenho por assunto
-            </h3>
-            <p className="mt-1 text-sm text-slate-500">
-              Os resultados serão exibidos após a correção.
-            </p>
-          </div>
+        <div className="mt-4">
+          {!isPro ? (
+            <LockedFeature
+              title="Desempenho por assunto"
+              description="A análise individual por conteúdo é um recurso planejado para os planos Pro e Premium."
+              requiredPlan="Pro"
+            />
+          ) : subjectPerformance.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-5 py-8 text-center 2xl:py-10">
+              <Target className="mx-auto size-6 text-slate-400" />
+
+              <h3 className="mt-3 text-sm font-semibold text-blue-950 2xl:text-base">
+                Análise por assunto ainda não disponível
+              </h3>
+
+              <p className="mt-2 text-sm leading-6 text-slate-500">
+                Não há dados de desempenho por assunto para esta tentativa.
+              </p>
+            </div>
+          ) : (
+            <ResultScrollArea label="Resultado por assunto" heightClassName="max-h-[30rem]" className="grid auto-rows-max grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+              {subjectPerformance.map((subject) => (
+                <article
+                  key={subject.id}
+                  className="min-w-0 rounded-lg border border-slate-200 bg-white p-3.5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-medium text-slate-500">
+                      {subject.subject}
+                    </p>
+                    <span
+                      className={`rounded-md border px-2 py-1 text-[11px] font-semibold ${priorityStyles[subject.priority] ?? priorityStyles.medium}`}
+                    >
+                      {priorityLabels[subject.priority] ?? "Revisar"}
+                    </span>
+                  </div>
+                  <h3 className="mt-2 wrap-break-word text-sm font-semibold text-blue-950 2xl:text-base">
+                    {subject.topic}
+                  </h3>
+                  <div className="mt-2 flex items-end justify-between gap-2">
+                    <p
+                      className={`text-2xl font-bold tabular-nums 2xl:text-2xl ${theme.primary}`}
+                    >
+                      {subject.percentage}%
+                    </p>
+                    <span className="text-xs text-slate-500">
+                      {subject.correctAnswers}/{subject.totalQuestions} acertos
+                    </span>
+                  </div>
+                  <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-100 2xl:h-2">
+                    <div
+                      className={`h-full rounded-full ${theme.progress}`}
+                      style={{
+                        width: `${Math.min(100, Math.max(0, subject.percentage))}%`,
+                      }}
+                    />
+                  </div>
+                  <p className="mt-3 text-xs text-slate-500">
+                    {subject.incorrectAnswers} {subject.incorrectAnswers === 1 ? "erro" : "erros"} · {subject.blankAnswers} em
+                    branco
+                  </p>
+                  {subject.sampleSize === "limited" && (
+                    <p className="mt-2 text-xs leading-5 text-slate-400">
+                      Amostra de menos de 3 questões; resultado preliminar.
+                    </p>
+                  )}
+                </article>
+              ))}
+            </ResultScrollArea>
+          )}
         </div>
       </section>
 
-      {/* QUESTÕES PARA REVISÃO */}
-      <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6 lg:p-8">
-        <div className="flex flex-col gap-4 border-b border-slate-100 pb-5 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Revisão
-            </span>
+      {/* ======================================================
+          QUESTÕES PARA REVISÃO — TODOS OS PLANOS
+      ====================================================== */}
 
-            <h2 className="mt-1 text-xl font-bold text-blue-950">
+      <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-3.5">
+        <div className="flex flex-col gap-4 border-b border-slate-200 pb-3 xl:flex-row xl:items-center xl:justify-between 2xl:pb-4">
+          <div className="min-w-0">
+            <span className="text-xs font-medium text-slate-500">Revisão</span>
+
+            <h2 className="mt-1 text-lg font-bold tracking-tight text-blue-950 sm:text-xl 2xl:text-2xl">
               Questões para revisão
             </h2>
 
-            <p className="mt-2 text-sm leading-6 text-slate-500">
+            <p className="mt-2 text-sm leading-6 text-slate-500 2xl:text-base">
               Consulte suas respostas e compare com o gabarito.
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-2">
-            {/* TODO: DATA — Quantidade de erros */}
+          {/* Indicadores de revisão */}
+          <div className="flex flex-wrap gap-2 xl:shrink-0">
             <span className="inline-flex items-center gap-2 rounded-md border border-rose-100 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
-              <XCircle className="size-4" />— erros
+              <XCircle className="size-4" />
+              {summary?.incorrectAnswers ?? "—"} erros
             </span>
 
-            {/* TODO: DATA / PLAN — Quantidade marcada para revisão */}
-            <span className="inline-flex items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700">
-              <Flag className="size-4" />— marcadas
+            <span className="inline-flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600">
+              <CircleMinus className="size-4" />
+              {summary?.blankAnswers ?? "—"} em branco
             </span>
+
+            {isPremium && (
+              <span className="inline-flex items-center gap-2 rounded-md border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-700">
+                <Flag className="size-4" />
+                {markedQuestions.length} marcadas
+              </span>
+            )}
           </div>
         </div>
 
-        {/* TODO: DATA / LOGIC — Renderizar questões incorretas */}
-        <div className="mt-5 grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
-          {/* MODELO VISUAL — Substituir pelos dados da questão */}
-          <article className="rounded-lg border border-slate-200 bg-slate-50 p-4 sm:p-5">
-            <div className="flex flex-wrap items-center gap-2">
-              {/* TODO: DATA — Número da questão */}
-              <span className="grid size-8 place-items-center rounded-lg bg-rose-100 text-xs font-bold text-rose-700">
-                —
-              </span>
+        {/* Questões */}
+        <ResultScrollArea label="Questões para revisão" heightClassName="max-h-[44rem] 2xl:max-h-[46rem]" className="mt-4 grid auto-rows-max grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-3">
+          {reviewQuestions.length === 0 ? (
+            <div className="col-span-full rounded-lg border border-dashed border-slate-200 bg-slate-50 px-5 py-8 text-center 2xl:py-10">
+              <CheckCircle2 className="mx-auto size-6 text-emerald-600" />
 
-              {/* TODO: DATA — Assunto */}
-              <span className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600">
-                Assunto
-              </span>
+              <h3 className="mt-3 text-sm font-semibold text-blue-950 2xl:text-base">
+                {correction.length === 0
+                  ? "Nenhuma correção carregada"
+                  : "Nenhuma questão pendente de revisão"}
+              </h3>
 
-              {/* TODO: LOGIC — Exibir somente se marcada */}
-              <span className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-700">
-                <Flag className="size-3" />
-                Revisão
-              </span>
+              <p className="mt-2 text-sm leading-6 text-slate-500">
+                {correction.length === 0
+                  ? "Os dados de correção ainda não estão disponíveis."
+                  : "Você não possui questões incorretas, em branco ou marcadas."}
+              </p>
             </div>
+          ) : (
+            reviewQuestions.map((question) => {
+              const isCorrect = question.status === "correct";
+              const isBlank = question.status === "blank";
 
-            {/* TODO: DATA — Enunciado da questão */}
-            <p className="mt-4 text-sm font-medium leading-6 text-slate-700">
-              O enunciado da questão aparecerá aqui após a correção.
-            </p>
+              const statusClass = isCorrect
+                ? "bg-emerald-100 text-emerald-700"
+                : isBlank
+                  ? "bg-slate-200 text-slate-700"
+                  : "bg-rose-100 text-rose-700";
 
-            <div className="mt-5 space-y-3">
-              <div className="rounded-lg border border-slate-200 bg-white p-3.5">
-                <span className="text-xs font-semibold text-slate-500">
-                  Sua resposta
-                </span>
+              const statusLabel = isCorrect
+                ? "Correta"
+                : isBlank
+                  ? "Em branco"
+                  : "Incorreta";
 
-                {/* TODO: DATA — Texto da alternativa escolhida */}
-                <p className="mt-1.5 text-sm font-medium leading-6 text-slate-700">
-                  Aguardando resposta
-                </p>
-              </div>
+              return (
+                <article
+                  key={question.id}
+                  className="flex min-w-0 flex-col rounded-lg border border-slate-200 bg-white p-3.5"
+                >
+                  {/* Identificação da questão */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={`grid size-8 shrink-0 place-items-center rounded-lg text-xs font-bold 2xl:size-9 2xl:text-sm ${statusClass}`}
+                    >
+                      {question.order}
+                    </span>
 
-              <div className="rounded-lg border border-emerald-100 bg-emerald-50 p-3.5">
-                <span className="text-xs font-semibold text-emerald-700">
-                  Resposta correta
-                </span>
+                    <span className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-600">
+                      {statusLabel}
+                    </span>
 
-                {/* TODO: DATA — Alternativa correta recebida do backend */}
-                <p className="mt-1.5 text-sm font-medium leading-6 text-emerald-800">
-                  Aguardando gabarito
-                </p>
-              </div>
-            </div>
-          </article>
-        </div>
+                    {isPremium && question.markedForReview && (
+                      <span className="inline-flex items-center gap-1 rounded-md border border-teal-200 bg-teal-50 px-2 py-1 text-[11px] font-medium text-teal-700">
+                        <Flag className="size-3" />
+                        Revisão
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Enunciado */}
+                  <p className="mt-4 whitespace-pre-wrap wrap-break-word text-sm font-medium leading-7 text-slate-700 2xl:mt-5 2xl:text-base">
+                    {question.statement}
+                  </p>
+
+                  {/* Respostas */}
+                  <div className="mt-auto space-y-2 pt-3">
+                    {/* Resposta do estudante */}
+                    <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                      <span className="text-xs font-semibold text-slate-500">
+                        Sua resposta
+                      </span>
+
+                      <p className="mt-1.5 whitespace-pre-wrap wrap-break-word text-sm font-medium leading-6 text-slate-700 2xl:text-[15px]">
+                        {question.selectedAnswer
+                          ? `${question.selectedAnswer.letter} — ${question.selectedAnswer.text}`
+                          : "Em branco"}
+                      </p>
+                    </div>
+
+                    {/* Resposta correta */}
+                    <div className="rounded-lg border border-emerald-100 bg-emerald-50 p-3">
+                      <span className="text-xs font-semibold text-emerald-700">
+                        Resposta correta
+                      </span>
+
+                      <p className="mt-1.5 whitespace-pre-wrap wrap-break-word text-sm font-medium leading-6 text-emerald-800 2xl:text-[15px]">
+                        {question.correctAnswer
+                          ? `${question.correctAnswer.letter} — ${question.correctAnswer.text}`
+                          : "Gabarito não cadastrado"}
+                      </p>
+                    </div>
+                  </div>
+                </article>
+              );
+            })
+          )}
+        </ResultScrollArea>
       </section>
 
-      {/* RECOMENDAÇÕES INTELIGENTES */}
-      {/* TODO: PLAN — Recurso planejado para Premium */}
-      <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6 lg:p-8">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-start gap-3">
-            <div className="grid size-11 shrink-0 place-items-center rounded-lg border border-violet-100 bg-violet-50 text-violet-700">
-              <Lightbulb className="size-5" strokeWidth={1.8} />
-            </div>
+      </div>
 
-            <div>
-              <h2 className="text-lg font-bold text-blue-950 sm:text-xl">
+      {/* ======================================================
+          RECOMENDAÇÕES INTELIGENTES — PREMIUM
+      ====================================================== */}
+
+      <section
+        className={`min-w-0 overflow-hidden rounded-xl border p-4 sm:p-5 2xl:p-6 ${
+          isPremium ? "border-teal-100 bg-white" : "border-slate-200 bg-white"
+        }`}
+      >
+        <div className="flex flex-col gap-4 border-b border-slate-200 pb-3 lg:flex-row lg:items-center lg:justify-between 2xl:pb-4">
+          <div className="flex min-w-0 items-start gap-3 sm:gap-4">
+            <div className="min-w-0">
+              <h2 className="text-lg font-bold tracking-tight text-blue-950 sm:text-xl 2xl:text-2xl">
                 Recomendações inteligentes
               </h2>
 
-              <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500">
-                Área reservada para futuras recomendações personalizadas com
-                base no desempenho do estudante.
+              <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500 2xl:text-base">
+                Recomendações personalizadas de estudo com base no desempenho
+                das questões e nos conteúdos avaliados.
               </p>
             </div>
           </div>
-
-          <span className="inline-flex w-fit items-center gap-2 rounded-md border border-violet-200 bg-violet-50 px-3 py-2 text-xs font-semibold text-violet-700">
-            <LockKeyhole className="size-4" />
-            Recurso planejado · Premium
-          </span>
         </div>
 
-        {/* TODO: DATA / LOGIC — Implementar somente quando o recurso existir */}
+        <div className="mt-4">
+          {!isPremium ? (
+            <LockedFeature
+              title="Recomendações inteligentes"
+              description="As recomendações personalizadas são um recurso planejado exclusivamente para estudantes Premium."
+            />
+          ) : recommendations.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-teal-200 bg-teal-50/30 px-5 py-8 text-center 2xl:py-10">
+              <div className="mx-auto grid size-11 place-items-center rounded-lg border border-teal-100 bg-white text-teal-700">
+                <Sparkles className="size-5" />
+              </div>
+
+              <h3 className="mt-4 text-sm font-semibold text-blue-950 2xl:text-base">
+                Recomendações personalizadas
+              </h3>
+
+              <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500">
+                {subjectPerformance.length === 0
+                  ? "Não há dados de análise disponíveis nesta tentativa."
+                  : "Nenhum assunto avaliado ficou abaixo de 80% de aproveitamento."}
+              </p>
+
+              <span className="mt-4 inline-flex items-center gap-2 rounded-md border border-teal-100 bg-teal-50 px-3 py-1.5 text-xs font-medium text-teal-700">
+                {subjectPerformance.length === 0
+                  ? "Sem dados"
+                  : "Nenhuma prioridade identificada"}
+              </span>
+            </div>
+          ) : (
+            <ResultScrollArea label="Recomendações inteligentes" className="grid auto-rows-max grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
+              {recommendations.map((recommendation) => (
+                <article
+                  key={recommendation.id}
+                  className="min-w-0 rounded-lg border border-slate-200 bg-white p-3.5"
+                >
+                  <div className="mb-4 grid size-10 place-items-center rounded-lg bg-teal-50 text-teal-700">
+                    <Lightbulb className="size-5" />
+                  </div>
+
+                  <h3 className="text-sm font-semibold text-blue-950 2xl:text-base">
+                    {recommendation.title}
+                  </h3>
+
+                  <p className="mt-1 text-xs text-slate-500">
+                    {recommendation.subject}
+                  </p>
+                  <p className="mt-2 text-sm leading-6 text-slate-500 2xl:leading-7">
+                    {recommendation.description}
+                  </p>
+                  <div className="mt-4 rounded-lg border border-teal-100 bg-teal-50/40 p-3.5">
+                    <p className="text-xs font-semibold text-teal-800">
+                      Próxima ação
+                    </p>
+                    <p className="mt-2 text-sm leading-6 text-slate-700">
+                      {recommendation.action}
+                    </p>
+                  </div>
+                  {recommendation.sampleSize === "limited" && (
+                    <p className="mt-3 text-xs leading-5 text-slate-400">
+                      Recomendação preliminar: menos de 3 questões neste
+                      assunto.
+                    </p>
+                  )}
+                </article>
+              ))}
+            </ResultScrollArea>
+          )}
+        </div>
       </section>
     </section>
   );

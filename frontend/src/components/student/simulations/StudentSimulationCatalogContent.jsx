@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   ArrowRight,
   CheckCircle2,
@@ -5,17 +6,34 @@ import {
   LockKeyhole,
   Search,
   Sparkles,
+  X,
 } from "lucide-react";
 
 import { planThemesSimulation } from "../../../services/simulations/planTheme";
 import SimulationCard from "./SimulationCard";
+import { getSimulationStatus, matchesSimulationSearch } from "../../../services/simulations/simulationStatus";
 
-const StudentSimulationCatalogContent = ({ student, simulations = [] }) => {
-  const planKey = student?.planActive?.toLowerCase() ?? "free";
+const StudentSimulationCatalogContent = ({ student, simulations = [], quota }) => {
+  const planKey = quota?.plan ?? simulations.find(s => s.attemptPlan)?.attemptPlan ?? student?.planActive?.toLowerCase() ?? "free";
+  const [query, setQuery] = useState("");
+  const [activeFilter, setActiveFilter] = useState("all");
 
   const currentPlan = planThemesSimulation[planKey] ? planKey : "free";
 
   const theme = planThemesSimulation[currentPlan];
+  const filters = [
+    { id: "all", label: "Todos" },
+    { id: "available", label: "Disponíveis" },
+    { id: "done", label: "Finalizados" },
+    { id: "locked", label: "Bloqueados" },
+  ];
+  const byStatus = status => simulations.filter(simulation => getSimulationStatus(simulation, currentPlan) === status);
+  const counts = { all: simulations.length, available: byStatus("available").length, done: byStatus("done").length, locked: byStatus("locked").length };
+  const visibleSimulations = simulations.filter(simulation =>
+    (activeFilter === "all" || getSimulationStatus(simulation, currentPlan) === activeFilter) &&
+    matchesSimulationSearch(simulation, query)
+  );
+  const resetSearch = () => { setQuery(""); setActiveFilter("all"); };
 
   return (
     <div className="mx-auto w-full max-w-450 space-y-5 pb-8 md:space-y-6">
@@ -41,7 +59,7 @@ const StudentSimulationCatalogContent = ({ student, simulations = [] }) => {
               <ClipboardList className={["size-5", theme.icon].join(" ")} />
 
               <strong className="mt-4 block text-2xl font-bold text-blue-950">
-                {simulations.length}
+                {counts.available}
               </strong>
 
               <p className="mt-1 text-xs font-medium text-slate-500">
@@ -53,7 +71,7 @@ const StudentSimulationCatalogContent = ({ student, simulations = [] }) => {
               <CheckCircle2 className="size-5 text-emerald-600" />
 
               <strong className="mt-4 block text-2xl font-bold text-blue-950">
-                —
+                {counts.done}
               </strong>
 
               <p className="mt-1 text-xs font-medium text-slate-500">
@@ -65,7 +83,7 @@ const StudentSimulationCatalogContent = ({ student, simulations = [] }) => {
               <LockKeyhole className="size-5 text-slate-400" />
 
               <strong className="mt-4 block text-2xl font-bold text-blue-950">
-                —
+                {counts.locked}
               </strong>
 
               <p className="mt-1 text-xs font-medium text-slate-500">
@@ -75,6 +93,20 @@ const StudentSimulationCatalogContent = ({ student, simulations = [] }) => {
           </div>
         </div>
       </section>
+
+      {quota?.plan === "free" && (
+        <section className="flex flex-col gap-3 rounded-xl border border-violet-100 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm font-bold text-blue-950">{quota.remaining === 0 ? "Limite mensal atingido" : "Suas tentativas deste mês"}</p>
+            <p className="mt-1 text-xs text-slate-500">{quota.remaining === 0 ? "Novos simulados serão liberados no próximo mês. Seus resultados continuam disponíveis." : "Use suas duas tentativas Free em qualquer simulado disponível no plano."}</p>
+          </div>
+          <div className="w-full shrink-0 sm:w-56">
+            <div className="flex justify-between gap-2 text-xs font-semibold text-violet-700"><span>{quota.used} de {quota.limit} utilizadas</span><span>{quota.remaining} restantes</span></div>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-violet-100"><div className="h-full rounded-full bg-violet-600" style={{ width: `${Math.min(100, (quota.used / quota.limit) * 100)}%` }} /></div>
+            {quota.resetsAt && <p className="mt-1.5 text-right text-[11px] text-slate-500">Renova em {new Date(quota.resetsAt).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}</p>}
+          </div>
+        </section>
+      )}
 
       {/* Simulados */}
       <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 xl:p-6">
@@ -101,45 +133,40 @@ const StudentSimulationCatalogContent = ({ student, simulations = [] }) => {
               type="search"
               placeholder="Buscar por nome ou matéria..."
               aria-label="Buscar simulados"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
               className="min-w-0 flex-1 bg-transparent text-sm text-slate-700 outline-none placeholder:text-slate-400"
             />
+            {query && (
+              <button type="button" aria-label="Limpar busca" onClick={() => setQuery("")} className="grid size-7 shrink-0 place-items-center rounded-md text-slate-400 transition hover:bg-slate-200 hover:text-slate-700"><X className="size-4" /></button>
+            )}
           </div>
 
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 lg:pb-0">
-            <button
-              type="button"
-              className={[
-                "inline-flex h-10 shrink-0 cursor-pointer items-center justify-center rounded-full border px-4 text-xs font-semibold",
-                theme.filter,
-              ].join(" ")}
-            >
-              Todos
-            </button>
-
-            {["Disponíveis", "Finalizados", "Bloqueados"].map((filter) => (
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 lg:pb-0" role="group" aria-label="Filtrar simulados">
+            {filters.map(filter => (
               <button
-                key={filter}
+                key={filter.id}
                 type="button"
-                className={[
-                  "inline-flex h-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-500 transition-colors",
-                  theme.filterHover,
-                ].join(" ")}
+                aria-pressed={activeFilter === filter.id}
+                onClick={() => setActiveFilter(filter.id)}
+                className={["inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-4 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-violet-500", activeFilter === filter.id ? theme.filter : `border-slate-200 bg-white text-slate-500 ${theme.filterHover}`].join(" ")}
               >
-                {filter}
+                {filter.label}<span className="rounded-full bg-slate-100/80 px-1.5 py-0.5 text-[10px] tabular-nums text-slate-600">{counts[filter.id]}</span>
               </button>
             ))}
           </div>
         </div>
 
-        <div className="mt-5">
-          {simulations.length > 0 ? (
+        <p className="mt-3 text-xs font-medium text-slate-500" role="status" aria-live="polite">{visibleSimulations.length} {visibleSimulations.length === 1 ? "simulado encontrado" : "simulados encontrados"}</p>
+        <div className="mt-4">
+          {visibleSimulations.length > 0 ? (
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-              {simulations.map((simulation) => (
+              {visibleSimulations.map((simulation) => (
                 <SimulationCard
                   onCard
                   key={simulation.publicId}
                   simulation={simulation}
-                  studentPlan={student.planActive}
+                  studentPlan={currentPlan}
                 />
               ))}
             </div>
@@ -155,13 +182,13 @@ const StudentSimulationCatalogContent = ({ student, simulations = [] }) => {
               </div>
 
               <h3 className="mt-4 text-base font-bold text-blue-950">
-                Nenhum simulado para exibir
+                Nenhum simulado encontrado
               </h3>
 
               <p className="mt-2 max-w-sm text-sm leading-6 text-slate-500">
-                Os simulados disponíveis serão exibidos aqui quando a listagem
-                estiver integrada.
+                {simulations.length ? "Tente outro termo ou altere os filtros para encontrar a prova." : "Ainda não há simulados publicados no catálogo."}
               </p>
+              {simulations.length > 0 && <button type="button" onClick={resetSearch} className={`mt-4 inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-semibold transition ${theme.filter}`}><X className="size-4" /> Limpar pesquisa e filtros</button>}
             </div>
           )}
         </div>

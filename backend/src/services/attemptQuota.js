@@ -1,0 +1,39 @@
+const FREE_MONTHLY_LIMIT = 2;
+const PLAN_RANK = { free: 0, pro: 1, premium: 2 };
+
+const normalizePlan = (value) => {
+  const plan = String(value ?? "free").toLowerCase();
+  return Object.hasOwn(PLAN_RANK, plan) ? plan : "free";
+};
+
+const canAccessPlan = (plan, requiredPlan) =>
+  PLAN_RANK[normalizePlan(plan)] >= PLAN_RANK[normalizePlan(requiredPlan)];
+
+// A franquia vira à meia-noite de Brasília (UTC-03:00),
+// independentemente do relógio/data enviados pelo navegador.
+const monthWindow = (now = new Date()) => {
+  const local = new Date(now.getTime() - 3 * 60 * 60 * 1000);
+  const year = local.getUTCFullYear();
+  const month = local.getUTCMonth();
+  return {
+    start: new Date(Date.UTC(year, month, 1, 3)),
+    end: new Date(Date.UTC(year, month + 1, 1, 3)),
+  };
+};
+
+const getQuota = async (client, access, now = new Date()) => {
+  if (access.plan !== "free") {
+    return { unlimited: true, limit: null, used: null, remaining: null, resetsAt: null };
+  }
+  const { start, end } = monthWindow(now);
+  const used = await client.attempt.count({
+    where: {
+      studentId: access.studentId,
+      planAtAttempt: "FREE",
+      registeredAt: { gte: start, lt: end },
+    },
+  });
+  return { unlimited: false, limit: FREE_MONTHLY_LIMIT, used, remaining: Math.max(0, FREE_MONTHLY_LIMIT - used), resetsAt: end };
+};
+
+module.exports = { normalizePlan, canAccessPlan, monthWindow, getQuota };

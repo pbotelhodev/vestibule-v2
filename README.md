@@ -227,3 +227,13 @@ Qualquer evolução estrutural deve:
 4. Atualizar este README
 
 Este arquivo deve acompanhar todos os novos projetos criados a partir deste template.
+
+## Conta real e simulados
+
+- Configure a conexão PostgreSQL em `backend/.env` (use `backend/env.exemple` como referência). Não publique o arquivo .env.
+- Na raiz: `npm run db:migrate`, `npm run db:generate`, `npm run dev`.
+- Cadastre uma conta em /signup e faça login. O painel consulta /api/auth/me; o plano vem da tabela Student. Para testar Pro/Premium localmente, altere planActive do usuário no Prisma Studio, não no StudentPanel.
+- Free: duas entregas mensais no total, renovadas à meia-noite em Brasília no primeiro dia do mês. Pro e Premium: ilimitadas nos simulados do respectivo plano.
+- Histórico antigo sem plano de origem é preservado e não consome retroativamente a franquia. As tentativas do estudante fictício anterior não são atribuídas automaticamente a novas contas.
+- Cadastro local, login, sessão revogável, perfil, metas e troca de senha autenticada estão implementados. OAuth Google, verificação/recuperação via e-mail, ranking e redação ainda dependem de implementação/configuração específica.
+- Testes de franquia: `npm test`.

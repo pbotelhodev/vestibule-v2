@@ -1,8 +1,7 @@
 /* Imports Tools */
 import { ArrowLeft, Eye, EyeOff } from "lucide-react";
-import { useForm } from "react-hook-form";
 import { useState, useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { usePageTitle } from "../../components/hooks/usePageTitle";
 
 /* imports components */
@@ -18,61 +17,28 @@ import { loginStudent } from "../../services/authServices";
 const LoginPage = () => {
   /* Navigate */
   const navigate = useNavigate();
-
-  /* UseForm */
-  const { register, handleSubmit } = useForm();
+  const location = useLocation();
 
   /* States */
   const [showPassword, setShowPassword] = useState(false);
-  const [alertData, setAlertData] = useState(null);
+  const [alertData, setAlertData] = useState(location.state?.alert ?? null);
   const [loading, setLoading] = useState(false);
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(location.state?.email ?? "");
   const [password, setPassword] = useState("");
 
   /* Functions */
-  const handleLogin = async (data) => {
+  const handleLogin = async (event) => {
+    event.preventDefault();
+    if (loading) return;
     setLoading(true);
-
+    setAlertData(null);
     try {
-      const response = await loginStudent(data);
-      const fullName = response.student?.name || "";
-      const names = fullName.trim().split(" ");
-
-      if (fullName === "Paulo Tadeu Martins Botelho Júnior") {
-        setAlertData({
-          type: "success",
-          title: "Login bem-sucedido!",
-          message: `Olá Macaquito, ${names[0]} ${names[names.length - 1]}`,
-        });
-      } else {
-        setAlertData({
-          type: "success",
-          title: "Login bem-sucedido!",
-          message: `Ficamos felizes em te ter novamente, ${names[0]} ${names[names.length - 1]}`,
-        });
-      }
+      await loginStudent({ email, password });
+      const from = location.state?.from;
+      navigate(typeof from === "string" && /^\/student(?:\/|$)/.test(from) ? from : "/student/dashboard", { replace: true });
     } catch (error) {
-      console.log(`Erro: ${error.response?.data?.message || error.message}`);
-      if (
-        error.response?.data?.message == "Senha é obrigatória" ||
-        error.response?.data?.message == "E-mail é obrigatório"
-      ) {
-        setAlertData({
-          type: "warning",
-          title: "Tivemos um probleminha...",
-          message: error.response?.data?.message,
-        });
-      } else {
-        setAlertData({
-          type: "error",
-          title: "Tivemos um probleminha...",
-          message: error.response?.data?.message,
-        });
-      }
-    } finally {
-      /* Aqui direciona de acordo com o tipo do usuário */
-      setLoading(false);
-    }
+      setAlertData({ type: "error", title: "Não foi possível entrar", message: error.response?.data?.message ?? "Verifique sua conexão e tente novamente." });
+    } finally { setLoading(false); }
   };
 
   /* Hooks */
@@ -262,7 +228,7 @@ const LoginPage = () => {
               </div>
 
               <form
-                onSubmit={handleSubmit(handleLogin)}
+                onSubmit={handleLogin}
                 className="mt-5 grid gap-3.5 2xl:mt-6 2xl:gap-4"
               >
                 {/* Email */}
@@ -273,7 +239,7 @@ const LoginPage = () => {
 
                   <input
                     type="email"
-                    {...register("email")}
+                    required autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="joao@email.com"
@@ -299,7 +265,7 @@ const LoginPage = () => {
                   <div className="relative mt-1.5">
                     <input
                       type={showPassword ? "text" : "password"}
-                      {...register("password")}
+                      required autoComplete="current-password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="••••••••"
@@ -324,7 +290,7 @@ const LoginPage = () => {
                 </div>
 
                 <button
-                  type="submit"
+                  type="submit" disabled={loading}
                   className="group relative cursor-pointer overflow-hidden rounded-2xl bg-violet-900 px-5 py-3 text-sm font-extrabold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-linear-to-r hover:from-violet-600 hover:via-purple-500 hover:to-blue-600 hover:shadow-xl 2xl:py-3.5"
                 >
                   <span className="relative z-10">Entrar na plataforma</span>
@@ -334,13 +300,13 @@ const LoginPage = () => {
 
                 <button
                   type="button"
-                  onClick={() => navigate("/student")}
-                  className="flex cursor-pointer items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3 text-sm font-extrabold text-slate-700 shadow-sm transition hover:-translate-y-0.5 hover:border-violet-200 hover:bg-slate-50 hover:text-violet-600 hover:shadow-md 2xl:py-3.5"
+                  disabled title="Login com Google ainda não configurado"
+                  className="flex cursor-not-allowed opacity-60 items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3 text-sm font-extrabold text-slate-700 shadow-sm transition hover:-translate-y-0.5 hover:border-violet-200 hover:bg-slate-50 hover:text-violet-600 hover:shadow-md 2xl:py-3.5"
                 >
                   <span className="grid size-5 place-items-center rounded-full border border-slate-200 text-xs font-extrabold text-blue-600">
                     G
                   </span>
-                  Entrar com Google
+                  Entrar com Google (em breve)
                 </button>
               </form>
 

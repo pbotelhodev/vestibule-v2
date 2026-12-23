@@ -1,18 +1,22 @@
 import api from "./api";
+import { setSessionToken, clearSessionToken } from "./authSession";
 
 export const registerStudent = async (data) => {
   const response = await api.post("/auth/register", data);
   return response.data;
 };
-
 export const loginStudent = async (data) => {
   const response = await api.post("/auth/login", data);
+  setSessionToken(response.data.token);
   return response.data;
 };
-
-/* const getMe = async () => {
-    const response = await api.get("/auth/me")
-    return response.data
-} */
-
-
+export const getMe = async () => {
+  const response = await api.get("/auth/me");
+  return response.data.student;
+};
+export const logoutStudent = async () => {
+  try { await api.post("/auth/logout"); }
+  finally { clearSessionToken(); }
+};
+export const updateMe = async fields => (await api.patch("/auth/me", fields)).data.student;
+export const changePassword = async data => { await api.post("/auth/change-password", data); clearSessionToken(); };

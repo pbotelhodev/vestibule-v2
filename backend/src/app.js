@@ -5,7 +5,7 @@ const app = express();
 
 /* Imports dos Routes */
 const simulationRoutes = require("./routes/SimulationsRoutes");
-const attemptRoutes = require("./routes/AttemptRoute");
+const attemptRoutes = require("./routes/attemptRoute");
 
 /* Origens permitidas */
 const allowedOrigins = [
@@ -35,10 +35,18 @@ app.use(
 );
 
 app.use(express.json());
+app.use("/api/auth", require("./routes/AuthRoute"));
+app.get("/api/student/results", require("./middlewares/attemptIdentity"), async (req,res,next) => {
+  try { res.json({ results: await require("./services/StudentResultsService").getStudentResults(req.user) }); }
+  catch (error) { next(error); }
+});
 
 /* Rotas dos simulados */
+app.get("/api/simulations/attempt-summary",
+  require("./middlewares/attemptIdentity"),
+  require("./controllers/attemptController").attemptOverview,
+);
 app.use("/api/simulations", simulationRoutes);
-app.use("/api/simulations/:publicId", simulationRoutes);
 
 /* Rotas das tentativas */
 app.use("/api/simulations/:publicId/attempts", attemptRoutes);
@@ -49,6 +57,13 @@ app.get("/api/health", (req, res) => {
     status: "ok",
     service: "Backend vestibule ativo 🟢",
   });
+});
+
+app.use((error, req, res, next) => {
+  console.error("Erro na API:", error.code || error.name);
+  if (res.headersSent) return next(error);
+  const status = error.status || 500;
+  return res.status(status).json({ error: status === 400 ? "Requisição inválida." : "Não foi possível concluir a operação." });
 });
 
 module.exports = app;

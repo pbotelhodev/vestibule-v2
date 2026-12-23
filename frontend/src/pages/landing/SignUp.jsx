@@ -3,7 +3,6 @@
 import { ArrowLeft } from "lucide-react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
 
 /* import componets */
 import Logo from "../../components/ui/Logo";
@@ -22,8 +21,6 @@ const RegisterPage = () => {
   const alertState = location.state?.alert || {};
   const stateFrom = location.state?.from || {};
 
-  /* UseForm */
-  const { register, handleSubmit } = useForm();
 
   /* States */
   const [alertData, setAlertData] = useState(null);
@@ -31,39 +28,27 @@ const RegisterPage = () => {
   const [dataUser, setDataUser] = useState({
     name: "",
     email: initialData.email || "",
-    password: initialData.password || "",
+    password: "",
     confirmePass: "",
   });
-  const [firstNameUser, setFirstNameUser] = useState();
 
   /* Functions */
-  const handleRegister = async () => {
+  const handleRegister = async (event) => {
+    event.preventDefault();
+    if (loading) return;
+    if (dataUser.password !== dataUser.confirmePass) {
+      setAlertData({ type: "warning", title: "Confira a senha", message: "As senhas não coincidem." });
+      return;
+    }
     setLoading(true);
+    setAlertData(null);
     try {
       const response = await registerStudent(dataUser);
-      const fullName = response.student?.name || "";
-      setFirstNameUser(fullName.split(" ")[0]);
-      navigate("/login", {
-        state: {
-          alert: {
-            title: `Seja bem-vindo, ${firstNameUser}!`,
-            type: "success",
-            message: "Cadastro realizado com sucesso.",
-          },
-          from: "register",
-        },
-      });
+      const firstName = response.student?.name?.split(" ")[0];
+      navigate("/login", { replace: true, state: { email: dataUser.email, alert: { type: "success", title: `Seja bem-vindo, ${firstName}!`, message: "Cadastro realizado. Entre com sua conta." } } });
     } catch (error) {
-      console.log(`Erro: ${error.response?.data?.message || error.message}`);
-
-      setAlertData({
-        type: "error",
-        title: "Tivemos um probleminha...",
-        message: error.response?.data?.message || "Verifique suas credenciais.",
-      });
-    } finally {
-      setLoading(false);
-    }
+      setAlertData({ type: "error", title: "Não foi possível criar a conta", message: error.response?.data?.message ?? "Verifique a conexão e tente novamente." });
+    } finally { setLoading(false); }
   };
 
   /* Hooks */
@@ -257,7 +242,7 @@ const RegisterPage = () => {
               </div>
 
               <form
-                onSubmit={handleSubmit(handleRegister)}
+                onSubmit={handleRegister}
                 className="mt-5 grid gap-3.5 sm:grid-cols-2 2xl:mt-6 2xl:gap-4"
               >
                 {/* name */}
@@ -268,7 +253,7 @@ const RegisterPage = () => {
 
                   <input
                     type="text"
-                    {...register("name")}
+                    required autoComplete="name" minLength={2} maxLength={120}
                     value={dataUser.name}
                     onChange={(e) =>
                       setDataUser((prev) => ({ ...prev, name: e.target.value }))
@@ -285,7 +270,7 @@ const RegisterPage = () => {
 
                   <input
                     type="email"
-                    {...register("email")}
+                    required autoComplete="email"
                     value={dataUser.email}
                     onChange={(e) =>
                       setDataUser((prev) => ({
@@ -305,7 +290,7 @@ const RegisterPage = () => {
 
                   <input
                     type="password"
-                    {...register("password")}
+                    required autoComplete="new-password" minLength={8} maxLength={72}
                     value={dataUser.password}
                     onChange={(e) =>
                       setDataUser((prev) => ({
@@ -325,7 +310,7 @@ const RegisterPage = () => {
 
                   <input
                     type="password"
-                    {...register("confirmePass")}
+                    required autoComplete="new-password" minLength={8} maxLength={72}
                     value={dataUser.confirmePass}
                     onChange={(e) =>
                       setDataUser((prev) => ({
@@ -339,7 +324,7 @@ const RegisterPage = () => {
                 </div>
 
                 <button
-                  type="submit"
+                  type="submit" disabled={loading}
                   className="group cursor-pointer relative overflow-hidden rounded-2xl bg-violet-900 px-5 py-3 text-sm font-extrabold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-linear-to-r hover:from-violet-600 hover:via-purple-500 hover:to-blue-600 hover:shadow-xl sm:col-span-2 2xl:py-3.5"
                 >
                   <span className="relative z-10">Criar conta de aluno</span>
@@ -348,13 +333,13 @@ const RegisterPage = () => {
                 </button>
 
                 <button
-                  type="button"
-                  className="flex cursor-pointer items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3 text-sm font-extrabold text-slate-700 shadow-sm transition hover:-translate-y-0.5 hover:border-violet-200 hover:bg-slate-50 hover:text-violet-600 hover:shadow-md sm:col-span-2 2xl:py-3.5"
+                  type="button" disabled title="Cadastro com Google ainda não configurado"
+                  className="flex cursor-not-allowed opacity-60 items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3 text-sm font-extrabold text-slate-700 shadow-sm transition hover:-translate-y-0.5 hover:border-violet-200 hover:bg-slate-50 hover:text-violet-600 hover:shadow-md sm:col-span-2 2xl:py-3.5"
                 >
                   <span className="grid size-5 place-items-center rounded-full border border-slate-200 text-xs font-extrabold text-blue-600">
                     G
                   </span>
-                  Cadastrar com Google
+                  Cadastrar com Google (em breve)
                 </button>
               </form>
 

@@ -14,10 +14,12 @@ import {
   Lock,
   Microscope,
   Palette,
+  RotateCcw,
 } from "lucide-react";
 
 import { useNavigate } from "react-router-dom";
 import { timePerQuestions } from "../../../services/simulations/timePerQuestions";
+import { getSimulationStatus } from "../../../services/simulations/simulationStatus";
 
 // Ícones das matérias
 const areaIcons = {
@@ -83,12 +85,6 @@ const subjectIconColor = {
 };
 
 // Configurações dos planos
-const planRank = {
-  free: 1,
-  pro: 2,
-  premium: 3,
-};
-
 const requiredPlanLabel = {
   free: "Free",
   pro: "Pro",
@@ -140,17 +136,10 @@ const SimulationCard = ({ simulation, studentPlan }) => {
 
   const subject = simulation.subject?.toLowerCase() || "geral";
 
-  const userPlanLevel = planRank[studentPlanKey] || 1;
+  const finalStatus = getSimulationStatus(simulation, studentPlanKey);
 
-  const simulationPlanLevel = planRank[requiredPlan] || 1;
-
-  const isLockedByPlan = userPlanLevel < simulationPlanLevel;
-
-  const finalStatus = isLockedByPlan
-    ? "locked"
-    : simulation.alreadyDone === true
-      ? "done"
-      : "available";
+  const completed = finalStatus === "done";
+  const canRetry = completed && simulation.canStart === true;
 
   // Estados do simulado
   const statusConfig = {
@@ -176,7 +165,7 @@ const SimulationCard = ({ simulation, studentPlan }) => {
     },
 
     locked: {
-      label: `Plano ${requiredPlanLabel[requiredPlan] || "superior"}`,
+      label: simulation.monthlyBlocked ? "Limite mensal" : `Plano ${requiredPlanLabel[requiredPlan] || "superior"}`,
       Icon: Lock,
       badge: "bg-slate-100 text-slate-500 ring-slate-200",
       buttonLabel: "Bloqueado",
@@ -321,13 +310,17 @@ const SimulationCard = ({ simulation, studentPlan }) => {
             </div>
           </div>
 
-          {/* Botão de ação */}
+          {/* Ações do simulado */}
+          {completed && simulation.monthlyBlocked && (
+            <p className="mt-3 text-[11px] font-medium text-slate-500">Limite mensal atingido. Resultado disponível.</p>
+          )}
+          <div className={`mt-4 grid gap-2 ${canRetry ? "grid-cols-1 2xl:grid-cols-2" : "grid-cols-1"}`}>
           <button
             type="button"
             onClick={handleAction}
-            aria-disabled={finalStatus === "locked"}
+            disabled={finalStatus === "locked"}
             className={[
-              "mt-5 inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl px-5 text-sm font-bold transition-all duration-300 xl:mt-4 xl:h-10 xl:text-xs 2xl:mt-5 2xl:h-11 2xl:text-sm",
+              "inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-sm font-bold transition-all duration-300 focus-visible:outline-2 focus-visible:outline-teal-500 xl:min-h-10 xl:text-xs 2xl:min-h-11 2xl:text-sm",
               finalStatus === "locked"
                 ? "bg-slate-100 text-slate-400"
                 : `${currentTheme.button} hover:-translate-y-0.5 hover:shadow-lg`,
@@ -339,6 +332,18 @@ const SimulationCard = ({ simulation, studentPlan }) => {
               <ArrowRight className="size-4 transition group-hover:translate-x-0.5 xl:size-3.5 2xl:size-4" />
             )}
           </button>
+          {canRetry && (
+            <button
+              type="button"
+              aria-label="Refazer simulado"
+              title="Iniciar nova tentativa"
+              onClick={() => navigate(`/student/simulados/${simulation.publicId}`)}
+              className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-teal-200 bg-white px-2.5 py-2 text-sm font-bold text-teal-700 transition hover:bg-teal-50 hover:border-teal-300 focus-visible:outline-2 focus-visible:outline-teal-500 xl:min-h-10 xl:text-xs 2xl:min-h-11 2xl:text-sm"
+            >
+              <RotateCcw className="size-3.5 shrink-0" strokeWidth={2} /> Refazer
+            </button>
+          )}
+          </div>
         </div>
       </div>
     </article>

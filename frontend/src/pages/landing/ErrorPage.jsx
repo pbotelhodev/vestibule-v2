@@ -84,12 +84,12 @@ const ErrorPage = () => {
       </Link>
 
       {/* Conteúdo */}
-      <section className="relative z-10 flex max-w-3xl flex-col items-center text-center">
-        <h1 className="bg-linear-to-br from-violet-600 via-violet-500 to-blue-500 bg-clip-text text-9xl leading-none font-bold text-transparent md:text-[180px]">
+      <section className="relative z-10 flex w-full max-w-xl flex-col items-center overflow-hidden rounded-2xl border border-violet-100 bg-white/90 px-6 py-9 text-center shadow-xl shadow-violet-100/50 backdrop-blur-sm sm:px-10 sm:py-12">
+        <h1 className="bg-linear-to-br from-violet-600 via-violet-500 to-blue-500 bg-clip-text text-7xl leading-none font-bold tracking-tight text-transparent md:text-8xl">
           404
         </h1>
 
-        <h2 className="mt-4 text-balance text-2xl font-bold tracking-tight text-slate-800 md:text-4xl">
+        <h2 className="mt-4 text-balance text-xl font-bold tracking-tight text-blue-950 md:text-2xl">
           Ops, esta página não está disponível.
         </h2>
 

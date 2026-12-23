@@ -516,7 +516,7 @@ const StudentPerformance = () => {
 
                   return (
                     <article
-                      key={item.publicId || item.title}
+                      key={item.id || item.publicId || item.title}
                       className={[
                         "flex h-full min-h-55 flex-col rounded-3xl border bg-white p-4 transition hover:-translate-y-0.5 hover:shadow-md",
                         theme.border,
@@ -669,7 +669,7 @@ const StudentPerformance = () => {
 
             <button
               type="button"
-              onClick={() => {navigate("/student/desempenho/plano-de-estudos")}}
+              onClick={() => {navigate("/student/simulados")}}
               className="inline-flex cursor-pointer items-center justify-center rounded-full border border-purple-200 bg-white px-4 py-2.5 text-xs font-bold transition hover:bg-purple-50"
             >
               <span className="bg-linear-to-r from-purple-800 via-blue-700 to-teal-500 bg-clip-text text-transparent">

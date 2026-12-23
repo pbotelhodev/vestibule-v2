@@ -1,18 +1,25 @@
 /* Tools */
-import { useOutletContext, useParams } from "react-router-dom";
+import { Link, useOutletContext, useParams } from "react-router-dom";
+import { History, FileSearch, LockKeyhole, RotateCcw } from "lucide-react";
 import { useEffect, useState } from "react";
 
 /* Components */
 import StudentSimulationExamContent from "../../../components/student/simulations/StudentSimulationExamContent";
 import Loading from "../../../components/ui/Loading";
+import SimulationStateCard from "../../../components/student/simulations/SimulationStateCard";
 
 /* Import Service */
-import { getSimulationExam } from "../../../services/simulations/serviceSimulations";
+import { getSimulationExam, getAttemptOverview } from "../../../services/simulations/serviceSimulations";
 
 const StudentSimulationExam = () => {
   /* State */
   const [simulation, setSimulation] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [limitReached, setLimitReached] = useState(false);
+  const [plan, setPlan] = useState(null);
+  const [resetDate, setResetDate] = useState(null);
+  const [loadError, setLoadError] = useState(null);
+  const [retry, setRetry] = useState(0);
 
   const { student } = useOutletContext();
 
@@ -21,11 +28,19 @@ const StudentSimulationExam = () => {
 
   useEffect(() => {
     setLoading(true);
+    setLimitReached(false);
+    setLoadError(null);
     const loadSimulationExam = async (publicId) => {
       try {
         const data = await getSimulationExam(publicId);
+        const overview = await getAttemptOverview();
+        setLimitReached(overview.plan === 'free' && overview.remaining === 0);
+        setPlan(overview.plan);
+        setResetDate(overview.resetsAt);
         setSimulation(data);
       } catch (error) {
+        setSimulation(null);
+        setLoadError(error.response?.status === 404 ? "not-found" : "load");
         console.error("Erro ao buscar o simulado", error);
       } finally {
         setLoading(false);
@@ -33,18 +48,33 @@ const StudentSimulationExam = () => {
     };
 
     loadSimulationExam(simulationId);
-  }, [simulationId]);
+  }, [simulationId, student?.planActive, retry]);
 
   if (loading) {
     return <Loading />;
   }
 
+  if (limitReached) {
+    return (
+      <SimulationStateCard icon={LockKeyhole} eyebrow="Limite atingido" title="Você já usou suas duas tentativas mensais" description={`Novos simulados ficam bloqueados até ${resetDate ? new Date(resetDate).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "o próximo mês"}. Seus resultados anteriores continuam disponíveis.`}>
+        <Link className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-violet-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-violet-700" to={`/student/simulados/${simulationId}/resultado`}>
+          <History className="size-4" /> Ver tentativas anteriores
+        </Link>
+      </SimulationStateCard>
+    );
+  }
+
   if (!simulation) {
-    return <p>Não foi possível carregar o simulado.</p>;
+    const notFound = loadError === "not-found" || !loadError;
+    return (
+      <SimulationStateCard icon={notFound ? FileSearch : RotateCcw} eyebrow={notFound ? "Simulado indisponível" : "Falha ao carregar"} title={notFound ? "Simulado não encontrado" : "Não foi possível carregar o simulado"} description={notFound ? "Este simulado não está disponível. Volte ao catálogo para encontrar outra prova." : "Não conseguimos buscar a prova agora. Tente novamente em instantes."}>
+        {!notFound && <button onClick={() => setRetry(value => value + 1)} type="button" className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-violet-600 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-700"><RotateCcw className="size-4" /> Tentar novamente</button>}
+      </SimulationStateCard>
+    );
   }
 
   return (
-    <StudentSimulationExamContent simulation={simulation} student={student} />
+    <StudentSimulationExamContent simulation={simulation} student={{ ...student, planActive: plan ?? student?.planActive }} />
   );
 };
 

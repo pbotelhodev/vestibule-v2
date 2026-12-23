@@ -23,6 +23,7 @@ import StudentPerformance from "./pages/student/performance/StudentPerformance";
 import StudentProfile from "./pages/student/profile/StudentProfile.jsx";
 //Ranking
 import StudentRanking from "./pages/student/ranking/studentRanking.jsx";
+import StudentEssays from "./pages/student/special/studentEssays";
 //Simulations
 import StudentSimulationExam from "./pages/student/simulations/StudentSimulationExam.jsx";
 import StudentSimulationCatalog from "./pages/student/simulations/StudentSimulationCatalog.jsx";
@@ -60,6 +61,10 @@ export default function App() {
           element={<StudentSimulationExam />}
         />
         <Route
+          path="simulados/:simulationId/resultado"
+          element={<StudentSimulationResult />}
+        />
+        <Route
           path="simulados/:simulationId/:attemptId"
           element={<StudentSimulationResult />}
         />
@@ -72,6 +77,7 @@ export default function App() {
 
         {/* Ranking */}
         <Route path="ranking" element={<StudentRanking />} />
+        <Route path="redação" element={<StudentEssays />} />
       </Route>
 
       {/* ============= Teacher ============= */}

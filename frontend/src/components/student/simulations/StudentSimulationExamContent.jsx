@@ -1,5 +1,5 @@
 /* eslint-disable no-unused-vars */
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -25,6 +25,8 @@ const StudentSimulationContent = ({ simulation, student }) => {
   const [review, setReview] = useState({});
   const [checkout, setCheckout] = useState(false);
   const [startedAt, setStartedAt] = useState(null);
+  const sendingRef = useRef(false);
+  const [sending, setSending] = useState(false);
 
   const navigate = useNavigate();
 
@@ -101,9 +103,10 @@ const StudentSimulationContent = ({ simulation, student }) => {
   };
 
   const handleSendData = async (reason) => {
+    if (sendingRef.current || !startedAt) return;
+    sendingRef.current = true;
+    setSending(true);
     const dataExam = {
-      userData: student,
-      simulation,
       answers,
       review,
       startedAt,
@@ -124,7 +127,9 @@ const StudentSimulationContent = ({ simulation, student }) => {
       console.error("Status HTTP:", error.response?.status);
       console.error("Resposta do backend:", error.response?.data);
 
-      alert("Erro ao registrar a tentativa.");
+      sendingRef.current = false;
+      setSending(false);
+      alert(error.response?.data?.error || "Erro ao registrar a tentativa. Tente novamente.");
     }
   };
 
@@ -428,9 +433,10 @@ const StudentSimulationContent = ({ simulation, student }) => {
                 handleSendData("manual");
               }}
               type="button"
+              disabled={sending}
               className="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-lg bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-violet-800"
             >
-              Confirmar entrega
+              {sending ? "Registrando..." : "Confirmar entrega"}
             </button>
           </div>
         </div>

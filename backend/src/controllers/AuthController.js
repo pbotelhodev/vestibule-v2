@@ -1,0 +1,31 @@
+const { registerStudent, loginStudent, logoutStudent, serializeStudent, updateStudent, changePassword } = require("../services/UserService");
+
+function handleError(res, error) {
+  if (!error.statusCode) console.error("Erro de autenticação:", error.code || error.name);
+  const message = error.statusCode ? error.message : "Não foi possível concluir a operação.";
+  return res.status(error.statusCode || 500).json({ message });
+}
+exports.register = async (req, res) => {
+  try { const student = await registerStudent(req.body); return res.status(201).json({ student }); }
+  catch (error) { return handleError(res, error); }
+};
+exports.login = async (req, res) => {
+  try { return res.json(await loginStudent(req.body)); }
+  catch (error) { return handleError(res, error); }
+};
+exports.me = async (req, res) => {
+  try { return res.json({ student: await serializeStudent(req.user) }); }
+  catch (error) { return handleError(res, error); }
+};
+exports.logout = async (req, res) => {
+  try { await logoutStudent(req.sessionId); return res.status(204).end(); }
+  catch (error) { return handleError(res, error); }
+};
+exports.update = async (req, res) => {
+  try { return res.json({ student: await updateStudent(req.user.id, req.body) }); }
+  catch (error) { return handleError(res, error); }
+};
+exports.changePassword = async (req,res) => {
+ try { await changePassword(req.user.id,req.body); return res.status(204).end(); }
+ catch (error) { return handleError(res,error); }
+};

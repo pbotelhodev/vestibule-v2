@@ -1,23 +1,59 @@
 const db = require("../db/prisma");
+const { normalizePlan, canAccessPlan, getQuota } = require("./attemptQuota");
 
-// Cria erros com o status HTTP apropriado.
+/* ======================================================
+   CONFIGURAÇÕES
+====================================================== */
+
 const createError = (message, statusCode = 400) => {
   const error = new Error(message);
   error.statusCode = statusCode;
   return error;
 };
 
-const createAttempt = async (publicId, data) => {
-  // 1. Validar os dados básicos
+/* ======================================================
+   CONSULTAR ESTUDANTE E PLANO
+
+   IMPORTANTE:
+   studentId precisa vir da autenticação do backend.
+====================================================== */
+
+const getStudentAccess = async (authenticatedStudent) => {
+  const studentId = authenticatedStudent?.id;
+  if (!studentId) {
+    throw createError("Usuário não autenticado.", 401);
+  }
+
+  const student = await db.student.findUnique({
+    where: { id: studentId },
+    select: { id: true, planActive: true, role: true, status: true },
+  });
+
+  if (!student) {
+    throw createError("Estudante não encontrado.", 404);
+  }
+
+  if (student.status !== "ACTIVE" || student.role !== "STUDENT") throw createError("Acesso não permitido.", 403);
+  const plan = normalizePlan(student.planActive);
+
+  return {
+    studentId: student.id,
+    plan,
+    canViewSubjects: plan === "pro" || plan === "premium",
+    canViewRecommendations: plan === "premium",
+  };
+};
+
+/* ======================================================
+   REGISTRAR TENTATIVA
+====================================================== */
+
+const createAttempt = async (publicId, data, authenticatedStudent) => {
   if (!publicId || !data || typeof data !== "object") {
     throw createError("Dados da tentativa não informados.");
   }
 
-  const studentId = data.userData?.id;
-
-  if (typeof studentId !== "string" || !studentId.trim()) {
-    throw createError("Estudante não identificado.");
-  }
+  const access = await getStudentAccess(authenticatedStudent);
 
   if (
     !data.answers ||
@@ -33,7 +69,6 @@ const createAttempt = async (publicId, data) => {
     throw createError("Dados de revisão inválidos.");
   }
 
-  // 2. Validar datas
   const startedAt = new Date(data.startedAt);
   const finishedAt = new Date(data.finishedAt);
 
@@ -47,18 +82,17 @@ const createAttempt = async (publicId, data) => {
     throw createError("Datas da tentativa inválidas.");
   }
 
-  // 3. Validar motivo da finalização
-  const finishReason = data.finishReason?.toUpperCase();
+  const finishReason =
+    typeof data.finishReason === "string"
+      ? data.finishReason.toUpperCase()
+      : null;
 
   if (!["MANUAL", "TIMEOUT"].includes(finishReason)) {
     throw createError("Motivo da finalização inválido.");
   }
 
-  // 4. Localizar o simulado e suas questões
   const simulation = await db.simulation.findUnique({
-    where: {
-      publicId,
-    },
+    where: { publicId },
     include: {
       questions: {
         include: {
@@ -76,12 +110,14 @@ const createAttempt = async (publicId, data) => {
     throw createError("Simulado não encontrado.", 404);
   }
 
-  // 5. Organizar as questões por ID
+  if (!canAccessPlan(access.plan, simulation.requiredPlan)) {
+    throw createError("Seu plano não permite realizar este simulado.", 403);
+  }
+
   const questionsById = new Map(
     simulation.questions.map((question) => [question.id, question]),
   );
 
-  // 6. Validar se as questões recebidas pertencem ao simulado
   for (const questionId of Object.keys(data.answers)) {
     if (!questionsById.has(questionId)) {
       throw createError("Uma das questões não pertence ao simulado.");
@@ -98,21 +134,17 @@ const createAttempt = async (publicId, data) => {
     }
   }
 
-  // 7. Preparar todas as respostas, inclusive as em branco
   const answers = simulation.questions.map((question) => {
     const alternativeId = data.answers[question.id] ?? null;
 
-    // Verifica se a alternativa pertence à questão
     if (alternativeId !== null) {
-      const isValidAlternative = question.alternatives.some(
+      const validAlternative = question.alternatives.some(
         (alternative) => alternative.id === alternativeId,
       );
 
-      if (!isValidAlternative) {
-        throw createError(
-          `Alternativa inválida para a questão ${question.order}.`,
-        );
-      } 
+      if (!validAlternative) {
+        throw createError(`Alternativa inválida na questão ${question.order}.`);
+      }
     }
 
     return {
@@ -122,32 +154,473 @@ const createAttempt = async (publicId, data) => {
     };
   });
 
-  // 8. Criar a tentativa e todas as respostas
-  const attempt = await db.attempt.create({
-    data: {
-      studentId,
-      simulationId: simulation.id,
-      startedAt,
-      finishedAt,
-      finishedReason: finishReason,
+  /* ====================================================
+     CONTROLE DE LIMITE COM TRANSAÇÃO
 
-      answers: {
-        create: answers,
-      },
-    },
-    select: {
-      id: true,
-      simulationId: true,
-      finishedAt: true,
-    },
-  });
+     Serializable evita que duas requisições simultâneas
+     ultrapassem o limite de tentativas.
+  ==================================================== */
 
-  // 9. Devolver os dados necessários ao frontend
+  const MAX_RETRIES = 3;
+
+  for (let retry = 0; retry < MAX_RETRIES; retry++) {
+    try {
+      return await db.$transaction(
+        async (tx) => {
+          const registeredAt = new Date();
+          const quota = await getQuota(tx, access, registeredAt);
+          if (!quota.unlimited && quota.remaining === 0) {
+            throw createError("Você já utilizou as 2 tentativas Free deste mês. Novos simulados serão liberados no próximo mês.", 403);
+          }
+
+          const attempt = await tx.attempt.create({
+            data: {
+              studentId: access.studentId,
+              simulationId: simulation.id,
+              startedAt,
+              finishedAt,
+              finishedReason: finishReason,
+              registeredAt,
+              planAtAttempt: access.plan.toUpperCase(),
+              answers: {
+                create: answers,
+              },
+            },
+            select: {
+              id: true,
+              simulationId: true,
+              finishedAt: true,
+            },
+          });
+
+          return {
+            attemptId: attempt.id,
+            simulationId: attempt.simulationId,
+            finishedAt: attempt.finishedAt,
+            attemptsUsed: quota.unlimited ? null : quota.used + 1,
+            attemptsLimit: quota.limit,
+            unlimited: quota.unlimited,
+            remaining: quota.unlimited ? null : quota.remaining - 1,
+            resetsAt: quota.resetsAt,
+          };
+        },
+        {
+          isolationLevel: "Serializable",
+          maxWait: 5000,
+          timeout: 10000,
+        },
+      );
+    } catch (error) {
+      // Conflitos de serialização podem ser repetidos.
+      if (error.code === "P2034") {
+        if (retry < MAX_RETRIES - 1) {
+          continue;
+        }
+
+        throw createError(
+          "Não foi possível registrar a tentativa devido a operações simultâneas. Tente novamente.",
+          409,
+        );
+      }
+
+      throw error;
+    }
+  }
+};
+
+/* ======================================================
+   ANÁLISE DE DESEMPENHO
+====================================================== */
+
+const analyzePerformance = (correction) => {
+  const topicsMap = new Map();
+
+  for (const question of correction) {
+    const subject = question.subject ?? "GERAL";
+
+    const topic =
+      typeof question.topic === "string" && question.topic.trim()
+        ? question.topic.trim()
+        : "Não classificado";
+
+    const key = JSON.stringify([subject, topic]);
+
+    if (!topicsMap.has(key)) {
+      topicsMap.set(key, {
+        id: key,
+        subject,
+        topic,
+        totalQuestions: 0,
+        correctAnswers: 0,
+        incorrectAnswers: 0,
+        blankAnswers: 0,
+        markedForReview: 0,
+      });
+    }
+
+    const group = topicsMap.get(key);
+
+    group.totalQuestions++;
+
+    if (question.status === "correct") {
+      group.correctAnswers++;
+    } else if (question.status === "incorrect") {
+      group.incorrectAnswers++;
+    } else {
+      group.blankAnswers++;
+    }
+
+    if (question.markedForReview) {
+      group.markedForReview++;
+    }
+  }
+
+  const subjectPerformance = Array.from(topicsMap.values())
+    .map((group) => {
+      const percentage = Number(
+        ((group.correctAnswers / group.totalQuestions) * 100).toFixed(2),
+      );
+
+      const priority =
+        percentage < 50 ? "high" : percentage < 80 ? "medium" : "low";
+
+      return {
+        ...group,
+        percentage,
+        priority,
+        sampleSize: group.totalQuestions < 3 ? "limited" : "adequate",
+      };
+    })
+    .sort(
+      (a, b) =>
+        a.percentage - b.percentage || b.totalQuestions - a.totalQuestions,
+    );
+
+  /* Recomendações individuais por assunto */
+
+  const recommendations = subjectPerformance
+    .filter((group) => group.percentage < 80)
+    .map((group) => {
+      let title;
+      let description;
+      let action;
+
+      if (group.blankAnswers > 0) {
+        title = `Revise ${group.topic}`;
+
+        description =
+          `Você deixou ${group.blankAnswers} de ` +
+          `${group.totalQuestions} questões em branco neste conteúdo.`;
+
+        action =
+          "Revise os conceitos fundamentais e pratique questões introdutórias.";
+      } else if (group.percentage < 50) {
+        title = `Reforce ${group.topic}`;
+
+        description =
+          `Seu aproveitamento foi de ${group.percentage}%, ` +
+          `com ${group.correctAnswers} acertos em ` +
+          `${group.totalQuestions} questões.`;
+
+        action =
+          "Reestude a teoria, examine seus erros e resolva exercícios semelhantes.";
+      } else {
+        title = `Aprimore ${group.topic}`;
+
+        description =
+          `Você acertou ${group.correctAnswers} de ` +
+          `${group.totalQuestions} questões deste assunto.`;
+
+        action =
+          "Revise os pontos em que errou e avance para exercícios de maior dificuldade.";
+      }
+
+      return {
+        id: group.id,
+        subject: group.subject,
+        topic: group.topic,
+        title,
+        description,
+        action,
+        priority: group.priority,
+        percentage: group.percentage,
+        affectedQuestions: group.incorrectAnswers + group.blankAnswers,
+        sampleSize: group.sampleSize,
+      };
+    });
+
   return {
-    attemptId: attempt.id,
-    simulationId: attempt.simulationId,
-    finishedAt: attempt.finishedAt,
+    subjectPerformance,
+    recommendations,
   };
 };
 
-module.exports = { createAttempt };
+/* ======================================================
+   CONSULTAR E CORRIGIR TENTATIVA
+====================================================== */
+
+const getAttemptResult = async (
+  publicId,
+  attemptId,
+  authenticatedStudent,
+) => {
+  if (!publicId || !attemptId) {
+    throw createError("Identificação da tentativa incompleta.");
+  }
+
+  const access = await getStudentAccess(authenticatedStudent);
+
+  const attempt = await db.attempt.findFirst({
+    where: {
+      id: attemptId,
+      studentId: access.studentId,
+      simulation: {
+        publicId,
+      },
+    },
+    include: {
+      simulation: {
+        select: {
+          id: true,
+          publicId: true,
+          title: true,
+          subject: true,
+          requiredPlan: true,
+          questions: {
+            orderBy: {
+              order: "asc",
+            },
+            select: {
+              id: true,
+              order: true,
+              statement: true,
+              subject: true,
+              topic: true,
+              alternatives: {
+                select: {
+                  id: true,
+                  letter: true,
+                  text: true,
+                  isCorrect: true,
+                },
+              },
+            },
+          },
+        },
+      },
+      answers: {
+        select: {
+          questionId: true,
+          alternativeId: true,
+          markedForReview: true,
+        },
+      },
+    },
+  });
+
+  if (!attempt) {
+    throw createError("Tentativa não encontrada.", 404);
+  }
+
+  const quota = await getQuota(db, access);
+  const answersByQuestion = new Map(
+    attempt.answers.map((answer) => [answer.questionId, answer]),
+  );
+
+  const correction = attempt.simulation.questions.map((question) => {
+    const answer = answersByQuestion.get(question.id);
+
+    const selectedAnswer =
+      question.alternatives.find(
+        (alternative) => alternative.id === answer?.alternativeId,
+      ) ?? null;
+
+    const correctAnswer =
+      question.alternatives.find((alternative) => alternative.isCorrect) ??
+      null;
+
+    const status = !selectedAnswer
+      ? "blank"
+      : selectedAnswer.isCorrect
+        ? "correct"
+        : "incorrect";
+
+    return {
+      id: question.id,
+      order: question.order,
+      statement: question.statement,
+      subject: question.subject,
+      topic: question.topic,
+      status,
+      markedForReview: answer?.markedForReview ?? false,
+      selectedAnswer: selectedAnswer
+        ? {
+            id: selectedAnswer.id,
+            letter: selectedAnswer.letter,
+            text: selectedAnswer.text,
+          }
+        : null,
+      correctAnswer: correctAnswer
+        ? {
+            id: correctAnswer.id,
+            letter: correctAnswer.letter,
+            text: correctAnswer.text,
+          }
+        : null,
+    };
+  });
+
+  /* Indicadores gerais */
+
+  const totalQuestions = correction.length;
+
+  const correctAnswers = correction.filter(
+    (question) => question.status === "correct",
+  ).length;
+
+  const incorrectAnswers = correction.filter(
+    (question) => question.status === "incorrect",
+  ).length;
+
+  const blankAnswers = correction.filter(
+    (question) => question.status === "blank",
+  ).length;
+
+  const percentage =
+    totalQuestions > 0
+      ? Number(((correctAnswers / totalQuestions) * 100).toFixed(2))
+      : 0;
+
+  const durationSeconds = Math.max(
+    0,
+    Math.floor(
+      (attempt.finishedAt.getTime() - attempt.startedAt.getTime()) / 1000,
+    ),
+  );
+
+  const durationFormatted = [
+    Math.floor(durationSeconds / 3600),
+    Math.floor((durationSeconds % 3600) / 60),
+    durationSeconds % 60,
+  ]
+    .map((value) => String(value).padStart(2, "0"))
+    .join(":");
+
+  /* Análise por plano */
+
+  const analysis = analyzePerformance(correction);
+
+  const filteredAnalysis = {
+    subjectPerformance: access.canViewSubjects
+      ? analysis.subjectPerformance
+      : [],
+
+    recommendations: access.canViewRecommendations
+      ? analysis.recommendations
+      : [],
+  };
+
+  return {
+    attemptId: attempt.id,
+    studentId: attempt.studentId,
+    startedAt: attempt.startedAt,
+    finishedAt: attempt.finishedAt,
+    finishedReason: attempt.finishedReason,
+
+    simulation: {
+      id: attempt.simulation.id,
+      publicId: attempt.simulation.publicId,
+      title: attempt.simulation.title,
+      subject: attempt.simulation.subject,
+    },
+
+    plan: access.plan,
+
+    attemptAccess: {
+      ...quota,
+      canRetry: canAccessPlan(access.plan, attempt.simulation.requiredPlan) && (quota.unlimited || quota.remaining > 0),
+      canViewSubjects: access.canViewSubjects,
+      canViewRecommendations: access.canViewRecommendations,
+    },
+
+    summary: {
+      totalQuestions,
+      correctAnswers,
+      incorrectAnswers,
+      blankAnswers,
+      percentage,
+      durationSeconds,
+      durationFormatted,
+    },
+
+    correction,
+    analysis: filteredAnalysis,
+  };
+};
+
+/* ======================================================
+   LISTAR TENTATIVAS DO ESTUDANTE
+====================================================== */
+
+const getSimulationAttempts = async (publicId, authenticatedStudent) => {
+  if (!publicId) {
+    throw createError("Simulado não informado.");
+  }
+
+  const access = await getStudentAccess(authenticatedStudent);
+
+  const simulation = await db.simulation.findUnique({
+    where: { publicId },
+    select: { id: true },
+  });
+
+  if (!simulation) {
+    throw createError("Simulado não encontrado.", 404);
+  }
+
+  return db.attempt.findMany({
+    where: {
+      simulationId: simulation.id,
+      studentId: access.studentId,
+    },
+    orderBy: {
+      finishedAt: "desc",
+    },
+    select: {
+      id: true,
+      startedAt: true,
+      finishedAt: true,
+      finishedReason: true,
+    },
+  });
+};
+
+/* ======================================================
+   EXPORTAÇÕES
+====================================================== */
+
+const getAttemptOverview = async (authenticatedStudent) => {
+  const access = await getStudentAccess(authenticatedStudent);
+  const simulations = await db.simulation.findMany({
+    where: { published: true },
+    select: {
+      publicId: true,
+      requiredPlan: true,
+      _count: { select: { attempts: { where: { studentId: access.studentId } } } },
+    },
+  });
+  const quota = await getQuota(db, access);
+  return {
+    ...quota,
+    plan: access.plan,
+    counts: Object.fromEntries(simulations.map(s => [s.publicId, s._count.attempts])),
+    canStart: Object.fromEntries(simulations.map(s => [s.publicId, canAccessPlan(access.plan, s.requiredPlan) && (quota.unlimited || quota.remaining > 0)])),
+  };
+};
+
+module.exports = {
+  getAttemptOverview,
+  createAttempt,
+  getAttemptResult,
+  getSimulationAttempts,
+};

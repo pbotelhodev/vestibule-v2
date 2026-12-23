@@ -33,6 +33,65 @@ enum Reason {
   TIMEOUT
 }
 
+
+enum UserRole {
+  STUDENT
+  TEACHER
+  INSTITUTION
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  PENDING
+  SUSPENDED
+  DELETED
+}
+
+enum AuthProvider {
+  GOOGLE
+  LOCAL
+}
+
+enum StudentType {
+  INDIVIDUAL
+  INSTITUTIONAL
+}
+
+model Student {
+  id                String        @id @default(uuid())
+  name              String
+  email             String        @unique
+  passwordHash      String?
+  role              UserRole      @default(STUDENT)
+  status            UserStatus    @default(ACTIVE)
+  authProvider      AuthProvider  @default(LOCAL)
+  googleId          String?       @unique
+  studentType       StudentType   @default(INDIVIDUAL)
+  institutionCode   String?
+  avatarUrl         String?
+  phone             String?
+  emailVerifiedAt   DateTime?
+  lastLoginAt       DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  planActive        Plan          @default(FREE)
+  targetCourse      String?
+  targetScore       Int?
+  sessions          StudentSession[]
+}
+
+model StudentSession {
+  id          String   @id @default(uuid())
+  tokenHash   String   @unique
+  studentId   String
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+  student     Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  @@index([studentId])
+  @@index([expiresAt])
+}
+
 model Simulation {
   id                     String   @id @default(uuid())
   publicId               String   @unique 
@@ -96,9 +155,13 @@ model Attempt {
   startedAt      DateTime
   finishedAt     DateTime
   finishedReason Reason
+  registeredAt   DateTime @default(now())
+  planAtAttempt  Plan?
 
   answers    AttemptAnswer[]
   simulation Simulation      @relation(fields: [simulationId], references: [id])
+
+  @@index([studentId, planAtAttempt, registeredAt])
 }
 
 model AttemptAnswer {

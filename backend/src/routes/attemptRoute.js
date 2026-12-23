@@ -1,14 +1,18 @@
 const express = require("express");
-
 const router = express.Router({ mergeParams: true });
 
-const { registerAttempt } = require("../controllers/AttemptController");
+const {
+  registerAttempt,
+  findAttempt,
+  listAttempts,
+} = require("../controllers/attemptController");
 
-// Registrar uma tentativa
+const attemptIdentity = require("../middlewares/attemptIdentity");
+router.use(attemptIdentity);
+
 router.post("/", registerAttempt);
-
-// Buscar uma tentativa (implementação futura)
-// router.get("/:attemptId", findAttempt);
+router.get("/", listAttempts);
+router.get("/:attemptId", findAttempt);
 
 module.exports = router;
 

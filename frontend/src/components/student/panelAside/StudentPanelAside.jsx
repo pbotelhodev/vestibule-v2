@@ -1,6 +1,7 @@
 /* eslint-disable no-unused-vars */
 import { useId, useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
+import { logoutStudent } from "../../../services/authServices";
 
 import {
   BarChart3,
@@ -116,9 +117,10 @@ const PanelAside = ({ student }) => {
   const openAside = () => setIsOpen(true);
   const closeAside = () => setIsOpen(false);
 
-  const handleExitUser = () => {
+  const handleExitUser = async () => {
     closeAside();
-    navigate("/login");
+    try { await logoutStudent(); } catch (error) { console.error("Erro ao encerrar sessão", error); }
+    navigate("/login", { replace: true });
   };
 
   return (
