@@ -24,7 +24,7 @@ export const userPlansData = [
   },
   {
     name: "Pro",
-    badge: "Evolução contínua",
+    badge: "Mais escolhido",
     price: "R$29",
     period: "/mês",
     description: "Para quem quer acompanhar evolução e estudar com direção.",

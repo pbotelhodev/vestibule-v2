@@ -24,7 +24,8 @@ export const planos = [
     period: "/mês",
     caption: "Ideal para rotina individual.",
     button: "Conhecer Pro",
-    highlighted: false,
+    badge: "Mais escolhido",
+    highlighted: true,
     dark: false,
     features: [
       "Simulados distintos ilimitados",

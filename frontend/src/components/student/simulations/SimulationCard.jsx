@@ -125,7 +125,7 @@ const themeByPlan = {
   },
 };
 
-const SimulationCard = ({ simulation, studentPlan }) => {
+const SimulationCard = ({ simulation, studentPlan, preview = false }) => {
   const navigate = useNavigate();
 
   const studentPlanKey = studentPlan?.toLowerCase() || "free";
@@ -194,6 +194,7 @@ const SimulationCard = ({ simulation, studentPlan }) => {
 
   // Navegação
   const handleAction = () => {
+    if (preview) { navigate("/signup"); return; }
     if (finalStatus === "locked") { if (upgradeNeeded) navigate("/planos"); return; }
 
     if (finalStatus === "done") {
