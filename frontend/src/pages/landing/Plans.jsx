@@ -114,7 +114,6 @@ const UserPlans = () => {
             period,
             description,
             Icon,
-            iconClass,
             badgeClass,
             priceClass,
             buttonLabel,
@@ -141,7 +140,7 @@ const UserPlans = () => {
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
                     <div
-                      className={`grid size-9 place-items-center rounded-lg xl:size-9 xl:rounded-2xl 2xl:size-10 ${iconClass}`}
+                      className={`shrink-0 ${priceClass}`}
                     >
                       <Icon className="size-4 2xl:size-5" />
                     </div>
@@ -256,7 +255,6 @@ const EnterprisePlans = () => {
               {/* Right: Serviços */}
               <div className="flex flex-col rounded-3xl border border-slate-200 bg-white p-3 shadow-sm shadow-violet-950/5 xl:min-h-0 xl:p-3 2xl:p-4">
                 <SectionTitle
-                  variant="solid"
                   icon={<ClipboardList className="size-4" />}
                   title="Serviços desejados"
                   description="Selecione o que faz sentido agora"
@@ -394,14 +392,10 @@ const EnterprisePlans = () => {
 
 /* Sub-components */
 
-const SectionTitle = ({ icon, title, description, variant = "light" }) => (
+const SectionTitle = ({ icon, title, description }) => (
   <div className="flex min-w-0 items-center gap-2">
     <div
-      className={`grid size-8 shrink-0 place-items-center rounded-xl shadow-sm xl:size-8 2xl:size-9 2xl:rounded-2xl ${
-        variant === "solid"
-          ? "bg-violet-700 text-white"
-          : "bg-white text-violet-700"
-      }`}
+      className="shrink-0 text-violet-700"
     >
       {icon}
     </div>

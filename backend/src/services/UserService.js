@@ -5,7 +5,7 @@ const { issueSessionToken, verifySessionToken } = require("./sessionJwt");
 const { getQuota, normalizePlan } = require("./attemptQuota");
 
 const publicSelect = {
-  id: true, name: true, email: true, role: true, status: true,
+  id: true, name: true, nickname: true, email: true, role: true, status: true,
   authProvider: true, studentType: true, institutionCode: true,
   avatarUrl: true, phone: true, emailVerifiedAt: true, lastLoginAt: true,
   createdAt: true, updatedAt: true, planActive: true, targetCourse: true, targetScore: true,
@@ -20,9 +20,16 @@ const serializeStudent = async student => {
   return { ...publicStudent, planActive, credits: quota.remaining, quota };
 };
 
+const normalizeNickname = value => {
+  if (value == null || value === "") return null;
+  if (typeof value !== "string" || value.length > 60 || /[@\p{Cc}\p{Cf}]/u.test(value)) throw error("Informe um apelido válido, sem e-mail e com até 60 caracteres.");
+  return value.trim().replace(/\s+/g, " ") || null;
+};
+
 const registerStudent = async (data = {}) => {
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw error('Dados inválidos.');
   const name = typeof data.name === "string" ? data.name.trim().replace(/\s+/g, " ") : "";
+  const nickname = normalizeNickname(data.nickname);
   const email = typeof data.email === "string" ? data.email.trim().toLowerCase() : "";
   const password = data.password;
   if (name.length < 2 || name.length > 120) throw error("Informe um nome válido.");
@@ -32,7 +39,7 @@ const registerStudent = async (data = {}) => {
   // Never accept role, plan, status or user identifiers from a signup payload.
   const passwordHash = await bcrypt.hash(password, 12);
   try {
-    const student = await db.student.create({ data: { name, email, passwordHash }, select: publicSelect });
+    const student = await db.student.create({ data: { name, nickname, email, passwordHash }, select: publicSelect });
     return serializeStudent(student);
   } catch (e) {
     if (e.code === "P2002") throw error("Já existe uma conta com este e-mail.", 409);
@@ -76,6 +83,7 @@ const updateStudent = async (studentId, data = {}) => {
     if (typeof data.name !== "string" || data.name.trim().length < 2 || data.name.trim().length > 120) throw error("Informe um nome válido.");
     updates.name = data.name.trim().replace(/\s+/g, " ");
   }
+  if (Object.hasOwn(data, "nickname")) updates.nickname = normalizeNickname(data.nickname);
   if (Object.hasOwn(data, "phone")) {
     const phone = String(data.phone ?? "").replace(/\D/g, "");
     if (phone && (phone.length < 10 || phone.length > 15)) throw error("Informe um telefone válido.");

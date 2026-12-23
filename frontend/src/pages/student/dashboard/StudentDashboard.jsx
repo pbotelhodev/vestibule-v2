@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
-import { ArrowRight, ArrowUpRight, BookOpenCheck, Clock3, Target, BarChart3, History, Sparkles, CalendarDays, CheckCircle2, TrendingUp, LockKeyhole, FileText, Crown } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BookOpenCheck, Clock3, Target, BarChart3, History, Sparkles, CalendarDays, CheckCircle2, TrendingUp, LockKeyhole, FileText, Crown, FilePenLine, Trophy } from "lucide-react";
 import { getStudentResults } from "../../../services/dashboard/callDashboard";
 import { getSimulations, getAttemptOverview } from "../../../services/simulations/serviceSimulations";
+import { getStudentRanking } from "../../../services/performace/servicesPerformace";
 import CardSkeleton from "../../../components/ui/CardSkeleton";
 
 const themes = {
   free: { color:"text-violet-700", soft:"border-violet-100 bg-violet-50 text-violet-700", button:"bg-violet-600 hover:bg-violet-700", bar:"bg-violet-600", hero:"from-violet-50 via-white to-blue-50 border-violet-100", line:"border-violet-200 hover:border-violet-400", dot:"bg-violet-300", headline:"Seu próximo simulado começa aqui.", tagline:"Treine gratuitamente e conheça seu desempenho, uma questão por vez." },
   pro: { color:"text-blue-700", soft:"border-blue-100 bg-blue-50 text-blue-700", button:"bg-blue-600 hover:bg-blue-700", bar:"bg-blue-600", hero:"from-blue-50 via-white to-indigo-50 border-blue-100", line:"border-blue-200 hover:border-blue-400", dot:"bg-blue-300", headline:"Transforme estudo em evolução.", tagline:"Acompanhe seu ritmo, compare resultados e concentre seus esforços nas matérias que mais precisam de atenção." },
-  premium: { color:"text-teal-800", soft:"border-teal-100 bg-teal-50 text-teal-800", button:"bg-linear-to-r from-teal-800 via-cyan-700 to-teal-600 hover:opacity-90", bar:"bg-linear-to-r from-teal-800 via-cyan-600 to-teal-500", hero:"from-teal-50 via-white to-cyan-50 border-teal-100", line:"border-teal-200 hover:border-teal-500", dot:"bg-teal-300", headline:"A próxima conquista começa agora.", tagline:"Seu centro de preparação: estratégia, resultados e recomendações orientadas pelo seu próprio desempenho." },
+  premium: { color:"text-teal-800", soft:"border-teal-100 bg-teal-50 text-teal-800", button:"bg-linear-to-r from-teal-700 via-cyan-700 to-teal-700 hover:brightness-105", bar:"bg-linear-to-r from-teal-800 via-cyan-600 to-teal-500", hero:"from-teal-50 via-white to-cyan-50 border-teal-100", line:"border-teal-200 hover:border-teal-500", dot:"bg-teal-300", headline:"A próxima conquista começa agora.", tagline:"Seu centro de preparação: estratégia, resultados e recomendações orientadas pelo seu próprio desempenho." },
 };
 const order = { free: 0, pro: 1, premium: 2 };
 const norm = (value) => String(value ?? "").trim().toLowerCase();
@@ -27,7 +28,7 @@ function Button({ to, theme, children, secondary = false }) {
 function SectionHeader({ title, subtitle, Icon, theme, link, label }) {
   return <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
     <div className="flex min-w-0 items-start gap-3">
-      <span className={"grid size-11 shrink-0 place-items-center rounded-xl border " + theme.soft}><Icon className="size-5" /></span>
+      <Icon aria-hidden="true" className={"mt-1 size-5 shrink-0 " + theme.color} />
       <div><h2 className="text-xl font-bold tracking-tight text-blue-950">{title}</h2><p className="mt-1 text-sm leading-5 text-slate-500">{subtitle}</p></div>
     </div>
     {link && <Link to={link} className={"inline-flex items-center gap-1.5 text-sm font-semibold hover:underline " + theme.color}>{label}<ArrowRight className="size-4" /></Link>}
@@ -35,7 +36,7 @@ function SectionHeader({ title, subtitle, Icon, theme, link, label }) {
 }
 function Empty({ theme, Icon = BookOpenCheck, title, description, children }) {
   return <div className="flex flex-col items-center rounded-xl border border-dashed border-slate-200 bg-slate-50/80 px-5 py-7 text-center">
-    <span className={"grid size-12 place-items-center rounded-2xl border " + theme.soft}><Icon className="size-6"/></span>
+    <Icon aria-hidden="true" className={"size-7 "+theme.color}/>
     <h3 className="mt-3 font-bold text-blue-950">{title}</h3><p className="mt-1 max-w-md text-sm leading-6 text-slate-500">{description}</p>{children && <div className="mt-4">{children}</div>}
   </div>;
 }
@@ -132,34 +133,54 @@ function Goal({student,data,theme}) {
   </section>;
 }
 
+function EssayCard({theme}) {
+  return <section className="rounded-2xl border border-teal-100 bg-linear-to-br from-white to-teal-50 p-5 shadow-sm sm:p-6">
+    <div className="flex items-start gap-3"><FilePenLine aria-hidden="true" className={"mt-0.5 size-5 shrink-0 "+theme.color}/><div><h2 className="font-bold text-blue-950">Redação</h2><p className="mt-1 text-xs font-semibold text-teal-800">Correção por IA em breve</p></div></div>
+    <p className="mt-4 text-sm leading-6 text-slate-600">A área de envio e correção personalizada de redações está em desenvolvimento. Conheça o espaço dedicado à sua escrita.</p>
+    <div className="mt-4"><Button to="/student/redação" theme={theme} secondary>Acessar redação <ArrowRight className="size-4"/></Button></div>
+  </section>;
+}
+function RankingCard({theme, ranking, error}) {
+  const display = (value) => value == null ? "—" : Number(value).toLocaleString("pt-BR")+"º";
+  return <section className={box}>
+    <div className="flex items-start gap-3"><Trophy aria-hidden="true" className={"mt-0.5 size-5 shrink-0 "+theme.color}/><div><h2 className="font-bold text-blue-950">Sua posição no ranking</h2><p className="mt-1 text-xs leading-5 text-slate-500">Compare sua evolução a cada mês.</p></div></div>
+    <div className="mt-4 grid grid-cols-2 gap-2">
+      <div className="rounded-xl border border-teal-100 bg-teal-50 p-3"><p className="text-xs font-medium text-teal-800">Este mês</p><strong className="mt-2 block text-2xl font-bold tabular-nums text-teal-900">{display(ranking?.myRank)}</strong></div>
+      <div className="rounded-xl border border-slate-200 bg-slate-50 p-3"><p className="text-xs font-medium text-slate-600">Melhor posição</p><strong className="mt-2 block text-2xl font-bold tabular-nums text-blue-950">{display(ranking?.bestRank)}</strong></div>
+    </div>
+    {(error || ranking?.myRank == null || ranking?.bestRank == null) && <p className="mt-3 text-xs leading-5 text-slate-500">{error?"Não foi possível consultar o ranking agora.":ranking?.myRank == null?"Conclua simulados neste mês para aparecer no ranking.":"Melhor posição ainda não disponível no histórico."}</p>}
+    {ranking?.bestRank != null && <p className="mt-3 text-[11px] leading-5 text-slate-500">Melhor posição recalculada para os meses registrados, considerando os alunos ativos atuais.</p>}<Link to="/student/ranking" className={"mt-4 inline-flex items-center gap-2 text-sm font-semibold hover:underline "+theme.color}>Ver ranking completo <ArrowRight className="size-4"/></Link>
+  </section>;
+}
+
 export default function StudentDashboard() {
   const {student} = useOutletContext();
   const plan = themes[norm(student.planActive)] ? norm(student.planActive) : "free";
   const theme = themes[plan];
-  const [state,setState] = useState({data:null,simulations:[],overview:null,resultError:false,catalogError:false,loading:true});
+  const [state,setState] = useState({data:null,simulations:[],overview:null,ranking:null,resultError:false,catalogError:false,rankingError:false,loading:true});
   const [retry,setRetry] = useState(0);
   useEffect(()=>{
-    let active=true; setState({data:null,simulations:[],overview:null,resultError:false,catalogError:false,loading:true});
-    Promise.allSettled([getStudentResults(),getSimulations(),getAttemptOverview()]).then(([results,catalog,overview])=>{
+    let active=true; setState({data:null,simulations:[],overview:null,ranking:null,resultError:false,catalogError:false,rankingError:false,loading:true});
+    Promise.allSettled([getStudentResults(),getSimulations(),getAttemptOverview(), plan==="premium" ? getStudentRanking() : Promise.resolve(null)]).then(([results,catalog,overview,ranking])=>{
       if(!active)return;
-      setState({data:results.status==="fulfilled"?results.value:null,simulations:catalog.status==="fulfilled"&&Array.isArray(catalog.value)?catalog.value:[],overview:overview.status==="fulfilled"?overview.value:null,resultError:results.status!=="fulfilled",catalogError:catalog.status!=="fulfilled" || overview.status!=="fulfilled",loading:false});
+      setState({data:results.status==="fulfilled"?results.value:null,simulations:catalog.status==="fulfilled"&&Array.isArray(catalog.value)?catalog.value:[],overview:overview.status==="fulfilled"?overview.value:null,ranking:ranking.status==="fulfilled"?ranking.value:null,rankingError:ranking.status!=="fulfilled",resultError:results.status!=="fulfilled",catalogError:catalog.status!=="fulfilled" || overview.status!=="fulfilled",loading:false});
     });
     return ()=>{active=false;};
   },[student.id,student.planActive,retry]);
   if(state.loading)return <CardSkeleton layout="dashboard"/>;
-  const {data,simulations,overview,resultError,catalogError}=state;
+  const {data,simulations,overview,ranking,rankingError,resultError,catalogError}=state;
   const quota=overview??data?.quota??student.quota;
   const metrics=[{label:"Simulados concluídos",value:data?.completedAttempts??"—",Icon:BookOpenCheck},{label:"Taxa de acertos",value:percent(data?.averageHitRate),Icon:Target},{label:"Questões respondidas",value:data?.totalAnswered??"—",Icon:BarChart3},{label:"Tempo de estudo",value:timeText(data?.durationSeconds),Icon:Clock3}];
   return <section className="mx-auto w-full max-w-450 space-y-5 pb-10 md:space-y-6">
     <header className={"relative overflow-hidden rounded-2xl border bg-linear-to-br p-5 shadow-sm sm:p-7 "+theme.hero}>
       <div className={"pointer-events-none absolute -right-20 -top-24 size-72 rounded-full opacity-35 blur-2xl "+theme.dot}/>
       <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,#e2e8f0_1px,transparent_1px),linear-gradient(to_bottom,#e2e8f0_1px,transparent_1px)] bg-size-[56px_56px] opacity-25"/>
-      <div className="relative grid gap-5 xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-center"><div><p className={"text-xs font-bold uppercase tracking-[.18em] "+theme.color}>{plan==="premium"?"Preparação premium":plan==="pro"?"Seu espaço Pro":"Seu espaço de estudos"}</p><h1 className="mt-3 max-w-3xl text-3xl font-bold leading-tight tracking-tight text-blue-950 sm:text-4xl">Olá, {student.name?.split(" ")[0] || "estudante"}.<span className={"mt-1 block "+theme.color}>{theme.headline}</span></h1><p className="mt-4 max-w-2xl text-sm leading-6 text-slate-600 sm:text-base">{theme.tagline}</p><div className="mt-5 flex flex-col gap-2 sm:flex-row sm:flex-wrap"><Button to="/student/simulados" theme={theme}>Explorar simulados <ArrowRight className="size-4"/></Button><Button to="/student/desempenho" theme={theme} secondary>Ver desempenho</Button></div></div><Quota quota={quota} plan={plan} theme={theme}/></div>
+      <div className="relative grid gap-5 xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-center"><div><p className={"text-xs font-bold uppercase tracking-[.18em] "+theme.color}>{plan==="premium"?"Preparação premium":plan==="pro"?"Seu espaço Pro":"Seu espaço de estudos"}</p><h1 className="mt-3 max-w-3xl text-3xl font-bold leading-tight tracking-tight text-blue-950 sm:text-4xl">Olá, {student.nickname?.trim() || student.name?.split(" ")[0] || "estudante"}.<span className={"mt-1 block "+theme.color}>{theme.headline}</span></h1><p className="mt-4 max-w-2xl text-sm leading-6 text-slate-600 sm:text-base">{theme.tagline}</p><div className="mt-5 flex flex-col gap-2 sm:flex-row sm:flex-wrap"><Button to="/student/simulados" theme={theme}>Explorar simulados <ArrowRight className="size-4"/></Button><Button to="/student/desempenho" theme={theme} secondary>Ver desempenho</Button></div></div><Quota quota={quota} plan={plan} theme={theme}/></div>
     </header>
     {(resultError||catalogError)&&<div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"><span>Parte dos dados não pôde ser carregada. Nenhum valor foi estimado.</span><button onClick={()=>setRetry(x=>x+1)} className="font-bold underline" type="button">Tentar novamente</button></div>}
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{metrics.map(({label,value,Icon})=><article key={label} className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm shadow-slate-900/5 sm:p-5"><span className={"grid size-12 shrink-0 place-items-center rounded-xl border "+theme.soft}><Icon className="size-5"/></span><div className="min-w-0"><strong className="block text-2xl font-bold tabular-nums tracking-tight text-blue-950">{value}</strong><p className="mt-1 text-xs font-medium leading-5 text-slate-500">{label}</p></div></article>)}</div>
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{metrics.map(({label,value,Icon})=><article key={label} className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm shadow-slate-900/5 sm:p-5"><Icon aria-hidden="true" className={"size-6 shrink-0 "+theme.color}/><div className="min-w-0"><strong className="block text-2xl font-bold tabular-nums tracking-tight text-blue-950">{value}</strong><p className="mt-1 text-xs font-medium leading-5 text-slate-500">{label}</p></div></article>)}</div>
     {plan==="free" ? <><HistoryCards data={data} theme={theme} plan={plan} error={resultError}/><Simulations simulations={simulations} overview={overview} data={data} plan={plan} theme={theme} failed={catalogError}/></> : <>
-      {plan==="premium" && <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)]"><Priorities recommendations={data?.recommendations} theme={theme}/><Goal student={student} data={data} theme={theme}/></div>}
+      {plan==="premium" && <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)]"><Priorities recommendations={data?.recommendations} theme={theme}/><div className="grid gap-4"><Goal student={student} data={data} theme={theme}/><EssayCard theme={theme}/><RankingCard theme={theme} ranking={ranking} error={rankingError}/></div></div>}
       <MonthComparison monthly={data?.monthly} theme={theme}/><Subjects subjects={data?.subjectsPerformance} theme={theme}/><Simulations simulations={simulations} overview={overview} data={data} plan={plan} theme={theme} failed={catalogError}/><HistoryCards data={data} theme={theme} plan={plan} error={resultError}/>
     </>}
   </section>;

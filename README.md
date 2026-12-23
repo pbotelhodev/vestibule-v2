@@ -246,3 +246,12 @@ Este arquivo deve acompanhar todos os novos projetos criados a partir deste temp
 - Catálogo com pesquisa e filtros por plano, upgrade contextual e sem filtro Bloqueados para Premium; resultados com rolagem.
 - JWT assinado HS256 com validação de emissor, público, validade e revogação persistida. Configure JWT_SECRET aleatório de pelo menos 32 bytes no .env; JWT_EXPIRES_IN controla a duração. Sessões antigas exigem novo login. Rotas protegidas retornam ao login se a sessão for inválida.
 - Validação: testes automatizados, build e contas sintéticas Free/Pro/Premium testadas na API e no navegador; contas de QA removidas.
+
+### Refinamentos do painel e perfil
+
+- Layout de desempenho baseado na composição anterior, preservando dados reais e filtros por plano.
+- Novo campo opcional de apelido no cadastro e perfil. Migração aditiva: execute npm run db:migrate e npm run db:generate e reinicie o backend.
+- Ranking mensal e melhor posição histórica recalculada a partir dos meses registrados, considerando alunos ativos. Dashboard Premium exibe as duas posições.
+- Nova página 404 responsiva, botões Premium com contraste revisado e cabeçalhos sem ícones decorativos redundantes.
+- Card de redação direciona à rota existente e identifica a correção por IA como recurso futuro.
+- Validação: 14 testes aprovados, build de produção e ranking/login dos usuários de teste conferidos no banco e API locais.

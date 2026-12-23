@@ -27,6 +27,7 @@ const RegisterPage = () => {
   const [loading, setLoading] = useState(false);
   const [dataUser, setDataUser] = useState({
     name: "",
+    nickname: "",
     email: initialData.email || "",
     password: "",
     confirmePass: "",
@@ -44,7 +45,7 @@ const RegisterPage = () => {
     setAlertData(null);
     try {
       const response = await registerStudent(dataUser);
-      const firstName = response.student?.name?.split(" ")[0];
+      const firstName = response.student?.nickname || response.student?.name?.split(" ")[0] || "estudante";
       navigate("/login", { replace: true, state: { email: dataUser.email, alert: { type: "success", title: `Seja bem-vindo, ${firstName}!`, message: "Cadastro realizado. Entre com sua conta." } } });
     } catch (error) {
       setAlertData({ type: "error", title: "Não foi possível criar a conta", message: error.response?.data?.message ?? "Verifique a conexão e tente novamente." });
@@ -72,7 +73,7 @@ const RegisterPage = () => {
       {alertData && (
         <Alert data={alertData} onClose={() => setAlertData(null)} />
       )}
-      <main className="relative isolate min-h-dvh overflow-x-hidden bg-white px-4 py-4 sm:px-6 lg:px-8 xl:h-dvh xl:overflow-hidden 2xl:px-10">
+      <main className="relative isolate min-h-dvh overflow-x-hidden bg-white px-4 py-4 sm:px-6 lg:px-8 xl:min-h-dvh 2xl:px-10">
         {/* Background */}
         <div className="pointer-events-none fixed inset-0 z-0 h-dvh overflow-hidden bg-white">
           <div className="absolute inset-0 bg-[linear-gradient(rgba(15,23,42,0.035)_1px,transparent_1px),linear-gradient(90deg,rgba(15,23,42,0.035)_1px,transparent_1px)] bg-size-[32px_32px] sm:bg-size-[36px_36px] 2xl:bg-size-[40px_40px]" />
@@ -87,7 +88,7 @@ const RegisterPage = () => {
         </div>
 
         {/* Área central */}
-        <section className="relative z-10 grid min-h-[calc(100dvh-32px)] place-items-center xl:h-[calc(100dvh-32px)] xl:min-h-0">
+        <section className="relative z-10 grid min-h-[calc(100dvh-32px)] place-items-center xl:min-h-[calc(100dvh-32px)]">
           <div className="mx-auto grid w-full max-w-6xl items-center gap-8 xl:grid-cols-[0.95fr_1.05fr] 2xl:max-w-360 2xl:grid-cols-[1fr_1.05fr] 2xl:gap-12">
             {/* Esquerda */}
             <div className="hidden w-full flex-col items-start justify-center xl:flex">
@@ -264,8 +265,12 @@ const RegisterPage = () => {
                 </div>
 
                 <div>
-                  <label className="text-sm font-bold text-slate-700">
-                    E-mail
+                    <label htmlFor="nickname" className="text-sm font-bold text-slate-700">Como quer ser chamado <span className="font-normal text-slate-500">(opcional)</span></label>
+                    <input id="nickname" type="text" autoComplete="nickname" maxLength={60} value={dataUser.nickname} onChange={e=>setDataUser(prev=>({...prev,nickname:e.target.value}))} placeholder="Ex.: Juninho" className="mt-1.5 w-full rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-violet-300 focus:ring-4 focus:ring-violet-100 2xl:py-3"/>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="text-sm font-bold text-slate-700">
+                      E-mail
                   </label>
 
                   <input

@@ -70,12 +70,12 @@ export const planTheme = {
     timerIcon: "text-teal-700",
 
     button:
-      "bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500 text-white hover:opacity-90 focus-visible:ring-teal-200",
+      "bg-linear-to-r from-[#087E76] to-[#087985] text-white hover:brightness-95 focus-visible:ring-teal-200",
 
     lightButton: "border-teal-200 bg-white text-teal-800 hover:bg-teal-50",
 
     activeQuestion:
-      "border-teal-600 bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500 text-white shadow-teal-200",
+      "border-teal-600 bg-linear-to-r from-[#087E76] to-[#087985] text-white shadow-teal-200",
 
     answeredQuestion:
       "border-teal-200 bg-teal-50 text-teal-800 hover:border-teal-300",
@@ -87,13 +87,13 @@ export const planTheme = {
       "border-teal-400 bg-teal-50 shadow-sm ring-4 ring-teal-100",
 
     selectedLetter:
-      "bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500 text-white",
+      "bg-linear-to-r from-[#087E76] to-[#087985] text-white",
 
     selectedCheck: "text-teal-700",
 
     hoverAlternative: "hover:border-teal-200 hover:bg-teal-50/50",
 
-    progress: "bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500",
+    progress: "bg-linear-to-r from-[#087E76] to-[#087985]",
   },
 };
 
@@ -144,16 +144,16 @@ export const planThemeResult = {
     softBox:
       "border-teal-200 bg-linear-to-br from-teal-50 via-cyan-50 to-emerald-50",
 
-    progress: "bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500",
+    progress: "bg-linear-to-r from-[#087E76] to-[#087985]",
 
     button:
-      "text-white bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500 shadow-teal-700/25 hover:opacity-90",
+      "text-white bg-linear-to-r from-[#087E76] to-[#087985] shadow-teal-700/25 hover:brightness-95",
 
     lightButton:
       "border-teal-200 bg-white text-teal-800 hover:bg-teal-50 shadow-teal-950/10",
 
     accentText:
-      "bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500 bg-clip-text text-transparent",
+      "bg-linear-to-r from-[#087E76] to-[#087985] bg-clip-text text-transparent",
 
     backButton:
       "border-teal-200 bg-white text-teal-800 shadow-teal-950/10 hover:bg-teal-50",
@@ -200,7 +200,7 @@ export const planThemesAside = {
 
   premium: {
     active:
-      "bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500 text-white shadow-teal-950/15",
+      "bg-linear-to-r from-[#087E76] to-[#087985] text-white shadow-teal-950/15",
 
     hover: "hover:bg-teal-50 hover:text-teal-700",
 
@@ -208,24 +208,24 @@ export const planThemesAside = {
       "border-teal-200 bg-white text-teal-700 shadow-sm shadow-teal-950/5",
 
     avatar:
-      "bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500 text-white shadow-teal-950/20",
+      "bg-linear-to-r from-[#087E76] to-[#087985] text-white shadow-teal-950/20",
 
     border: "border-teal-100",
     softBorder: "border-teal-200",
 
     card: "from-teal-50 via-cyan-50 to-emerald-50",
 
-    text: "bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500 bg-clip-text text-transparent",
+    text: "bg-linear-to-r from-[#087E76] to-[#087985] bg-clip-text text-transparent",
 
     textStrong:
-      "bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500 bg-clip-text text-transparent",
+      "bg-linear-to-r from-[#087E76] to-[#087985] bg-clip-text text-transparent",
 
     button:
-      "bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500 hover:shadow-teal-700/25",
+      "bg-linear-to-r from-[#087E76] to-[#087985] hover:shadow-teal-700/25",
 
     mobileButton: "border-teal-200 text-teal-700 hover:bg-teal-50",
 
-    planDot: "bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500",
+    planDot: "bg-linear-to-r from-[#087E76] to-[#087985]",
 
     iconText: "text-teal-700",
     gradientIcon: true,
@@ -267,7 +267,7 @@ export const planThemesSimulation = {
     name: "Premium",
     accent: "text-teal-700",
     heading:
-      "bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500 bg-clip-text text-transparent",
+      "bg-linear-to-r from-[#087E76] to-[#087985] bg-clip-text text-transparent",
     icon: "text-teal-700",
     iconBox: "border-teal-200 bg-teal-50 text-teal-700",
     badge: "border-teal-200 bg-teal-50 text-teal-800",
@@ -275,7 +275,7 @@ export const planThemesSimulation = {
     filterHover: "hover:border-teal-200 hover:text-teal-700",
     focus: "focus-within:border-teal-400 focus-within:ring-teal-100",
     button:
-      "bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500 text-white hover:opacity-90",
+      "bg-linear-to-r from-[#087E76] to-[#087985] text-white hover:brightness-95",
     banner:
       "border-teal-100 bg-linear-to-br from-teal-50 via-cyan-50 to-emerald-50",
   },
@@ -307,14 +307,14 @@ export const simulationTheme = {
 
   premium: {
     button:
-      "bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500 text-white hover:opacity-90",
+      "bg-linear-to-r from-[#087E76] to-[#087985] text-white hover:brightness-95",
     buttonBack: "hover:border-teal-100 hover:bg-teal-50 hover:text-teal-600",
     timerBox: "border-teal-200 bg-teal-50 text-teal-800",
     timerIcon: "text-teal-700",
     badge: "border-teal-200 bg-teal-50 text-teal-800",
     selectedAlternative: "border-teal-400 bg-teal-50",
     selectedLetter:
-      "border-transparent bg-linear-to-r from-teal-600 via-cyan-600 to-emerald-400 text-white",
-    progressBar: "bg-linear-to-r from-teal-600 via-cyan-600 to-emerald-400",
+      "border-transparent bg-linear-to-r from-[#087E76] to-[#087985] text-white",
+    progressBar: "bg-linear-to-r from-[#087E76] to-[#087985]",
   },
 };

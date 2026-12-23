@@ -145,6 +145,7 @@ test("Express route handlers require a valid session and respect plan analytics 
     assert.equal(premium.recommendations.length,1);
     const rank = await get("/api/student/ranking");
     assert.equal(rank.myRank,1);
+    assert.equal(rank.bestRank,1);
     assert.equal(rank.ranking[0].displayName,"Ana E.");
     assert.equal(rank.ranking[0].email,undefined);
   } finally {
@@ -152,4 +153,45 @@ test("Express route handlers require a valid session and respect plan analytics 
 
     delete require.cache[prismaPath];
   }
+});
+
+test("Premium best position is recalculated only in months with real attempts", async () => {
+  const users = [{id:"myself",name:"Ana Exemplo",nickname:"Aster"},{id:"1",name:"Um Exemplo"},{id:"2",name:"Dois Exemplo"}];
+  const row = (studentId,simulationId,correct)=>({studentId,simulationId,answers:Array.from({length:correct},(_,i)=>ans(i,true))});
+  const dec = [row("1","a",10),row("2","a",8),row("myself","a",4)];
+  const nov = [row("1","a",10),row("myself","a",7)];
+  const dates = [{registeredAt:new Date("2026-11-12T03:00:00Z")},{registeredAt:new Date("2026-11-23T03:00:00Z")}];
+  let historyQueries = 0, monthQueries = 0;
+  const db = {
+    attempt:{findMany:async q=>{
+      if(q.where.studentId) {
+        historyQueries++;
+        assert.equal(q.where.studentId,"myself");
+        assert.equal(q.where.registeredAt.lt.toISOString(),"2026-12-01T03:00:00.000Z");
+        return dates;
+      }
+      monthQueries++;
+      return q.where.registeredAt.gte.getUTCMonth() === 11 ? dec : nov;
+    }},
+    student:{findMany:async q=>{assert.equal(q.select.nickname,true); return users;}},
+  };
+  let result=await getStudentRanking(db,{id:"myself",planActive:"PREMIUM"},new Date("2026-12-23"));
+  assert.equal(result.myRank,3);
+  assert.equal(result.bestRank,2);
+  assert.equal(result.ranking[2].displayName,"Aster");
+  assert.equal(historyQueries,1);
+  assert.equal(monthQueries,2);
+  result=await getStudentRanking(db,{id:"myself",planActive:"PRO"},new Date("2026-12-23"));
+  assert.equal(result.myRank,3);
+  assert.equal(result.bestRank,null);
+  assert.equal(historyQueries,1);
+});
+
+test("best position is null with no valid recorded attempts", async () => {
+  const result=await getStudentRanking({
+    attempt:{findMany:async ()=>[]},
+    student:{findMany:async ()=>{throw new Error("No valid candidates");}},
+  },{id:"inactive",planActive:"PREMIUM"},new Date("2026-12-23"));
+  assert.equal(result.myRank,null);
+  assert.equal(result.bestRank,null);
 });
