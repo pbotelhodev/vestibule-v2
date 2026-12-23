@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars */
 import { useState, useEffect } from "react";
 import {
   ArrowLeft,
@@ -10,6 +11,7 @@ import {
   LockKeyhole,
   Sparkles,
   Check,
+  ClipboardCheck,
 } from "lucide-react";
 import { useNavigate, Link } from "react-router-dom";
 
@@ -21,6 +23,7 @@ const StudentSimulationContent = ({ simulation, student }) => {
   const [instructions, setInstructions] = useState(true);
   const [answers, setAnswers] = useState({});
   const [review, setReview] = useState({});
+  const [checkout, setCheckout] = useState(false);
 
   const navigate = useNavigate();
 
@@ -55,6 +58,13 @@ const StudentSimulationContent = ({ simulation, student }) => {
 
   const alternativeIndex = ["A", "B", "C", "D", "E"];
 
+  const hours = Math.floor(remainingSeconds / 3600);
+  const minutes = Math.floor((remainingSeconds % 3600) / 60);
+  const seconds = remainingSeconds % 60;
+  const formattedTime = [hours, minutes, seconds]
+    .map((value) => String(value).padStart(2, "0"))
+    .join(":");
+
   useEffect(() => {
     if (instructions || remainingSeconds <= 0) return;
 
@@ -65,13 +75,12 @@ const StudentSimulationContent = ({ simulation, student }) => {
     return () => clearInterval(interval);
   }, [instructions, remainingSeconds]);
 
-  const hours = Math.floor(remainingSeconds / 3600);
-  const minutes = Math.floor((remainingSeconds % 3600) / 60);
-  const seconds = remainingSeconds % 60;
-
-  const formattedTime = [hours, minutes, seconds]
-    .map((value) => String(value).padStart(2, "0"))
-    .join(":");
+  useEffect(() => {
+    if (formattedTime === "00:00:00") {
+      handleSendData();
+      return;
+    }
+  }, [formattedTime]);
 
   /* Funções */
 
@@ -89,6 +98,10 @@ const StudentSimulationContent = ({ simulation, student }) => {
     }));
   };
 
+  const handleSendData = () => {
+    setCheckout(true);
+  };
+
   const planIsBlocked = () => {
     if (studentPlan === "free" && plan !== "free") {
       return true;
@@ -101,227 +114,305 @@ const StudentSimulationContent = ({ simulation, student }) => {
     return false;
   };
 
-  
-if (planIsBlocked()) {
-  const availableUpgrades = userPlansData.filter(({ name }) => {
-    const planName = name.toLowerCase();
+  /* Verificador de an */
+  if (planIsBlocked()) {
+    const availableUpgrades = userPlansData.filter(({ name }) => {
+      const planName = name.toLowerCase();
 
-    return studentPlan === "free"
-      ? planName === "pro" || planName === "premium"
-      : planName === "premium";
-  });
+      return studentPlan === "free"
+        ? planName === "pro" || planName === "premium"
+        : planName === "premium";
+    });
 
-  return (
-    <section className="mx-auto flex min-h-[calc(100dvh-8rem)] w-full max-w-6xl flex-col justify-center px-3 py-5 sm:px-6 sm:py-8 lg:px-8 lg:py-10 xl:py-6 2xl:py-8">
-      <button
-        type="button"
-        onClick={() => navigate("/student/simulados")}
-        className="top-3 z-10 inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-700 sm:left-6 sm:top-5"
-      >
-        <ArrowLeft className="size-4" strokeWidth={1.8} />
-        <span>Voltar</span>
-      </button>
-      {/* Mensagem principal */}
-      <div className="mx-auto w-full max-w-2xl shrink-0 text-center">
-        <div className="mx-auto mb-4 grid size-12 place-items-center rounded-2xl border border-violet-100 bg-violet-50 text-violet-700 sm:mb-5 sm:size-14">
-          <LockKeyhole className="size-5 sm:size-6" strokeWidth={1.7} />
+    return (
+      <section className="mx-auto flex min-h-[calc(100dvh-8rem)] w-full max-w-6xl flex-col justify-center px-3 py-5 sm:px-6 sm:py-8 lg:px-8 lg:py-10 xl:py-6 2xl:py-8">
+        <button
+          type="button"
+          onClick={() => navigate("/student/simulados")}
+          className="top-3 z-10 inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-700 sm:left-6 sm:top-5"
+        >
+          <ArrowLeft className="size-4" strokeWidth={1.8} />
+          <span>Voltar</span>
+        </button>
+        {/* Mensagem principal */}
+        <div className="mx-auto w-full max-w-2xl shrink-0 text-center">
+          <div className="mx-auto mb-4 grid size-12 place-items-center rounded-2xl border border-violet-100 bg-violet-50 text-violet-700 sm:mb-5 sm:size-14">
+            <LockKeyhole className="size-5 sm:size-6" strokeWidth={1.7} />
+          </div>
+
+          <h1 className="text-xl font-bold tracking-tight text-blue-950 sm:text-2xl xl:text-3xl">
+            Desbloqueie este simulado
+          </h1>
+
+          <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-slate-500 sm:mt-3 sm:leading-7 xl:text-base">
+            Seu plano atual não inclui o acesso a esta prova. Escolha um plano
+            compatível para continuar sua preparação no Vestibule.
+          </p>
         </div>
 
-        <h1 className="text-xl font-bold tracking-tight text-blue-950 sm:text-2xl xl:text-3xl">
-          Desbloqueie este simulado
-        </h1>
+        {/* Planos disponíveis */}
+        <div className="mx-auto mt-7 w-full max-w-4xl sm:mt-9 lg:mt-10 xl:mt-9">
+          <div
+            className={`grid items-stretch gap-3 sm:gap-4 ${
+              availableUpgrades.length === 2
+                ? "md:grid-cols-2"
+                : "mx-auto max-w-md"
+            }`}
+          >
+            {availableUpgrades.map(
+              ({
+                name,
+                badge,
+                price,
+                period,
+                description,
+                Icon,
+                iconClass,
+                badgeClass,
+                priceClass,
+                buttonLabel,
+                buttonTo,
+                buttonClass,
+                features,
+              }) => {
+                const planName = name.toLowerCase();
 
-        <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-slate-500 sm:mt-3 sm:leading-7 xl:text-base">
-          Seu plano atual não inclui o acesso a esta prova. Escolha um plano
-          compatível para continuar sua preparação no Vestibule.
-        </p>
-      </div>
+                const unlocksSimulation =
+                  planName === "premium" || plan === "pro";
 
-      {/* Planos disponíveis */}
-      <div className="mx-auto mt-7 w-full max-w-4xl sm:mt-9 lg:mt-10 xl:mt-9">
-        <div
-          className={`grid items-stretch gap-3 sm:gap-4 ${
-            availableUpgrades.length === 2
-              ? "md:grid-cols-2"
-              : "mx-auto max-w-md"
-          }`}
-        >
-          {availableUpgrades.map(
-            ({
-              name,
-              badge,
-              price,
-              period,
-              description,
-              Icon,
-              iconClass,
-              badgeClass,
-              priceClass,
-              buttonLabel,
-              buttonTo,
-              buttonClass,
-              features,
-            }) => {
-              const planName = name.toLowerCase();
+                const isPremium = planName === "premium";
 
-              const unlocksSimulation =
-                planName === "premium" || plan === "pro";
-
-              const isPremium = planName === "premium";
-
-              return (
-                <article
-                  key={name}
-                  className={`relative flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border bg-white p-4 transition-shadow duration-200 hover:shadow-lg sm:rounded-3xl sm:p-5 lg:p-6 ${
-                    isPremium
-                      ? "border-amber-200 bg-linear-to-b from-amber-50/60 via-white to-white shadow-md shadow-amber-500/5"
-                      : "border-violet-200 shadow-md shadow-violet-950/5"
-                  }`}
-                >
-                  {/* Identidade visual do plano */}
-                  <div
-                    className={`absolute inset-x-0 top-0 h-1 ${
+                return (
+                  <article
+                    key={name}
+                    className={`relative flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border bg-white p-4 transition-shadow duration-200 hover:shadow-lg sm:rounded-3xl sm:p-5 lg:p-6 ${
                       isPremium
-                        ? "bg-linear-to-r from-amber-300 via-amber-400 to-amber-500"
-                        : "bg-linear-to-r from-violet-700 via-violet-500 to-amber-400"
+                        ? "border-amber-200 bg-linear-to-b from-amber-50/60 via-white to-white shadow-md shadow-amber-500/5"
+                        : "border-violet-200 shadow-md shadow-violet-950/5"
                     }`}
-                  />
+                  >
+                    {/* Identidade visual do plano */}
+                    <div
+                      className={`absolute inset-x-0 top-0 h-1 ${
+                        isPremium
+                          ? "bg-linear-to-r from-amber-300 via-amber-400 to-amber-500"
+                          : "bg-linear-to-r from-violet-700 via-violet-500 to-amber-400"
+                      }`}
+                    />
 
-                  {/* Identificação */}
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <div
-                        className={`grid size-10 shrink-0 place-items-center rounded-xl sm:size-11 ${iconClass}`}
-                      >
-                        <Icon className="size-5" />
+                    {/* Identificação */}
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div
+                          className={`grid size-10 shrink-0 place-items-center rounded-xl sm:size-11 ${iconClass}`}
+                        >
+                          <Icon className="size-5" />
+                        </div>
+
+                        <div className="min-w-0">
+                          <h3 className="text-lg font-bold tracking-tight text-slate-950 sm:text-xl">
+                            {name}
+                          </h3>
+
+                          <p className="mt-0.5 text-xs font-medium text-slate-400">
+                            Vestibule {name}
+                          </p>
+                        </div>
                       </div>
 
-                      <div className="min-w-0">
-                        <h3 className="text-lg font-bold tracking-tight text-slate-950 sm:text-xl">
-                          {name}
-                        </h3>
+                      <span
+                        className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold sm:px-3 sm:text-[11px] ${badgeClass}`}
+                      >
+                        {badge}
+                      </span>
+                    </div>
 
-                        <p className="mt-0.5 text-xs font-medium text-slate-400">
-                          Vestibule {name}
+                    {/* Descrição e preço */}
+                    <div className="mt-4 sm:mt-5 lg:mt-6">
+                      <p className="text-sm leading-6 text-slate-500 sm:min-h-10">
+                        {description}
+                      </p>
+
+                      <div className="mt-3 flex flex-wrap items-end gap-1.5 sm:mt-5">
+                        <strong
+                          className={`text-3xl font-bold tracking-tight sm:text-4xl ${priceClass}`}
+                        >
+                          {price}
+                        </strong>
+
+                        <span className="pb-1 text-sm font-medium text-slate-400">
+                          {period}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Benefícios */}
+                    <div className="mt-5 flex-1 border-t border-slate-100 pt-4 sm:mt-6 sm:pt-5">
+                      <p className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500 sm:mb-4">
+                        O que está incluído
+                      </p>
+
+                      <ul className="space-y-2.5 sm:space-y-3">
+                        {features.map((feature) => (
+                          <li
+                            key={feature}
+                            className="flex items-start gap-2.5 text-sm leading-5 text-slate-600 sm:leading-6"
+                          >
+                            <Check
+                              className={`mt-0.5 size-4 shrink-0 sm:mt-1 ${
+                                isPremium ? "text-amber-600" : "text-violet-600"
+                              }`}
+                              strokeWidth={2.2}
+                            />
+
+                            <span>{feature}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    {/* Compatibilidade */}
+                    <div
+                      className={`mt-5 flex items-start gap-2.5 rounded-xl border px-3 py-2.5 sm:mt-6 sm:px-3.5 sm:py-3 ${
+                        unlocksSimulation
+                          ? "border-emerald-100 bg-emerald-50/70"
+                          : "border-slate-200 bg-slate-50"
+                      }`}
+                    >
+                      {unlocksSimulation ? (
+                        <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" />
+                      ) : (
+                        <LockKeyhole className="mt-0.5 size-4 shrink-0 text-slate-400" />
+                      )}
+
+                      <div className="min-w-0">
+                        <p
+                          className={`text-xs font-bold ${
+                            unlocksSimulation
+                              ? "text-emerald-800"
+                              : "text-slate-600"
+                          }`}
+                        >
+                          {unlocksSimulation
+                            ? "Desbloqueia este simulado"
+                            : "Este simulado exige Premium"}
+                        </p>
+
+                        <p className="mt-0.5 text-xs leading-5 text-slate-500">
+                          {unlocksSimulation
+                            ? "Compatível com o nível exigido por esta prova."
+                            : "Disponível ao contratar o plano Premium."}
                         </p>
                       </div>
                     </div>
 
-                    <span
-                      className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold sm:px-3 sm:text-[11px] ${badgeClass}`}
+                    {/* Ação comercial */}
+                    <Link
+                      to={buttonTo}
+                      className={`mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition-colors sm:mt-5 sm:min-h-12 sm:py-3 ${buttonClass}`}
                     >
-                      {badge}
-                    </span>
-                  </div>
+                      {buttonLabel}
 
-                  {/* Descrição e preço */}
-                  <div className="mt-4 sm:mt-5 lg:mt-6">
-                    <p className="text-sm leading-6 text-slate-500 sm:min-h-10">
-                      {description}
-                    </p>
+                      <ArrowRight
+                        className="size-4 shrink-0"
+                        strokeWidth={1.8}
+                      />
+                    </Link>
+                  </article>
+                );
+              },
+            )}
+          </div>
 
-                    <div className="mt-3 flex flex-wrap items-end gap-1.5 sm:mt-5">
-                      <strong
-                        className={`text-3xl font-bold tracking-tight sm:text-4xl ${priceClass}`}
-                      >
-                        {price}
-                      </strong>
-
-                      <span className="pb-1 text-sm font-medium text-slate-400">
-                        {period}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Benefícios */}
-                  <div className="mt-5 flex-1 border-t border-slate-100 pt-4 sm:mt-6 sm:pt-5">
-                    <p className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500 sm:mb-4">
-                      O que está incluído
-                    </p>
-
-                    <ul className="space-y-2.5 sm:space-y-3">
-                      {features.map((feature) => (
-                        <li
-                          key={feature}
-                          className="flex items-start gap-2.5 text-sm leading-5 text-slate-600 sm:leading-6"
-                        >
-                          <Check
-                            className={`mt-0.5 size-4 shrink-0 sm:mt-1 ${
-                              isPremium ? "text-amber-600" : "text-violet-600"
-                            }`}
-                            strokeWidth={2.2}
-                          />
-
-                          <span>{feature}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  {/* Compatibilidade */}
-                  <div
-                    className={`mt-5 flex items-start gap-2.5 rounded-xl border px-3 py-2.5 sm:mt-6 sm:px-3.5 sm:py-3 ${
-                      unlocksSimulation
-                        ? "border-emerald-100 bg-emerald-50/70"
-                        : "border-slate-200 bg-slate-50"
-                    }`}
-                  >
-                    {unlocksSimulation ? (
-                      <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" />
-                    ) : (
-                      <LockKeyhole className="mt-0.5 size-4 shrink-0 text-slate-400" />
-                    )}
-
-                    <div className="min-w-0">
-                      <p
-                        className={`text-xs font-bold ${
-                          unlocksSimulation
-                            ? "text-emerald-800"
-                            : "text-slate-600"
-                        }`}
-                      >
-                        {unlocksSimulation
-                          ? "Desbloqueia este simulado"
-                          : "Este simulado exige Premium"}
-                      </p>
-
-                      <p className="mt-0.5 text-xs leading-5 text-slate-500">
-                        {unlocksSimulation
-                          ? "Compatível com o nível exigido por esta prova."
-                          : "Disponível ao contratar o plano Premium."}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Ação comercial */}
-                  <Link
-                    to={buttonTo}
-                    className={`mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition-colors sm:mt-5 sm:min-h-12 sm:py-3 ${buttonClass}`}
-                  >
-                    {buttonLabel}
-
-                    <ArrowRight className="size-4 shrink-0" strokeWidth={1.8} />
-                  </Link>
-                </article>
-              );
-            },
-          )}
+          {/* Observação */}
+          <p className="mt-5 text-center text-xs leading-5 text-slate-400 sm:mt-6">
+            Consulte as condições e os recursos de cada plano antes de
+            contratar.
+          </p>
         </div>
+      </section>
+    );
+  }
 
-        {/* Observação */}
-        <p className="mt-5 text-center text-xs leading-5 text-slate-400 sm:mt-6">
-          Consulte as condições e os recursos de cada plano antes de contratar.
-        </p>
+  /* Modal de checkout da prova */
+  if (checkout) {
+    return (
+      <div className="fixed inset-0 z-9999 flex items-center justify-center bg-slate-950/50 px-4 py-6 backdrop-blur-sm">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="finish-modal-title"
+          className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl sm:p-8"
+        >
+          {/* Cabeçalho */}
+          <h2
+            id="finish-modal-title"
+            className="text-xl font-bold tracking-tight text-blue-950"
+          >
+            Finalizar simulado?
+          </h2>
+
+          <p className="mt-3 text-sm leading-6 text-slate-500">
+            Confira sua situação antes de entregar a prova. Depois de confirmar,
+            suas respostas não poderão ser alteradas.
+          </p>
+
+          {/* Resumo da prova */}
+          <div className="mt-6 grid grid-cols-3 gap-2 sm:gap-3">
+            <div className="rounded-xl border border-slate-100 bg-slate-50 px-2 py-3 text-center">
+              <p className="text-xl font-bold tabular-nums text-blue-950">
+                {quantAnswers}
+              </p>
+              <p className="mt-1 text-[11px] font-medium text-slate-500">
+                Respondidas
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-slate-100 bg-slate-50 px-2 py-3 text-center">
+              <p className="text-xl font-bold tabular-nums text-blue-950">
+                {quantQuestions - quantAnswers}
+              </p>
+              <p className="mt-1 text-[11px] font-medium text-slate-500">
+                Em branco
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-slate-100 bg-slate-50 px-2 py-3 text-center">
+              <p className="text-xl font-bold tabular-nums text-blue-950">
+                {formattedTime}
+              </p>
+              <p className="mt-1 text-[11px] font-medium text-slate-500">
+                Tempo restante
+              </p>
+            </div>
+          </div>
+
+          {/* Ações */}
+          <div className="mt-7 flex flex-col-reverse gap-3 border-t border-slate-100 pt-6 sm:flex-row">
+            <button
+              onClick={() => setCheckout(false)}
+              type="button"
+              className="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+            >
+              Continuar prova
+            </button>
+
+            <button
+              onClick={() => handleSendData()}
+              type="button"
+              className="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-lg bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-violet-800"
+            >
+              Confirmar entrega
+            </button>
+          </div>
+        </div>
       </div>
-    </section>
-  );
-}
-
+    );
+  }
 
   return (
     <section className="mx-auto flex w-full max-w-450 flex-col gap-4 px-3 py-3 sm:gap-5 sm:px-5 sm:py-4 md:px-6 lg:px-6 lg:py-5 xl:gap-6 2xl:px-8 2xl:py-6 min-[1920px]:max-w-480 min-[1920px]:px-10">
       {/* Cabeçalho */}
-      
 
       <header className="sticky top-0 z-50 rounded-xl border border-slate-200 bg-white px-3 py-3 shadow-sm sm:px-5 sm:py-4 lg:px-6 2xl:px-7 2xl:py-5">
         <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between xl:gap-6 2xl:gap-8">
@@ -726,13 +817,13 @@ if (planIsBlocked()) {
                   </h3>
 
                   <p className="mt-1 text-sm leading-6 text-slate-500 2xl:text-base">
-                    Confira suas respostas antes de entregar a prova.
+                    Confira suas respostas antes de finalizar a prova.
                   </p>
                 </div>
 
-                {/* TODO: ACTION - Finalizar simulado */}
                 {/* TODO: THEME - Botão principal */}
                 <button
+                  onClick={() => setCheckout(true)}
                   type="button"
                   className="inline-flex w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg bg-slate-600 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-violet-700 sm:w-auto 2xl:px-8 2xl:py-3.5"
                 >
