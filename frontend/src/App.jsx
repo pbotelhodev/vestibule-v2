@@ -1,5 +1,6 @@
 import { Routes, Route, Navigate } from "react-router-dom";
 import RouteScroll from "./components/ui/RouteScroll";
+import GuestOnly from "./components/ui/GuestOnly";
 
 /* Landing Page */
 import LandingHome from "./pages/landing/LandingHome";
@@ -44,9 +45,11 @@ export default function App() {
     <Routes>
       {/* Landing Page */}
       <Route path="/" element={<LandingHome />} />
-      <Route path="/login" element={<LoginPage />} />
+      <Route element={<GuestOnly />}>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/signup" element={<SigUpPage />} />
+      </Route>
       <Route path="/credenciais/recuperar" element={<ForgetPass />} />
-      <Route path="/signup" element={<SigUpPage />} />
       <Route path="/planos" element={<Plans />} />
       <Route path="/checkout/:plan" element={<Checkout />} />
       <Route path="/enterprise" element={<Enterprise />} />

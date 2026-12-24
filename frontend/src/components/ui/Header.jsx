@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { getSessionToken } from "../../services/authSession";
 
 /* Component */
 import Logo from "./Logo";
@@ -39,14 +40,6 @@ const Header = () => {
   const navigate = useNavigate();
 
   const [menuOpen, setMenuOpen] = useState(false);
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-
-  const keyLogin = false;
-
-  useEffect(() => {
-    setIsLoggedIn(Boolean(keyLogin));
-  }, [keyLogin]);
-
   useEffect(() => {
     document.body.style.overflow = menuOpen ? "hidden" : "";
 
@@ -60,7 +53,7 @@ const Header = () => {
   const handlePortalClick = () => {
     closeMenu();
 
-    if (isLoggedIn) {
+    if (getSessionToken()) {
       navigate("/portal");
       return;
     }
@@ -70,7 +63,7 @@ const Header = () => {
 
   const handleCreateAccountClick = () => {
     closeMenu();
-    navigate("/signup");
+    navigate(getSessionToken() ? "/portal" : "/signup");
   };
 
   const handleLogoClick = () => {
