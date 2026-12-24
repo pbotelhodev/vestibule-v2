@@ -1,5 +1,5 @@
-import { Link } from "react-router-dom";
-import { useState } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRight, CirclePlay, CreditCard } from "lucide-react";
 
 function DashboardAd() {
@@ -43,7 +43,16 @@ function DashboardAd() {
 }
 
 export default function FreeAttemptOptions({ showAd = false, quota }) {
-  return <section aria-label="Opções de tentativas extras" className={"grid gap-3 "+(showAd?"items-center rounded-2xl border border-violet-100 bg-white p-3 shadow-sm xl:grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)]":"")}>
+  const location = useLocation();
+  const sectionRef = useRef(null);
+  useEffect(() => {
+    if (location.hash !== "#tentativas-extras") return;
+    const section = sectionRef.current;
+    if (!section) return;
+    section.focus({ preventScroll: true });
+    section.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+  }, [location.hash, location.key]);
+  return <section id="tentativas-extras" ref={sectionRef} tabIndex={-1} aria-label="Opções de tentativas extras" className={"grid scroll-mt-5 gap-3 outline-none focus-visible:ring-2 focus-visible:ring-violet-400 "+(showAd?"items-center rounded-2xl border border-violet-100 bg-white p-3 shadow-sm xl:grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)]":"")}>
     {showAd && <DashboardAd />}
     <article className={"min-w-0 rounded-2xl "+(showAd?"p-1 sm:p-2":"border border-violet-100 bg-white p-4 shadow-sm sm:p-5")}>
       <div className="flex flex-wrap items-start justify-between gap-2">

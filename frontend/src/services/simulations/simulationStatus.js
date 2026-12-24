@@ -27,3 +27,10 @@ export const matchesSimulationSearch = (simulation, query) => {
   ].filter(Boolean).join(" "));
   return normalizeSimulationSearch(query).split(" ").every(term => searchable.includes(term));
 };
+
+export const isFreeQuotaBlocked = (simulation, studentPlan, preview = false) =>
+  !preview &&
+  String(studentPlan ?? "free").toLowerCase() === "free" &&
+  String(simulation.requiredPlan ?? "free").toLowerCase() === "free" &&
+  simulation.monthlyBlocked === true &&
+  getSimulationStatus(simulation, studentPlan) === "locked";

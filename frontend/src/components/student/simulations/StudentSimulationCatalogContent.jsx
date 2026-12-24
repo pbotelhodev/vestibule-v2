@@ -1,6 +1,6 @@
 import FreeAttemptOptions from "../dashboard/FreeAttemptOptions";
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowRight,
   CheckCircle2,
@@ -17,6 +17,7 @@ import { getSimulationStatus, matchesSimulationSearch } from "../../../services/
 
 const StudentSimulationCatalogContent = ({ student, simulations = [], quota }) => {
   const navigate = useNavigate();
+  const { hash } = useLocation();
   const planKey = quota?.plan ?? simulations.find(s => s.attemptPlan)?.attemptPlan ?? student?.planActive?.toLowerCase() ?? "free";
   const [query, setQuery] = useState("");
   const [activeFilter, setActiveFilter] = useState("all");
@@ -99,12 +100,12 @@ const StudentSimulationCatalogContent = ({ student, simulations = [], quota }) =
         </div>
       </section>
 
-      {currentPlan === "free" && quota?.remaining === 0 && <FreeAttemptOptions quota={quota} />}
+      {currentPlan === "free" && (quota?.remaining === 0 || hash === "#tentativas-extras") && <FreeAttemptOptions quota={quota} />}
       {quota?.plan === "free" && (
         <section className="flex flex-col gap-3 rounded-xl border border-violet-100 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-sm font-bold text-blue-950">{quota.remaining === 0 ? "Limite mensal atingido" : "Suas tentativas deste mês"}</p>
-            <p className="mt-1 text-xs text-slate-500">{quota.remaining === 0 ? "Novos simulados serão liberados no próximo mês. Seus resultados continuam disponíveis." : "Use suas duas tentativas Free em qualquer simulado disponível no plano."}</p>
+            <p className="mt-1 text-xs text-slate-500">{quota.remaining === 0 ? "Confira as opções de tentativa extra ou aguarde a renovação mensal. Seus resultados continuam disponíveis." : "Use suas duas tentativas Free em qualquer simulado disponível no plano."}</p>
           </div>
           <div className="w-full shrink-0 sm:w-56">
             <div className="flex justify-between gap-2 text-xs font-semibold text-violet-700"><span>{quota.used} de {quota.limit} utilizadas</span><span>{quota.remaining} restantes</span></div>
@@ -233,6 +234,7 @@ const StudentSimulationCatalogContent = ({ student, simulations = [], quota }) =
 
             <button
               type="button"
+              onClick={() => navigate("/planos")}
               className={[
                 "inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-semibold transition-all duration-200",
                 theme.button,

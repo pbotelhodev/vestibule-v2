@@ -16,7 +16,7 @@ export const userPlansData = [
     buttonClass:
       "border border-slate-200 bg-white text-slate-600 hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700",
     features: [
-      "2 tentativas mensais no total, sem refazer",
+      "2 tentativas mensais no total",
       "Resumo de desempenho",
       "Histórico de tentativas e resultados",
       "Perfil e meta de aprovação",
@@ -45,7 +45,7 @@ export const userPlansData = [
   },
   {
     name: "Premium",
-    badge: "Preparação completa",
+    badge: "Mais completo",
     price: "R$49",
     period: "/mês",
     description:
@@ -64,6 +64,7 @@ export const userPlansData = [
       "Refazer simulados sem limite",
       "Relatórios avançados de evolução",
       "Recomendações inteligentes de estudo",
+      "Correção de redação com IA (em desenvolvimento)",
     ],
   },
 ];

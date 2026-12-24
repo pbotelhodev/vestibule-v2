@@ -227,6 +227,11 @@ function Quota({ quota, plan, theme }) {
                 : "A cota é compartilhada por todos os simulados gratuitos."}{" "}
               {quota?.resetsAt && "Renova em " + dateText(quota.resetsAt) + "."}
             </p>
+            {remaining === 0 && (
+              <Link to="/student/dashboard#tentativas-extras" className="mt-3 inline-flex items-center gap-1 text-sm font-bold text-violet-700 hover:underline">
+                Obter tentativa extra <ArrowRight className="size-4" />
+              </Link>
+            )}
           </>
         )}
       </div>
@@ -419,10 +424,14 @@ function Simulations({ simulations, overview, data, plan, theme, failed }) {
                       {s.done ? "Refazer simulado" : "Começar simulado"}{" "}
                       <ArrowRight className="size-4" />
                     </Button>
+                  ) : blocked ? (
+                    <Button to="/student/dashboard#tentativas-extras" theme={theme}>
+                      Obter tentativa extra <ArrowRight className="size-4" />
+                    </Button>
                   ) : (
                     <span className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-500">
                       <LockKeyhole className="size-4" />
-                      {blocked ? "Limite mensal atingido" : "Indisponível"}
+                      Indisponível
                     </span>
                   )}
                 </div>
@@ -431,7 +440,7 @@ function Simulations({ simulations, overview, data, plan, theme, failed }) {
           </div>
           {blocked && (
             <p className="mt-4 text-xs leading-5 text-slate-500">
-              Novas tentativas serão liberadas em {dateText(overview?.resetsAt)}
+              Confira as opções extras ou aguarde a renovação em {dateText(overview?.resetsAt)}
               .
             </p>
           )}

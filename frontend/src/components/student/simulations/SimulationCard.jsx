@@ -19,7 +19,7 @@ import {
 
 import { useNavigate } from "react-router-dom";
 import { timePerQuestions } from "../../../services/simulations/timePerQuestions";
-import { getSimulationStatus } from "../../../services/simulations/simulationStatus";
+import { getSimulationStatus, isFreeQuotaBlocked } from "../../../services/simulations/simulationStatus";
 
 // Ícones das matérias
 const areaIcons = {
@@ -143,6 +143,8 @@ const SimulationCard = ({ simulation, studentPlan, preview = false }) => {
   const rank = { free: 1, pro: 2, premium: 3 };
   const upgradeNeeded = finalStatus === "locked" && (rank[studentPlanKey] ?? 1) < (rank[requiredPlan] ?? 1);
 
+  const quotaBlocked = isFreeQuotaBlocked(simulation, studentPlanKey, preview);
+
   // Estados do simulado
   const statusConfig = {
     available: {
@@ -170,7 +172,7 @@ const SimulationCard = ({ simulation, studentPlan, preview = false }) => {
       label: upgradeNeeded ? `Plano ${requiredPlanLabel[requiredPlan]}` : simulation.monthlyBlocked ? "Limite mensal" : "Indisponível",
       Icon: Lock,
       badge: "bg-slate-100 text-slate-500 ring-slate-200",
-      buttonLabel: "Bloqueado",
+      buttonLabel: quotaBlocked ? "Obter tentativa extra" : "Bloqueado",
     },
   };
 
@@ -195,7 +197,7 @@ const SimulationCard = ({ simulation, studentPlan, preview = false }) => {
   // Navegação
   const handleAction = () => {
     if (preview) { navigate("/signup"); return; }
-    if (finalStatus === "locked") { if (upgradeNeeded) navigate("/planos"); return; }
+    if (finalStatus === "locked") { if (upgradeNeeded) navigate("/planos"); else if (quotaBlocked) navigate("/student/simulados#tentativas-extras"); return; }
 
     if (finalStatus === "done") {
       navigate(`/student/simulados/${simulation.publicId}/resultado`, {
@@ -213,7 +215,7 @@ const SimulationCard = ({ simulation, studentPlan, preview = false }) => {
       className={[
         "group relative flex min-h-77.5 flex-col overflow-hidden rounded-[1.7rem] border bg-white p-5 shadow-sm transition-all duration-300 xl:min-h-73 xl:p-4 2xl:min-h-80 2xl:rounded-4xl 2xl:p-5",
         finalStatus === "locked"
-          ? "border-slate-200 opacity-75"
+          ? (quotaBlocked ? "border-violet-100 hover:border-violet-300" : "border-slate-200 opacity-75")
           : `border-slate-200 -translate-y-1 hover:shadow-xl ${currentTheme.cardHover}`,
       ].join(" ")}
     >
@@ -321,17 +323,17 @@ const SimulationCard = ({ simulation, studentPlan, preview = false }) => {
           <button
             type="button"
             onClick={handleAction}
-            disabled={finalStatus === "locked" && !upgradeNeeded}
+            disabled={finalStatus === "locked" && !upgradeNeeded && !quotaBlocked}
             className={[
               "inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-sm font-bold transition-all duration-300 focus-visible:outline-2 focus-visible:outline-teal-500 xl:min-h-10 xl:text-xs 2xl:min-h-11 2xl:text-sm",
               finalStatus === "locked"
-                ? upgradeNeeded ? "bg-slate-100 text-slate-700 hover:bg-slate-200" : "bg-slate-100 text-slate-400 cursor-not-allowed"
+                ? quotaBlocked ? "bg-violet-600 text-white hover:bg-violet-700" : upgradeNeeded ? "bg-slate-100 text-slate-700 hover:bg-slate-200" : "bg-slate-100 text-slate-400 cursor-not-allowed"
                 : `${preview ? "text-white bg-teal-700 shadow-teal-700/25" : currentTheme.button} hover:-translate-y-0.5 hover:shadow-lg`,
             ].join(" ")}
           >
             {upgradeNeeded ? (<><span className="group-hover:hidden group-focus-within:hidden">Bloqueado</span><span className="hidden group-hover:inline group-focus-within:inline">Adquirir plano {requiredPlanLabel[requiredPlan]}</span></>) : currentStatus.buttonLabel}
 
-            {finalStatus !== "locked" && (
+            {(finalStatus !== "locked" || quotaBlocked) && (
               <ArrowRight className="size-4 transition group-hover:translate-x-0.5 xl:size-3.5 2xl:size-4" />
             )}
           </button>

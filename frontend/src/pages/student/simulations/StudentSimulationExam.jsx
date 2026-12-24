@@ -1,6 +1,6 @@
 /* Tools */
 import { Link, useOutletContext, useParams } from "react-router-dom";
-import { History, FileSearch, LockKeyhole, RotateCcw } from "lucide-react";
+import { History, FileSearch, LockKeyhole, RotateCcw, ArrowRight } from "lucide-react";
 import { useEffect, useState } from "react";
 
 /* Components */
@@ -67,14 +67,13 @@ const StudentSimulationExam = () => {
 
   if (limitReached) {
     return (
-      <SimulationStateCard icon={LockKeyhole} eyebrow="Limite atingido" title="Você já usou suas duas tentativas mensais" description={`Novos simulados ficam bloqueados até ${resetDate ? new Date(resetDate).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "o próximo mês"}. Seus resultados anteriores continuam disponíveis.`}>
-        <Link className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-violet-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-violet-700" to={`/student/simulados/${simulationId}/resultado`}>
-          <History className="size-4" /> Ver tentativas anteriores
+      <SimulationStateCard icon={LockKeyhole} eyebrow="Limite atingido" title="Você já usou suas duas tentativas mensais" description={`Confira as opções de tentativa extra ou aguarde a renovação em ${resetDate ? new Date(resetDate).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "próximo mês"}. Seus resultados anteriores continuam disponíveis.`}>
+        <Link className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-violet-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-violet-700" to="/student/simulados#tentativas-extras">
+          Obter tentativa extra <ArrowRight className="size-4" />
         </Link>
       </SimulationStateCard>
     );
   }
-
   if (!simulation) {
     const notFound = loadError === "not-found" || !loadError;
     return (

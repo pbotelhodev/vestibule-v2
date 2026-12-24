@@ -1,8 +1,8 @@
 import { createElement, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Building2, Check, UserRound, Calculator, Copy } from "lucide-react";
+import { ArrowLeft, ArrowRight, Building2, UserRound, Calculator, Copy } from "lucide-react";
 import Logo from "../../components/ui/Logo.jsx";
-import { userPlansData } from "../../services/userPlans.js";
+import IndividualPlanCards from "../../components/ui/IndividualPlanCards";
 
 const serviceOptions = [
   { id: "simulados", label: "Simulados online", price: 4, initial: true },
@@ -11,11 +11,6 @@ const serviceOptions = [
   { id: "redacao", label: "Redação com IA", price: 7 },
 ];
 const money = value => value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-const variants = {
-  Free: { accent: "text-[#7C3AED]", line: "bg-[#7C3AED]", border: "border-violet-200" },
-  Pro: { accent: "text-[#2563EB]", line: "bg-[#2563EB]", border: "border-blue-200" },
-  Premium: { accent: "text-teal-800", line: "bg-[#14B8A6]", border: "border-teal-300" },
-};
 const fieldClass = "mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none placeholder:text-slate-400 focus:border-teal-500 focus:ring-2 focus:ring-teal-100";
 
 export default function PlansPage() {
@@ -57,19 +52,7 @@ export default function PlansPage() {
 function UserPlans() {
   return <section className="mx-auto max-w-7xl px-4 py-10 sm:px-8 sm:py-14">
     <div className="mb-6 flex flex-wrap items-end justify-between gap-2"><div><h2 className="text-2xl font-bold tracking-tight text-[#102b3b]">Para seu ritmo de estudo</h2><p className="mt-1 text-sm text-slate-500">Todos os valores são mensais.</p></div></div>
-    <div className="grid gap-5 lg:grid-cols-3">
-      {userPlansData.map(({name,price,period,description,Icon,buttonLabel,buttonTo,features})=>{
-        const color=variants[name]; const premium=name==="Premium"; const pro=name==="Pro";
-        return <article key={name} className={"relative flex min-w-0 flex-col overflow-hidden rounded-3xl border bg-white p-6 shadow-sm sm:p-7 "+color.border+(premium?" shadow-teal-900/10":pro?" ring-2 ring-blue-500/25 shadow-blue-950/10":"")}>
-          <div className={"absolute inset-x-0 top-0 h-1 "+color.line}/>
-          <div className={"flex items-center gap-3 "+color.accent}>{createElement(Icon, {className:"size-6", "aria-hidden":true})}<h3 className="text-xl font-bold text-[#102b3b]">{name}</h3></div>
-          {pro&&<p className="mt-3 text-xs font-semibold text-[#2563EB]">Recomendado para estudar com frequência</p>}<p className="mt-4 min-h-12 text-sm leading-6 text-slate-600">{description}</p>
-          <div className="my-6 flex items-baseline gap-1"><span className={"text-4xl font-extrabold tracking-tight "+color.accent}>{price}</span><span className="text-sm text-slate-500">{period}</span></div>
-          <div className="border-t border-slate-100 pt-5"><p className="mb-4 text-xs font-bold uppercase tracking-wider text-slate-500">O que inclui</p><ul className="space-y-4 text-sm text-slate-700">{features.map(feature=><li className="flex items-start gap-3" key={feature}><Check className={"mt-0.5 size-4 shrink-0 "+color.accent}/><span>{feature}</span></li>)}</ul></div>
-          <div className="mt-auto pt-8">{buttonTo?<Link to={buttonTo} className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#7C3AED] px-4 text-sm font-bold text-white transition hover:bg-violet-800">{buttonLabel}<ArrowRight className="size-4"/></Link>:<button type="button" disabled className="min-h-12 w-full rounded-xl border border-slate-200 bg-slate-100 px-4 text-sm font-semibold text-slate-500">{buttonLabel}</button>}</div>
-        </article>;
-      })}
-    </div>
+    <IndividualPlanCards />
     <p className="mt-7 text-center text-sm text-slate-500">A contratação dos planos pagos estará disponível em breve. Você já pode criar sua conta gratuita.</p>
   </section>;
 }
