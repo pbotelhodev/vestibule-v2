@@ -34,4 +34,33 @@ function planUpgradeCreditCents(student, now = new Date()) {
   return Math.min(amount, Math.max(0, Math.round(amount * (end-time) / (end-start))));
 }
 
-module.exports = { subscriptionPeriod, effectivePlan, planUpgradeCreditCents };
+// The contract cycle is determined by the recorded term, not its remaining days.
+function termBilling(start, end) {
+  if (start == null || end == null) return null;
+  const days = (new Date(end).getTime() - new Date(start).getTime()) / DAY;
+  if (days >= 27 && days <= 32) return "monthly";
+  if (days >= 360 && days <= 370) return "annual";
+  return null;
+}
+
+function subscriptionBilling(student, invoices = [], now = new Date()) {
+  const period = subscriptionPeriod(student, now);
+  if (period.planActive === "free" || !period.planExpiresAt) return null;
+  const start = student.planStartedAt == null ? null : new Date(student.planStartedAt).getTime();
+  // An invoice tied to this recorded paid term overrides date-based inference:
+  // the expiry may have been extended without changing the billing cycle.
+  const cycles = new Set(invoices.filter(invoice =>
+    invoice.status === "CONFIRMED" && invoice.paidAt != null &&
+    ["monthly","annual"].includes(invoice.billing) &&
+    new Date(invoice.paidAt).getTime() <= new Date(now).getTime() &&
+    (start !== null ? Number.isFinite(start) &&
+      Math.abs(new Date(invoice.paidAt).getTime()-start) <= DAY &&
+      (student.planPaidCents == null || student.planPaidCents === invoice.amountCents)
+      : termBilling(invoice.paidAt, period.planExpiresAt) === invoice.billing)
+  ).map(invoice => invoice.billing));
+  if (cycles.size === 1) return [...cycles][0];
+  if (cycles.size > 1) return null;
+  return termBilling(student.planStartedAt, period.planExpiresAt);
+}
+
+module.exports = { subscriptionPeriod, effectivePlan, planUpgradeCreditCents, subscriptionBilling };

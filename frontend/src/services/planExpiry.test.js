@@ -13,7 +13,18 @@ test("paid expiry is known without inventing remaining days",()=>{
   assert.equal(result.days,null);
   assert.equal(result.showRenewal,false);
 });
-test("renewal threshold is inclusive, no past expiry",()=>{
-  for (const days of [0,1,30]) assert.equal(getPlanExpiry({planActive:"pro",planExpiresAt:"2027-01-20T15:00:00Z",planDaysRemaining:days}).showRenewal,true);
-  for (const days of [31,-1]) assert.equal(getPlanExpiry({planActive:"premium",planExpiresAt:"2027-01-20T15:00:00Z",planDaysRemaining:days}).showRenewal,false);
+test("annual renewal threshold is inclusive, no past expiry",()=>{
+  for (const days of [0,1,30]) assert.equal(getPlanExpiry({planActive:"pro",planExpiresAt:"2027-01-20T15:00:00Z",planDaysRemaining:days,planBilling:"annual"}).showRenewal,true);
+  for (const days of [31,-1]) assert.equal(getPlanExpiry({planActive:"premium",planExpiresAt:"2027-01-20T15:00:00Z",planDaysRemaining:days,planBilling:"annual"}).showRenewal,false);
+});
+
+test("monthly plans warn at five days, not at one month",()=>{
+  for (const days of [0,1,5]) assert.equal(getPlanExpiry({planActive:"pro",planExpiresAt:"2027-01-20T15:00:00Z",planDaysRemaining:days,planBilling:"monthly"}).showRenewal,true);
+  for (const days of [-1,6,30]) assert.equal(getPlanExpiry({planActive:"premium",planExpiresAt:"2027-01-20T15:00:00Z",planDaysRemaining:days,planBilling:"monthly"}).showRenewal,false);
+});
+test("unclassified contracts receive a short generic expiry warning without inventing billing",()=>{
+  const account={planActive:"pro",planExpiresAt:"2027-01-20T15:00:00Z"};
+  assert.equal(getPlanExpiry({...account,planDaysRemaining:20}).showRenewal,false);
+  assert.equal(getPlanExpiry({...account,planDaysRemaining:5}).showRenewal,true);
+  assert.equal(getPlanExpiry({...account,planDaysRemaining:5}).billing,null);
 });

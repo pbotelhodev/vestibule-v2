@@ -5,5 +5,7 @@ export function getPlanExpiry(student) {
   if (Number.isNaN(date.getTime())) return null;
   const rawDays = student.planDaysRemaining;
   const days = rawDays != null && Number.isInteger(rawDays) ? rawDays : null;
-  return { date: date.toLocaleDateString("pt-BR", {timeZone:"America/Sao_Paulo"}), days, showRenewal:days!==null && days>=0 && days<=30 };
+  const billing = ["annual","monthly"].includes(student.planBilling) ? student.planBilling : null;
+  const renewalWindow = billing === "annual" ? 30 : 5;
+  return { date: date.toLocaleDateString("pt-BR", {timeZone:"America/Sao_Paulo"}), days, billing, showRenewal:days!==null && days>=0 && days<=renewalWindow };
 }

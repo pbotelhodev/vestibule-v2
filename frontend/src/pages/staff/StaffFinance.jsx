@@ -43,6 +43,26 @@ const tabs = [
   ["refunds", "Reembolsos"], ["canceled", "Canceladas"], ["commissions", "Comissões a pagar"],
   ["settled", "Comissões pagas"], ["reversed", "Comissões a recuperar"], ["recovered", "Comissões recuperadas"],
 ];
+const commissionViews = ["commissions", "settled", "reversed", "recovered"];
+const sections = [
+  ["overview", "Visão geral"],
+  ["payments", "Cobranças e recebimentos"],
+  ["commissions", "Comissões"],
+  ["payouts", "Repasses mensais"],
+];
+const viewInfo = {
+  all: ["Todas as cobranças", "Consulte o histórico completo de cobranças, recebimentos, cancelamentos e estornos."],
+  received: ["Recebimentos confirmados", "Pagamentos já recebidos, excluindo os estornados."],
+  pending: ["Cobranças a vencer", "Pagamentos pendentes que ainda não passaram do vencimento."],
+  overdue: ["Inadimplência", "Cobranças pendentes com vencimento ultrapassado."],
+  refunds: ["Reembolsos registrados", "Valores cuja devolução financeira já foi confirmada. Pedidos de estorno são analisados em Chamados."],
+  canceled: ["Cobranças canceladas", "Cobranças encerradas que não serão mais recebidas."],
+  commissions: ["Comissões abertas", "Comissões confirmadas ainda não conciliadas. O saldo disponível para repasse é calculado após o fechamento mensal."],
+  settled: ["Comissões pagas", "Comissões conciliadas, com a data e a referência do repasse realizado."],
+  reversed: ["Comissões a recuperar", "Comissões já pagas de compras estornadas, a descontar no próximo repasse."],
+  recovered: ["Comissões recuperadas", "Comissões estornadas já compensadas ou devolvidas."],
+};
+const viewTotalKeys = {received:"received",pending:"pending",overdue:"overdue",refunds:"refunds",commissions:"commissionDue",settled:"commissionSettled",reversed:"commissionReversed",recovered:"commissionRecovered"};
 const btn = "inline-flex cursor-pointer min-h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800 focus-visible:outline-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-40";
 const primary = "inline-flex cursor-pointer min-h-11 items-center justify-center gap-2 rounded-xl bg-[#087E76] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#06655f] focus-visible:outline-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50";
 const field = "min-h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 outline-none transition placeholder:font-normal placeholder:text-slate-400 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15 disabled:bg-slate-50 disabled:text-slate-500";
@@ -219,7 +239,7 @@ function MovementTable({ data, commission, onManage }) {
       <table className="w-full min-w-[650px] border-collapse text-left text-sm">
         <thead className="bg-[#f5f9f8]">
           <tr className="border-b border-slate-100 text-[11px] font-semibold uppercase tracking-[.09em] text-slate-500">
-            {(commission ? ["Divulgador / cliente","Cupom","Comissão","Data","Conciliação","Ações"] : ["Cliente","Cobrança","Valor","Status","Data","Ações"]).map(label => (
+            {(commission ? ["Divulgador","Cliente","Cupom","Comissão","Data da venda","Conciliação","Ações"] : ["Cliente","Cobrança","Valor","Status","Data","Ações"]).map(label => (
               <th key={label} scope="col" className="whitespace-nowrap px-4 py-3.5">{label}</th>
             ))}
           </tr>
@@ -230,11 +250,11 @@ function MovementTable({ data, commission, onManage }) {
             return (
               <tr key={row.id} className="border-b border-slate-100 align-middle last:border-0 hover:bg-slate-50/60">
                 {commission ? <>
-                  <td className={td}><p className="font-semibold text-[#17332f]">{row.seller?.student?.name || row.seller?.username || "—"}</p><p className="mt-1 text-xs text-slate-500">{row.buyer?.name || "—"}</p></td>
+                  <td className={td}><p className="font-semibold text-[#17332f]">{row.seller?.student?.name || row.seller?.username || "—"}</p></td><td className={td}><p className="text-sm text-slate-700">{row.buyer?.name || "—"}</p></td>
                   <td className={td}><code className="whitespace-nowrap rounded-md bg-teal-50 px-2 py-1 text-xs font-semibold text-teal-800">{row.promoCode || "—"}</code></td>
                   <td className={td + " whitespace-nowrap font-semibold tabular-nums text-teal-800"}>{money(row.commissionCents)}</td>
                   <td className={td + " whitespace-nowrap text-xs"}>{date(row.createdAt)}</td>
-                  <td className={td}>{row.recoveredAt ? <><p className="font-semibold text-teal-800">Devolvida</p><p className="text-xs text-slate-500">{date(row.recoveredAt)}</p></> : row.status === "REFUNDED" ? <span className="font-semibold text-amber-700">A recuperar</span> : row.settledAt ? <><p className="whitespace-nowrap font-medium text-teal-800">{date(row.settledAt)}</p><p className="mt-1 max-w-40 truncate text-xs text-slate-500" title={row.settlementRef}>{row.settlementRef}</p></> : <span className="text-xs font-medium text-slate-600">Fechamento mensal</span>}</td>
+                  <td className={td}>{row.recoveredAt ? <><p className="font-semibold text-teal-800">Devolvida</p><p className="text-xs text-slate-500">{date(row.recoveredAt)}</p></> : row.status === "REFUNDED" ? <span className="font-semibold text-amber-700">A recuperar</span> : row.settledAt ? <><p className="whitespace-nowrap font-medium text-teal-800">{date(row.settledAt)}</p><p className="mt-1 text-xs text-slate-500">Repasse confirmado</p></> : <span className="text-xs font-medium text-slate-600">Fechamento mensal</span>}</td>
                   <td className={td}><button type="button" className={btn + " whitespace-nowrap !text-xs"} onClick={() => onManage(row, true)}>Detalhes</button></td>
                 </> : <>
                   <td className={td}><p className="font-semibold text-[#17332f]">{row.account?.name || "—"}</p><p className="mt-1 max-w-56 break-all text-xs text-slate-500">{row.account?.email || "—"}</p></td>
@@ -273,7 +293,7 @@ export default function StaffFinance() {
   const [search, setSearch] = useState("");
   const [version, setVersion] = useState(0);
   const [result, setResult] = useState(null);
-  const [monthly, setMonthly] = useState(false);
+  const [section, setSection] = useState("overview");
   const [movement, setMovement] = useState(null);
   const [notice, setNotice] = useState("");
   const key = JSON.stringify([view, page, search, version]);
@@ -295,16 +315,25 @@ export default function StaffFinance() {
   const data = loading || result?.error ? null : result?.data;
   const snapshot = data || result?.data || result?.snapshot;
   const error = !loading && result?.error;
-  const commission = ["commissions", "settled", "reversed", "recovered"].includes(view);
+  const commission = commissionViews.includes(view);
   const last = Math.max(1, Math.ceil((data?.total || 0) / (data?.pageSize || 20)));
   const refresh = () => setVersion(n => n + 1);
   const change = value => { setView(value); setPage(1); setNotice(""); };
   const selectIndicator = value => {
+    setSection(commissionViews.includes(value) ? "commissions" : "payments");
     change(value);
     // A new operational filter should not hide records behind the previous search.
     setInput(""); setSearch("");
-    requestAnimationFrame(() => document.getElementById("finance-movements")?.scrollIntoView({ block: "start", behavior: "smooth" }));
+    requestAnimationFrame(() => document.getElementById("finance-navigation")?.scrollIntoView({ block: "start", behavior: "smooth" }));
   };
+  const chooseSection = value => {
+    if (value === section) return;
+    setSection(value); setInput(""); setSearch("");
+    change(value === "commissions" ? "commissions" : "all");
+    if (value !== "payouts") refresh();
+  };
+  const shownTabs = tabs.filter(([id]) => commission ? commissionViews.includes(id) : !commissionViews.includes(id));
+  const selectedTotal = snapshot?.totals?.[viewTotalKeys[view]];
   const submitSearch = event => {
     event.preventDefault();
     if (search === input.trim() && page === 1) refresh();
@@ -320,22 +349,39 @@ export default function StaffFinance() {
         </div>
         <div className="flex flex-wrap items-center gap-3">
           {snapshot?.asOf && <span className="text-xs text-slate-500">Consulta: {date(snapshot.asOf)} às {time(snapshot.asOf)}</span>}
-          <button type="button" className={monthly?primary:btn+" !min-h-11"} onClick={()=>{setMonthly(v=>!v); if(monthly)refresh();}}>{monthly?"Voltar a movimentações":"Repasses mensais"}</button>
-          {!monthly&&<button type="button" className={btn + " !min-h-11"} onClick={refresh} disabled={loading}>
+          {section !== "payouts"&&<button type="button" className={btn + " !min-h-11"} onClick={refresh} disabled={loading}>
             <RefreshCw className={"size-4 " + (loading ? "animate-spin" : "")}/>Atualizar
           </button>}
         </div>
       </header>
 
-      {monthly?<CommissionWallet isAdmin/>:<>
+      <nav id="finance-navigation" aria-label="Seções do financeiro" className="mb-5 grid scroll-mt-4 grid-cols-2 gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm sm:grid-cols-4">
+        {sections.map(([id,label])=><button key={id} type="button" aria-pressed={section===id} onClick={()=>chooseSection(id)} className={"min-h-11 cursor-pointer rounded-xl px-3 py-2.5 text-center text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-teal-700 "+(section===id?"bg-[#087E76] text-white shadow-sm":"text-slate-600 hover:bg-teal-50 hover:text-teal-800")}>{label}</button>)}
+      </nav>
+      {section==="payouts"?<CommissionWallet isAdmin/>:<>
       {error && !snapshot?.totals && <div role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">{error} <button type="button" className="font-bold underline" onClick={refresh}>Tentar novamente</button></div>}
       {!snapshot?.totals && loading ? <Skeleton overview/> : snapshot?.totals && (
         <>
-          <FinanceOverview totals={snapshot.totals} asOf={snapshot.asOf} view={view} onSelect={selectIndicator}/>
-          <section id="finance-movements" className={panel + " mt-6 scroll-mt-6 p-5 sm:p-6"}>
+          {section==="overview" ? <FinanceOverview totals={snapshot.totals} asOf={snapshot.asOf} view={view} onSelect={selectIndicator}/> :
+          <section id="finance-movements" className={panel + " scroll-mt-6 p-4 sm:p-6"}>
+            <div className="mb-5 border-b border-slate-100 pb-5">
+              <p className="text-xs font-semibold text-teal-700">{commission ? "Comissões de divulgação" : "Cobranças e pagamentos"}</p>
+              <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
+                <div className="min-w-0 max-w-3xl">
+                  <h2 className="text-2xl font-bold tracking-tight text-[#17332f]">{viewInfo[view][0]}</h2>
+                  <p className="mt-1.5 text-sm leading-relaxed text-slate-500">{viewInfo[view][1]}</p>
+                </div>
+                {selectedTotal && <div className="rounded-xl bg-teal-50 px-4 py-3"><p className="text-xs font-semibold text-teal-800">Total histórico · {number(selectedTotal.count)} registros</p><p className="mt-1 text-xl font-bold tabular-nums text-teal-950">{money(selectedTotal.amountCents)}</p></div>}
+              </div>
+            </div>
+            <nav aria-label="Tipo de movimentação" className="mb-5 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 sm:flex sm:flex-wrap">
+              {shownTabs.map(([id,label]) => (
+                <button key={id} type="button" onClick={()=>{change(id);setInput("");setSearch("");}} aria-pressed={view===id} className={"min-h-10 cursor-pointer rounded-lg px-3.5 py-2 text-sm font-semibold transition "+(view===id?"bg-white text-teal-800 shadow-sm":"text-slate-600 hover:bg-white/60 hover:text-teal-800")}>{label}</button>
+              ))}
+            </nav>
             <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
               <div className="min-w-0 flex-1">
-                <h2 className="font-semibold text-[#17332f]">Movimentações</h2>
+                <h3 className="font-semibold text-[#17332f]">Histórico de movimentações</h3>
                 <p className="mt-1 text-xs text-slate-500">{data ? number(data.total) : "—"} registro(s) · {tabs.find(([id]) => id === view)?.[1]}</p>
               </div>
               <form onSubmit={submitSearch} className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:flex-nowrap lg:max-w-lg">
@@ -348,11 +394,6 @@ export default function StaffFinance() {
                 {(input || search) && <button type="button" className={btn} onClick={() => { setInput(""); setSearch(""); setPage(1); }}>Limpar</button>}
               </form>
             </div>
-            <nav aria-label="Tipo de movimentação" className="mb-4 flex w-fit max-w-full flex-wrap gap-1 rounded-xl bg-slate-100 p-1">
-              {tabs.map(([id,label]) => (
-                <button key={id} type="button" onClick={() => change(id)} aria-pressed={view === id} className={"cursor-pointer rounded-lg px-3.5 py-2 text-sm font-semibold transition " + (view === id ? "bg-white text-teal-800 shadow-sm" : "text-slate-600 hover:text-teal-800")}>{label}</button>
-              ))}
-            </nav>
             {notice && <p role="status" className="mb-4 rounded-xl bg-teal-50 px-4 py-3 text-sm text-teal-900">{notice}</p>}
             {loading ? <Skeleton/> : error ? (
               <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">{error} <button type="button" className="font-bold underline" onClick={refresh}>Tentar novamente</button></div>
@@ -373,7 +414,7 @@ export default function StaffFinance() {
                 </div>
               </div>
             )}
-          </section>
+          </section>}
           <p className="mt-3 text-xs leading-5 text-slate-500">Receitas consideram somente valores confirmados, não descontam comissões, tarifas ou tributos. Planos vigentes e valores contratados não representam receitas por si só.</p>
         </>
       )}

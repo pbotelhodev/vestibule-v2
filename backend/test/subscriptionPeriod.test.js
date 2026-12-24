@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { subscriptionPeriod, effectivePlan, planUpgradeCreditCents } = require("../src/services/subscriptionPeriod");
+const { subscriptionPeriod, effectivePlan, planUpgradeCreditCents, subscriptionBilling } = require("../src/services/subscriptionPeriod");
 const now = new Date("2026-12-24T03:00:00.000Z");
 const day = 86400000;
 
@@ -32,4 +32,33 @@ test("upgrade credit is prorated from the actual paid period, not the list price
   assert.equal(planUpgradeCreditCents({...s,planStartedAt:null},now),null);
   assert.equal(planUpgradeCreditCents({...s,planActive:"PREMIUM"},now),null);
   assert.equal(planUpgradeCreditCents({...s,planExpiresAt:now},now),null);
+});
+test("subscription billing follows full contract dates, not remaining days",()=>{
+  const end = new Date(now.getTime()+5*day);
+  const student = {planActive:"PRO",planExpiresAt:end};
+  assert.equal(subscriptionBilling({...student,planStartedAt:new Date(end.getTime()-31*day)},[],now),"monthly");
+  assert.equal(subscriptionBilling({...student,planStartedAt:new Date(end.getTime()-365*day)},[],now),"annual");
+  assert.equal(subscriptionBilling({...student,planStartedAt:new Date(end.getTime()-80*day)},[],now),null);
+  assert.equal(subscriptionBilling({...student,planActive:"FREE"},[],now),null);
+});
+test("legacy invoices must identify the actual current term; ignore refunds, pending and unrelated history",()=>{
+  const end = new Date(now.getTime()+25*day);
+  const s={planActive:"PREMIUM",planExpiresAt:end};
+  const invoice={status:"CONFIRMED",billing:"monthly",paidAt:new Date(end.getTime()-30*day)};
+  const historical={status:"CONFIRMED",billing:"annual",paidAt:new Date(end.getTime()-700*day)};
+  assert.equal(subscriptionBilling(s,[invoice,historical],now),"monthly");
+  assert.equal(subscriptionBilling(s,[{...invoice,status:"REFUNDED"},historical],now),null);
+  assert.equal(subscriptionBilling(s,[{...invoice,status:"PENDING"}],now),null);
+  assert.equal(subscriptionBilling(s,[{...invoice,billing:"annual"}],now),null);
+  const annual={status:"CONFIRMED",billing:"annual",paidAt:new Date(end.getTime()-365*day)};
+  assert.equal(subscriptionBilling(s,[annual],now),"annual");
+  assert.equal(subscriptionBilling(s,[annual,invoice],now),null);
+});
+
+test("confirmed invoice identifies an extended monthly contract",()=>{
+  const s={planActive:"PRO",planStartedAt:new Date(now.getTime()-10*day),planExpiresAt:new Date(now.getTime()+30*day),planPaidCents:2365};
+  const invoice={status:"CONFIRMED",billing:"monthly",paidAt:s.planStartedAt,amountCents:2365};
+  assert.equal(subscriptionBilling(s,[invoice],now),"monthly");
+  assert.equal(subscriptionBilling(s,[{...invoice,amountCents:100}],now),null);
+  assert.equal(subscriptionBilling(s,[{...invoice,paidAt:new Date(now.getTime()-5*day)}],now),null);
 });

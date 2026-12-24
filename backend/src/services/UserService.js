@@ -3,7 +3,7 @@ const bcrypt = require("bcrypt");
 const { createHash } = require("node:crypto");
 const { issueSessionToken, verifySessionToken } = require("./sessionJwt");
 const { getQuota } = require("./attemptQuota");
-const { subscriptionPeriod, planUpgradeCreditCents } = require("./subscriptionPeriod");
+const { subscriptionPeriod, planUpgradeCreditCents, subscriptionBilling } = require("./subscriptionPeriod");
 const {requestInstitutionWithin,requestInstitution,membershipState,cancelInstitutionRequest}=require("./InstitutionMembershipService");
 const { blockedAccountError } = require("./AccountAccessSupportService");
 
@@ -20,9 +20,23 @@ const serializeStudent = async student => {
   const now = new Date();
   const period = subscriptionPeriod(student, now);
   const planActive = period.planActive;
-  const [quota,institutionMembership] = await Promise.all([getQuota(db,{studentId:student.id,plan:planActive}),membershipState(db,student)]);
+  const needsInvoice = planActive !== "free" && period.planExpiresAt;
+  const start = student.planStartedAt == null ? null : new Date(student.planStartedAt).getTime();
+  const hasStart = Number.isFinite(start);
+  const invoiceStart = new Date(hasStart ? start-86400000 : (period.planExpiresAt?.getTime()||0)-370*86400000);
+  const invoiceEnd = new Date(hasStart ? Math.min(start+86400000,now.getTime()) : now.getTime());
+  const [quota,institutionMembership,invoices] = await Promise.all([
+    getQuota(db,{studentId:student.id,plan:planActive}),
+    membershipState(db,student),
+    needsInvoice ? db.billingInvoice.findMany({
+      where:{accountId:student.id,status:"CONFIRMED",billing:{in:["monthly","annual"]},
+        paidAt:{gte:invoiceStart,lte:invoiceEnd}},
+      select:{status:true,billing:true,paidAt:true,amountCents:true}
+    }) : Promise.resolve([])
+  ]);
+  const planBilling = subscriptionBilling(student, invoices, now);
   const publicStudent = Object.fromEntries(Object.keys(publicSelect).map(key => [key, student[key]]));
-  return { ...publicStudent, institutionMembership, ...period, planUpgradeCreditCents: planUpgradeCreditCents(student, now), planQuoteAsOf: now, credits: quota.remaining, quota };
+  return { ...publicStudent, institutionMembership, ...period, planBilling, planUpgradeCreditCents: planUpgradeCreditCents(student, now), planQuoteAsOf: now, credits: quota.remaining, quota };
 };
 
 const isInternalEmail = value => typeof value === "string" && value.trim().toLowerCase().endsWith("@staff.vestibule.invalid");
