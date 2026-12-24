@@ -8,7 +8,7 @@ import { formatCnpj, formatPhone, digitsOnly } from "../../services/formatters";
 
 import { enterpriseBase, enterpriseServices as serviceOptions, enterpriseRate, annualEnterpriseRate, money } from "../../services/pricing";
 
-const fieldClass = "mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none placeholder:text-slate-400 focus:border-teal-500 focus:ring-2 focus:ring-teal-100";
+const fieldClass = "mt-2 min-h-12 w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-900 outline-none transition placeholder:font-normal placeholder:text-slate-400 hover:border-slate-400 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15";
 
 export default function PlansPage() {
   const navigate = useNavigate();
@@ -22,22 +22,32 @@ export default function PlansPage() {
     setParams(updated, { replace: true, state });
   };
   return (
-    <main className="min-h-dvh bg-[#f7fbfa] text-slate-950">
-      <header className="sticky top-0 z-20 border-b border-slate-200/70 bg-white/90 backdrop-blur-xl">
+    <main className="min-h-dvh bg-[#f7faf9] text-slate-950">
+      <header className="sticky top-0 z-20 border-b border-slate-100 bg-white/95 backdrop-blur-xl">
         <div className="mx-auto grid h-16 max-w-7xl grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 sm:gap-4 sm:px-8">
-          <button type="button" aria-label="Voltar" onClick={()=>window.history.state?.idx > 0 ? navigate(-1) : navigate("/")} className="inline-flex w-fit items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-teal-50 hover:text-teal-800"><ArrowLeft className="size-4"/><span className="hidden min-[390px]:inline">Voltar</span></button>
+          <button type="button" aria-label="Voltar" onClick={()=>window.history.state?.idx > 0 ? navigate(-1) : navigate("/")} className="inline-flex w-fit items-center gap-2 rounded-lg px-2 py-2 text-sm font-semibold text-slate-600 hover:bg-teal-50 hover:text-teal-800"><ArrowLeft className="size-4"/><span className="hidden min-[390px]:inline">Voltar</span></button>
           <div className="flex min-w-0 justify-center [&_img]:h-auto [&_img]:max-h-12 [&_img]:max-w-35 sm:[&_img]:max-w-45"><Logo variant="teal"/></div>
           <Link to="/" className="justify-self-end text-xs font-semibold text-slate-500 hover:text-teal-800 sm:text-sm">Início</Link>
         </div>
       </header>
-      <section className="relative isolate overflow-hidden border-b border-teal-100/70 bg-white px-5 pb-10 pt-12 sm:pb-12 sm:pt-16">
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top_right,rgba(20,184,166,0.13),transparent_55%)]"/>
-        <div className="mx-auto max-w-3xl text-center">
-
-          <h1 className="mt-4 text-4xl font-extrabold tracking-tight text-[#102b3b] sm:text-5xl">O próximo passo da sua evolução.</h1>
-          <p className="mx-auto mt-4 max-w-xl text-sm leading-6 text-slate-600 sm:text-base">Escolha uma experiência de estudos para você ou uma solução personalizada para sua instituição.</p>
-          <div role="group" aria-label="Tipo de plano" className="mx-auto mt-8 grid w-full max-w-sm grid-cols-2 gap-1 rounded-2xl border border-slate-200 bg-slate-50 p-1.5">
-            {[[ "user", "Individual", UserRound ],["enterprise", "Institucional", Building2]].map(([key,label,Icon])=><button type="button" key={key} aria-pressed={view===key} onClick={()=>selectView(key)} className={"flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-sm font-bold transition "+(view===key?"bg-[#102b3b] text-white shadow-sm":"text-slate-600 hover:bg-teal-50 hover:text-teal-800")}>{createElement(Icon, {className:"size-4", "aria-hidden":true})}{label}</button>)}
+      <section className="relative isolate overflow-hidden bg-[#073D3B] px-5 py-12 text-white sm:px-8 sm:py-15 lg:py-16">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+          <div className="absolute right-[-12%] top-[-65%] h-[160%] w-[55%] rotate-[-24deg] rounded-[44%] border border-white/10 bg-[#115853]/65"/>
+          <svg viewBox="0 0 660 330" fill="none" className="absolute bottom-[-18%] right-[-2%] hidden h-[130%] w-[58%] sm:block" preserveAspectRatio="xMidYMid slice">
+            <path d="M-70 370C104 280 130 55 320 67s184 109 390 8" stroke="#78D8C8" opacity=".25"/>
+            <path d="M-70 398C119 321 145 84 328 94s186 95 382 9" stroke="#78D8C8" opacity=".4"/>
+            <path d="M-70 426C129 350 155 116 337 124s187 70 373 6" stroke="#A3F4E8" strokeWidth="1.5" opacity=".62"/>
+            <path d="M-70 454C150 382 178 143 347 152s190 54 363 6" stroke="#A3F4E8" opacity=".3"/>
+            <circle cx="337" cy="124" r="4.5" fill="#B4F3E7"/><circle cx="337" cy="124" r="11" stroke="#B4F3E7" opacity=".35"/>
+          </svg>
+        </div>
+        <div className="mx-auto grid max-w-7xl items-end gap-7 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,.45fr)]">
+          <div className="max-w-2xl">
+            <h1 className="text-4xl font-semibold leading-[1.04] tracking-[-.045em] sm:text-5xl lg:text-[56px]">O próximo passo da sua <span className="text-[#9DEBDD]">evolução.</span></h1>
+            <p className="mt-4 max-w-xl text-sm leading-6 text-teal-50/80 sm:text-base">Escolha uma experiência de estudos para você ou uma solução personalizada para sua instituição.</p>
+          </div>
+          <div role="group" aria-label="Tipo de plano" className="grid w-full max-w-sm grid-cols-2 gap-1 rounded-2xl border border-teal-100/25 bg-[#0B4B48] p-1.5 lg:justify-self-end">
+            {[[ "user", "Individual", UserRound ],["enterprise", "Institucional", Building2]].map(([key,label,Icon])=><button type="button" key={key} aria-pressed={view===key} onClick={()=>selectView(key)} className={"flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-sm font-bold transition focus-visible:outline-2 focus-visible:outline-teal-200 "+(view===key?"bg-white text-[#073D3B] shadow-sm":"text-teal-50/85 hover:bg-white/10 hover:text-white")}>{createElement(Icon, {className:"size-4", "aria-hidden":true})}{label}</button>)}
           </div>
         </div>
       </section>
@@ -48,7 +58,7 @@ export default function PlansPage() {
 }
 function UserPlans() {
   return <section className="mx-auto max-w-7xl px-4 py-10 sm:px-8 sm:py-14">
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-2"><div><h2 className="text-2xl font-bold tracking-tight text-[#102b3b]">Para seu ritmo de estudo</h2><p className="mt-1 text-sm text-slate-500">Todos os valores são mensais.</p></div></div>
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-2"><div><h2 className="text-2xl font-bold tracking-[-.025em] text-[#102b3b]">Para seu ritmo de estudo</h2><p className="mt-1 text-sm text-slate-500">Todos os valores são mensais.</p></div></div>
     <IndividualPlanCards />
 
   </section>;
@@ -158,11 +168,11 @@ function EnterprisePlans() {
       <p className="mt-1 text-sm text-slate-500">Comece com {money(enterpriseBase)} por aluno ativo/mês e adicione apenas os recursos de que sua instituição precisa.</p>
     </div>
     <form onSubmit={quote} className="space-y-6">
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
-        <div className="min-w-0 space-y-5">
-          <article className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-7">
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_24rem] xl:grid-cols-[minmax(0,1fr)_25rem]">
+        <div className="min-w-0 space-y-4">
+          <article className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
             <h3 className="flex items-center gap-2 text-lg font-bold text-[#102b3b]"><Building2 className="size-5 text-teal-800"/> Instituição</h3>
-            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
               {field("instituicao","Nome da instituição","Ex.: Colégio Alfa","text",true,{autoComplete:"organization",maxLength:150})}
               {field("cnpj","CNPJ","00.000.000/0001-00","text",false,{inputMode:"numeric",maxLength:18})}
               {field("cidade","Cidade","Montes Claros","text",false,{autoComplete:"address-level2",maxLength:100})}
@@ -189,33 +199,33 @@ function EnterprisePlans() {
             <p className="mt-4 text-xs leading-5 text-slate-500">Base inclusa: cadastro de alunos, professores e turmas, acompanhamento básico, ambiente exclusivo e implantação guiada.</p>
           </article>
         </div>
-        <aside className="min-w-0 rounded-3xl bg-[#102b3b] p-6 text-white shadow-xl shadow-teal-950/10 lg:sticky lg:top-24 sm:p-7">
+        <aside className="min-w-0 rounded-2xl bg-[#073D3B] p-6 text-white lg:sticky lg:top-24 sm:p-7">
           <h3 className="flex items-center gap-2 text-xl font-bold"><Calculator className="size-5 text-teal-300"/> Estimativa</h3>
-          <p className="mt-2 text-sm text-slate-300">Valores por aluno ativo, sem compromisso.</p>
+          <p className="mt-2 text-sm text-teal-50/75">Valores por aluno ativo, sem compromisso.</p>
           <dl className="mt-6 space-y-3 text-sm">
-            <div className="flex justify-between gap-2"><dt className="text-slate-300">Base institucional</dt><dd>{money(enterpriseBase)}</dd></div>
-            {serviceOptions.filter(o=>selected.includes(o.id)).map(o=><div className="flex justify-between gap-2" key={o.id}><dt className="text-slate-300">{o.label}</dt><dd className="shrink-0">{money(o.price)}</dd></div>)}
-            <div className="flex justify-between gap-2"><dt className="text-slate-300">Professores e implantação</dt><dd>Inclusos</dd></div>
+            <div className="flex justify-between gap-2"><dt className="text-teal-50/75">Base institucional</dt><dd>{money(enterpriseBase)}</dd></div>
+            {serviceOptions.filter(o=>selected.includes(o.id)).map(o=><div className="flex justify-between gap-2" key={o.id}><dt className="text-teal-50/75">{o.label}</dt><dd className="shrink-0">{money(o.price)}</dd></div>)}
+            <div className="flex justify-between gap-2"><dt className="text-teal-50/75">Professores e implantação</dt><dd>Inclusos</dd></div>
           </dl>
           <div className="my-5 h-px bg-white/15"/>
           <fieldset className="space-y-3">
-            <legend className="mb-2 text-xs font-semibold text-slate-300">Modalidade de contratação</legend>
+            <legend className="mb-2 text-xs font-semibold text-teal-50/75">Modalidade de contratação</legend>
             {[{id:"monthly",label:"Mensal",rate:price,total:price*quantity,period:"/ mês",suffix:"/ aluno/mês"},{id:"annual",label:"Anual • 10% de desconto",rate:annualRate,total:annualRate*quantity*12,period:"/ ano",suffix:"/ aluno/mês"}].map(option=>
-              <label key={option.id} className={"block cursor-pointer rounded-2xl border p-4 transition "+(billingCycle===option.id?"border-teal-300 bg-teal-900/60 ring-1 ring-teal-300/25":"border-white/10 bg-white/10 hover:bg-white/15")}>
+              <label key={option.id} className={"block cursor-pointer rounded-xl border p-4 transition "+(billingCycle===option.id?"border-teal-200 bg-[#115853] ring-1 ring-teal-300/20":"border-white/10 bg-white/10 hover:bg-white/15")}>
                 <span className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-200">{option.label}<input type="radio" name="billingCycle" value={option.id} checked={billingCycle===option.id} onChange={()=>chooseCycle(option.id)} disabled={busy} className="size-4 accent-teal-400" /></span>
-                <span className="mt-2 block text-3xl font-extrabold">{money(option.rate)} <span className="text-xs font-medium text-slate-300">{option.suffix}</span></span>
+                <span className="mt-2 block text-3xl font-semibold tracking-[-.035em]">{money(option.rate)} <span className="text-xs font-medium text-teal-50/75">{option.suffix}</span></span>
                 {quantity>0&&<span className="mt-2 block text-xs text-slate-200">Total: {money(option.total)} {option.period}</span>}
               </label>
             )}
           </fieldset>
-          <button type="submit" disabled={busy || Boolean(receipt)} className="mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#14B8A6] px-4 text-sm font-bold text-slate-950 hover:bg-teal-300 disabled:opacity-60">
+          <button type="submit" disabled={busy || Boolean(receipt)} className="mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#9DEBDD] px-4 text-sm font-bold text-[#073D3B] hover:bg-teal-200 disabled:opacity-60">
             {busy ? "Enviando..." : receipt ? "Solicitação enviada" : "Enviar solicitação"}{receipt ? <CheckCircle2 className="size-4"/> : <ArrowRight className="size-4"/>}
           </button>
           {error && <p role="alert" className="mt-3 rounded-lg border border-rose-300/40 bg-rose-500/15 p-3 text-xs leading-5 text-rose-100">{error}</p>}
-          <p className="mt-3 text-xs leading-5 text-slate-300">Ao enviar, autoriza o contato sobre esta proposta pelo WhatsApp informado.</p>
+          <p className="mt-3 text-xs leading-5 text-teal-50/75">Ao enviar, autoriza o contato sobre esta proposta pelo WhatsApp informado.</p>
         </aside>
       </div>
-      {summary && <article className="min-w-0 rounded-3xl border border-teal-200 bg-white p-5 sm:p-7">
+      {summary && <article className="min-w-0 rounded-2xl border border-teal-200 bg-white p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="text-lg font-bold text-[#102b3b]">Resumo da solicitação</h3>
           <button type="button" onClick={copy} className="flex items-center gap-2 rounded-xl bg-teal-800 px-4 py-2.5 text-sm font-bold text-white hover:bg-teal-900"><Copy className="size-4"/> Copiar resumo</button>

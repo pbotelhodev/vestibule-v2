@@ -53,9 +53,8 @@ export default function LoginPage() {
             <circle cx="333" cy="211" r="12" stroke="#B4F3E7" opacity=".38"/>
           </svg>
         </div>
-        <div className="flex items-center justify-between gap-5">
-          <button type="button" onClick={()=>window.history.state?.idx>0?navigate(-1):navigate("/")} className="inline-flex items-center gap-2 rounded-lg px-2 py-2 text-sm font-medium text-teal-50/85 transition hover:text-white focus-visible:outline-2 focus-visible:outline-teal-200"><ArrowLeft className="size-4"/> Voltar ao site</button>
-          <span className="text-xs font-semibold tracking-[.14em] text-teal-50/60">VESTIBULE</span>
+        <div className="flex items-center gap-5">
+          <button type="button" onClick={()=>window.history.state?.idx>0?navigate(-1):navigate("/")} className="inline-flex items-center gap-2 rounded-lg py-2 text-sm font-medium text-teal-50/85 transition hover:text-white focus-visible:outline-2 focus-visible:outline-teal-200"><ArrowLeft className="size-4"/> Voltar ao site</button>
         </div>
         <div className="relative my-auto max-w-xl py-16 xl:pb-28">
           <h2 className="text-[clamp(3rem,4.35vw,5.5rem)] font-semibold leading-[.98] tracking-[-.06em]">O seu esforço<br/>tem <span className="text-[#9DEBDD]">direção.</span></h2>
@@ -65,10 +64,9 @@ export default function LoginPage() {
         <p className="relative text-xs font-medium text-teal-50/65">Planeje. Pratique. Evolua.</p>
       </aside>
       <section className="flex min-h-dvh min-w-0 flex-col px-5 py-6 sm:px-10 sm:py-8 lg:px-12 xl:px-20">
-        <header className="mx-auto flex w-full max-w-xl items-center justify-between gap-3">
+        <header className="mx-auto flex w-full max-w-[420px] items-center justify-between gap-3">
           <div className="[&_img]:max-h-12 [&_img]:max-w-38 [&_img]:object-contain"><Logo variant="teal"/></div>
           <button type="button" onClick={()=>window.history.state?.idx>0?navigate(-1):navigate("/")} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-2 text-sm font-semibold text-slate-500 hover:bg-teal-50 hover:text-teal-800 lg:hidden"><ArrowLeft className="size-4"/> Voltar</button>
-          <p className="hidden text-sm text-slate-500 sm:block lg:hidden">Área do aluno</p>
         </header>
         <div className="mx-auto flex w-full max-w-[420px] flex-1 flex-col justify-center py-12 sm:py-14">
           <div>
