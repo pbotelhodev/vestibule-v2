@@ -5,7 +5,7 @@ const activeStatuses=["OPEN","IN_PROGRESS"];
 const studentSources=["STUDENT","ACCOUNT_ACCESS","REFUND"];
 const studentScope={status:"ACTIVE",role:"STUDENT",deletedAt:null,NOT:{email:{endsWith:"@staff.vestibule.invalid"}}};
 const staffSubjects={OR:[actualStudentWhere,{role:"INSTITUTION"}]};
-const ticketSelect={id:true,status:true,assigneeId:true,subjectId:true};
+const ticketSelect={id:true,status:true,assigneeId:true,subjectId:true,refundRequest:{select:{status:true}}};
 const messageSelect={id:true,authorType:true,body:true,createdAt:true};
 const ticketIdValue=id=>{
  if(typeof id!=="string"||!/^[A-Za-z0-9_-]{1,128}$/.test(id))throw fail("Identificador inválido.");
@@ -29,9 +29,10 @@ async function staffTicket(db,actor,role,id){
  if(!actor||!["ADMIN","SALES"].includes(role))throw fail("Acesso não autorizado.",403);
  // Check live staff status/roles rather than accepting a cached or supplied claim.
  const staff=await db.staffAccess.findUnique({where:{studentId:actor},select:{active:true,removedAt:true,roles:true,role:true,student:{select:{status:true}}}});
- if(!staff?.active||staff.removedAt||staff.student?.status!=="ACTIVE"||!hasStaffRole(staff,"ADMIN","SALES"))throw fail("Acesso não autorizado.",403);
+ if(!staff?.active||staff.removedAt||staff.student?.status!=="ACTIVE"||!hasStaffRole(staff,role))throw fail("Acesso não autorizado.",403);
  const ticket=await db.supportTicket.findFirst({where:{id,subject:{is:staffSubjects}},select:ticketSelect});
- if(!ticket)throw fail("Chamado não encontrado.",404);
+ const available=ticket?.status==="OPEN"&&!ticket.assigneeId&&(!ticket.refundRequest||ticket.refundRequest.status==="REQUESTED");
+ if(!ticket||(role==="SALES"&&ticket.assigneeId!==actor&&!available))throw fail("Chamado não encontrado.",404);
  return ticket;
 }
 async function history(db,ticket,canReply){

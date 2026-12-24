@@ -21,7 +21,7 @@ test("support routes are accessible only with active administrator or commercial
 test("support list filters by status, subject, search and pagination, exposing only selected subject fields",async()=>{
   let lookup;
   const db={supportTicket:{findMany:async q=>{lookup=q;return [];},count:async()=>0}};
-  const r=await service.listSupport(db,{status:"IN_PROGRESS",subjectId:"student-1",search:"matricula",page:"2",pageSize:"5"},"SALES");
+  const r=await service.listSupport(db,{status:"IN_PROGRESS",subjectId:"student-1",search:"matricula",page:"2",pageSize:"5"},"SALES","sales");
   assert.equal(r.page,2);
   assert.equal(r.pageSize,5);
   assert.equal(lookup.skip,5);

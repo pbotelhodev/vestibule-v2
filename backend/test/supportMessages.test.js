@@ -52,14 +52,14 @@ test("open/pending ticket appends student and assigned staff replies without ove
  assert.ok(state.audits.every(a=>a.details.messageId&&a.targetId==="ticket"&&a.details.body===undefined));
 });
 
-test("ownership and live permission are enforced; other collaborators may read but never append",async()=>{
+test("ownership and live permission are enforced; other collaborators cannot read or append",async()=>{
  const {db,state}=fixture();
  await assert.rejects(messages.listOwnMessages(db,"stranger","ticket"),{status:404});
  await assert.rejects(messages.createOwnMessage(db,"stranger","ticket",{body:"Spoof"}),{status:404});
  await assert.rejects(messages.listOwnMessages(db,"student","another-ticket"),{status:404});
- assert.equal((await messages.listStaffMessages(db,"other","SALES","ticket")).canReply,false);
+ await assert.rejects(messages.listStaffMessages(db,"other","SALES","ticket"),{status:404});
  assert.equal((await messages.listStaffMessages(db,"admin","ADMIN","ticket")).canReply,false);
- await assert.rejects(messages.createStaffMessage(db,"other","SALES","ticket",{body:"Unauthorized"}),{status:403});
+ await assert.rejects(messages.createStaffMessage(db,"other","SALES","ticket",{body:"Unauthorized"}),{status:404});
  await assert.rejects(messages.createStaffMessage(db,"admin","ADMIN","ticket",{body:"Admin bypass"}),{status:403});
  await assert.rejects(messages.listStaffMessages(db,"agent","CONTENT","ticket"),{status:403});
  state.staffActive=false;

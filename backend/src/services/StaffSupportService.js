@@ -48,8 +48,11 @@ async function activeAgent(tx,actor){
 }
 async function listSupport(db,query={},role="ADMIN",actor=null){
   access(role);
+  if(role==="SALES"&&!actor)throw fail("Identidade do responsável não informada.",403);
   const p=pagination(query);
-  const where={subject:{is:subjects}};
+  const available={status:"OPEN",assigneeId:null,OR:[{refundRequest:{is:null}},{refundRequest:{is:{status:"REQUESTED"}}}]};
+  const accessScope=role==="SALES"?[{OR:[available,{assigneeId:actor}]}]:[];
+  const where={subject:{is:subjects},...(accessScope.length?{AND:[...accessScope]}:{})};
   if(query.status!=null&&query.status!=="")where.status=enumValue(query.status,statuses,"Status");
   if(role==="SALES"&&where.status==="RESOLVED"&&actor)where.assigneeId=actor;
   if(query.refundStatus!=null&&query.refundStatus!==""){if(role!=="ADMIN")throw fail("Fila de aprovação exclusiva da administração.",403);where.refundRequest={is:{status:enumValue(query.refundStatus,["REQUESTED","PENDING_APPROVAL","APPROVED","REJECTED"],"Status do estorno")}};}
@@ -57,8 +60,9 @@ async function listSupport(db,query={},role="ADMIN",actor=null){
   if(query.assignment!=null&&query.assignment!==""){
     const assignment=enumValue(query.assignment,["mine","others"],"Responsável");
     if(!actor)throw fail("Identidade do responsável não informada.",403);
+    if(role==="SALES"&&assignment==="others")throw fail("A fila de outros colaboradores é exclusiva da administração.",403);
     if(assignment==="mine")where.assigneeId=actor;
-    else {where.assigneeId={not:actor};where.AND=[{assigneeId:{not:null}}];}
+    else {where.assigneeId={not:actor};where.AND=[...(where.AND||[]),{assigneeId:{not:null}}];}
   }
   if(p.search){
     const contains={contains:p.search,mode:"insensitive"};
@@ -66,14 +70,14 @@ async function listSupport(db,query={},role="ADMIN",actor=null){
     const protocolFilter=/^[a-f0-9-]{8,36}$/i.test(protocol)?[{id:{startsWith:protocol,mode:"insensitive"}}]:[];
     where.OR=[...protocolFilter,{title:contains},{description:contains},{subject:{is:{OR:[{name:contains},{email:contains}]}}}];
   }
-  const summaryScope={subject:{is:subjects}};
-  const count=filter=>db.supportTicket.count({where:{...summaryScope,...filter}});
+  const summaryScope={subject:{is:subjects},...(accessScope.length?{AND:accessScope}:{})};
+  const count=filter=>db.supportTicket.count({where:{...summaryScope,...filter,...(filter.AND?{AND:[...accessScope,...filter.AND]}:{})}});
   const [items,total,open,mine,others,resolved,approvals,urgent]=await Promise.all([
     db.supportTicket.findMany({where,select,skip:p.skip,take:p.take,orderBy:[{updatedAt:"desc"},{id:"asc"}]}),
     db.supportTicket.count({where}),
-    count({status:"OPEN"}),
+    count(role==="SALES"?available:{status:"OPEN"}),
     actor?count({status:"IN_PROGRESS",assigneeId:actor}):Promise.resolve(0),
-    actor?count({status:"IN_PROGRESS",assigneeId:{not:actor},AND:[{assigneeId:{not:null}}]}):Promise.resolve(0),
+    role==="ADMIN"&&actor?count({status:"IN_PROGRESS",assigneeId:{not:actor},AND:[{assigneeId:{not:null}}]}):Promise.resolve(null),
     count({status:"RESOLVED",...(role==="ADMIN"?{}:{assigneeId:actor})}),
     role==="ADMIN"?count({refundRequest:{is:{status:"PENDING_APPROVAL"}}}):Promise.resolve(null),
     count({status:{in:["OPEN","IN_PROGRESS"]},priority:"HIGH"})
