@@ -393,6 +393,7 @@ const getAttemptResult = async (
           title: true,
           subject: true,
           requiredPlan: true,
+          published: true,
           questions: {
             orderBy: {
               order: "asc",
@@ -545,7 +546,7 @@ const getAttemptResult = async (
 
     attemptAccess: {
       ...quota,
-      canRetry: canRepeatSimulation(access.plan) && canAccessPlan(access.plan, attempt.simulation.requiredPlan),
+      canRetry: attempt.simulation.published === true && canRepeatSimulation(access.plan) && canAccessPlan(access.plan, attempt.simulation.requiredPlan),
       canViewSubjects: access.canViewSubjects,
       canViewRecommendations: access.canViewRecommendations,
     },

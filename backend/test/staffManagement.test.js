@@ -158,7 +158,7 @@ test("role overview exposes only its scoped figures; affiliate sees only own cou
   assert.deepEqual(await service.overview({}, {role:"AFFILIATE",promoCode:"TEST",commissionBps:1000}),{role:"AFFILIATE",roles:["AFFILIATE"],code:"TEST",commissionBps:1000});
   assert.throws(()=>service.sales({role:"SALES",promoCode:"TEST",active:true}),{status:403});
   assert.deepEqual(service.sales({role:"SALES",roles:["SALES","AFFILIATE"],promoCode:"TEST",active:true}),{code:"TEST",active:true,commissionBps:0});
-  assert.deepEqual(await service.overview({simulation:{count:async q=>q?2:5}},{role:"CONTENT"}),{role:"CONTENT",roles:["CONTENT"],totals:{simulations:5,published:2}});
+  assert.deepEqual(await service.overview({simulation:{count:async q=>q?.where?.published?2:5}},{role:"CONTENT"}),{role:"CONTENT",roles:["CONTENT"],totals:{simulations:5,published:2}});
 });
 test("attempt list calculates genuine scores without exposing raw answers",async()=>{
   const db={attempt:{findMany:async()=>[{id:"a",studentId:"target",answers:[{alternative:{isCorrect:true}},{alternative:null}]}],count:async()=>1},student:{findMany:async q=>{assert.deepEqual(q.select,{id:true,name:true,email:true});return [{id:"target",name:"Test",email:"test@example.invalid"}];}}};
@@ -287,7 +287,7 @@ test("role set edits revoke staff session when secondary membership changes; exi
   assert.equal(revokes,2);
 });
 test("multi-role overview unions commercial and content metrics, and admin permission remains exclusive",async()=>{
-  const db={student:{count:async()=>3},enterpriseLead:{count:async()=>2},supportTicket:{count:async()=>4},simulation:{count:async q=>q?7:8}};
+  const db={student:{count:async()=>3},enterpriseLead:{count:async()=>2},supportTicket:{count:async()=>4},simulation:{count:async q=>q?.where?.published?7:8}};
   const result=await service.overview(db,{role:"SALES",roles:["CONTENT","SALES","AFFILIATE"],promoCode:"ONE25",commissionBps:2500});
   assert.deepEqual(result.roles,["SALES","AFFILIATE","CONTENT"]);
   assert.deepEqual(result.totals,{users:3,institutions:3,leads:2,openSupport:4,simulations:8,published:7});

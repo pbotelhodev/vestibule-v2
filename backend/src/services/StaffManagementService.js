@@ -149,7 +149,7 @@ async function overview(db,staff){
   if(!role||!roles.length)throw fail("Acesso não autorizado.",403);
   if(hasStaffRole(staff,"ADMIN")){
     const [users,institutions,leads,simulations,attempts,collaborators,sales,affiliates,content,openSupport]=await Promise.all([
-      db.student.count({where:actualStudentWhere}),db.student.count({where:{role:"INSTITUTION",status:{not:"DELETED"},deletedAt:null}}),db.enterpriseLead.count({where:{archivedAt:null}}),db.simulation.count(),db.attempt.count(),
+      db.student.count({where:actualStudentWhere}),db.student.count({where:{role:"INSTITUTION",status:{not:"DELETED"},deletedAt:null}}),db.enterpriseLead.count({where:{archivedAt:null}}),db.simulation.count({where:{deletedAt:null}}),db.attempt.count(),
       db.staffAccess.count({where:{removedAt:null}}),db.staffAccess.count({where:{roles:{has:"SALES"},removedAt:null}}),db.staffAccess.count({where:{roles:{has:"AFFILIATE"},removedAt:null}}),db.staffAccess.count({where:{roles:{has:"CONTENT"},removedAt:null}}),db.supportTicket.count({where:{status:{in:["OPEN","IN_PROGRESS"]}}})
     ]);
     return {role,roles,totals:{users,institutions,leads,simulations,attempts,collaborators,sales,affiliates,content,openSupport}};
@@ -165,7 +165,7 @@ async function overview(db,staff){
     Object.assign(totals,{institutions,leads,users,openSupport});
   }
   if(hasStaffRole(staff,"CONTENT")){
-    const [simulations,published]=await Promise.all([db.simulation.count(),db.simulation.count({where:{published:true}})]);
+    const [simulations,published]=await Promise.all([db.simulation.count({where:{deletedAt:null}}),db.simulation.count({where:{published:true,deletedAt:null}})]);
     Object.assign(totals,{simulations,published});
   }
   if(Object.keys(totals).length)result.totals=totals;

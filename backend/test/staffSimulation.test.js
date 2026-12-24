@@ -1,6 +1,6 @@
 const test=require("node:test");
 const assert=require("node:assert/strict");
-const {normalizeSimulation,createSimulation,updateSimulation,listSimulations,submitSimulation,approveSimulation,rejectSimulation}=require("../src/services/StaffSimulationService");
+const {normalizeSimulation,createSimulation,updateSimulation,listSimulations,submitSimulation,approveSimulation,rejectSimulation,archiveSimulation,restoreSimulation,purgeSimulation,getSimulation}=require("../src/services/StaffSimulationService");
 const admin={studentId:"reviewer",active:true,role:"ADMIN",roles:["ADMIN"]},content={studentId:"creator",active:true,role:"CONTENT",roles:["CONTENT"]},multi={...content,role:"SALES",roles:["SALES","CONTENT"]};
 const fixture=()=>({title:"  Matemática  ",description:"Revisão",subject:"matematica",requiredPlan:"pro",published:true,timePerQuestionsSecond:180,questions:[{statement:"Quanto é 1 + 1?",topic:"Aritmética",subject:"MATEMATICA",alternatives:[{text:"2",isCorrect:true},{text:"3",isCorrect:false}]}]});
 test("validates and normalizes enums, strings, order, letters and defaults",()=>{
@@ -40,12 +40,13 @@ function fakeDb(attempts=0,questions=null,status="DRAFT"){
     findUnique:async()=>current,
     create:async({data})=>{calls.push("create");assert.match(data.publicId,/^[a-f0-9-]{36}$/);return replace(data,{id:"new"});},
     update:async({data})=>{calls.push("update");return replace(data);},
+    delete:async()=>{calls.push("delete-simulation");current=null;},
   },
   alternative:{deleteMany:async()=>calls.push("delete-alternatives")},
   question:{deleteMany:async()=>calls.push("delete-questions")},
   staffAudit:{create:async({data})=>{calls.push("audit");audits.push(data);assert.ok(["creator","reviewer"].includes(data.actorStudentId));assert.equal(data.targetType,"Simulation");}},
  };
- return {calls,audits,$transaction:async(fn)=>fn(tx)};
+ return {calls,audits,simulation:tx.simulation,$transaction:async(fn)=>fn(tx)};
 }
 test("administrator direct publication includes nested validated content and approval audit",async()=>{
  const db=fakeDb();const {simulation}=await createSimulation(db,fixture(),admin);assert.equal(simulation.id,"new");assert.equal(simulation.published,true);assert.equal(simulation.reviewStatus,"APPROVED");assert.equal(simulation.reviewedBy,admin.studentId);assert.equal(simulation.questions[0].alternatives[0].isCorrect,true);assert.deepEqual(db.calls,["create","audit","audit"]);assert.deepEqual(db.audits.map(x=>x.action),["SIMULATION_CREATE","SIMULATION_APPROVE"]);
@@ -125,7 +126,7 @@ test("staff simulations are guarded by real ADMIN/CONTENT middleware and reject 
  const router=createStaffSimulationRouter(db,requireStaffRole);
  const gate=router.stack[0];
  assert.ok(gate.match("/simulations"));assert.ok(gate.match("/simulations/id"));
- assert.equal(router.stack.slice(1).length,7);
+ assert.equal(router.stack.slice(1).length,10);
  const identity=createStaffIdentity(db);
  async function run(id){
    let req={get:()=>""};
@@ -171,8 +172,8 @@ test("review approval and rejection routes have their own ADMIN-only gate",async
  const {createStaffSimulationRouter}=require("../src/routes/StaffSimulationRoute");
  const {requireStaffRole}=require("../src/middlewares/staffIdentity");
  const router=createStaffSimulationRouter({},requireStaffRole);
- for(const path of ["/simulations/:id/approve","/simulations/:id/reject"]){
-   const layer=router.stack.find(x=>x.route?.path===path);
+ for(const path of ["/simulations/:id/approve","/simulations/:id/reject","/simulations/:id","/simulations/:id/restore","/simulations/:id/permanent"]){
+   const layer=router.stack.find(x=>x.route?.path===path && (path!=="/simulations/:id"||x.route.methods.delete));
    assert.ok(layer);assert.equal(layer.route.stack.length,2);
    const gate=layer.route.stack[0].handle;
    for(const [roles,allowed] of [[["ADMIN"],true],[["CONTENT"],false],[["SALES","CONTENT"],false],[["ADMIN","CONTENT"],false]]){
@@ -194,4 +195,34 @@ test("student-visible catalog and exam queries do not expose private review meta
  },findFirst:async q=>{assert.deepEqual(q.where,{publicId:"test",published:true,reviewStatus:"APPROVED"});assert.equal(q.select.reviewedBy,undefined);return null;}}};
  assert.deepEqual(await findSimulationCatalog(database),[]);
  assert.equal(await findSimulationExam("test",{id:"student"},database),null);
+});
+
+test("admin archives without removing questions or historical attempts; restore is unpublished",async()=>{
+ const db=fakeDb(2,null,"APPROVED");
+ await assert.rejects(()=>archiveSimulation(db,"sim",content),{statusCode:403});
+ await assert.rejects(()=>listSimulations(db,{reviewStatus:"TRASH"},content),{statusCode:403});
+ const {simulation}=await archiveSimulation(db,"sim",admin);
+ assert.ok(simulation.deletedAt instanceof Date);assert.equal(simulation.published,false);assert.equal(simulation._count.attempts,2);
+ assert.equal(db.calls.includes("delete-questions"),false);
+ await assert.rejects(()=>getSimulation(db,"sim"),{statusCode:404});
+ await assert.rejects(()=>updateSimulation(db,"sim",{title:"try"},admin),{statusCode:404});
+ await assert.rejects(()=>purgeSimulation(db,"sim",admin),{statusCode:409});
+ const restored=await restoreSimulation(db,"sim",admin);
+ assert.equal(restored.simulation.deletedAt,null);assert.equal(restored.simulation.published,false);assert.equal(restored.simulation.reviewStatus,"DRAFT");
+ assert.equal(restored.simulation._count.attempts,2);
+});
+test("permanent removal only from trash with no attempts, with audit",async()=>{
+ const db=fakeDb();
+ await assert.rejects(()=>purgeSimulation(db,"sim",admin),{statusCode:409});
+ await archiveSimulation(db,"sim",admin);
+ await assert.rejects(()=>purgeSimulation(db,"sim",content),{statusCode:403});
+ assert.deepEqual(await purgeSimulation(db,"sim",admin),{deleted:true,id:"sim"});
+ assert.deepEqual(db.calls.slice(-5),["lock","delete-alternatives","delete-questions","delete-simulation","audit"]);
+ assert.equal(db.audits.at(-1).action,"SIMULATION_PURGE");
+});
+test("trash listing is admin-only and active listing filters deletedAt",async()=>{
+ const calls=[];
+ const db={simulation:{findMany:async q=>{calls.push(q.where);return []},count:async()=>0,groupBy:async()=>[]},$transaction:async ops=>Promise.all(ops)};
+ await listSimulations(db,{},content);await listSimulations(db,{reviewStatus:"TRASH"},admin);
+ assert.deepEqual(calls,[{deletedAt:null},{deletedAt:{not:null}}]);
 });

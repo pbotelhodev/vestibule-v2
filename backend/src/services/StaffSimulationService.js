@@ -70,8 +70,8 @@ function normalizeSimulation(input,partial=false) {
 }
 const REVIEW_STATUSES = new Set(["DRAFT","PENDING","APPROVED","REJECTED"]);
 const reviewFields={reviewStatus:true,submittedAt:true,submittedBy:true,reviewedAt:true,reviewedBy:true,rejectionReason:true};
-const listSelect={id:true,publicId:true,title:true,description:true,subject:true,requiredPlan:true,published:true,timePerQuestionsSecond:true,...reviewFields,_count:{select:{questions:true,attempts:true}}};
-const detailInclude={_count:{select:{questions:true,attempts:true}},questions:{orderBy:{order:"asc"},include:{alternatives:{orderBy:{letter:"asc"}}}}};
+const listSelect={id:true,publicId:true,title:true,description:true,subject:true,requiredPlan:true,published:true,deletedAt:true,timePerQuestionsSecond:true,...reviewFields,_count:{select:{questions:true,attempts:true,institutions:true}}};
+const detailInclude={_count:{select:{questions:true,attempts:true,institutions:true}},questions:{orderBy:{order:"asc"},include:{alternatives:{orderBy:{letter:"asc"}}}}};
 const nested = questions => questions.map(({alternatives,...q})=>({...q,alternatives:{create:alternatives}}));
 const guard = (staff,adminOnly=false) => {
   if(staff?.active!==true||staff.removedAt||typeof staff.studentId!=="string"||!staff.studentId||!hasStaffRole(staff,...(adminOnly?["ADMIN"]:["ADMIN","CONTENT"])))throw bad("Você não tem permissão para esta operação.",403);
@@ -89,13 +89,15 @@ function positiveInt(value,defaultValue,max,label) {
   if(typeof value!=="string"||!/^\d+$/.test(value)||!Number.isSafeInteger(Number(value))||Number(value)<1||Number(value)>max)throw bad(label+" inválido.");
   return Number(value);
 }
-async function listSimulations(db,query={}) {
+async function listSimulations(db,query={},staff) {
   object(query,"Filtros");
   const page=positiveInt(query.page,1,100000,"Página");
   const pageSize=positiveInt(query.pageSize,20,100,"Tamanho de página");
   const text=string(query.query,"Pesquisa",200,true);
-  const baseWhere=text?{OR:["title","description","publicId"].map(field=>({[field]:{contains:text,mode:"insensitive"}}))}:{};
-  const reviewStatus=query.reviewStatus===undefined||query.reviewStatus===""?null:enumeration(query.reviewStatus,REVIEW_STATUSES,"Estado de revisão");
+  const trash=query.reviewStatus==="TRASH";
+  if(trash)guard(staff,true);
+  const baseWhere={deletedAt:trash?{not:null}:null,...(text?{OR:["title","description","publicId"].map(field=>({[field]:{contains:text,mode:"insensitive"}}))}:{})};
+  const reviewStatus=trash||query.reviewStatus===undefined||query.reviewStatus===""?null:enumeration(query.reviewStatus,REVIEW_STATUSES,"Estado de revisão");
   const where={...baseWhere,...(reviewStatus?{reviewStatus}:{})};
   const [items,total,grouped]=await db.$transaction([
     db.simulation.findMany({where,select:listSelect,orderBy:[{updatedAt:"desc"},{id:"asc"}],skip:(page-1)*pageSize,take:pageSize}),
@@ -109,7 +111,7 @@ async function listSimulations(db,query={}) {
 }
 async function getSimulation(db,id) {
   const simulation=await db.simulation.findUnique({where:{id},include:detailInclude});
-  if(!simulation)throw bad("Simulado não encontrado.",404);
+  if(!simulation||simulation.deletedAt)throw bad("Simulado não encontrado.",404);
   return {simulation};
 }
 function validateComplete(questions,action) {
@@ -130,13 +132,14 @@ async function createSimulation(db,input,staff) {
     return {simulation};
   });
 }
-async function withLockedSimulation(db,id,work) {
+async function withLockedSimulation(db,id,work,allowTrash=false) {
   try{
     return await db.$transaction(async tx=>{
       // Review, staff edits and publication serialize on the same PostgreSQL row.
       // This also conflicts with FK inserts of a new attempt.
       await tx.$queryRaw`SELECT "id" FROM "Simulation" WHERE "id" = ${id} FOR UPDATE`;
-      const {simulation:previous}=await getSimulation(tx,id);
+      const previous=await tx.simulation.findUnique({where:{id},include:detailInclude});
+      if(!previous||(!allowTrash&&previous.deletedAt))throw bad("Simulado não encontrado.",404);
       return work(tx,previous,statusOf(previous));
     },{isolationLevel:"Serializable"});
   }catch(err){
@@ -206,4 +209,34 @@ async function rejectSimulation(db,id,input,staff) {
     return {simulation};
   });
 }
-module.exports={normalizeSimulation,normalizeQuestions,listSimulations,getSimulation,createSimulation,updateSimulation,submitSimulation,approveSimulation,rejectSimulation};
+async function archiveSimulation(db,id,staff) {
+  const actor=guard(staff,true);
+  return withLockedSimulation(db,id,async(tx,previous)=>{
+    if(previous.deletedAt)throw bad("Simulado já está na lixeira.",409);
+    const simulation=await tx.simulation.update({where:{id},data:{deletedAt:new Date(),published:false},include:detailInclude});
+    await audit(tx,actor,"SIMULATION_ARCHIVE",id,{title:previous.title,published:previous.published,reviewStatus:previous.reviewStatus});
+    return {simulation};
+  },true);
+}
+async function restoreSimulation(db,id,staff) {
+  const actor=guard(staff,true);
+  return withLockedSimulation(db,id,async(tx,previous)=>{
+    if(!previous.deletedAt)throw bad("Simulado não está na lixeira.",409);
+    const simulation=await tx.simulation.update({where:{id},data:{deletedAt:null,...reviewDraft()},include:detailInclude});
+    await audit(tx,actor,"SIMULATION_RESTORE",id,{title:previous.title,reviewStatus:"DRAFT"});
+    return {simulation};
+  },true);
+}
+async function purgeSimulation(db,id,staff) {
+  const actor=guard(staff,true);
+  return withLockedSimulation(db,id,async(tx,previous)=>{
+    if(!previous.deletedAt)throw bad("Envie o simulado à lixeira primeiro.",409);
+    if(previous._count.attempts||previous._count.institutions)throw bad("Este simulado possui tentativas ou vínculos institucionais. Mantenha-o na lixeira para preservar o histórico.",409);
+    await tx.alternative.deleteMany({where:{question:{simulationId:id}}});
+    await tx.question.deleteMany({where:{simulationId:id}});
+    await tx.simulation.delete({where:{id}});
+    await audit(tx,actor,"SIMULATION_PURGE",id,{title:previous.title,questionCount:previous._count.questions});
+    return {deleted:true,id};
+  },true);
+}
+module.exports={archiveSimulation,restoreSimulation,purgeSimulation,normalizeSimulation,normalizeQuestions,listSimulations,getSimulation,createSimulation,updateSimulation,submitSimulation,approveSimulation,rejectSimulation};

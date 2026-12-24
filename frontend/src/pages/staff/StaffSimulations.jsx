@@ -202,7 +202,31 @@ export default function StaffSimulations({staff,role,navigation}){
  const filterReview=next=>{if(next===reviewFilter)return;setListError("");setLoading(true);setPage(1);setReviewFilter(next)};
  const goPage=next=>{if(next!==page){setLoading(true);setPage(next)}};
  const retryList=()=>refreshCatalog();
- const noticeBanner=notice&&<div role="status" className="flex items-center justify-between gap-2 rounded-xl border border-teal-100 bg-teal-50 p-3 text-sm font-medium text-teal-800"><span className="flex items-center gap-2"><Check className="size-4 shrink-0"/>{notice}</span><button type="button" onClick={()=>setNotice("")} aria-label="Dispensar aviso"><X className="size-4"/></button></div>;
+   const trashAction = async (item, action) => {
+    if (!isAdmin || saving) return;
+    const messages = {
+      archive: "Mover o simulado para a lixeira? Ele sairá do catálogo e as tentativas já registradas serão preservadas.",
+      restore: "Restaurar este simulado como rascunho? Ele poderá ser publicado novamente após sua revisão.",
+      purge: "Excluir definitivamente este simulado e suas questões? Esta ação não pode ser desfeita.",
+    };
+    if (!window.confirm(messages[action])) return;
+    setOperation(action);
+    setNotice("");
+    setListError("");
+    try {
+      const url = "/staff/simulations/" + encodeURIComponent(item.id);
+      if (action === "restore") await api.post(url + "/restore", {});
+      else await api.delete(url + (action === "purge" ? "/permanent" : ""));
+      setNotice({archive:"Simulado movido para a lixeira.",restore:"Simulado restaurado como rascunho.",purge:"Simulado excluído definitivamente."}[action]);
+      setPage(1);
+      refreshCatalog();
+    } catch (e) {
+      setListError(errorText(e));
+    } finally {
+      setOperation("");
+    }
+  };
+const noticeBanner=notice&&<div role="status" className="flex items-center justify-between gap-2 rounded-xl border border-teal-100 bg-teal-50 p-3 text-sm font-medium text-teal-800"><span className="flex items-center gap-2"><Check className="size-4 shrink-0"/>{notice}</span><button type="button" onClick={()=>setNotice("")} aria-label="Dispensar aviso"><X className="size-4"/></button></div>;
  if(editor)return <section className="w-full min-w-0 space-y-4 pb-8">
   <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0 flex-1 basis-full md:basis-64">
@@ -259,10 +283,10 @@ export default function StaffSimulations({staff,role,navigation}){
     {navigation}
     <section className="min-w-0 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm shadow-slate-900/[.035] sm:p-6">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
-        <div className="min-w-0 flex-1"><h2 className="font-semibold text-[#17332f]">Acervo de simulados</h2><p className="mt-1 text-xs text-slate-500">{loading?"—":catalog.total} simulado(s)</p></div>
+        <div className="min-w-0 flex-1"><h2 className="font-semibold text-[#17332f]">{reviewFilter==="TRASH"?"Lixeira de simulados":"Acervo de simulados"}</h2><p className="mt-1 text-xs text-slate-500">{loading?"—":catalog.total} simulado(s)</p></div>
         <div className="flex w-full min-w-0 flex-wrap items-center gap-2 lg:w-auto">
           <select aria-label="Filtrar por situação de revisão" value={reviewFilter} onChange={e=>filterReview(e.target.value)} className="min-h-11 w-auto max-w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition hover:border-slate-300 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15">
-            {[["ALL","Todos"],["PENDING",isAdmin?"Pendentes para aprovação":"Aguardando aprovação"],["DRAFT","Rascunhos"],["APPROVED","Aprovados"],["REJECTED","Rejeitados"]].map(([id,label])=><option key={id} value={id}>{label}{id!=="ALL"&&Number.isInteger(catalog.stats?.[id])?" ("+catalog.stats[id]+")":""}</option>)}
+            {[["ALL","Todos"],["PENDING",isAdmin?"Pendentes para aprovação":"Aguardando aprovação"],["DRAFT","Rascunhos"],["APPROVED","Aprovados"],["REJECTED","Rejeitados"],...(isAdmin?[["TRASH","Lixeira"]]:[])].map(([id,label])=><option key={id} value={id}>{label}{id!=="ALL"&&Number.isInteger(catalog.stats?.[id])?" ("+catalog.stats[id]+")":""}</option>)}
           </select>
           <form onSubmit={submitSearch} className="flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:flex-nowrap">
             <label className="relative min-w-40 flex-1"><span className="sr-only">Buscar simulados</span><Search className="pointer-events-none absolute left-3.5 top-3.5 size-4 text-slate-400"/><input aria-label="Buscar simulados" type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Nome ou identificação" className="min-h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"/></label>
@@ -275,7 +299,7 @@ export default function StaffSimulations({staff,role,navigation}){
       {noticeBanner&&<div className="mb-4">{noticeBanner}</div>}
       {listError?<div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{listError} <button type="button" className="font-bold underline" onClick={retryList}>Tentar novamente</button></div>:
         loading?<div aria-busy="true" className="space-y-3 motion-safe:animate-pulse">{[1,2,3,4].map(i=><div key={i} className="h-14 rounded-xl bg-slate-100"/>)}</div>:
-        !catalog.items.length?<div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-5 py-8 text-center"><p className="text-sm leading-relaxed text-slate-500">{reviewFilter==="PENDING"?"Nenhuma solicitação pendente.":"Nenhum simulado encontrado."}</p></div>:
+        !catalog.items.length?<div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-5 py-8 text-center"><p className="text-sm leading-relaxed text-slate-500">{reviewFilter==="TRASH"?"Nenhum simulado na lixeira.":reviewFilter==="PENDING"?"Nenhuma solicitação pendente.":"Nenhum simulado encontrado."}</p></div>:
         <div className="w-full overflow-x-auto rounded-xl border border-slate-100"><table className="w-full min-w-155 border-collapse text-left text-sm"><thead className="bg-[#f5f9f8]"><tr className="border-b border-slate-100 text-[11px] font-semibold uppercase tracking-[.09em] text-slate-500">{["Simulado","Matéria","Plano","Status","Ações"].map(label=><th key={label} scope="col" className="whitespace-nowrap px-4 py-3.5">{label}</th>)}</tr></thead><tbody>
           {catalog.items.map(item=>{
             const itemReview=reviewOf(item),canEditItem=mayManage&&editable(item,isAdmin),reviewing=isAdmin&&itemReview==="PENDING";
@@ -283,8 +307,8 @@ export default function StaffSimulations({staff,role,navigation}){
               <td className="min-w-44 px-4 py-4"><p className="font-semibold text-[#17332f]">{item.title}</p><div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500"><span>{item._count?.questions??0} questões</span><span>{item._count?.attempts??0} tentativas</span><span>{Math.round(((item.timePerQuestionsSecond??0)*(item._count?.questions??0))/60)} min</span></div>{item.reviewStatus==="PENDING"&&item.submittedAt&&<p className="mt-1 text-xs text-amber-700">Enviado em {dateText(item.submittedAt)}</p>}{itemReview==="REJECTED"&&item.rejectionReason&&<p className="mt-1 max-w-64 truncate text-xs text-rose-700" title={item.rejectionReason}>Motivo: {item.rejectionReason}</p>}</td>
               <td className="px-4 py-4 text-slate-700">{subjects[item.subject]??item.subject}</td>
               <td className="px-4 py-4"><span className={"whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold "+(planColor[item.requiredPlan]??"border-slate-200 bg-slate-50")}>{plans[item.requiredPlan]??item.requiredPlan}</span></td>
-              <td className="px-4 py-4"><Status simulation={item}/></td>
-              <td className="px-4 py-4"><button type="button" onClick={()=>open(item)} className={reviewing?primary:secondary}>{reviewing?<ShieldCheck className="size-3.5"/>:canEditItem?<Pencil className="size-3.5"/>:<Eye className="size-3.5"/>}{reviewing?"Revisar":canEditItem?"Editar":"Visualizar"}</button></td>
+              <td className="px-4 py-4">{item.deletedAt?<span className="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">Na lixeira</span>:<Status simulation={item}/>}</td>
+              <td className="px-4 py-4"><div className="flex flex-wrap items-center gap-2">{item.deletedAt?<>{isAdmin&&<><button type="button" disabled={saving} onClick={()=>trashAction(item,"restore")} className={secondary}>Restaurar</button><button type="button" disabled={saving||Boolean(item._count?.attempts||item._count?.institutions)} title={item._count?.attempts||item._count?.institutions?"Histórico ou vínculo existente; exclusão definitiva indisponível":"Excluir definitivamente"} onClick={()=>trashAction(item,"purge")} className={secondary+" !border-rose-200 !text-rose-700 hover:!bg-rose-50"}><Trash2 className="size-3.5"/>Excluir definitivamente</button></>}</>:<><button type="button" disabled={saving} onClick={()=>open(item)} className={reviewing?primary:secondary}>{reviewing?<ShieldCheck className="size-3.5"/>:canEditItem?<Pencil className="size-3.5"/>:<Eye className="size-3.5"/>}{reviewing?"Revisar":canEditItem?"Editar":"Visualizar"}</button>{isAdmin&&<button type="button" disabled={saving} title="Mover para a lixeira" onClick={()=>trashAction(item,"archive")} className={secondary+" !border-rose-200 !text-rose-700 hover:!bg-rose-50"}><Trash2 className="size-3.5"/>Excluir</button>}</>}</div></td>
             </tr>;
           })}
         </tbody></table></div>}
