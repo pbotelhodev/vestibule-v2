@@ -24,7 +24,7 @@ const tones={PENDING:"border-amber-200 bg-amber-50 text-amber-800",APPROVED:"bor
 const fieldNames={
   name:"Nome",email:"E-mail",institutionCode:"Código institucional",
   cnpj:"CNPJ",city:"Cidade / UF",phone:"Telefone / WhatsApp",responsibleName:"Responsável institucional",
-  pricePerStudentCents:"Valor por aluno",seatLimit:"Limite de alunos",billingCycle:"Modalidade de cobrança",moduleIds:"Módulos disponíveis",
+  pricePerStudentCents:"Valor mensal contratado por aluno",seatLimit:"Limite de alunos",billingCycle:"Modalidade de cobrança",moduleIds:"Módulos disponíveis",
   planStatus:"Situação do contrato",planStartsAt:"Início do contrato",planEndsAt:"Término do contrato",
   status:"Situação",role:"Função institucional",active:"Acesso ativo"
 };

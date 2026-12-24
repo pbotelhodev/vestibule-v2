@@ -398,3 +398,17 @@ test("institution registration normalizes optional CNPJ, city, contact and phone
   await service.createInstitution(db,"commercial",{...input,cnpj:"",city:"   ",responsibleName:null,phone:"",pricePerStudentCents:null});
   assert.deepEqual(steps.map(([step])=>step),["student","audit"]);
 });
+
+test("manual institutional contract stores the monthly negotiated price, cycle and seat count together",async()=>{
+  const input={name:"School",email:"school-contract@example.invalid",institutionCode:"school-contract",pricePerStudentCents:1700};
+  const steps=[];
+  const db=dbTx({student:{findFirst:async()=>null,create:async q=>({...q.data,id:"new-school"})},institutionProfile:{create:async q=>{steps.push(q.data);return q.data;}},staffAudit:{create:async()=>{}}});
+  for(const bad of [{billingCycle:"weekly"},{seatLimit:0},{seatLimit:100001},{seatLimit:2.5},{seatLimit:"50"}]){
+    await assert.rejects(service.createInstitution(db,"admin",{...input,...bad}),{status:400});
+  }
+  assert.deepEqual(steps,[]);
+  for(const billingCycle of ["monthly","annual"]){
+    await service.createInstitution(db,"admin",{...input,billingCycle,seatLimit:50});
+    assert.deepEqual(steps.at(-1),{institutionId:"new-school",pricePerStudentCents:1700,billingCycle,seatLimit:50,planStatus:"PROPOSED"});
+  }
+});

@@ -3,7 +3,7 @@ const institutions = require("./StaffInstitutionService");
 const {hasStaffRole} = require("./staffRoles");
 
 const ACTION_FIELDS=Object.freeze({
- CREATE_INSTITUTION:["name","email","institutionCode","pricePerStudentCents","cnpj","city","responsibleName","phone"],
+ CREATE_INSTITUTION:["name","email","institutionCode","pricePerStudentCents","billingCycle","seatLimit","cnpj","city","responsibleName","phone"],
  UPDATE_INSTITUTION:["name","email","institutionCode","status"],
  UPDATE_PROFILE:["cnpj","city","phone","responsibleName","seatLimit","moduleIds","billingCycle","pricePerStudentCents","planStatus","planStartsAt","planEndsAt"],
  CREATE_TEAM:["name","email","phone","role","active"],

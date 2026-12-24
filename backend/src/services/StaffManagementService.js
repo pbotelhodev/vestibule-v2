@@ -244,17 +244,21 @@ function institutionCnpjValue(value){
   return digits;
 }
 async function createInstitution(db,actor,input){
-  const body=pickInput(input,["name","email","institutionCode","pricePerStudentCents","cnpj","city","responsibleName","phone"]);
+  const body=pickInput(input,["name","email","institutionCode","pricePerStudentCents","billingCycle","seatLimit","cnpj","city","responsibleName","phone"]);
   const name=nameValue(body.name), email=validEmail(body.email),institutionCode=normalizeCode(body.institutionCode,"INST");
   const price=body.pricePerStudentCents??null;
+  const billingCycle=body.billingCycle??null,seatLimit=body.seatLimit??null;
+  if(billingCycle!==null&&!["monthly","annual"].includes(billingCycle))throw fail("Escolha um contrato mensal ou anual.");
+  if(seatLimit!==null&&(!Number.isSafeInteger(seatLimit)||seatLimit<1||seatLimit>100000))throw fail("Informe uma quantidade de alunos entre 1 e 100.000.");
   if(price!==null&&(!Number.isSafeInteger(price)||price<0||price>100000000))throw fail("Informe um valor por aluno válido em centavos.");
   const contact={cnpj:institutionCnpjValue(body.cnpj),city:optionalInstitutionText(body.city,"a cidade"),responsibleName:optionalInstitutionText(body.responsibleName,"o responsável",180),phone:phoneValue(body.phone)};
   const contactData=Object.fromEntries(Object.entries(contact).filter(([,value])=>value!==null));
   return transact(db,async tx=>{
     if(await tx.student.findFirst({where:{role:"INSTITUTION",institutionCode:{equals:institutionCode,mode:"insensitive"}},select:{id:true}}))throw fail("Código já utilizado.",409);
     const item=await tx.student.create({data:{name,email,role:"INSTITUTION",status:"ACTIVE",studentType:"INSTITUTIONAL",institutionCode},select:userSelect});
-    if(price!==null||Object.keys(contactData).length)await tx.institutionProfile.create({data:{institutionId:item.id,...contactData,...(price!==null?{pricePerStudentCents:price,planStatus:"PROPOSED"}:{planStatus:"NOT_CONFIGURED"})}});
-    await audit(tx,actor,"CREATE_INSTITUTION","INSTITUTION",item.id,{institutionCode,...(price!==null?{pricePerStudentCents:price}:{}),...(Object.keys(contactData).length?{contactFields:Object.keys(contactData)}:{})});return item;
+    const contractData={...(price!==null?{pricePerStudentCents:price}:{}),...(billingCycle!==null?{billingCycle}:{}),...(seatLimit!==null?{seatLimit}:{})};
+    if(Object.keys(contractData).length||Object.keys(contactData).length)await tx.institutionProfile.create({data:{institutionId:item.id,...contactData,...contractData,planStatus:Object.keys(contractData).length?"PROPOSED":"NOT_CONFIGURED"}});
+    await audit(tx,actor,"CREATE_INSTITUTION","INSTITUTION",item.id,{institutionCode,...contractData,...(Object.keys(contactData).length?{contactFields:Object.keys(contactData)}:{})});return item;
   });
 }
 async function updateInstitution(db,actor,id,input){
