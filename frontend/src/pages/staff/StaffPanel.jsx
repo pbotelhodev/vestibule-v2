@@ -1,6 +1,7 @@
 import { InstitutionRemovalAction, InstitutionRemovalRequests, InstitutionTrash } from "./InstitutionRemoval";
 import { StudentRemovalAction, StudentRemovalRequests, StudentTrash } from "./StudentRemoval";
 import ContractValuePreview from "./ContractValuePreview";
+import EmailChangeButton from "../../components/ui/EmailChangeButton";
 import { accountStatusReasons } from "../../services/accountStatusReasons";
 import { createElement, useEffect, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
@@ -283,7 +284,7 @@ function UserEditor({ user, staffRole, onClose, onSaved }) {
               placeholder="Nome e sobrenome"
             />
           </Label>
-          <Label label="E-mail">
+          <div><Label label="E-mail">
             <input
               required
               type="email"
@@ -293,7 +294,7 @@ function UserEditor({ user, staffRole, onClose, onSaved }) {
               onChange={(e) => setEmail(e.target.value)}
               placeholder="nome@exemplo.com"
             />
-          </Label>
+          </Label>{!create&&<EmailChangeButton api={api} endpoint={"/staff/users/"+encodeURIComponent(user.id)+"/email-change"} staff/>}</div>
           <Label label="Apelido">
             <input
               className={field}

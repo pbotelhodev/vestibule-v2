@@ -8,6 +8,7 @@ import ErrorPage from "./pages/landing/ErrorPage";
 import LoginPage from "./pages/landing/Login";
 import SigUpPage from "./pages/landing/SignUp";
 import ForgetPass from "./pages/landing/ForgetPass";
+import EmailChange from "./pages/landing/EmailChange";
 import Enterprise from "./pages/landing/Enterprise";
 import Plans from "./pages/landing/Plans";
 import Checkout from "./pages/landing/Checkout";
@@ -52,6 +53,7 @@ export default function App() {
         <Route path="/signup" element={<SigUpPage />} />
       </Route>
       <Route path="/credenciais/recuperar" element={<ForgetPass />} />
+      <Route path="/credenciais/trocar-email" element={<EmailChange />} />
       <Route path="/planos" element={<Plans />} />
       <Route path="/checkout/:plan" element={<Checkout />} />
       <Route path="/enterprise" element={<Enterprise />} />

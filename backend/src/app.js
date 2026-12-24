@@ -40,6 +40,8 @@ app.use(
 app.post("/api/staff/support/:id/refund/submit",require("./middlewares/staffIdentity").staffIdentity,require("./middlewares/staffIdentity").requireStaffRole("ADMIN","SALES"),express.json({limit:"4mb"}));
 app.use(express.json());
 app.use("/api/auth", require("./routes/AuthRoute"));
+app.use("/api/student/email-change",require("./routes/EmailChangeRoute").student);
+app.use("/api/email-change",require("./routes/EmailChangeRoute").publicRoute);
 app.use("/api/student/support",require("./routes/StudentSupportRoute"));
 app.use("/api/student/attempt-removals",require("./routes/AttemptRemovalRoute").student);
 app.use("/api/enterprise", require("./routes/EnterpriseRoute"));
@@ -60,6 +62,7 @@ app.use("/api/staff",
   require("./routes/StaffCommissionRoute"),
   require("./routes/StaffFinanceRoute"),
   require("./routes/StaffSimulationRoute"),
+  require("./routes/EmailChangeRoute").staff,
   require("./routes/AttemptRemovalRoute").staff
 );
 app.get("/api/student/results", require("./middlewares/attemptIdentity"), async (req,res,next) => {

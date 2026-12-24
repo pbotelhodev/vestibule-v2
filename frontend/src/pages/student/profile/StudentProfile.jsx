@@ -9,6 +9,8 @@ import { userPlansData } from "../../../services/userPlans";
 
 import { getPlanExpiry } from "../../../services/planExpiry";
 import StudentSupportPanel from "./StudentSupportPanel";
+import EmailChangeButton from "../../../components/ui/EmailChangeButton";
+import api from "../../../services/api";
 
 const themes = {
   free: { color:"text-violet-700", soft:"bg-violet-50 border-violet-100 text-violet-700", button:"bg-violet-600 hover:bg-violet-700", avatar:"bg-violet-600", focus:"focus:border-violet-400 focus:ring-violet-100", bar:"bg-violet-600" },
@@ -89,7 +91,7 @@ export default function StudentProfile(){
             <label className="text-xs font-semibold text-slate-600">Nome completo<input className={inputClass} value={name} onChange={e=>setName(e.target.value)} required minLength={2} maxLength={120}/></label>
             <label className="text-xs font-semibold text-slate-600">Como quer ser chamado<input className={inputClass} value={nickname} onChange={e=>setNickname(e.target.value)} maxLength={60} autoComplete="nickname" placeholder="Ex.: Juninho"/><span className="mt-1 block font-normal text-slate-500">Seu apelido aparecerá no painel e no ranking.</span></label>
             <label className="text-xs font-semibold text-slate-600">Telefone<input className={inputClass} type="tel" value={phone} onChange={e=>setPhone(formatPhone(e.target.value))} autoComplete="tel" inputMode="tel" maxLength={24} placeholder="Não informado"/></label>
-            <label className="text-xs font-semibold text-slate-600">E-mail<input className={inputClass+" bg-slate-50"} readOnly value={student.email} type="email"/><span className="mt-1 block font-normal text-slate-500">Para alterar seu e-mail de acesso, procure o suporte.</span></label>
+            <div><label className="block text-xs font-semibold text-slate-600">E-mail<input className={inputClass+" bg-slate-50"} readOnly value={student.email} type="email"/></label><EmailChangeButton api={api} endpoint="/student/email-change"/></div>
           </div>
           <button type="submit" disabled={busy} className={`mt-4 inline-flex w-fit items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60 ${theme.button}`}><Save className="size-4"/> Salvar dados</button>
         </form>
