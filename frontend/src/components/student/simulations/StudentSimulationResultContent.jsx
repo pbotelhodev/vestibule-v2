@@ -1,6 +1,7 @@
 /* eslint-disable no-unused-vars */
 import StudentAttemptRemoval from "./StudentAttemptRemoval";
 import SimulationReference,{applicableReferences} from "../../ui/SimulationReference";
+import MediaImage from "../../ui/MediaImage";
 import {
   ArrowLeft,
   BookOpenCheck,
@@ -707,11 +708,13 @@ const StudentSimulationResultContent = ({
                     )}
                   </div>
 
-                  {applicableReferences(simulation?.references,question.order).length>0&&<div className="mt-3 space-y-2">{applicableReferences(simulation.references,question.order).map((note,i)=><SimulationReference key={i} note={note} collapsed/>)}</div>}
+                  {applicableReferences(simulation?.references,question.order).length>0&&<div className="mt-3 space-y-2">{applicableReferences(simulation.references,question.order).map((note,i)=><SimulationReference key={i} note={note} simulationId={simulation.publicId||simulation.id} collapsed/>)}</div>}
                     {/* Enunciado */}
                   <p className="mt-4 whitespace-pre-wrap wrap-break-word text-sm font-medium leading-7 text-slate-700 2xl:mt-5 2xl:text-base">
                     {question.statement}
                   </p>
+                  {question.imageUrl&&<figure className="mt-2"><MediaImage src={question.imageUrl} alt={question.imageAlt||"Imagem da questão"} simulationId={simulation?.publicId||simulation?.id} className="max-h-60 max-w-full rounded-md object-contain"/>{question.imageCaption&&<figcaption className="mt-1 text-xs text-slate-500">{question.imageCaption}</figcaption>}</figure>}
+                  {question.statementAfterImage&&<p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{question.statementAfterImage}</p>}
 
                   {/* Respostas */}
                   <div className="mt-auto space-y-2 pt-3">
@@ -726,6 +729,7 @@ const StudentSimulationResultContent = ({
                           ? `${question.selectedAnswer.letter} — ${question.selectedAnswer.text}`
                           : "Em branco"}
                       </p>
+                      {question.selectedAnswer?.imageUrl&&<figure><MediaImage src={question.selectedAnswer.imageUrl} alt="Imagem da alternativa escolhida" simulationId={simulation?.publicId||simulation?.id} className="mt-1 max-h-40 max-w-full rounded-md object-contain"/>{question.selectedAnswer.imageCaption&&<figcaption className="text-xs text-slate-500">{question.selectedAnswer.imageCaption}</figcaption>}</figure>}
                     </div>
 
                     {/* Resposta correta */}
@@ -739,6 +743,7 @@ const StudentSimulationResultContent = ({
                           ? `${question.correctAnswer.letter} — ${question.correctAnswer.text}`
                           : "Gabarito não cadastrado"}
                       </p>
+                      {question.correctAnswer?.imageUrl&&<figure><MediaImage src={question.correctAnswer.imageUrl} alt="Imagem da alternativa correta" simulationId={simulation?.publicId||simulation?.id} className="mt-1 max-h-40 max-w-full rounded-md object-contain"/>{question.correctAnswer.imageCaption&&<figcaption className="text-xs text-slate-500">{question.correctAnswer.imageCaption}</figcaption>}</figure>}
                     </div>
                   </div>
                 </article>

@@ -29,9 +29,10 @@ const StudentSimulationCatalog = () => {
           setQuota(overview);
           setSimulations(data.map(simulation => ({
             ...simulation,
+            ...overview.perSimulation?.[simulation.publicId],
             attemptsUsed: overview.counts[simulation.publicId] ?? 0,
             canStart: overview.canStart[simulation.publicId] ?? false,
-            monthlyBlocked: overview.plan === 'free' && overview.remaining === 0,
+            monthlyBlocked: overview.perSimulation?.[simulation.publicId]?.blockedReason === 'FREE_LIMIT' || (!overview.perSimulation && !simulation.institutional && overview.plan === 'free' && overview.remaining === 0),
             attemptPlan: overview.plan,
             alreadyDone: (overview.counts[simulation.publicId] ?? 0) > 0,
           })));

@@ -3,6 +3,8 @@ import { useId, useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { getPlanPalette } from "../../../styles/planPalette";
 import { logoutStudent } from "../../../services/authServices";
+import MediaImage from "../../ui/MediaImage";
+import {palettes} from "../../../services/institutionBrandPalette";
 
 import {
   BarChart3,
@@ -111,7 +113,9 @@ const PanelAside = ({ student }) => {
   const currentPlan = planConfig[planKey] ? planKey : "free";
   const theme = { ...planConfig[currentPlan], ...getPlanPalette(currentPlan) };
 
-  const isPremium = currentPlan === "premium";
+  const branding=student?.institutionBranding;
+  const brand=branding?(palettes[branding.color]??palettes.teal):null;
+  const isPremium = currentPlan === "premium"&&!brand;
 
   const visibleNavItems = navItems.filter((item) => theme.rank >= item.minPlan);
 
@@ -190,11 +194,7 @@ const PanelAside = ({ student }) => {
       >
         {/* Cabeçalho */}
         <header className="relative flex h-18 shrink-0 items-center justify-center border-b border-slate-100">
-          <img
-            src={theme.iconLogo}
-            alt="Vestibule"
-            className="size-9 object-contain"
-          />
+          {branding?<div className="grid size-12 place-items-center overflow-hidden rounded-xl border" style={{borderColor:brand.border,background:brand.light}} title={branding.name}>{branding.logoUrl?<MediaImage src={branding.logoUrl} alt={branding.name} className="size-10 object-contain" loading="eager" fallback={<span className="text-sm font-bold" style={{color:brand.primary}}>{branding.name?.slice(0,2).toUpperCase()}</span>}/>:<span className="text-sm font-bold" style={{color:brand.primary}}>{branding.name?.slice(0,2).toUpperCase()}</span>}</div>:<img src={theme.iconLogo} alt="Vestibule" className="size-9 object-contain"/>}
 
           {/* Botão para fechar no celular */}
           <button
@@ -219,6 +219,7 @@ const PanelAside = ({ student }) => {
               title={label}
               aria-label={label}
               onClick={closeAside}
+              style={({isActive})=>brand&&isActive?{backgroundColor:brand.light,color:brand.primary}:undefined}
               className={({ isActive }) =>
                 [
                   "flex h-15 w-full shrink-0 flex-col items-center justify-center gap-1 rounded-xl px-0.5 transition-colors duration-200",

@@ -1,4 +1,5 @@
 const {effectivePlan}=require("./subscriptionPeriod");
+const {canAccessPlan}=require("./attemptQuota");
 const BASE_MODULES=Object.freeze(["simulados","provas","relatorios","questoes","redacao"]);
 const SIMULATION_SOURCES=Object.freeze(["simulados_vestibule","simulados_proprios"]);
 const MODULES=Object.freeze([...BASE_MODULES,...SIMULATION_SOURCES]);
@@ -12,35 +13,63 @@ function simulationSource(moduleIds){
  const ids=Array.isArray(moduleIds)?moduleIds:[];
  if(!ids.includes("simulados"))return "NONE";
  const platform=ids.includes(SIMULATION_SOURCES[0]),own=ids.includes(SIMULATION_SOURCES[1]);
- // Older records/proposals with the base module had no source restriction.
+ // Older contracts with the base module had no restriction.
  if(platform===own)return "BOTH";
  return platform?"PLATFORM":"OWN";
 }
-const personal=Object.freeze({mode:"PERSONAL",institutionId:null});
+function activeInstitutionContract(profile,now=new Date()){
+ if(!profile||profile.planStatus!=="ACTIVE"||!profile.planStartsAt||!profile.planEndsAt)return false;
+ const start=+new Date(profile.planStartsAt),end=+new Date(profile.planEndsAt),time=+new Date(now);
+ return [start,end,time].every(Number.isFinite)&&start<=time&&end>time;
+}
+const ownMode=policy=>Boolean(policy?.institutionId&&["OWN","BOTH"].includes(policy.mode));
 async function institutionSimulationPolicy(db,student,now=new Date()){
- // Never replace a separately purchased/manual individual entitlement.
- if(!student?.id||student.role!=="STUDENT"||student.status!=="ACTIVE"||student.studentType!=="INSTITUTIONAL"||!student.institutionCode||effectivePlan(student,now)!=="free")return personal;
- // A persisted code alone is insufficient: only an actual approved, current link qualifies.
+ const personalPlan=effectivePlan(student,now);
+ const personal={mode:"PERSONAL",institutionId:null,personalPlan};
+ // A paid plan is independent of the school, but it does not give the student
+ // access to private school exams. Always resolve the approved membership.
+ if(!student?.id||student.role!=="STUDENT"||student.status!=="ACTIVE"||student.studentType!=="INSTITUTIONAL"||!student.institutionCode)return personal;
  const memberships=await db.institutionMembershipRequest.findMany({where:{studentId:student.id,status:"APPROVED",institution:{role:"INSTITUTION",status:"ACTIVE",deletedAt:null,institutionCode:{equals:student.institutionCode,mode:"insensitive"}}},select:{institutionId:true},take:2});
  if(memberships.length!==1)return personal;
  const institutionId=memberships[0].institutionId;
  const profile=await db.institutionProfile.findUnique({where:{institutionId},select:{moduleIds:true,planStatus:true,planStartsAt:true,planEndsAt:true}});
- if(!profile||profile.planStatus!=="ACTIVE"||!profile.planStartsAt||!profile.planEndsAt)return personal;
- const start=+new Date(profile.planStartsAt),end=+new Date(profile.planEndsAt),time=+new Date(now);
- if(![start,end,time].every(Number.isFinite)||start>time||end<=time)return personal;
- return {mode:simulationSource(profile.moduleIds),institutionId};
+ if(!activeInstitutionContract(profile,now))return personal;
+ return {mode:simulationSource(profile.moduleIds),institutionId,personalPlan};
 }
+const personalPaid=policy=>["pro","premium"].includes(policy?.personalPlan);
 function simulationScopeWhere(policy){
- if(policy.mode==="NONE")return {id:{in:[]}};
- if(policy.mode==="OWN")return {institutions:{some:{institutionId:policy.institutionId}}};
- // The current platform catalog contains only globally published simulations;
- // institutional-specific ownership/authoring does not exist yet. Associations
- // define a curated collection, not exclusive ownership of a public exam.
- return {};
+ // An owner ID is always a privacy boundary, never an indication of plan level.
+ const global={ownerInstitutionId:null};
+ if(policy?.mode==="NONE")return personalPaid(policy)?global:{id:{in:[]}};
+ if(policy?.mode==="OWN"&&ownMode(policy))return {OR:[
+   {ownerInstitutionId:policy.institutionId},
+   personalPaid(policy)?global:{...global,institutions:{some:{institutionId:policy.institutionId}}}
+ ]};
+ if(policy?.mode==="BOTH"&&ownMode(policy))return {OR:[global,{ownerInstitutionId:policy.institutionId}]};
+ return global;
 }
-async function canUseInstitutionSimulation(db,policy,simulationId){
- if(policy.mode==="NONE")return false;
- if(policy.mode!=="OWN")return true;
- return Boolean(await db.institutionSimulation.findUnique({where:{institutionId_simulationId:{institutionId:policy.institutionId,simulationId}},select:{simulationId:true}}));
+// Public content can be authorized by either a personal plan or the exact
+// current institutional contract. Prefer the independently paid personal
+// entitlement when that tier covers the exam. School-funded submissions never
+// consume personal credits, and are not public prize-eligible.
+async function simulationEntitlement(db,policy,simulation){
+ if(!simulation||typeof simulation!=="object"||!simulation.id)return {allowed:false,institutionId:null};
+ if(simulation.ownerInstitutionId){
+  const permitted=ownMode(policy)&&policy.institutionId===simulation.ownerInstitutionId;
+  return {allowed:permitted,institutionId:permitted?policy.institutionId:null};
+ }
+ const personal=personalPaid(policy)&&canAccessPlan(policy.personalPlan,simulation.requiredPlan);
+ if(personal)return {allowed:true,institutionId:null};
+ let covered=Boolean(policy?.institutionId&&["PLATFORM","BOTH"].includes(policy.mode));
+ if(ownMode(policy)&&policy.mode==="OWN"){
+  // A filtered join from our own catalog query avoids N+1 association lookups.
+  covered=Array.isArray(simulation.institutions)?simulation.institutions.some(row=>row.institutionId===policy.institutionId):
+   Boolean(await db.institutionSimulation.findUnique({where:{institutionId_simulationId:{institutionId:policy.institutionId,simulationId:simulation.id}},select:{simulationId:true}}));
+ }
+ if(covered)return {allowed:true,institutionId:policy.institutionId};
+ return {allowed:policy?.mode==="PERSONAL"||personalPaid(policy),institutionId:null};
 }
-module.exports={BASE_MODULES,SIMULATION_SOURCES,MODULES,normalizeContractModules,simulationSource,institutionSimulationPolicy,simulationScopeWhere,canUseInstitutionSimulation};
+async function canUseInstitutionSimulation(db,policy,simulation){
+ return (await simulationEntitlement(db,policy,simulation)).allowed;
+}
+module.exports={BASE_MODULES,SIMULATION_SOURCES,MODULES,normalizeContractModules,simulationSource,activeInstitutionContract,ownMode,institutionSimulationPolicy,simulationScopeWhere,simulationEntitlement,canUseInstitutionSimulation};

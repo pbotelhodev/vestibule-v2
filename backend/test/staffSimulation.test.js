@@ -187,12 +187,12 @@ test("review approval and rejection routes have their own ADMIN-only gate",async
 test("student-visible catalog and exam queries do not expose private review metadata",async()=>{
  const {findSimulationCatalog,findSimulationExam}=require("../src/services/SimulationService");
  const database={simulation:{findMany:async q=>{
-  assert.deepEqual(q.where,{published:true,reviewStatus:"APPROVED"});
+  assert.deepEqual(q.where,{published:true,reviewStatus:"APPROVED",deletedAt:null,ownerInstitutionId:null});
   assert.deepEqual(q.orderBy,[{reviewedAt:{sort:"desc",nulls:"last"}},{createdAt:"desc"},{id:"asc"}]);
   assert.equal(q.include,undefined);
   for(const key of ["submittedBy","submittedAt","reviewedBy","reviewedAt","rejectionReason"])assert.equal(q.select[key],undefined);
   return [];
- },findFirst:async q=>{assert.deepEqual(q.where,{publicId:"test",published:true,reviewStatus:"APPROVED"});assert.equal(q.select.reviewedBy,undefined);return null;}}};
+ },findFirst:async q=>{assert.deepEqual(q.where,{publicId:"test",published:true,reviewStatus:"APPROVED",deletedAt:null,ownerInstitutionId:null});assert.equal(q.select.reviewedBy,undefined);return null;}}};
  assert.deepEqual(await findSimulationCatalog(database),[]);
  assert.equal(await findSimulationExam("test",{id:"student"},database),null);
 });
@@ -224,5 +224,5 @@ test("trash listing is admin-only and active listing filters deletedAt",async()=
  const calls=[];
  const db={simulation:{findMany:async q=>{calls.push(q.where);return []},count:async()=>0,groupBy:async()=>[]},$transaction:async ops=>Promise.all(ops)};
  await listSimulations(db,{},content);await listSimulations(db,{reviewStatus:"TRASH"},admin);
- assert.deepEqual(calls,[{deletedAt:null},{deletedAt:{not:null}}]);
+ assert.deepEqual(calls,[{ownerInstitutionId:null,deletedAt:null},{ownerInstitutionId:null,deletedAt:{not:null}}]);
 });

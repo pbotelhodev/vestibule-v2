@@ -1,7 +1,8 @@
 const { effectivePlan } = require("./subscriptionPeriod");
-const {institutionSimulationPolicy,simulationScopeWhere,canUseInstitutionSimulation}=require("./institutionContract");
+const {institutionSimulationPolicy,simulationEntitlement}=require("./institutionContract");
+const {scopeFor,linkageSelect}=require("./SimulationService");
 const db = require("../db/prisma");
-const { normalizePlan, canAccessPlan, canRepeatSimulation, getQuota } = require("./attemptQuota");
+const { canAccessPlan, canRepeatSimulation, getQuota, simulationAttemptAccess } = require("./attemptQuota");
 
 /* ======================================================
    CONFIGURAÇÕES
@@ -51,12 +52,12 @@ const getStudentAccess = async (authenticatedStudent, database = db) => {
    REGISTRAR TENTATIVA
 ====================================================== */
 
-const createAttempt = async (publicId, data, authenticatedStudent) => {
+const createAttempt = async (publicId, data, authenticatedStudent, database=db) => {
   if (!publicId || !data || typeof data !== "object") {
     throw createError("Dados da tentativa não informados.");
   }
 
-  const access = await getStudentAccess(authenticatedStudent);
+  const access = await getStudentAccess(authenticatedStudent,database);
 
   if (
     !data.answers ||
@@ -94,7 +95,7 @@ const createAttempt = async (publicId, data, authenticatedStudent) => {
     throw createError("Motivo da finalização inválido.");
   }
 
-  const simulation = await db.simulation.findUnique({
+  const simulation = await database.simulation.findUnique({
     where: { publicId },
     include: {
       questions: {
@@ -113,9 +114,10 @@ const createAttempt = async (publicId, data, authenticatedStudent) => {
     throw createError("Simulado não encontrado.", 404);
   }
 
-  const institutionPolicy=await institutionSimulationPolicy(db,access.student);
-  if(!await canUseInstitutionSimulation(db,institutionPolicy,simulation.id))throw createError("Este simulado não faz parte do acervo contratado da instituição.",403);
-  if (!canAccessPlan(access.plan, simulation.requiredPlan)) {
+  const institutionPolicy=await institutionSimulationPolicy(database,access.student);
+  const entitlement=await simulationEntitlement(database,institutionPolicy,simulation);
+  if(!entitlement.allowed)throw createError("Simulado não encontrado.",404);
+  if (!entitlement.institutionId&&!canAccessPlan(access.plan, simulation.requiredPlan)) {
     throw createError("Seu plano não permite realizar este simulado.", 403);
   }
 
@@ -170,21 +172,28 @@ const createAttempt = async (publicId, data, authenticatedStudent) => {
 
   for (let retry = 0; retry < MAX_RETRIES; retry++) {
     try {
-      return await db.$transaction(
+      return await database.$transaction(
         async (tx) => {
           const registeredAt = new Date();
+          // Serialize with exam editing, archiving and approval before recording answers.
+          await tx.$queryRaw`SELECT "id" FROM "Simulation" WHERE "id" = ${simulation.id} FOR UPDATE`;
+          const current=await tx.simulation.findUnique({where:{id:simulation.id},select:{id:true,requiredPlan:true,ownerInstitutionId:true,published:true,reviewStatus:true,deletedAt:true,updatedAt:true}});
+          if(!current||!current.published||current.reviewStatus!=="APPROVED"||current.deletedAt||+new Date(current.updatedAt)!==+new Date(simulation.updatedAt))throw createError("O simulado foi alterado. Atualize a página e tente novamente.",409);
           const currentAccess=await getStudentAccess(authenticatedStudent,tx);
           const currentPolicy=await institutionSimulationPolicy(tx,currentAccess.student,registeredAt);
-          if(!await canUseInstitutionSimulation(tx,currentPolicy,simulation.id))throw createError("Este simulado não faz parte do acervo contratado da instituição.",403);
-          if(currentAccess.plan!==access.plan)throw createError("Seu plano foi alterado. Atualize a página antes de continuar.",409);
-          const quota = await getQuota(tx, access, registeredAt);
-          if (!canRepeatSimulation(access.plan) && await tx.attempt.findFirst({
+          const currentEntitlement=await simulationEntitlement(tx,currentPolicy,current);
+          if(!currentEntitlement.allowed)throw createError("Este simulado não está mais disponível.",403);
+          if(currentAccess.plan!==access.plan||currentEntitlement.institutionId!==entitlement.institutionId)throw createError("Seu acesso foi alterado. Atualize a página antes de continuar.",409);
+          const schoolAttempt=Boolean(currentEntitlement.institutionId);
+          if(!schoolAttempt&&!canAccessPlan(currentAccess.plan,current.requiredPlan))throw createError("Seu plano não permite realizar este simulado.",403);
+          const quota = await getQuota(tx, currentAccess, registeredAt);
+          if ((schoolAttempt||!canRepeatSimulation(access.plan)) && await tx.attempt.findFirst({
             where: { studentId: access.studentId, simulationId: simulation.id, deletedAt:null },
             select: { id: true },
           })) {
-            throw createError("Somente o plano Premium permite refazer um simulado já concluído.", 403);
+            throw createError(schoolAttempt?"A avaliação institucional permite uma única tentativa.":"Somente o plano Premium permite refazer um simulado já concluído.", 403);
           }
-          if (!quota.unlimited && quota.remaining === 0) {
+          if (!schoolAttempt&&!quota.unlimited && quota.remaining === 0) {
             throw createError("Você já utilizou as 2 tentativas Free deste mês. Novos simulados serão liberados no próximo mês.", 403);
           }
 
@@ -197,6 +206,7 @@ const createAttempt = async (publicId, data, authenticatedStudent) => {
               finishedReason: finishReason,
               registeredAt,
               planAtAttempt: access.plan.toUpperCase(),
+              institutionId:currentEntitlement.institutionId,
               answers: {
                 create: answers,
               },
@@ -212,10 +222,12 @@ const createAttempt = async (publicId, data, authenticatedStudent) => {
             attemptId: attempt.id,
             simulationId: attempt.simulationId,
             finishedAt: attempt.finishedAt,
-            attemptsUsed: quota.unlimited ? null : quota.used + 1,
+            institutional:schoolAttempt,
+            consumesPersonalCredit:!schoolAttempt&&!quota.unlimited,
+            attemptsUsed: quota.unlimited ? null : quota.used + (schoolAttempt?0:1),
             attemptsLimit: quota.limit,
             unlimited: quota.unlimited,
-            remaining: quota.unlimited ? null : quota.remaining - 1,
+            remaining: quota.unlimited ? null : quota.remaining - (schoolAttempt?0:1),
             resetsAt: quota.resetsAt,
           };
         },
@@ -402,7 +414,10 @@ const getAttemptResult = async (
           title: true,
           subject: true,
           requiredPlan: true,
+          ownerInstitutionId:true,
           published: true,
+          deletedAt:true,
+          reviewStatus:true,
           references: true,
           questions: {
             orderBy: {
@@ -412,6 +427,7 @@ const getAttemptResult = async (
               id: true,
               order: true,
               statement: true,
+              imageUrl:true,imageAlt:true,imageCaption:true,statementAfterImage:true,
               subject: true,
               topic: true,
               alternatives: {
@@ -419,6 +435,7 @@ const getAttemptResult = async (
                   id: true,
                   letter: true,
                   text: true,
+                  imageUrl:true,imageCaption:true,
                   isCorrect: true,
                 },
               },
@@ -441,6 +458,9 @@ const getAttemptResult = async (
   }
 
   const quota = await getQuota(db, access);
+  const resultPolicy=await institutionSimulationPolicy(db,access.student);
+  const currentEntitlement=await simulationEntitlement(db,resultPolicy,attempt.simulation);
+  const retryAccess=simulationAttemptAccess({plan:access.plan,quota,count:1,simulation:attempt.simulation,entitlement:currentEntitlement});
   const answersByQuestion = new Map(
     attempt.answers.map((answer) => [answer.questionId, answer]),
   );
@@ -467,6 +487,7 @@ const getAttemptResult = async (
       id: question.id,
       order: question.order,
       statement: question.statement,
+      imageUrl:question.imageUrl,imageAlt:question.imageAlt,imageCaption:question.imageCaption,statementAfterImage:question.statementAfterImage,
       subject: question.subject,
       topic: question.topic,
       status,
@@ -476,6 +497,7 @@ const getAttemptResult = async (
             id: selectedAnswer.id,
             letter: selectedAnswer.letter,
             text: selectedAnswer.text,
+            imageUrl:selectedAnswer.imageUrl,imageCaption:selectedAnswer.imageCaption,
           }
         : null,
       correctAnswer: correctAnswer
@@ -483,6 +505,7 @@ const getAttemptResult = async (
             id: correctAnswer.id,
             letter: correctAnswer.letter,
             text: correctAnswer.text,
+            imageUrl:correctAnswer.imageUrl,imageCaption:correctAnswer.imageCaption,
           }
         : null,
     };
@@ -550,6 +573,8 @@ const getAttemptResult = async (
       publicId: attempt.simulation.publicId,
       title: attempt.simulation.title,
       subject: attempt.simulation.subject,
+      institutional:Boolean(attempt.institutionId),
+      privateSchoolExam:Boolean(attempt.simulation.ownerInstitutionId),
       references: attempt.simulation.references??[],
     },
 
@@ -557,7 +582,7 @@ const getAttemptResult = async (
 
     attemptAccess: {
       ...quota,
-      canRetry: attempt.simulation.published === true && canRepeatSimulation(access.plan) && canAccessPlan(access.plan, attempt.simulation.requiredPlan),
+      canRetry: attempt.simulation.published === true && attempt.simulation.reviewStatus==="APPROVED" && !attempt.simulation.deletedAt && retryAccess.canRetry,
       canViewSubjects: access.canViewSubjects,
       canViewRecommendations: access.canViewRecommendations,
     },
@@ -590,7 +615,7 @@ const getSimulationAttempts = async (publicId, authenticatedStudent, database = 
 
   const simulation = await database.simulation.findUnique({
     where: { publicId },
-    select: { id: true, _count: { select: { questions:true } } },
+    select: { id: true, ownerInstitutionId:true,requiredPlan:true, _count: { select: { questions:true } } },
   });
 
   if (!simulation) {
@@ -614,6 +639,10 @@ const getSimulationAttempts = async (publicId, authenticatedStudent, database = 
       answers: { select: { alternative: { select: { isCorrect:true } } } },
     },
   });
+  if(!attempts.length&&simulation.ownerInstitutionId){
+    const historicalPolicy=await institutionSimulationPolicy(database,access.student);
+    if(!(await simulationEntitlement(database,historicalPolicy,simulation)).allowed)throw createError("Simulado não encontrado.",404);
+  }
   return attempts.map(({answers,...attempt})=>{
     const totalQuestions=simulation._count.questions;
     const correctAnswers=answers.filter(answer=>answer.alternative?.isCorrect===true).length;
@@ -626,24 +655,28 @@ const getSimulationAttempts = async (publicId, authenticatedStudent, database = 
    EXPORTAÇÕES
 ====================================================== */
 
-const getAttemptOverview = async (authenticatedStudent) => {
-  const access = await getStudentAccess(authenticatedStudent);
-  const policy=await institutionSimulationPolicy(db,access.student);
-  const simulations = await db.simulation.findMany({
-    where: { published: true, ...simulationScopeWhere(policy) },
-    select: {
-      publicId: true,
-      requiredPlan: true,
-      _count: { select: { attempts: { where: { studentId: access.studentId, deletedAt:null } } } },
-    },
+const getAttemptOverview = async (authenticatedStudent,database=db) => {
+  const access=await getStudentAccess(authenticatedStudent,database);
+  const policy=await institutionSimulationPolicy(database,access.student);
+  const simulations=await database.simulation.findMany({
+    where:scopeFor(policy),
+    select:{
+      id:true,publicId:true,ownerInstitutionId:true,requiredPlan:true,...linkageSelect(policy),
+      _count:{select:{attempts:{where:{studentId:access.studentId,deletedAt:null}}}}
+    }
   });
-  const quota = await getQuota(db, access);
+  const quota=await getQuota(database,access);
+  const entries=await Promise.all(simulations.map(async simulation=>[
+    simulation.publicId,
+    simulationAttemptAccess({plan:access.plan,quota,count:simulation._count.attempts,simulation,entitlement:await simulationEntitlement(database,policy,simulation)})
+  ]));
+  const perSimulation=Object.fromEntries(entries);
   return {
-    ...quota,
-    plan: access.plan,
+    ...quota,plan:access.plan,
     institutionSimulationSource:policy.mode==="PERSONAL"?null:policy.mode,
-    counts: Object.fromEntries(simulations.map(s => [s.publicId, s._count.attempts])),
-    canStart: Object.fromEntries(simulations.map(s => [s.publicId, canAccessPlan(access.plan, s.requiredPlan) && (quota.unlimited || quota.remaining > 0) && (canRepeatSimulation(access.plan) || s._count.attempts === 0)])),
+    counts:Object.fromEntries(simulations.map(s=>[s.publicId,s._count.attempts])),
+    canStart:Object.fromEntries(entries.map(([id,entry])=>[id,entry.canStart])),
+    perSimulation
   };
 };
 

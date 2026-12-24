@@ -40,6 +40,7 @@ async function purgeInstitution(tx,actor,id,version){
   tx.institutionMembershipRequest.count({where:{institutionId:id,status:"APPROVED"}})
  ]);
  if(links||approved)throw fail("Há alunos vinculados à instituição. Nenhum aluno será apagado. Desvincule-os antes de excluir definitivamente.",409);
+ if(await tx.simulation.count({where:{ownerInstitutionId:id}})||await tx.attempt.count({where:{institutionId:id}}))throw fail("A instituição contém simulados próprios ou tentativas institucionais. Preserve-a na lixeira para manter o histórico.",409);
  const [tickets,memberships,requests,changes,team,simulations,profile,leads]=await (async()=>{
   const tickets=await tx.supportTicket.deleteMany({where:{subjectId:id}});
   const memberships=await tx.institutionMembershipRequest.deleteMany({where:{institutionId:id}});

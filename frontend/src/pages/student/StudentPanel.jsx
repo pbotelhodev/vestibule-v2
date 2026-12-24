@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { getMe } from "../../services/authServices";
 import { getSessionToken, clearSessionToken } from "../../services/authSession";
 import CardSkeleton from "../../components/ui/CardSkeleton";
+import {themeVariables} from "../../services/institutionBrandPalette";
 
 import PanelAside from "../../components/student/panelAside/StudentPanelAside";
 import BrandMotionLines from "../../components/ui/BrandMotionLines";
@@ -60,7 +61,9 @@ const StudentPanel = () => {
         if (active) setStudent(current => current?.id === account.id &&
           (current.planActive !== account.planActive ||
            current.planExpiresAt !== account.planExpiresAt ||
-           current.planBilling !== account.planBilling) ? account : current);
+           current.planBilling !== account.planBilling ||
+           current.institutionCode !== account.institutionCode ||
+           JSON.stringify(current.institutionBranding) !== JSON.stringify(account.institutionBranding)) ? account : current);
       } catch {
         // The central session handler processes unauthorized responses.
       } finally { pending = false; }
@@ -101,7 +104,7 @@ const StudentPanel = () => {
   if (!student) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
 
   return (
-    <main data-student-shell className="relative min-h-dvh bg-[#f7faf9] text-[#102b3b]">
+    <main data-student-shell data-institution-theme={student.institutionBranding?.color||undefined} style={student.institutionBranding?themeVariables(student.institutionBranding.color):undefined} className="relative min-h-dvh bg-[#f7faf9] text-[#102b3b]">
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#f7faf9]">
         <BrandMotionLines className="opacity-45"/>
         <div className="absolute inset-0 student-grid-bg bg-size-[56px_56px] opacity-20" />
@@ -111,6 +114,7 @@ const StudentPanel = () => {
       {/* Conteúdo rolável */}
       <section className="relative min-h-dvh px-4 py-4 pt-20 md:pl-24 md:pt-4 lg:pr-8 xl:pl-28 2xl:px-10 2xl:pl-32">
         <div className="mx-auto w-full max-w-7xl 2xl:max-w-430">
+          {student.institutionBranding&&<div className="mb-3 flex min-w-0 items-center gap-2 rounded-xl border px-4 py-2 text-xs font-semibold" style={{borderColor:"var(--inst-border)",background:"var(--inst-light)",color:"var(--inst-dark)"}}><span className="size-2 shrink-0 rounded-full" style={{background:"var(--inst-primary)"}}/><span className="truncate">{student.institutionBranding.name}</span><span className="ml-auto shrink-0 text-[10px] font-medium uppercase tracking-wide opacity-75">Área institucional</span></div>}
           <Outlet context={{ student, setStudent }} />
         </div>
       </section>

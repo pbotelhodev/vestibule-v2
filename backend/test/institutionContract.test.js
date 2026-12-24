@@ -1,5 +1,5 @@
 const test=require("node:test"),assert=require("node:assert/strict");
-const {normalizeContractModules,simulationSource,institutionSimulationPolicy,simulationScopeWhere,canUseInstitutionSimulation}=require("../src/services/institutionContract");
+const {normalizeContractModules,simulationSource,institutionSimulationPolicy,simulationScopeWhere,canUseInstitutionSimulation,simulationEntitlement}=require("../src/services/institutionContract");
 const {profilePatch}=require("../src/services/StaffInstitutionService");
 const {findSimulationCatalog,findSimulationExam}=require("../src/services/SimulationService");
 const admin={studentId:"admin",active:true,role:"ADMIN",roles:["ADMIN"]};
@@ -30,24 +30,32 @@ test("institution contract modules validate options, reject orphan sources and p
 test("institution policy requires approved membership for exact active school and contract in force",async()=>{
  const {db,calls}=fake();
  const policy=await institutionSimulationPolicy(db,student,now);
- assert.deepEqual(policy,{mode:"OWN",institutionId:"institution-1"});
+ assert.deepEqual(policy,{mode:"OWN",institutionId:"institution-1",personalPlan:"free"});
  assert.deepEqual(calls[0][1].where,{studentId:"student-1",status:"APPROVED",institution:{role:"INSTITUTION",status:"ACTIVE",deletedAt:null,institutionCode:{equals:"school",mode:"insensitive"}}});
  assert.deepEqual(calls[1][1].where,{institutionId:"institution-1"});
- assert.deepEqual(simulationScopeWhere(policy),{institutions:{some:{institutionId:"institution-1"}}});
- assert.equal(await canUseInstitutionSimulation(db,policy,"exam-1"),true);
- assert.equal(await canUseInstitutionSimulation(db,policy,"exam-2"),false);
+ assert.deepEqual(simulationScopeWhere(policy),{OR:[{ownerInstitutionId:"institution-1"},{ownerInstitutionId:null,institutions:{some:{institutionId:"institution-1"}}}]});
+ assert.equal(await canUseInstitutionSimulation(db,policy,{id:"exam-1",requiredPlan:"PREMIUM",ownerInstitutionId:null}),true);
+ assert.equal(await canUseInstitutionSimulation(db,policy,{id:"exam-2",requiredPlan:"FREE",ownerInstitutionId:null}),false);
+ assert.deepEqual(await simulationEntitlement(db,policy,{id:"private",ownerInstitutionId:"institution-1"}),{allowed:true,institutionId:"institution-1"});
+ assert.equal((await simulationEntitlement(db,policy,{id:"private",ownerInstitutionId:"other"})).allowed,false);
  assert.equal((await institutionSimulationPolicy(fake({memberships:[]}).db,student,now)).mode,"PERSONAL");
  assert.equal((await institutionSimulationPolicy(fake({memberships:[{institutionId:"a"},{institutionId:"b"}]}).db,student,now)).mode,"PERSONAL");
  for(const profile of [null,{...active,planStatus:"PROPOSED"},{...active,planStatus:"SUSPENDED"},{...active,planStartsAt:new Date("2027-07-01")},{...active,planEndsAt:new Date("2027-06-01")}])assert.equal((await institutionSimulationPolicy(fake({profile}).db,student,now)).mode,"PERSONAL");
 });
 test("personal subscription and independent students retain personal catalog; none denies institutional simulations",async()=>{
  const {db,calls}=fake();
- for(const who of [{...student,planActive:"PREMIUM"},{...student,planActive:"PRO",planExpiresAt:new Date("2028-01-01")},{...student,studentType:"INDIVIDUAL"},{...student,institutionCode:null}])assert.equal((await institutionSimulationPolicy(db,who,now)).mode,"PERSONAL");
- assert.equal(calls.length,0);
+ const paid=await institutionSimulationPolicy(db,{...student,planActive:"PRO",planExpiresAt:new Date("2028-01-01")},now);
+ assert.equal(paid.mode,"OWN"); assert.equal(paid.personalPlan,"pro");
+ assert.deepEqual(simulationScopeWhere(paid),{OR:[{ownerInstitutionId:"institution-1"},{ownerInstitutionId:null}]});
+ assert.deepEqual(await simulationEntitlement(db,paid,{id:"exam-1",requiredPlan:"PRO"}),{allowed:true,institutionId:null});
+ assert.deepEqual(await simulationEntitlement(db,paid,{id:"exam-1",requiredPlan:"PREMIUM"}),{allowed:true,institutionId:"institution-1"});
+ assert.equal((await simulationEntitlement(db,paid,{id:"private",ownerInstitutionId:"other"})).allowed,false);
+ for(const who of [{...student,studentType:"INDIVIDUAL"},{...student,institutionCode:null}])assert.equal((await institutionSimulationPolicy(db,who,now)).mode,"PERSONAL");
+ assert.equal(calls.filter(([type])=>type==="membership").length,1);
  const none=await institutionSimulationPolicy(fake({profile:{...active,moduleIds:["redacao"]}}).db,student,now);
  assert.equal(none.mode,"NONE");assert.deepEqual(simulationScopeWhere(none),{id:{in:[]}});
- assert.equal(await canUseInstitutionSimulation(db,none,"exam-1"),false);
- assert.equal(await canUseInstitutionSimulation(db,{mode:"PLATFORM"},"exam-2"),true);
+ assert.equal(await canUseInstitutionSimulation(db,none,{id:"exam-1",requiredPlan:"FREE"}),false);
+ assert.equal(await canUseInstitutionSimulation(db,{mode:"PLATFORM",institutionId:"institution-1",personalPlan:"free"},{id:"exam-2",requiredPlan:"PREMIUM"}),true);
 });
 test("catalog and direct question endpoint use the same institution scope",async()=>{
  const {db,calls}=fake({profile:{...active,planStartsAt:new Date("2000-01-01"),planEndsAt:new Date("2200-01-01")}});
@@ -58,8 +66,8 @@ test("catalog and direct question endpoint use the same institution scope",async
  };
  db.attempt={count:async()=>0};
  await findSimulationCatalog(db,student);
- assert.deepEqual(calls.find(x=>x[0]==="catalog")[1].where.institutions,{some:{institutionId:"institution-1"}});
+ assert.deepEqual(calls.find(x=>x[0]==="catalog")[1].where.OR,[{ownerInstitutionId:"institution-1"},{ownerInstitutionId:null,institutions:{some:{institutionId:"institution-1"}}}]);
  assert.equal(await findSimulationExam("unassigned",student,db),null);
  await findSimulationExam("assigned",student,db);
- assert.ok(calls.filter(x=>["metadata","exam"].includes(x[0])).every(x=>x[1].where.institutions.some.institutionId==="institution-1"));
+ assert.ok(calls.filter(x=>["metadata","exam"].includes(x[0])).every(x=>x[1].where.OR[0].ownerInstitutionId==="institution-1" && x[1].where.OR[1].ownerInstitutionId===null));
 });

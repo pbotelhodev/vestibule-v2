@@ -3,6 +3,7 @@ const assert=require("node:assert/strict");
 const svc=require("../src/services/StaffInstitutionService");
 const admin={active:true,studentId:"admin",role:"ADMIN"},sales={active:true,studentId:"seller",role:"SALES"};
 const institution={id:"school",name:"School",email:"school@example.invalid",institutionCode:"SCHOOL-123",status:"ACTIVE"};
+const tenantAttemptScope={simulation:{OR:[{ownerInstitutionId:null},{ownerInstitutionId:"school"}]}};
 const scope={role:"STUDENT",status:{not:"DELETED"},studentType:"INSTITUTIONAL",institutionCode:"SCHOOL-123"};
 const empty={institutionId:"school",cnpj:null,city:null,phone:null,responsibleName:null,seatLimit:null,moduleIds:[],billingCycle:null,pricePerStudentCents:null,planStatus:"NOT_CONFIGURED",planStartsAt:null,planEndsAt:null};
 const proposal={seatLimit:100,moduleIds:["relatorios","simulados"],billingCycle:"monthly",pricePerStudentCents:500,planStatus:"PROPOSED",planStartsAt:"2027-01-01",planEndsAt:"2027-12-31"};
@@ -12,10 +13,11 @@ function dbFor(read={}){
    findMany:async q=>{if(q.where.role==="INSTITUTION"){assert.deepEqual(q.where.institutionCode,{equals:"SCHOOL-123",mode:"insensitive"});return [{id:"school"}];}
     assert.equal(q.where.role,"STUDENT");assert.equal(q.where.studentType,scope.studentType);assert.equal(q.where.institutionCode,scope.institutionCode);return [{id:"s1"},{id:"s2"}];},
    count:async q=>{assert.deepEqual(q.where,{...scope,status:"ACTIVE"});return 1;}},
+  simulation:{findMany:async q=>{assert.deepEqual(q.where,{ownerInstitutionId:"school",deletedAt:null});return [];}},
   institutionProfile:{findUnique:async q=>{assert.deepEqual(q.where,{institutionId:"school"});return null;}},
   institutionSimulation:{findMany:async q=>{assert.deepEqual(q.where,{institutionId:"school"});return [{simulationId:"assigned",createdAt:"2027-01-01"},{simulationId:"both",createdAt:"2027-01-01"}];}},
   institutionTeamMember:{count:async q=>{assert.equal(q.where.institutionId,"school");return q.where.active?2:3;}},
-  attempt:{groupBy:async q=>{assert.deepEqual(q.where,{studentId:{in:["s1","s2"]},deletedAt:null});return [{studentId:"s1",simulationId:"attempted",_count:{_all:2}},{studentId:"s1",simulationId:"both",_count:{_all:1}}];}},
+  attempt:{groupBy:async q=>{assert.deepEqual(q.where,{studentId:{in:["s1","s2"]},deletedAt:null,...tenantAttemptScope});return [{studentId:"s1",simulationId:"attempted",_count:{_all:2}},{studentId:"s1",simulationId:"both",_count:{_all:1}}];}},
   ...read,
  };
  return {...tx,$transaction:async(fn,opts)=>{assert.ok(["RepeatableRead","Serializable"].includes(opts.isolationLevel));return fn(tx);}};
@@ -38,14 +40,14 @@ test("student list includes real scoped attempts and masks email for sales",asyn
    assert.deepEqual(q.where,{...scope,OR:[{name:{contains:"Test",mode:"insensitive"}},{nickname:{contains:"Test",mode:"insensitive"}}]});
    assert.equal(q.select.passwordHash,undefined);return [learner];
  },count:async q=>{assert.equal(q.where.institutionCode,"SCHOOL-123");return 1;}},
- attempt:{groupBy:async q=>{assert.deepEqual(q.where,{studentId:{in:["s1"]},deletedAt:null});return [{studentId:"s1",_count:{_all:3}}];}}});
+ attempt:{groupBy:async q=>{assert.deepEqual(q.where,{studentId:{in:["s1"]},deletedAt:null,...tenantAttemptScope});return [{studentId:"s1",_count:{_all:3}}];}}});
  const result=await svc.listStudents(db,sales,"school",{search:"Test"});
  assert.equal(result.total,1);assert.equal(result.items[0].attemptCount,3);assert.notEqual(result.items[0].email,learner.email);assert.equal(result.items[0].planActive,"FREE");
 });
 test("simulation report queries solely assigned or attempted IDs from the institution",async()=>{
- const db=dbFor({attempt:{groupBy:async q=>{assert.deepEqual(q.where,{studentId:{in:["s1","s2"]},deletedAt:null});return [{simulationId:"attempted",_count:{_all:2}},{simulationId:"both",_count:{_all:1}}];}},
- simulation:{findMany:async q=>{assert.deepEqual(new Set(q.where.id.in),new Set(["assigned","both","attempted"]));return [{id:"both",title:"Both"},{id:"attempted",title:"Attempted"},{id:"assigned",title:"Assigned"}];},
- count:async q=>{assert.deepEqual(new Set(q.where.id.in),new Set(["assigned","both","attempted"]));return 3;}}});
+ const db=dbFor({attempt:{groupBy:async q=>{assert.deepEqual(q.where,{studentId:{in:["s1","s2"]},deletedAt:null,...tenantAttemptScope});return [{simulationId:"attempted",_count:{_all:2}},{simulationId:"both",_count:{_all:1}}];}},
+ simulation:{findMany:async q=>{assert.equal(q.where.OR[0].ownerInstitutionId,"school");assert.equal(q.where.OR[1].ownerInstitutionId,null);assert.deepEqual(new Set(q.where.OR[1].id.in),new Set(["assigned","both","attempted"]));assert.equal(q.where.deletedAt,null);return [{id:"both",title:"Both"},{id:"attempted",title:"Attempted"},{id:"assigned",title:"Assigned"}];},
+ count:async q=>{assert.equal(q.where.OR[0].ownerInstitutionId,"school");assert.equal(q.where.OR[1].ownerInstitutionId,null);assert.deepEqual(new Set(q.where.OR[1].id.in),new Set(["assigned","both","attempted"]));assert.equal(q.where.deletedAt,null);return 3;}}});
  const {items,total}=await svc.listSimulations(db,admin,"school");
  assert.equal(total,3);
  assert.deepEqual(items.map(s=>[s.id,s.assigned,s.attemptCount]),[["both",true,1],["attempted",false,2],["assigned",true,0]]);
@@ -82,7 +84,7 @@ test("team contact mutations require exact institution and cannot create login p
 });
 test("assignment requires published catalog entry and unassignment never deletes shared simulations",async()=>{
  const writes=[];
- const db=dbFor({simulation:{findFirst:async q=>{assert.deepEqual(q.where,{id:"published",published:true});return {id:"published",published:true,title:"Example"};}},
+ const db=dbFor({simulation:{findFirst:async q=>{assert.deepEqual(q.where,{id:"published",ownerInstitutionId:null,published:true,reviewStatus:"APPROVED",deletedAt:null});return {id:"published",published:true,title:"Example"};}},
  institutionSimulation:{findUnique:async q=>{assert.deepEqual(q.where,{institutionId_simulationId:{institutionId:"school",simulationId:"published"}});return null;},
  create:async q=>{writes.push(q.data);return {createdAt:"today"};},deleteMany:async q=>{writes.push(q.where);return {count:1};}},staffAudit:{create:async q=>{writes.push(q.data.action);}}});
  const assigned=await svc.assignSimulation(db,sales,"school",{simulationId:"published"});

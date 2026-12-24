@@ -6,6 +6,7 @@ const { getQuota } = require("./attemptQuota");
 const { subscriptionPeriod, planUpgradeCreditCents, subscriptionBilling } = require("./subscriptionPeriod");
 const {requestInstitutionWithin,requestInstitution,membershipState,cancelInstitutionRequest}=require("./InstitutionMembershipService");
 const { blockedAccountError } = require("./AccountAccessSupportService");
+const {studentBranding}=require("./InstitutionBrandingService");
 
 const publicSelect = {
   id: true, name: true, nickname: true, email: true, role: true, status: true,
@@ -36,7 +37,8 @@ const serializeStudent = async student => {
   ]);
   const planBilling = subscriptionBilling(student, invoices, now);
   const publicStudent = Object.fromEntries(Object.keys(publicSelect).map(key => [key, student[key]]));
-  return { ...publicStudent, institutionMembership, ...period, planBilling, planUpgradeCreditCents: planUpgradeCreditCents(student, now), planQuoteAsOf: now, credits: quota.remaining, quota };
+  const institutionBranding=await studentBranding(db,student,institutionMembership,now);
+  return { ...publicStudent, institutionMembership, institutionBranding, ...period, planBilling, planUpgradeCreditCents: planUpgradeCreditCents(student, now), planQuoteAsOf: now, credits: quota.remaining, quota };
 };
 
 const isInternalEmail = value => typeof value === "string" && value.trim().toLowerCase().endsWith("@staff.vestibule.invalid");
@@ -71,7 +73,7 @@ const registerStudent = async (data = {}) => {
   }
 };
 
-const loginStudent = async (data = {}) => {
+const loginStudent = async (data = {}, tenantCode=null) => {
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw error('Dados inválidos.');
   const email = typeof data.email === "string" ? data.email.trim().toLowerCase() : "";
   const password = data.password;
@@ -84,6 +86,7 @@ const loginStudent = async (data = {}) => {
     throw error("E-mail ou senha inválidos.", 401);
   }
   if(student.status !== "ACTIVE") throw blockedAccountError(student);
+  if(tenantCode&&!await require("./institutionHost").studentAllowedOnTenant(db,student,tenantCode))throw error("Sua conta não possui vínculo ou solicitação com esta instituição. Acesse vestibule.com.br para solicitar o vínculo.",403);
   const { token, expiresAt } = issueSessionToken(student.id);
   const updated = await db.$transaction(async tx => {
     await tx.studentSession.deleteMany({ where: { studentId: student.id, expiresAt: { lte: new Date() } } });

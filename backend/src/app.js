@@ -2,6 +2,7 @@ const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
 const app = express();
+const {tenantFromOrigin,publicTenant,publicTenantLogo}=require("./services/institutionHost");
 
 /* Imports dos Routes */
 const simulationRoutes = require("./routes/SimulationsRoutes");
@@ -26,7 +27,7 @@ app.use(helmet());
 app.use(
   cors({
     origin: (origin, callback) => {
-      if (!origin || allowedOrigins.includes(origin)) {
+      if (!origin || allowedOrigins.includes(origin) || tenantFromOrigin(origin)) {
         callback(null, true);
       } else {
         callback(new Error("CORS: origem não permitida"));
@@ -36,12 +37,32 @@ app.use(
   }),
 );
 
+// Only a single valid institutional host label is accepted; identity remains token and DB based.
+app.use((req,res,next)=>{ req.tenantCode=tenantFromOrigin(req.get("origin")); next(); });
+app.get("/api/tenant/:code",require("express-rate-limit").rateLimit({windowMs:60_000,limit:120,standardHeaders:"draft-7",legacyHeaders:false}),async(req,res,next)=>{
+ try{res.set("Cache-Control","no-store");const code=String(req.params.code).toLowerCase();if(req.tenantCode&&req.tenantCode!==code)return res.status(404).json({message:"Instituição indisponível."});const tenant=await publicTenant(require("./db/prisma"),code);if(!tenant)return res.status(404).json({message:"Instituição indisponível."});return res.json(tenant);}catch(e){next(e);}
+});
+app.get("/api/tenant/:code/logo",require("express-rate-limit").rateLimit({windowMs:60_000,limit:120,standardHeaders:"draft-7",legacyHeaders:false}),async(req,res,next)=>{
+ try{const code=String(req.params.code).toLowerCase();if(req.tenantCode&&req.tenantCode!==code)return res.sendStatus(404);const data=await publicTenantLogo(require("./db/prisma"),code);if(!data)return res.sendStatus(404);res.set("Cache-Control","no-store");res.set("Cross-Origin-Resource-Policy","cross-origin");res.set("Content-Type",data.mime);res.set("Content-Disposition","inline");res.set("X-Content-Type-Options","nosniff");res.end(data.buffer);}catch(e){next(e);}
+});
+app.use((req,res,next)=>{if(req.tenantCode&&/^\/api\/staff(?:-auth)?(?:\/|$)/.test(req.path))return res.status(403).json({message:"Utilize o domínio principal da Vestibule para acesso da equipe."});next();});
+
 // Authenticate before the larger, route-specific evidence JSON parser.
 app.post("/api/staff/support/:id/refund/submit",require("./middlewares/staffIdentity").staffIdentity,require("./middlewares/staffIdentity").requireStaffRole("ADMIN","SALES"),express.json({limit:"4mb"}));
 // Reference images are tightly bounded and require staff authorization before larger parsing.
 app.post("/api/staff/simulations",require("./middlewares/staffIdentity").staffIdentity,require("./middlewares/staffIdentity").requireStaffRole("ADMIN","CONTENT"),express.json({limit:"6mb"}));
 app.patch("/api/staff/simulations/:id",require("./middlewares/staffIdentity").staffIdentity,require("./middlewares/staffIdentity").requireStaffRole("ADMIN","CONTENT"),express.json({limit:"6mb"}));
+const {createMediaRouter}=require("./routes/MediaRoute");
+const {institutionIdentity,requireInstitutionRole}=require("./middlewares/institutionIdentity");
+// Media storage authenticates before its larger upload body parser.
+app.use("/api/student/media",createMediaRouter("student"));
+app.use("/api/staff/media",createMediaRouter("staff"));
+app.use("/api/institution/media",createMediaRouter("institution"));
+app.post("/api/institution/simulations",institutionIdentity,requireInstitutionRole("ADMIN","MANAGER","TEACHER"),express.json({limit:"6mb"}));
+app.patch("/api/institution/simulations/:id",institutionIdentity,requireInstitutionRole("ADMIN","MANAGER","TEACHER"),express.json({limit:"6mb"}));
 app.use(express.json());
+app.use("/api/institution-auth",require("./routes/InstitutionAuthRoute"));
+app.use("/api/institution",institutionIdentity,require("./routes/InstitutionPeopleRoute"),require("./routes/InstitutionSimulationRoute"),require("./routes/InstitutionBrandingRoute"));
 app.use("/api/auth", require("./routes/AuthRoute"));
 app.use("/api/student/email-change",require("./routes/EmailChangeRoute").student);
 app.use("/api/email-change",require("./routes/EmailChangeRoute").publicRoute);
@@ -60,6 +81,8 @@ app.use("/api/staff",
   require("./routes/InstitutionRemovalRoute"),
   require("./routes/StaffCollaboratorMetricsRoute"),
   require("./routes/StaffSupportRoute"),
+  require("./routes/InstitutionStaffCredentialsRoute"),
+  require("./routes/InstitutionOversightRoute"),
   require("./routes/StaffInstitutionRoute"),
   require("./routes/StaffInstitutionApprovalRoute"),
   require("./routes/StaffCommissionRoute"),
@@ -108,7 +131,8 @@ app.get("/api/health", (req, res) => {
 app.use((error, req, res, next) => {
   console.error("Erro na API:", error.code || error.name);
   if (res.headersSent) return next(error);
-  const status = error.status || 500;
+  const status = error.status || error.statusCode || 500;
+  if(status===413)return res.status(413).json({message:"Arquivo ou conteúdo acima do limite permitido."});
   return res.status(status).json({ error: status === 400 ? "Requisição inválida." : "Não foi possível concluir a operação." });
 });
 

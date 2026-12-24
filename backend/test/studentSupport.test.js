@@ -121,3 +121,17 @@ test("approval only cancels the matching paid entitlement and preserves separate
  assert.equal((await svc.cancelPlanForRefund(unknown.db,bill,now)).status,"NEEDS_REVIEW");
  assert.equal(unknown.state.account.planActive,"PRO");
 });
+
+test("new refund evidence goes to authenticated local media references only after assignment; legacy normalization unchanged",async()=>{
+ const {db,state}=fixture();
+ await svc.createOwnRefund(db,"student",{invoiceId:"invoice",reason:"Refund requested"},now);
+ const png="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aP9sAAAAASUVORK5CYII=";
+ const input={commercialNote:"Conferi solicitação.",customerRequest:"Pediu estorno",evidence:[{name:"comprovante.png",mime:"image/png",data:png}]};
+ let calls=0;
+ const store={write:async(source,context)=>{calls++;assert.equal(source,"data:image/png;base64,"+png);assert.deepEqual(context,{kind:"evidence",scope:"staff",ownerId:"sales",relatedId:"ticket"});return {url:"/api/media/12345678-abcd-4abc-8abc-123456789abc",meta:{mime:"image/png"}};}};
+ await assert.rejects(svc.submitRefund(db,sales,"ticket",input,store),{status:403});assert.equal(calls,0);
+ await support.claimSupport(db,"sales","ticket","SALES");
+ await svc.submitRefund(db,sales,"ticket",input,store);
+ assert.equal(calls,1);
+ assert.deepEqual(state.row.evidence,[{name:"comprovante.png",mime:"image/png",url:"/api/media/12345678-abcd-4abc-8abc-123456789abc"}]);
+});

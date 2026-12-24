@@ -7,7 +7,7 @@ module.exports = async function attemptIdentity(req, res, next) {
     const authorization = req.get("authorization") || "";
     const token = authorization.match(/^Bearer ([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/i)?.[1];
     const session = await getSession(token);
-    if (!session) return res.status(401).json({ error: "Sessão inválida ou expirada.", message: "Sessão inválida ou expirada." });
+    if (!session || req.tenantCode&&!await require("../services/institutionHost").studentAllowedOnTenant(require("../db/prisma"),session.student,req.tenantCode)) return res.status(401).json({ error: "Sessão inválida ou expirada.", message: "Sessão inválida ou expirada." });
     req.user = session.student;
     req.sessionId = session.id;
     return next();

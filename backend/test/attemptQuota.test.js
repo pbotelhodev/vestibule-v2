@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { monthWindow, getQuota, canAccessPlan, canRepeatSimulation } = require("../src/services/attemptQuota");
+const { monthWindow, getQuota, canAccessPlan, canRepeatSimulation, simulationAttemptAccess } = require("../src/services/attemptQuota");
 
 test("monthly interval changes at midnight Brasília, including year rollover", () => {
   const before = monthWindow(new Date("2027-01-01T02:59:59Z"));
@@ -15,7 +15,7 @@ test("free counts only its own Free submissions this month, not per simulation",
   const client={attempt:{count:async args=>{filter=args.where;return 2}}};
   const q=await getQuota(client,{studentId:"fixture",plan:"free"},new Date("2027-01-01T04:00:00Z"));
   assert.equal(q.remaining,0); assert.equal(q.limit,2);
-  assert.equal(filter.deletedAt,null);assert.equal(filter.studentId,"fixture");assert.equal(filter.planAtAttempt,"FREE");
+  assert.equal(filter.institutionId,null);assert.equal(filter.deletedAt,null);assert.equal(filter.studentId,"fixture");assert.equal(filter.planAtAttempt,"FREE");
   assert.equal(filter.registeredAt.gte.toISOString(),"2027-01-01T03:00:00.000Z");
   assert(!Object.hasOwn(filter,"simulationId"));
 });
@@ -48,16 +48,23 @@ test("Free has two new global attempts automatically at midnight in Brasilia", a
   ];
   const client = {attempt:{count:async ({where})=>rows.filter(row=>
     row.studentId === where.studentId && row.planAtAttempt === where.planAtAttempt &&
-    row.registeredAt >= where.registeredAt.gte && row.registeredAt < where.registeredAt.lt
+    (row.institutionId??null) === where.institutionId && row.registeredAt >= where.registeredAt.gte && row.registeredAt < where.registeredAt.lt
   ).length}};
   const access={studentId:"fixture",plan:"free"};
   const before=await getQuota(client,access,new Date("2027-01-01T02:59:59.999Z"));
   assert.equal(before.remaining,0);
   assert.equal(before.resetsAt.toISOString(),"2027-01-01T03:00:00.000Z");
-  const after=await getQuota(client,access,new Date("2027-01-01T03:00:00Z"));
+  rows.push({studentId:"fixture",planAtAttempt:"FREE",institutionId:"school",registeredAt:new Date("2027-01-01T03:00:00Z")});
+ const after=await getQuota(client,access,new Date("2027-01-01T03:00:00Z"));
   assert.equal(after.remaining,2);
   assert.equal(after.used,0);
   assert.equal(after.resetsAt.toISOString(),"2027-02-01T03:00:00.000Z");
   rows.push({studentId:"fixture",planAtAttempt:"FREE",registeredAt:new Date("2027-01-01T03:00:00Z")});
   assert.equal((await getQuota(client,access,new Date("2027-01-01T03:00:00Z"))).remaining,1);
+});
+test("institutional quota is separate and never repeats",()=>{
+ const data={plan:"free",quota:{remaining:0,unlimited:false},simulation:{id:"school-exam",ownerInstitutionId:"school",requiredPlan:"PREMIUM"},entitlement:{allowed:true,institutionId:"school"}};
+ const access=simulationAttemptAccess(data);assert(access.canStart);assert(!access.consumesPersonalCredit);assert(!access.canRetry);
+ assert.equal(simulationAttemptAccess({...data,plan:"premium",count:1}).blockedReason,"ALREADY_COMPLETED");
+ assert.equal(simulationAttemptAccess({...data,entitlement:{allowed:false}}).blockedReason,"NOT_AVAILABLE");
 });

@@ -8,9 +8,9 @@ const planFields=["seatLimit","moduleIds","billingCycle","pricePerStudentCents",
 const profileFields=[...contactFields,...planFields];
 const institutionSelect={id:true,name:true,email:true,status:true,institutionCode:true,createdAt:true,updatedAt:true};
 const studentSelect={id:true,name:true,nickname:true,email:true,status:true,planActive:true,planExpiresAt:true,createdAt:true,lastLoginAt:true};
-const simulationSelect={id:true,publicId:true,title:true,subject:true,requiredPlan:true,published:true};
-const teamSelect={id:true,name:true,email:true,phone:true,role:true,active:true,createdAt:true,updatedAt:true};
-const profileSelect={institutionId:true,...Object.fromEntries(profileFields.map(field=>[field,true]))};
+const simulationSelect={id:true,publicId:true,title:true,subject:true,requiredPlan:true,published:true,ownerInstitutionId:true};
+const teamSelect={id:true,name:true,email:true,phone:true,role:true,active:true,subjects:true,avatarUrl:true,createdAt:true,updatedAt:true};
+const profileSelect={institutionId:true,brandColor:true,logoUrl:true,...Object.fromEntries(profileFields.map(field=>[field,true]))};
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
 const contains=value=>({contains:value,mode:"insensitive"});
 const validId=value=>typeof value==="string"&&value.length>=1&&value.length<=120&&value.trim()===value&&!/[\p{Cc}\p{Cf}]/u.test(value);
@@ -55,10 +55,10 @@ async function allStudentIds(db,scope){
   const rows=await db.student.findMany({where:scope,select:{id:true}});
   return rows.map(row=>row.id);
 }
-async function groupedAttempts(db,studentIds,by){
+async function groupedAttempts(db,studentIds,by,institutionId){
   const result=[];
   for(const ids of chunks(studentIds)){
-    const grouped=await db.attempt.groupBy({by,where:{studentId:{in:ids},deletedAt:null},_count:{_all:true}});
+    const grouped=await db.attempt.groupBy({by,where:{studentId:{in:ids},deletedAt:null,simulation:{OR:[{ownerInstitutionId:null},{ownerInstitutionId:institutionId}]}},_count:{_all:true}});
     result.push(...grouped);
   }
   return result;
@@ -82,16 +82,17 @@ async function getDetail(db,staff,id){
   return readTx(db,async tx=>{
     const institution=await institutionById(tx,id);
     const linked=await studentsScope(tx,institution);
-    const [profile,ids,activeStudents,assigned,teamCount,activeTeamMembers]=await Promise.all([
+    const [profile,ids,activeStudents,assigned,teamCount,activeTeamMembers,owned]=await Promise.all([
       tx.institutionProfile.findUnique({where:{institutionId:id},select:profileSelect}),
       allStudentIds(tx,linked),tx.student.count({where:{...linked,status:"ACTIVE"}}),
       tx.institutionSimulation.findMany({where:{institutionId:id},select:{simulationId:true}}),
       tx.institutionTeamMember.count({where:{institutionId:id}}),
       tx.institutionTeamMember.count({where:{institutionId:id,active:true}}),
+      tx.simulation.findMany({where:{ownerInstitutionId:id,deletedAt:null},select:{id:true}}),
     ]);
-    const groups=await groupedAttempts(tx,ids,["studentId","simulationId"]);
+    const groups=await groupedAttempts(tx,ids,["studentId","simulationId"],id);
     const attemptStats=institutionAttemptStats(groups);
-    const allSimulations=new Set([...assigned.map(a=>a.simulationId),...attemptStats.simulations.keys()]);
+    const allSimulations=new Set([...assigned.map(a=>a.simulationId),...owned.map(x=>x.id),...attemptStats.simulations.keys()]);
     return {institution,profile:profile??emptyProfile(id),stats:{totalStudents:ids.length,activeStudents,
       participatingStudents:attemptStats.participatingStudents,totalAttempts:attemptStats.totalAttempts,
       totalSimulations:allSimulations.size,assignedSimulations:assigned.length,totalTeamMembers:teamCount,activeTeamMembers}};
@@ -113,13 +114,13 @@ async function listStudents(db,staff,id,query={}){
       tx.student.findMany({where,select:studentSelect,skip:p.skip,take:p.take,orderBy:[{name:"asc"},{id:"asc"}]}),
       tx.student.count({where})
     ]);
-    const attempts=await groupedAttempts(tx,students.map(s=>s.id),["studentId"]);
+    const attempts=await groupedAttempts(tx,students.map(s=>s.id),["studentId"],id);
     const counts=new Map(attempts.map(group=>[group.studentId,group._count._all]));
     return paginate(students.map(s=>({id:s.id,name:s.name,nickname:s.nickname,email:hasStaffRole(staff,"ADMIN")?s.email:maskEmail(s.email),status:s.status,
       planActive:effectivePlan(s).toUpperCase(),planExpiresAt:s.planExpiresAt,createdAt:s.createdAt,lastLoginAt:s.lastLoginAt,attemptCount:counts.get(s.id)||0})),total,p);
   });
 }
-const toSimulation=(row,assignments,counts)=>({id:row.id,publicId:row.publicId,title:row.title,subject:row.subject,requiredPlan:row.requiredPlan,published:row.published,
+const toSimulation=(row,assignments,counts)=>({owned:!!row.ownerInstitutionId,id:row.id,publicId:row.publicId,title:row.title,subject:row.subject,requiredPlan:row.requiredPlan,published:row.published,
   assigned:assignments.has(row.id),assignedAt:assignments.get(row.id)??null,attemptCount:counts.get(row.id)||0});
 async function listSimulations(db,staff,id,query={}){
   guard(staff);const p=pageQuery(query);
@@ -128,11 +129,11 @@ async function listSimulations(db,staff,id,query={}){
     const [studentIds,records]=await Promise.all([allStudentIds(tx,scope),
       tx.institutionSimulation.findMany({where:{institutionId:id},select:{simulationId:true,createdAt:true}})]);
     const assignments=new Map(records.map(a=>[a.simulationId,a.createdAt]));
-    const groups=await groupedAttempts(tx,studentIds,["simulationId"]);
+    const groups=await groupedAttempts(tx,studentIds,["simulationId"],id);
     const counts=new Map();for(const g of groups)sumCount(counts,g.simulationId,g._count._all);
     const simulationIds=[...new Set([...assignments.keys(),...counts.keys()])];
-    const where={id:{in:simulationIds}};
-    if(p.search)where.OR=[{title:contains(p.search)},{publicId:contains(p.search)}];
+    const where={OR:[{ownerInstitutionId:id},{ownerInstitutionId:null,id:{in:simulationIds}}],deletedAt:null};
+    if(p.search)where.AND=[{OR:[{title:contains(p.search)},{publicId:contains(p.search)}]}];
     const [rows,total]=await Promise.all([tx.simulation.findMany({where,select:simulationSelect,skip:p.skip,take:p.take,orderBy:[{title:"asc"},{id:"asc"}]}),tx.simulation.count({where})]);
     return paginate(rows.map(row=>toSimulation(row,assignments,counts)),total,p);
   });
@@ -141,7 +142,7 @@ async function listCatalog(db,staff,id,query={}){
   guard(staff);const p=pageQuery(query);
   return readTx(db,async tx=>{
     await institutionById(tx,id);
-    const where={published:true};
+    const where={ownerInstitutionId:null,published:true,reviewStatus:"APPROVED",deletedAt:null};
     if(p.search)where.OR=[{title:contains(p.search)},{publicId:contains(p.search)}];
     const [rows,total,records]=await Promise.all([
       tx.simulation.findMany({where,select:simulationSelect,skip:p.skip,take:p.take,orderBy:[{title:"asc"},{id:"asc"}]}),tx.simulation.count({where}),
@@ -263,10 +264,13 @@ async function updateTeamMember(db,staff,id,memberId,input){
   guard(staff);idValue(memberId);const data=teamPatch(input,false);
   return writeTx(db,async tx=>{
     await institutionById(tx,id);
-    const old=await tx.institutionTeamMember.findFirst({where:{id:memberId,institutionId:id},select:{id:true,role:true}});
+    const old=await tx.institutionTeamMember.findFirst({where:{id:memberId,institutionId:id},select:{id:true,role:true,email:true,active:true}});
     if(!old)throw fail("Contato institucional não encontrado.",404);
     await duplicateTeamEmail(tx,id,data.email,memberId);
-    const item=await tx.institutionTeamMember.update({where:{id:memberId,institutionId:id},data,select:teamSelect});
+    const changedEmail=Object.hasOwn(data,"email")&&data.email!==old.email;
+    const changedAccess=changedEmail||(Object.hasOwn(data,"role")&&data.role!==old.role)||(Object.hasOwn(data,"active")&&data.active!==old.active);
+    const item=await tx.institutionTeamMember.update({where:{id:memberId,institutionId:id},data:{...data,...(changedEmail?{passwordHash:null}:{}),...(data.role&&data.role!=="TEACHER"?{subjects:[]}:{})},select:teamSelect});
+    if(changedAccess)await tx.institutionSession.deleteMany({where:{memberId}});
     await audit(tx,staff,"UPDATE_INSTITUTION_TEAM_MEMBER","INSTITUTION_TEAM_MEMBER",memberId,{institutionId:id,fields:Object.keys(data)});
     return {item};
   });
@@ -275,7 +279,7 @@ async function assignSimulation(db,staff,id,input){
   guard(staff);const body=pickInput(input,["simulationId"]);const simulationId=idValue(body.simulationId);
   return writeTx(db,async tx=>{
     await institutionById(tx,id);
-    const simulation=await tx.simulation.findFirst({where:{id:simulationId,published:true},select:simulationSelect});
+    const simulation=await tx.simulation.findFirst({where:{id:simulationId,ownerInstitutionId:null,published:true,reviewStatus:"APPROVED",deletedAt:null},select:simulationSelect});
     if(!simulation)throw fail("Simulado publicado não encontrado.",404);
     const where={institutionId_simulationId:{institutionId:id,simulationId}};
     let association=await tx.institutionSimulation.findUnique({where,select:{createdAt:true}});

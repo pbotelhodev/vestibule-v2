@@ -1,3 +1,4 @@
+import {useInstitutionTenant} from "../institution/institutionTenantContext";
 /* eslint-disable react-hooks/exhaustive-deps */
 /* Imports Tools */
 import { ArrowLeft, ArrowRight, Eye, EyeOff } from "lucide-react";
@@ -19,6 +20,7 @@ const inputClass = "mt-2 block min-h-12 w-full rounded-xl border border-slate-30
 const RegisterPage = () => {
   /* navigate */
   const navigate = useNavigate();
+  const tenant=useInstitutionTenant();
   const location = useLocation();
   const checkoutReturn = checkoutReturnFrom(location);
   const initialData = location.state?.infosLogin || {};
@@ -31,8 +33,8 @@ const RegisterPage = () => {
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmation, setShowConfirmation] = useState(false);
-  const [institutional,setInstitutional]=useState(false);
-  const [institutionCode,setInstitutionCode]=useState("");
+  const [institutional,setInstitutional]=useState(!!tenant);
+  const [institutionCode,setInstitutionCode]=useState(tenant?.code||"");
   const [dataUser, setDataUser] = useState({
     name: "",
     nickname: "",
@@ -78,7 +80,7 @@ const RegisterPage = () => {
     <main className="min-h-dvh bg-white text-slate-950 lg:grid lg:grid-cols-[minmax(0,.95fr)_minmax(0,1.05fr)]">
       {loading && <Loading/>}
       {alertData && <Alert data={alertData} onClose={()=>setAlertData(null)}/>}
-      <aside className="relative isolate hidden min-w-0 overflow-hidden bg-[#073D3B] px-10 py-10 text-white lg:flex lg:flex-col xl:px-16 xl:py-14 2xl:px-20">
+      <aside className="relative isolate hidden min-w-0 overflow-hidden bg-[var(--inst-dark,#073D3B)] px-10 py-10 text-white lg:flex lg:flex-col xl:px-16 xl:py-14 2xl:px-20">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
           <div className="absolute -right-[32%] top-[-14%] h-[64%] w-[94%] rotate-[-28deg] rounded-[45%] border border-white/10 bg-[#115853]/60"/>
           <svg className="absolute bottom-[-2%] left-[-4%] h-[54%] w-[110%]" viewBox="0 0 620 460" fill="none" preserveAspectRatio="xMidYMid slice">
@@ -103,13 +105,13 @@ const RegisterPage = () => {
       </aside>
       <section className="flex min-h-dvh min-w-0 flex-col px-5 py-6 sm:px-10 sm:py-8 lg:px-12 xl:px-20">
         <header className="mx-auto flex w-full max-w-[520px] items-center justify-between gap-3">
-          <div className="[&_img]:max-h-12 [&_img]:max-w-38 [&_img]:object-contain"><Logo variant="teal"/></div>
+          <div className="[&_img]:max-h-12 [&_img]:max-w-38 [&_img]:object-contain">{tenant?.logo?<img src={tenant.logo} alt={tenant.name} className="max-h-12 max-w-40 object-contain" referrerPolicy="no-referrer"/>:<Logo variant="teal"/>}</div>
           <button type="button" onClick={()=>checkoutReturn?navigate(checkoutReturn):window.history.state?.idx>0?navigate(-1):navigate("/")} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-2 text-sm font-semibold text-slate-500 hover:bg-teal-50 hover:text-teal-800 lg:hidden"><ArrowLeft className="size-4"/> Voltar</button>
         </header>
         <div className="mx-auto flex w-full max-w-[520px] flex-1 flex-col justify-center py-8 sm:py-10">
           <div>
             <h1 className="text-[36px] font-extrabold leading-tight tracking-[-.045em] text-[#102b3b] sm:text-[42px]">Crie sua conta.</h1>
-            <p className="mt-3 text-[15px] leading-6 text-slate-500">Dê o primeiro passo na sua preparação. Comece seus estudos no Vestibule.</p>
+            <p className="mt-3 text-[15px] leading-6 text-slate-500">{tenant?"Crie sua conta e solicite vínculo com "+tenant.name+".":"Dê o primeiro passo na sua preparação. Comece seus estudos no Vestibule."}</p>
           </div>
           <form onSubmit={handleRegister} className="mt-6 grid gap-x-4 gap-y-4 sm:grid-cols-2">
             <div className="min-w-0">
@@ -138,8 +140,8 @@ const RegisterPage = () => {
                 <button type="button" onClick={()=>setShowConfirmation(value=>!value)} aria-label={showConfirmation?"Ocultar confirmação":"Mostrar confirmação"} aria-pressed={showConfirmation} className="absolute inset-y-0 right-1 flex w-10 items-center justify-center rounded-lg text-slate-500 hover:text-teal-800 focus-visible:outline-2 focus-visible:outline-teal-700">{showConfirmation?<EyeOff className="size-5"/>:<Eye className="size-5"/>}</button>
               </div>
             </div>
-            <fieldset className="sm:col-span-2"><legend className="text-sm font-semibold text-slate-800">Como você vai estudar?</legend><div className="mt-2 grid grid-cols-2 gap-2">{[[false,"Por conta própria"],[true,"Minha escola ou cursinho"]].map(([value,label])=><label key={String(value)} className={"flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-3 text-xs font-semibold transition sm:text-sm "+(institutional===value?"border-teal-500 bg-teal-50 text-teal-800":"border-slate-200 text-slate-600")}><input type="radio" name="accountType" checked={institutional===value} onChange={()=>setInstitutional(value)} className="size-4 shrink-0 accent-teal-700"/>{label}</label>)}</div>{institutional&&<label className="mt-3 block text-sm font-semibold text-slate-800">Código da instituição<input required minLength={3} maxLength={64} autoComplete="off" autoCapitalize="none" spellCheck={false} value={institutionCode} onChange={e=>setInstitutionCode(e.target.value.toLowerCase())} placeholder="Ex.: colegiofoco" className={inputClass}/><span className="mt-2 block text-xs font-normal leading-5 text-slate-500">A escola precisa aprovar seu vínculo. Enquanto isso, você pode acessar sua conta individual.</span></label>}</fieldset>
-            <button type="submit" disabled={loading} className="mt-1 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#087E76] px-4 text-[15px] font-bold text-white transition hover:bg-[#076961] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-wait disabled:opacity-70 sm:col-span-2">{loading?"Criando conta...":"Criar conta"}<ArrowRight className="size-4"/></button>
+            <fieldset className="sm:col-span-2"><legend className="text-sm font-semibold text-slate-800">Como você vai estudar?</legend>{!tenant&&<div className="mt-2 grid grid-cols-2 gap-2">{[[false,"Por conta própria"],[true,"Minha escola ou cursinho"]].map(([value,label])=><label key={String(value)} className={"flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-3 text-xs font-semibold transition sm:text-sm "+(institutional===value?"border-teal-500 bg-teal-50 text-teal-800":"border-slate-200 text-slate-600")}><input type="radio" name="accountType" checked={institutional===value} disabled={!!tenant} onChange={()=>setInstitutional(value)} className="size-4 shrink-0 accent-teal-700"/>{label}</label>)}</div>}{institutional&&<label className="mt-3 block text-sm font-semibold text-slate-800">Código da instituição<input required minLength={3} maxLength={64} autoComplete="off" autoCapitalize="none" spellCheck={false} readOnly={!!tenant} value={institutionCode} onChange={e=>setInstitutionCode(e.target.value.toLowerCase())} placeholder="Ex.: colegiofoco" className={inputClass}/><span className="mt-2 block text-xs font-normal leading-5 text-slate-500">A escola precisa aprovar seu vínculo. Enquanto isso, você pode acessar sua conta individual.</span></label>}</fieldset>
+            <button type="submit" disabled={loading} className="mt-1 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--inst-primary,#087E76)] px-4 text-[15px] font-bold text-white transition hover:bg-[var(--inst-muted,#076961)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-wait disabled:opacity-70 sm:col-span-2">{loading?"Criando conta...":"Criar conta"}<ArrowRight className="size-4"/></button>
           </form>
           <div className="my-5 flex items-center gap-3 text-xs font-medium text-slate-400"><span className="h-px flex-1 bg-slate-200"/>ou<span className="h-px flex-1 bg-slate-200"/></div>
           <button type="button" disabled title="Cadastro com Google indisponível" className="flex min-h-12 w-full cursor-not-allowed items-center justify-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm font-semibold text-slate-500">

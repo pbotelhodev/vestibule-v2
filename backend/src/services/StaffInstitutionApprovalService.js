@@ -87,7 +87,7 @@ async function snapshot(tx,record){
    if(!before.member)throw fail("Contato institucional não encontrado.",404);
  }
  if(["ASSIGN_SIMULATION","UNASSIGN_SIMULATION"].includes(action)){
-   before.simulation=await tx.simulation.findUnique({where:{id:resourceId},select:simulationFields});
+   before.simulation=await tx.simulation.findUnique({where:{id:resourceId,ownerInstitutionId:null},select:simulationFields});
    if(!before.simulation)throw fail("Simulado não encontrado.",404);
    before.association=await tx.institutionSimulation.findUnique({where:{institutionId_simulationId:{institutionId,simulationId:resourceId}},select:{createdAt:true}});
  }

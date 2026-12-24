@@ -1,0 +1,64 @@
+const test=require("node:test"),assert=require("node:assert/strict");
+const schoolExams=require("../src/services/InstitutionSimulationService");
+const {getSimulation:globalExam}=require("../src/services/StaffSimulationService");
+
+const profile={institutionId:"school-a",planStatus:"ACTIVE",planStartsAt:new Date("2000-01-01"),planEndsAt:new Date("2200-01-01"),moduleIds:["simulados","simulados_proprios"]};
+const school={id:"school-a",name:"QA",email:"qa@example.invalid",institutionCode:"school-a",status:"ACTIVE",role:"INSTITUTION",deletedAt:null};
+const fixture=()=>({title:"Exam",subject:"MATEMATICA",timePerQuestionsSecond:180,questions:[{statement:"1 + 1?",topic:"Aritmética",subject:"MATEMATICA",alternatives:[{text:"2",isCorrect:true},{text:"3",isCorrect:false}]}]});
+const member=(id,role,subjects=["MATEMATICA"])=>({id,institutionId:school.id,name:id,email:id+"@example.invalid",passwordHash:"hash",role,subjects,active:true});
+const teacher=member("teacher","TEACHER"),manager=member("manager","MANAGER"),colleague=member("colleague","TEACHER");
+const actor=m=>({institution:school,contract:profile,member:m});
+function fakeDb(){
+ const calls=[],audits=[];let current=null;
+ const state={...profile};
+ const make=(data,extra={})=>{
+ const {questions,...meta}=data;const next=questions?questions.create.map(({alternatives,...q})=>({...q,alternatives:alternatives.create})):current?.questions||[];
+ current={...current,...meta,...extra,questions:next,_count:{attempts:current?._count?.attempts||0,questions:next.length}};return current;
+ };
+ const tx={
+  institutionTeamMember:{findFirst:async({where})=>[teacher,manager,colleague].find(m=>m.id===where.id&&m.institutionId===where.institutionId&&m.active)},
+  student:{findFirst:async()=>school,findMany:async()=>[{id:school.id}]},
+  institutionProfile:{findUnique:async()=>state},
+  simulation:{
+   findFirst:async({where})=>{calls.push(["read",where]);return current;},
+   findUnique:async()=>current,
+   create:async({data})=>make(data,{id:"exam",deletedAt:null}),
+   update:async({data,where})=>{assert.equal(where.ownerInstitutionId,school.id);return make(data);},
+  },
+  $queryRaw:async(_,id,tenant)=>{calls.push(["lock",id,tenant]);},
+  staffAudit:{create:async({data})=>{audits.push(data);assert.equal(data.details.institutionId,school.id);}},
+  alternative:{deleteMany:async()=>calls.push("delete-answers")},
+  question:{deleteMany:async()=>calls.push("delete-questions")},
+ };
+ return {...tx,$transaction:async work=>typeof work==="function"?work(tx):Promise.all(work),calls,audits,state,setAttempts:count=>{current._count.attempts=count},setOwner:id=>{current.ownerInstitutionId=id}};
+}
+test("teachers only own subject drafts; cannot publish or access colleague's work",async()=>{
+ const db=fakeDb();
+ await assert.rejects(()=>schoolExams.createSimulation(db,actor(teacher),{...fixture(),published:true}),{status:403});
+ const wrong=fixture();wrong.questions[0].subject="FISICA";
+ await assert.rejects(()=>schoolExams.createSimulation(db,actor(teacher),wrong),{status:403});
+ await assert.rejects(()=>schoolExams.createSimulation(db,actor(teacher),{...fixture(),ownerInstitutionId:"foreign"}),{statusCode:400});
+ const {simulation}=await schoolExams.createSimulation(db,actor(teacher),fixture());
+ assert.equal(simulation.ownerInstitutionId,school.id);assert.equal(simulation.requiredPlan,"FREE");assert.equal(simulation.reviewStatus,"DRAFT");
+ await assert.rejects(()=>schoolExams.getSimulation(db,actor(colleague),simulation.id),{status:404});
+ await assert.rejects(()=>globalExam(db,simulation.id),{statusCode:404});
+ const {simulation:pending}=await schoolExams.submitSimulation(db,actor(teacher),simulation.id);assert.equal(pending.reviewStatus,"PENDING");
+ await assert.rejects(()=>schoolExams.approveSimulation(db,actor(teacher),simulation.id),{status:403});
+ await assert.rejects(()=>schoolExams.updateSimulation(db,actor(teacher),simulation.id,{title:"Change"}),{status:409});
+ const {simulation:published}=await schoolExams.approveSimulation(db,actor(manager),simulation.id);assert(published.published);
+ db.setAttempts(1);
+ await assert.rejects(()=>schoolExams.updateSimulation(db,actor(manager),simulation.id,{questions:fixture().questions,published:true}),{status:409});
+ assert(!db.calls.includes("delete-questions"));
+ await schoolExams.archiveSimulation(db,actor(manager),simulation.id);
+ await assert.rejects(()=>schoolExams.getSimulation(db,actor(manager),simulation.id),{status:404});
+ const {simulation:restored}=await schoolExams.restoreSimulation(db,actor(manager),simulation.id);assert.equal(restored.published,false);assert.equal(restored.reviewStatus,"DRAFT");
+ assert(db.calls.filter(entry=>entry[0]==="lock").every(([,id,tenant])=>id===simulation.id&&tenant===school.id));
+});
+test("tenant IDs and live entitlement gate every write",async()=>{
+ const db=fakeDb();const {simulation}=await schoolExams.createSimulation(db,actor(manager),{...fixture(),published:true});
+ db.setOwner("foreign");await assert.rejects(()=>schoolExams.getSimulation(db,actor(manager),simulation.id),{status:404});
+ await assert.rejects(()=>schoolExams.updateSimulation(db,actor(manager),simulation.id,{title:"Cross-school"}),{status:404});
+ db.setOwner(school.id);db.state.moduleIds=["simulados","simulados_vestibule"];
+ await assert.rejects(()=>schoolExams.updateSimulation(db,actor(manager),simulation.id,{title:"Contract changed"}),{status:403});
+ assert.equal((await schoolExams.getSimulation(db,actor(manager),simulation.id)).simulation.title,fixture().title);
+});

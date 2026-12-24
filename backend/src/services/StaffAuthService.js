@@ -4,7 +4,7 @@ const { issueStaffToken, verifyStaffToken } = require("./staffJwt");
 
 const { rolesOf } = require("./staffRoles");
 const staffSelect = {
-  studentId: true, username: true, displayName: true, contactEmail: true, contactPhone: true, role: true, roles: true, active: true, promoCode: true,
+  studentId: true, username: true, displayName: true, contactEmail: true, contactPhone: true, avatarUrl: true, role: true, roles: true, active: true, promoCode: true,
   commissionBps: true, createdAt: true, updatedAt: true, removedAt: true,
   student: { select: { id: true, name: true, email: true, status: true, role: true } }
 };

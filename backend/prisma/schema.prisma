@@ -99,6 +99,8 @@ model Student {
   institutionProfile InstitutionProfile?
   institutionTeam InstitutionTeamMember[]
   institutionSimulations InstitutionSimulation[]
+  ownedSimulations Simulation[] @relation("InstitutionOwnedSimulations")
+  institutionAttempts Attempt[] @relation("InstitutionAttempts")
   supportTickets SupportTicket[]
   @@index([planExpiresAt])
 }
@@ -120,6 +122,9 @@ model Simulation {
   title                  String
   description            String?
   references             Json @default("[]")
+  ownerInstitutionId String?
+  createdByInstitutionMemberId String?
+  ownerInstitution Student? @relation("InstitutionOwnedSimulations", fields:[ownerInstitutionId], references:[id], onDelete:Restrict)
   published              Boolean  @default(false)
   deletedAt              DateTime?
   reviewStatus SimulationReviewStatus @default(DRAFT)
@@ -138,6 +143,7 @@ model Simulation {
   questions Question[] /* Aqui aviso que tem questoes que pertence a ela na tabela Question */
   institutions InstitutionSimulation[]
   @@index([reviewStatus, createdAt])
+  @@index([ownerInstitutionId, reviewStatus])
 }
 
 model Question {
@@ -190,11 +196,14 @@ model Attempt {
   registeredAt   DateTime @default(now())
   deletedAt      DateTime?
   planAtAttempt  Plan?
+  institutionId String?
+  institution Student? @relation("InstitutionAttempts", fields:[institutionId], references:[id], onDelete:Restrict)
 
   answers    AttemptAnswer[]
   simulation Simulation      @relation(fields: [simulationId], references: [id])
 
   @@index([studentId, planAtAttempt, registeredAt])
+  @@index([institutionId, registeredAt])
 }
 
 model AttemptAnswer {
@@ -274,6 +283,7 @@ model StaffAccess {
   displayName String?
   contactEmail String?
   contactPhone String?
+  avatarUrl String?
   linkedStudentId String? @unique
   linkedStudent Student? @relation("StaffLinkedStudent", fields: [linkedStudentId], references: [id], onDelete: SetNull)
   commissionBps Int @default(0)
@@ -357,6 +367,8 @@ enum InstitutionTeamRole {
 
 model InstitutionProfile {
   institutionId String @id
+  brandColor String @default("teal")
+  logoUrl String?
   cnpj String?
   city String?
   phone String?
@@ -381,10 +393,15 @@ model InstitutionTeamMember {
   phone String?
   role InstitutionTeamRole
   active Boolean @default(true)
+  passwordHash String?
+  subjects Subject[] @default([])
+  avatarUrl String?
+  sessions InstitutionSession[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   institution Student @relation(fields: [institutionId], references: [id], onDelete: Restrict)
   @@index([institutionId, role])
+  @@index([institutionId, email])
 }
 
 model InstitutionSimulation {
@@ -693,4 +710,15 @@ model EmailChangeRequest {
   initiatedBy String
   completedAt DateTime?
   updatedAt DateTime @updatedAt
+}
+
+model InstitutionSession {
+  id String @id @default(uuid())
+  tokenHash String @unique
+  memberId String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  member InstitutionTeamMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  @@index([memberId])
+  @@index([expiresAt])
 }

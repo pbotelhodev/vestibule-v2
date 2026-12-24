@@ -36,8 +36,10 @@ const StudentSimulationExam = () => {
       try {
         const data = await getSimulationExam(publicId);
         const overview = await getAttemptOverview();
-        setLimitReached(overview.plan === 'free' && overview.remaining === 0);
-        setCompletedBlocked(overview.plan !== 'premium' && Number(overview.counts?.[publicId] ?? 0) > 0);
+        const reason=data?.attemptAccess?.blockedReason??overview.perSimulation?.[publicId]?.blockedReason;
+        const institution=data?.institutional===true;
+        setLimitReached(reason==="FREE_LIMIT" || (!data?.attemptAccess&&!institution&&overview.plan==="free"&&overview.remaining===0));
+        setCompletedBlocked(reason==="ALREADY_COMPLETED" || (!data?.attemptAccess&&(institution||overview.plan!=="premium")&&Number(overview.counts?.[publicId]??0)>0));
         setPlan(overview.plan);
         setResetDate(overview.resetsAt);
         setSimulation(data);
@@ -59,7 +61,7 @@ const StudentSimulationExam = () => {
 
   if (completedBlocked) {
     return (
-      <SimulationStateCard icon={LockKeyhole} eyebrow="Simulado concluído" title="Você já concluiu este simulado" description="Refazer um simulado é exclusivo do plano Premium. Seu resultado continua disponível.">
+      <SimulationStateCard icon={LockKeyhole} eyebrow="Simulado concluído" title="Você já concluiu este simulado" description={simulation?.institutional?"A avaliação institucional aceita uma única entrega. Seu resultado continua disponível.":"Refazer um simulado é exclusivo do plano Premium. Seu resultado continua disponível."}>
         <Link className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-slate-700 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800" to={`/student/simulados/${simulationId}/resultado`}><History className="size-4" /> Ver tentativas anteriores</Link>
       </SimulationStateCard>
     );

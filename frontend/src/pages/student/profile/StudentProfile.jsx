@@ -11,6 +11,8 @@ import { getPlanExpiry } from "../../../services/planExpiry";
 import StudentSupportPanel from "./StudentSupportPanel";
 import EmailChangeButton from "../../../components/ui/EmailChangeButton";
 import api from "../../../services/api";
+import ImageUpload from "../../../components/ui/ImageUpload";
+import MediaImage from "../../../components/ui/MediaImage";
 
 const themes = {
   free: { color:"text-violet-700", soft:"bg-violet-50 border-violet-100 text-violet-700", button:"bg-violet-600 hover:bg-violet-700", avatar:"bg-violet-600", focus:"focus:border-violet-400 focus:ring-violet-100", bar:"bg-violet-600" },
@@ -78,7 +80,7 @@ export default function StudentProfile(){
     <section className="mx-auto w-full max-w-450 space-y-3 pb-5">
       <header className="student-editorial-header min-w-0 rounded-2xl border p-4 shadow-sm sm:p-5">
         <div className="flex flex-wrap items-center gap-4">
-          <div className={`grid size-16 shrink-0 place-items-center rounded-2xl text-xl font-bold text-white ${theme.avatar}`}>{initials}</div>
+          <MediaImage src={student.avatarUrl} api={api} alt="Foto de perfil" loading="eager" className={`grid size-16 shrink-0 place-items-center rounded-2xl object-cover text-xl font-bold text-white ${theme.avatar}`} fallback={initials}/>
           <div className="min-w-0 flex-1"><span className="text-xs font-semibold student-editorial-accent">Meu perfil</span><h1 className="mt-1 wrap-break-word text-2xl font-bold student-editorial-title">{displayName}</h1>{student.nickname && student.nickname !== student.name && <p className="mt-1 text-sm student-editorial-copy">{student.name}</p>}<p className="mt-1 break-all text-sm student-editorial-muted">{student.email}</p></div>
           <span className={`rounded-lg border px-3 py-2 text-xs font-semibold capitalize ${theme.soft}`}>Plano {student.planActive}</span>
         </div>
@@ -87,6 +89,7 @@ export default function StudentProfile(){
       <div className="grid items-stretch gap-3 xl:grid-cols-2">
         <form className={cardClass+ " flex flex-col justify-between"} onSubmit={e=>save(e,{name:name.trim(),nickname:nickname.trim() || null,phone:digitsOnly(phone)})}>
           <div className="flex items-center gap-3"><UserRound className={`size-5 shrink-0 ${theme.color}`} aria-hidden="true"/><div><h2 className="text-lg font-bold text-blue-950">Dados pessoais</h2><p className="text-xs text-slate-500">Edite seus dados de identificação.</p></div></div>
+          <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/60 p-3"><p className="mb-2 text-xs font-semibold text-slate-600">Foto de perfil</p><ImageUpload api={api} endpoint="/student/media/avatar" value={student.avatarUrl||""} onChange={url=>setStudent(prev=>({...prev,avatarUrl:url||null}))} disabled={busy}/></div>
           <div className="mt-4 grid flex-1 content-center gap-3 sm:grid-cols-2">
             <label className="text-xs font-semibold text-slate-600">Nome completo<input className={inputClass} value={name} onChange={e=>setName(e.target.value)} required minLength={2} maxLength={120}/></label>
             <label className="text-xs font-semibold text-slate-600">Como quer ser chamado<input className={inputClass} value={nickname} onChange={e=>setNickname(e.target.value)} maxLength={60} autoComplete="nickname" placeholder="Ex.: Juninho"/><span className="mt-1 block font-normal text-slate-500">Seu apelido aparecerá no painel e no ranking.</span></label>

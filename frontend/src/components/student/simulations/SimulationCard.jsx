@@ -139,9 +139,9 @@ const SimulationCard = ({ simulation, studentPlan, preview = false }) => {
   const finalStatus = getSimulationStatus(simulation, studentPlanKey);
 
   const completed = finalStatus === "done";
-  const canRetry = completed && studentPlanKey === "premium" && simulation.canStart === true;
+  const canRetry = completed && simulation.institutional !== true && simulation.canRetry !== false && studentPlanKey === "premium" && simulation.canStart === true;
   const rank = { free: 1, pro: 2, premium: 3 };
-  const upgradeNeeded = finalStatus === "locked" && (rank[studentPlanKey] ?? 1) < (rank[requiredPlan] ?? 1);
+  const upgradeNeeded = finalStatus === "locked" && simulation.institutional !== true && (rank[studentPlanKey] ?? 1) < (rank[requiredPlan] ?? 1);
 
   const quotaBlocked = isFreeQuotaBlocked(simulation, studentPlanKey, preview);
 

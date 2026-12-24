@@ -4,7 +4,7 @@ export const getSimulationStatus = (simulation, studentPlan) => {
   const user = planRank[String(studentPlan ?? "free").toLowerCase()] ?? 1;
   const required = planRank[String(simulation.requiredPlan ?? "free").toLowerCase()] ?? 1;
   if (simulation.alreadyDone === true) return "done"; // Previous results remain available.
-  if (user < required || simulation.canStart === false) return "locked";
+  if ((simulation.institutional !== true && user < required) || simulation.canStart === false) return "locked";
   return "available";
 };
 
@@ -30,6 +30,7 @@ export const matchesSimulationSearch = (simulation, query) => {
 
 export const isFreeQuotaBlocked = (simulation, studentPlan, preview = false) =>
   !preview &&
+  simulation.institutional !== true &&
   String(studentPlan ?? "free").toLowerCase() === "free" &&
   String(simulation.requiredPlan ?? "free").toLowerCase() === "free" &&
   simulation.monthlyBlocked === true &&

@@ -110,7 +110,7 @@ const StudentSimulationResult = () => {
   }
 
   if (!attemptId) {
-    const canRetry = attempts.length > 0 && attemptAccess?.plan === "premium" && attemptAccess?.canStart?.[simulationId] === true;
+    const canRetry = attempts.length > 0 && attemptAccess?.plan === "premium" && attemptAccess?.canStart?.[simulationId] === true && attemptAccess?.perSimulation?.[simulationId]?.canRetry !== false;
     return (
       <section className="mx-auto w-full max-w-5xl space-y-4 px-2 py-3 sm:px-3">
         <header className="student-editorial-header flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4 shadow-sm sm:p-5">

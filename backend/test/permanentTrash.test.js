@@ -29,3 +29,8 @@ test("route admin middleware protects purge requests",async()=>{
  const route=require("../src/routes/PermanentTrashRoute").stack.find(x=>x.route).route.stack[0].handle;
  for(const role of ["ADMIN","SALES","CONTENT","AFFILIATE"]){let next=false,status;route({staff:{active:true,roles:[role]}},{status:s=>{status=s;return {json(){}}}},()=>{next=true});assert.equal(next,role==="ADMIN");if(!next)assert.equal(status,403);}
 });
+test("institution with private exams or institutional submissions cannot be permanently purged",async()=>{
+ const base={student:{findFirst:async()=>({id:"test",deletedAt:version,institutionCode:"school",institutionProfile:{planStatus:"PROPOSED"}}),count:async()=>0},billingInvoice:{count:async()=>0},couponRedemption:{count:async()=>0},institutionMembershipRequest:{count:async()=>0}};
+ await assert.rejects(()=>purge(testTx({...base,simulation:{count:async({where})=>{assert.deepEqual(where,{ownerInstitutionId:"test"});return 1;}}}),admin,"institutions","test",request),{status:409});
+ await assert.rejects(()=>purge(testTx({...base,simulation:{count:async()=>0},attempt:{count:async({where})=>{assert.deepEqual(where,{institutionId:"test"});return 1;}}}),admin,"institutions","test",request),{status:409});
+});

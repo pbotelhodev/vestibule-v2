@@ -56,7 +56,7 @@ const getMonthRanking = async (db, studentId, {start,end}) => {
   // Attempt has no Student relation in the existing schema; ignore orphan
   // attempts and accounts other than active students without selecting emails.
   const attempts = await db.attempt.findMany({
-    where:{deletedAt:null,registeredAt:{gte:start, lt:end}},
+    where:{deletedAt:null,institutionId:null,simulation:{ownerInstitutionId:null},registeredAt:{gte:start, lt:end}},
     select:{studentId:true, simulationId:true, answers:{select:{alternative:{select:{isCorrect:true}}}}},
   });
   const ids = [...new Set(attempts.map(a=>a.studentId))];
@@ -75,7 +75,7 @@ async function bestHistoricalRank(db, studentId, now, currentRank) {
   if (best === 1) return best;
   const currentStart = monthWindow(now).start;
   const historical = await db.attempt.findMany({
-    where:{studentId,deletedAt:null,registeredAt:{lt:currentStart}},
+    where:{studentId,deletedAt:null,institutionId:null,simulation:{ownerInstitutionId:null},registeredAt:{lt:currentStart}},
     select:{registeredAt:true},
   });
   const candidates = new Map();
@@ -101,7 +101,7 @@ const getStudentRanking = async (db, student, now=new Date()) => {
     ...current,
     bestRank:effectivePlan(student) === "premium" ? await bestHistoricalRank(db,student.id,now,current.myRank) : null,
     period:{start,end,label:new Intl.DateTimeFormat("pt-BR",{month:"long",year:"numeric",timeZone:"America/Sao_Paulo"}).format(start)},
-    methodology:"Classificação pela média percentual de acertos das melhores tentativas dos simulados distintos no mês, todos com o mesmo peso. A média é arredondada para uma casa decimal. Médias iguais compartilham a posição; quantidade de tentativas ou acertos não desempata. Exibimos os 100 melhores e sua posição, quando disponível. A melhor posição histórica é recalculada nos meses registrados, usando os mesmos critérios e os estudantes atualmente ativos.",
+    methodology:"Classificação pela média percentual de acertos das melhores tentativas dos simulados pessoais distintos no mês, todos com o mesmo peso. Avaliações realizadas pelo contrato institucional não concorrem ao ranking público. A média é arredondada para uma casa decimal. Médias iguais compartilham a posição; quantidade de tentativas ou acertos não desempata. Exibimos os 100 melhores e sua posição, quando disponível. A melhor posição histórica é recalculada nos meses registrados, usando os mesmos critérios e os estudantes atualmente ativos.",
   };
 };
 

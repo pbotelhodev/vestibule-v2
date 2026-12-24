@@ -21,3 +21,10 @@ test("paid-tier simulations, paid users and landing previews do not receive Free
   assert.equal(isFreeQuotaBlocked({ ...exhausted, monthlyBlocked: false }, "free"), false);
   assert.equal(isFreeQuotaBlocked({ ...exhausted, canStart: true }, "free"), false);
 });
+
+test("institutional access bypasses personal tier and quota",()=>{
+ const covered={requiredPlan:"PREMIUM",institutional:true,privateSchoolExam:false,monthlyBlocked:false,canStart:true};
+ assert.equal(getSimulationStatus(covered,"free"),"available");
+ assert.equal(isFreeQuotaBlocked(covered,"free"),false);
+ assert.equal(getSimulationStatus({...covered,alreadyDone:true,canStart:false},"premium"),"done");
+});

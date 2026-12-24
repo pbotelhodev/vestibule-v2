@@ -202,7 +202,7 @@ function Quota({ quota, plan, theme, expiry }) {
           <>
             <div className="flex items-center justify-between gap-2">
               <span className="text-sm text-slate-600">
-                Tentativas restantes
+                {quota?.institutionSimulationSource&&quota.institutionSimulationSource!=="NONE"?"Tentativas pessoais restantes":"Tentativas restantes"}
               </span>
               <strong className={"text-lg tabular-nums " + theme.color}>
                 {remaining == null ? "—" : remaining + "/" + quota.limit}
@@ -226,9 +226,9 @@ function Quota({ quota, plan, theme, expiry }) {
             )}
             <p className="mt-3 text-xs leading-5 text-slate-500">
               {remaining === 0
-                ? "Limite mensal atingido."
+                ? "Limite mensal pessoal atingido."
                 : "A cota é compartilhada por todos os simulados gratuitos."}{" "}
-              {quota?.resetsAt && "Renova em " + dateText(quota.resetsAt) + "."}
+              {quota?.resetsAt && "Renova em " + dateText(quota.resetsAt) + "."}{quota?.institutionSimulationSource&&quota.institutionSimulationSource!=="NONE"&&" Os simulados contratados pela escola não consomem esta cota."}
             </p>
             {remaining === 0 && (
               <Link to="/student/dashboard#tentativas-extras" className="mt-3 inline-flex items-center gap-1 text-sm font-bold text-violet-700 hover:underline">
@@ -330,7 +330,7 @@ function Simulations({ simulations, overview, data, plan, theme, failed }) {
   const history = data?.simulationsHistory ?? [];
   const historyIds = new Set(history.map((a) => String(a.publicId)));
   const candidates = simulations
-    .filter((s) => order[norm(s.requiredPlan) || "free"] <= order[plan])
+    .filter((s) => s.institutional===true || order[norm(s.requiredPlan) || "free"] <= order[plan])
     .map((s) => {
       const id = String(s.publicId);
       const done = (overview?.counts?.[id] ?? 0) > 0 || historyIds.has(id);
@@ -338,10 +338,10 @@ function Simulations({ simulations, overview, data, plan, theme, failed }) {
         ...s,
         done,
         start:
-          overview?.canStart?.[id] === true && (plan === "premium" || !done),
+          overview?.canStart?.[id] === true && (!done || (plan === "premium" && !s.institutional)),
       };
     })
-    .filter((s) => plan === "premium" || !s.done);
+    .filter((s) => !s.done || (plan === "premium" && !s.institutional));
   const weaknesses = (data?.subjectsPerformance ?? [])
     .slice()
     .sort((a, b) => a.percent - b.percent)
@@ -358,7 +358,7 @@ function Simulations({ simulations, overview, data, plan, theme, failed }) {
   );
   const blocked = plan === "free" && overview?.remaining === 0;
   const title =
-    plan === "free" ? "Mais simulados gratuitos" : "Próximos simulados";
+    overview?.institutionSimulationSource && overview.institutionSimulationSource!=="NONE" ? "Simulados disponíveis" : plan === "free" ? "Mais simulados gratuitos" : "Próximos simulados";
   return (
     <section className={box}>
       <SectionHeader
@@ -401,7 +401,7 @@ function Simulations({ simulations, overview, data, plan, theme, failed }) {
                       theme.soft
                     }
                   >
-                    {s.requiredPlan || "free"}
+                    {s.institutional ? "Institucional" : s.requiredPlan || "free"}
                   </span>
                   <span className="text-xs text-slate-500">
                     {s.done ? "Já realizado" : "Novo para você"}
@@ -427,7 +427,7 @@ function Simulations({ simulations, overview, data, plan, theme, failed }) {
                       {s.done ? "Refazer simulado" : "Começar simulado"}{" "}
                       <ArrowRight className="size-4" />
                     </Button>
-                  ) : blocked ? (
+                  ) : blocked && !s.institutional ? (
                     <Button to="/student/dashboard#tentativas-extras" theme={theme}>
                       Obter tentativa extra <ArrowRight className="size-4" />
                     </Button>
@@ -441,7 +441,7 @@ function Simulations({ simulations, overview, data, plan, theme, failed }) {
               </article>
             ))}
           </div>
-          {blocked && (
+          {blocked && candidates.some(s=>!s.institutional) && (
             <p className="mt-4 text-xs leading-5 text-slate-500">
               Confira as opções extras ou aguarde a renovação em {dateText(overview?.resetsAt)}
               .
@@ -914,7 +914,7 @@ export default function StudentDashboard() {
     return () => {
       active = false;
     };
-  }, [student.id, student.planActive, retry]);
+  }, [student.id, student.planActive, student.institutionCode, student.institutionBranding?.revision, retry]);
   if (state.loading) return <CardSkeleton layout="dashboard" />;
   const {
     data,

@@ -1,0 +1,66 @@
+import { useState } from "react";
+import { BookOpen, Check, Eye, LoaderCircle, Plus, Send, ShieldCheck, Trash2, ArchiveRestore, X } from "lucide-react";
+import { institutionApi, institutionError } from "./institutionAuth";
+import { Actions, Badge, Dialog, Empty, Field, Notice, PageTitle, SectionTitle, danger, field, panel, primary, secondary } from "./InstitutionUI";
+import { allowedSubjects, clean, examPayload, formOf, isArchived, newQuestion, newReference, reviewLabel, validateExam } from "./institutionSimulationForm";
+import { QuestionEditor, QuestionPreview, ReferenceEditor, ReferencePreview, SubjectSelect } from "./InstitutionQuestionEditor";
+
+export default function InstitutionSimulationEditor({initial,member,permissions,onClose,onSaved}){
+ const allowed=allowedSubjects(member),isTeacher=member.role==="TEACHER";
+ const [form,setForm]=useState(()=>formOf(initial,allowed[0]||"GERAL"));
+ const [busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[preview,setPreview]=useState(false),[dirty,setDirty]=useState(false),[action,setAction]=useState(null),[reason,setReason]=useState(""),[uploading,setUploading]=useState(0);
+ const uploadBusy=uploading>0;const mediaWorking=value=>setUploading(n=>Math.max(0,n+(value?1:-1)));
+ const review=form.reviewStatus||"DRAFT",archived=isArchived(form),lockContent=(form._count?.attempts||0)>0;
+ const canEdit=permissions.canManageSimulations&&!archived&&allowed.length>0&&(isTeacher?["DRAFT","REJECTED"].includes(review):review!=="PENDING");
+ const canPublish=permissions.canPublishSimulations;
+ const canContent=canEdit&&!lockContent,readonly=!canEdit||preview;
+ function update(key,value){setForm(old=>({...old,[key]:typeof value==="function"?value(old[key]):value}));setDirty(true);setError("");setMessage("");}
+ function requestClose(){if(busy||uploadBusy){setError("Aguarde a operação em andamento.");return;}if(dirty&&!window.confirm("Descartar alterações ainda não salvas?"))return;onClose();}
+ const changeQuestion=(index,q)=>update("questions",items=>items.map((v,n)=>n===index?(typeof q==="function"?q(v):q):v));
+ const moveQuestion=(index,delta)=>{const next=[...form.questions];[next[index],next[index+delta]]=[next[index+delta],next[index]];update("questions",next);};
+ const removeQuestion=index=>{if(window.confirm("Remover esta questão?"))update("questions",form.questions.filter((_,i)=>i!==index));};
+ async function save(mode){
+  if(busy||uploadBusy)return;
+  const requireQuestions=mode==="submit"||mode==="publish",issue=lockContent?(!clean(form.title)?"Informe o título.":""):validateExam(form,requireQuestions,allowed);
+  if(issue){setError(issue);return;}setBusy(true);setError("");setMessage("");
+  try{
+   const publication=mode==="publish"?true:mode==="unpublish"?false:form.published?true:undefined;
+   const body=examPayload(form,publication,lockContent);
+   let saved=form.id?(await institutionApi.patch("/institution/simulations/"+encodeURIComponent(form.id),body)).data.simulation:(await institutionApi.post("/institution/simulations",body)).data.simulation;
+   if(!saved?.id)throw new Error("O servidor não retornou o simulado salvo.");
+   setForm(formOf(saved,allowed[0]));setDirty(false);
+   if(mode==="submit"){saved=(await institutionApi.post("/institution/simulations/"+encodeURIComponent(saved.id)+"/submit",{})).data.simulation;if(saved)setForm(formOf(saved,allowed[0]));setPreview(true);}
+   setMessage(mode==="publish"?"Simulado publicado para os estudantes vinculados.":mode==="submit"?"Simulado enviado para análise.":mode==="unpublish"?"Simulado retirado de publicação.":"Simulado salvo com sucesso.");onSaved();
+  }catch(e){setError(institutionError(e));}finally{setBusy(false);}
+ }
+ async function decide(e){
+  e.preventDefault();if(busy||uploadBusy||!action||!form.id)return;setBusy(true);setError("");
+  try{
+   const data=(await institutionApi.post("/institution/simulations/"+encodeURIComponent(form.id)+"/"+action,action==="reject"?{reason:clean(reason)}:{})).data;
+   setMessage(action==="approve"?"Simulado aprovado e publicado.":action==="reject"?"Simulado devolvido para ajustes.":action==="restore"?"Simulado restaurado como rascunho.":"Simulado arquivado.");
+   setAction(null);setReason("");setDirty(false);if(data.simulation)setForm(formOf(data.simulation,allowed[0]));else onClose();onSaved();
+  }catch(e){setError(institutionError(e));}finally{setBusy(false);}
+ }
+ return <div className="space-y-5"><PageTitle title={form.id?"Detalhes do simulado":"Novo simulado"} description="Monte uma avaliação para o acervo privado da sua instituição." back={requestClose} action={<div className="flex items-center gap-2"><Badge value={reviewLabel(form)} label={form.published?"Publicado":undefined}/>{canEdit&&<button type="button" className={secondary} disabled={busy||uploadBusy} onClick={()=>setPreview(v=>!v)}><Eye size={16}/>{preview?"Editar":"Prévia"}</button>}</div>}/>
+ {error&&<Notice>{error}</Notice>}{message&&<Notice success>{message}</Notice>}{form.rejectionReason&&<div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-900">Motivo da devolução: {form.rejectionReason}</div>}
+ {!permissions.canManageSimulations&&<p className="rounded-xl border border-amber-100 bg-amber-50 p-3.5 text-sm text-amber-800">Este simulado está somente para consulta porque o contrato não está vigente ou não inclui simulados próprios.</p>}
+ {lockContent&&<p className="rounded-xl border border-slate-200 bg-white p-3.5 text-sm text-slate-700">Já existem tentativas. O conteúdo da prova está bloqueado para preservar seus resultados.</p>}
+ {allowed.length===0&&<Notice>Seu perfil não tem matérias atribuídas. Peça ao gestor que regularize seu acesso.</Notice>}
+ <section className={panel}><SectionTitle title="Informações da prova" subtitle="Configure título, matéria e tempo médio por questão."/><div className="grid gap-4 sm:grid-cols-2"><Field label="Título" span><input className={field} maxLength={200} value={form.title} disabled={readonly||busy} onChange={e=>update("title",e.target.value)} placeholder="Ex.: Simulado de Matemática – 1º bimestre"/></Field><Field label="Descrição" span><textarea className={field+" resize-y"} rows={2} maxLength={10000} value={form.description} disabled={readonly||busy} onChange={e=>update("description",e.target.value)} placeholder="Orientações da avaliação…"/></Field><Field label="Matéria principal"><SubjectSelect value={form.subject} allowed={allowed.length?allowed:[form.subject]} disabled={readonly||!canContent||busy} onChange={v=>update("subject",v)}/></Field><Field label="Tempo médio por questão (segundos)"><input className={field} type="number" min={1} max={3600} value={form.timePerQuestionsSecond} disabled={readonly||!canContent||busy} onChange={e=>update("timePerQuestionsSecond",e.target.value)}/></Field></div>
+ <div className="mt-4 flex flex-wrap gap-2 text-xs"><span className="rounded-lg bg-[var(--inst-light)] px-3 py-2 font-semibold text-[var(--inst-muted)]">{form.questions.length} questões</span><span className="rounded-lg bg-slate-100 px-3 py-2 font-semibold text-slate-600">{Math.round(form.questions.length*(Number(form.timePerQuestionsSecond)||0)/60)} min estimados</span><span className="rounded-lg border border-slate-200 px-3 py-2 font-semibold text-slate-600">Privado · instituição</span></div></section>
+ {!readonly&&canContent&&<section className={panel}><SectionTitle title="Notas de referência" subtitle="Texto, imagem ou ambos, associados a um intervalo de questões." action={<button type="button" className={secondary} disabled={busy||uploadBusy||!form.questions.length||form.references.length>=40} onClick={()=>update("references",[...form.references,newReference(form.references.length?Math.min(form.questions.length,(form.references.at(-1).to??(form.questions.length-1))+1):1)])}><Plus size={15}/>Adicionar nota</button>}/>
+ {form.references.length?<div className="space-y-3">{form.references.map((n,i)=><ReferenceEditor onBusyChange={mediaWorking} simulationId={form.id} key={n.key} reference={n} index={i} count={form.questions.length} disabled={busy||uploadBusy} change={next=>update("references",items=>items.map((v,j)=>j===i?(typeof next==="function"?next(v):next):v))} remove={()=>update("references",form.references.filter((_,j)=>j!==i))}/>)}</div>:<p className="rounded-lg bg-slate-50 p-3 text-xs text-slate-500">As notas aparecem antes das questões nas posições escolhidas; elas não contam como questões.</p>}</section>}
+ <section className={panel}><SectionTitle title="Questões" subtitle={form.questions.length+" questão(ões) configurada(s)."} action={!readonly&&canContent?<button type="button" className={primary} disabled={busy||uploadBusy||form.questions.length>=180} onClick={()=>update("questions",[...form.questions,newQuestion(allowed.includes(form.subject)?form.subject:allowed[0])])}><Plus size={16}/>Adicionar questão</button>:null}/>
+ {form.questions.length?<div className="space-y-3">{form.questions.map((q,i)=>readonly||!canContent?<div className="space-y-2" key={q.key}>{form.references.filter(n=>Number(n.from)===i+1).map(note=><ReferencePreview simulationId={form.id} key={note.key} note={note}/>)}<QuestionPreview simulationId={form.id} q={q} index={i}/></div>:<QuestionEditor onBusyChange={mediaWorking} simulationId={form.id} key={q.key} q={q} index={i} count={form.questions.length} allowed={allowed} disabled={busy||uploadBusy} change={next=>changeQuestion(i,next)} remove={()=>removeQuestion(i)} move={delta=>moveQuestion(i,delta)}/>)}</div>:<Empty icon={BookOpen} title="Sua avaliação ainda não tem questões" subtitle="Adicione questões, alternativas e notas de referência."/>}</section>
+ <footer className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-lg sm:p-4"><button type="button" disabled={busy||uploadBusy} onClick={requestClose} className={secondary}>Voltar</button><div className="flex flex-wrap gap-2">
+ {canEdit&&!preview&&<button type="button" disabled={busy||uploadBusy} className={secondary} onClick={()=>save("draft")}>{busy?<LoaderCircle className="size-4 animate-spin"/>:<Check size={16}/>}Salvar alterações</button>}
+ {canEdit&&!preview&&!form.published&&["DRAFT","REJECTED"].includes(review)&&<button type="button" disabled={busy||uploadBusy||!form.questions.length} className={primary} onClick={()=>save("submit")}><Send size={16}/>Enviar para análise</button>}
+ {canPublish&&canEdit&&!preview&&!form.published&&["DRAFT","REJECTED","APPROVED"].includes(review)&&<button type="button" disabled={busy||uploadBusy||!form.questions.length} className={primary} onClick={()=>save("publish")}><ShieldCheck size={16}/>Publicar</button>}
+ {canPublish&&canEdit&&form.published&&<button type="button" disabled={busy||uploadBusy||dirty} className={secondary} onClick={()=>save("unpublish")}>Retirar publicação</button>}
+ {canPublish&&!archived&&review==="PENDING"&&<><button type="button" disabled={busy||uploadBusy} className={danger} onClick={()=>setAction("reject")}><X size={16}/>Devolver</button><button type="button" disabled={busy||uploadBusy} className={primary} onClick={()=>setAction("approve")}><ShieldCheck size={16}/>Aprovar e publicar</button></>}
+ {canPublish&&form.id&&!archived&&<button type="button" disabled={busy||uploadBusy||dirty} className={danger} onClick={()=>setAction("archive")}><Trash2 size={16}/>Arquivar</button>}
+ {canPublish&&archived&&<button type="button" disabled={busy||uploadBusy} className={primary} onClick={()=>setAction("restore")}><ArchiveRestore size={16}/>Restaurar</button>}
+ </div></footer>
+ {action&&<Dialog title={action==="approve"?"Aprovar e publicar":action==="reject"?"Devolver para ajustes":action==="restore"?"Restaurar simulado":"Arquivar simulado"} onClose={()=>{setAction(null);setReason("");}} busy={busy}><form onSubmit={decide} className="space-y-4 p-5 sm:p-6">{action==="reject"?<Field label="Motivo da devolução"><textarea className={field+" resize-y"} rows={3} maxLength={500} required minLength={3} value={reason} onChange={e=>setReason(e.target.value)}/></Field>:<p className="text-sm leading-6 text-slate-700">{action==="approve"?"O simulado ficará disponível para estudantes autorizados da sua instituição.":action==="restore"?"O simulado voltará ao acervo como rascunho.":"O simulado deixa de aparecer no acervo, preservando histórico e tentativas."}</p>}{error&&<Notice>{error}</Notice>}<Actions onClose={()=>setAction(null)} busy={busy} label={action==="approve"?"Publicar simulado":action==="reject"?"Devolver":action==="restore"?"Restaurar":"Arquivar"}><Check size={15}/></Actions></form></Dialog>}
+ </div>;
+}

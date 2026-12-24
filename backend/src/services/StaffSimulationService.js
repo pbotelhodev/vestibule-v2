@@ -2,6 +2,7 @@ const { randomUUID } = require("node:crypto");
 const { isIP } = require("node:net");
 const { hasStaffRole } = require("./staffRoles");
 const {normalizeReferences}=require("./simulationReferences");
+const {isMediaReference,validateSimulationMedia}=require("./LocalMediaService");
 
 const SUBJECTS = new Set(["GERAL","MATEMATICA","PORTUGUES","FISICA","QUIMICA","BIOLOGIA","FILOSOFIA","SOCIOLOGIA","TECNOLOGIA","INGLES","ESPANHOL","HISTORIA","GEOGRAFIA"]);
 const PLANS = new Set(["FREE","PRO","PREMIUM"]);
@@ -26,6 +27,7 @@ const duration = value => {
 const image = (value,label) => {
   const raw=string(value,label,2048,true);
   if(!raw)return null;
+  if(isMediaReference(raw))return raw.toLowerCase();
   // Permit local static assets only; no protocol-relative paths, traversal, scripts, data or intranet endpoints.
   if(/^\/(?:assets|images|uploads)\/[A-Za-z0-9/_%.-]+$/.test(raw)&&!raw.includes("..")&&!/%(?:2e|2f|5c)/i.test(raw)) return raw;
   let url;
@@ -99,7 +101,7 @@ async function listSimulations(db,query={},staff) {
   const text=string(query.query,"Pesquisa",200,true);
   const trash=query.reviewStatus==="TRASH";
   if(trash)guard(staff,true);
-  const baseWhere={deletedAt:trash?{not:null}:null,...(text?{OR:["title","description","publicId"].map(field=>({[field]:{contains:text,mode:"insensitive"}}))}:{})};
+  const baseWhere={ownerInstitutionId:null,deletedAt:trash?{not:null}:null,...(text?{OR:["title","description","publicId"].map(field=>({[field]:{contains:text,mode:"insensitive"}}))}:{})};
   const reviewStatus=trash||query.reviewStatus===undefined||query.reviewStatus===""?null:enumeration(query.reviewStatus,REVIEW_STATUSES,"Estado de revisão");
   const where={...baseWhere,...(reviewStatus?{reviewStatus}:{})};
   const [items,total,grouped]=await db.$transaction([
@@ -113,8 +115,8 @@ async function listSimulations(db,query={},staff) {
   return {items,total,page,pageSize,stats};
 }
 async function getSimulation(db,id) {
-  const simulation=await db.simulation.findUnique({where:{id},include:detailInclude});
-  if(!simulation||simulation.deletedAt)throw bad("Simulado não encontrado.",404);
+  const simulation=await db.simulation.findUnique({where:{id,ownerInstitutionId:null},include:detailInclude});
+  if(!simulation||simulation.ownerInstitutionId||simulation.deletedAt)throw bad("Simulado não encontrado.",404);
   return {simulation};
 }
 function validateComplete(questions,action) {
@@ -126,6 +128,7 @@ async function createSimulation(db,input,staff) {
   const actorStudentId=guard(staff);
   if(input?.published===true&&!isAdmin(staff))throw bad("O colaborador precisa enviar o simulado para aprovação.",403);
   const {questions,...data}=normalizeSimulation(input);
+  await validateSimulationMedia({questions,references:data.references},null);
   const approval=data.published===true;
   const review=approval?{...reviewDraft(),reviewStatus:"APPROVED",published:true,reviewedAt:new Date(),reviewedBy:actorStudentId}:reviewDraft();
   return db.$transaction(async tx=>{
@@ -140,9 +143,9 @@ async function withLockedSimulation(db,id,work,allowTrash=false) {
     return await db.$transaction(async tx=>{
       // Review, staff edits and publication serialize on the same PostgreSQL row.
       // This also conflicts with FK inserts of a new attempt.
-      await tx.$queryRaw`SELECT "id" FROM "Simulation" WHERE "id" = ${id} FOR UPDATE`;
-      const previous=await tx.simulation.findUnique({where:{id},include:detailInclude});
-      if(!previous||(!allowTrash&&previous.deletedAt))throw bad("Simulado não encontrado.",404);
+      await tx.$queryRaw`SELECT "id" FROM "Simulation" WHERE "id" = ${id} AND "ownerInstitutionId" IS NULL FOR UPDATE`;
+      const previous=await tx.simulation.findUnique({where:{id,ownerInstitutionId:null},include:detailInclude});
+      if(!previous||previous.ownerInstitutionId||(!allowTrash&&previous.deletedAt))throw bad("Simulado não encontrado.",404);
       return work(tx,previous,statusOf(previous));
     },{isolationLevel:"Serializable"});
   }catch(err){
@@ -167,6 +170,7 @@ async function updateSimulation(db,id,input,staff) {
       if(own(data,"references"))data.references=notes;
     }
     const directApproval=data.published===true;
+    if(questions!==undefined||own(data,"references")||directApproval)await validateSimulationMedia({questions:questions??previous.questions,references:data.references??previous.references},null);
     const unpublish=data.published===false&&(previous.published||previousStatus==="APPROVED");
     if(directApproval)validateComplete(questions??previous.questions,"publicar");
     else if(previous.published&&data.published!==false&&questions!==undefined)validateComplete(questions,"publicar");
@@ -190,6 +194,7 @@ async function submitSimulation(db,id,staff) {
     if(!["DRAFT","REJECTED"].includes(previousStatus)||previous.published)throw bad("Apenas rascunhos ou simulados devolvidos podem ser enviados para aprovação.",409);
     validateComplete(previous.questions,"enviar para aprovação");
     normalizeReferences(previous.references??[],previous.questions.length,image);
+    await validateSimulationMedia(previous,null);
     const simulation=await tx.simulation.update({where:{id},data:{reviewStatus:"PENDING",published:false,submittedAt:new Date(),submittedBy:actorStudentId,reviewedAt:null,reviewedBy:null,rejectionReason:null},include:detailInclude});
     await audit(tx,actorStudentId,"SIMULATION_SUBMIT",id,{previousReviewStatus:previousStatus,reviewStatus:"PENDING",questionCount:simulation._count.questions});
     return {simulation};
@@ -201,6 +206,7 @@ async function approveSimulation(db,id,staff) {
     if(previousStatus!=="PENDING"||previous.published)throw bad("Apenas simulados aguardando análise podem ser aprovados.",409);
     validateComplete(previous.questions,"aprovar");
     normalizeReferences(previous.references??[],previous.questions.length,image);
+    await validateSimulationMedia(previous,null);
     const simulation=await tx.simulation.update({where:{id},data:{reviewStatus:"APPROVED",published:true,reviewedAt:new Date(),reviewedBy:actorStudentId,rejectionReason:null},include:detailInclude});
     await audit(tx,actorStudentId,"SIMULATION_APPROVE",id,{previousReviewStatus:previousStatus,reviewStatus:"APPROVED",submittedBy:previous.submittedBy,questionCount:simulation._count.questions,directPublication:false});
     return {simulation};
@@ -248,4 +254,5 @@ async function purgeSimulation(db,id,staff) {
     return {deleted:true,id};
   },true);
 }
-module.exports={archiveSimulation,restoreSimulation,purgeSimulation,normalizeSimulation,normalizeQuestions,listSimulations,getSimulation,createSimulation,updateSimulation,submitSimulation,approveSimulation,rejectSimulation};
+const normalizeSimulationReferences=(notes,questionCount)=>normalizeReferences(notes,questionCount,image);
+module.exports={archiveSimulation,restoreSimulation,purgeSimulation,normalizeSimulation,normalizeQuestions,normalizeSimulationReferences,validateComplete,listSimulations,getSimulation,createSimulation,updateSimulation,submitSimulation,approveSimulation,rejectSimulation};

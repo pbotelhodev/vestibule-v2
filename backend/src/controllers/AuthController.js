@@ -7,11 +7,11 @@ function handleError(res, error) {
   return res.status(error.statusCode || 500).json({ message, ...(error.accountAccess?{accountAccess:error.accountAccess}:{}) });
 }
 exports.register = async (req, res) => {
-  try { const student = await registerStudent(req.body); return res.status(201).json({ student }); }
+  try { const student = await registerStudent(req.tenantCode?{...req.body,institutionCode:req.tenantCode}:req.body); return res.status(201).json({ student }); }
   catch (error) { return handleError(res, error); }
 };
 exports.login = async (req, res) => {
-  try { return res.json(await loginStudent(req.body)); }
+  try { return res.json(await loginStudent(req.body,req.tenantCode)); }
   catch (error) { return handleError(res, error); }
 };
 exports.me = async (req, res) => {
@@ -32,7 +32,7 @@ exports.changePassword = async (req,res) => {
 };
 
 exports.joinInstitution = async (req, res) => {
-  try { return res.json({ student: await joinInstitution(req.user.id, req.body) }); }
+  try { if(req.tenantCode&&require("../services/institutionHost").tenantMismatch(req.tenantCode,req.body?.code))return res.status(400).json({message:"Utilize o código desta instituição."});return res.json({ student: await joinInstitution(req.user.id, req.body) }); }
   catch (error) { return handleError(res, error); }
 };
 exports.openAccessTicket = async (req,res)=>{

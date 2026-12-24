@@ -166,7 +166,7 @@ async function overview(db,staff){
     Object.assign(totals,{institutions,leads,users,openSupport});
   }
   if(hasStaffRole(staff,"CONTENT")){
-    const [simulations,published]=await Promise.all([db.simulation.count({where:{deletedAt:null}}),db.simulation.count({where:{published:true,deletedAt:null}})]);
+    const [simulations,published]=await Promise.all([db.simulation.count({where:{ownerInstitutionId:null,deletedAt:null}}),db.simulation.count({where:{ownerInstitutionId:null,published:true,deletedAt:null}})]);
     Object.assign(totals,{simulations,published});
   }
   if(Object.keys(totals).length)result.totals=totals;
@@ -290,6 +290,7 @@ async function updateInstitution(db,actor,id,input){
       if(await tx.student.findFirst({where:{id:{not:id},role:"INSTITUTION",institutionCode:{equals:data.institutionCode,mode:"insensitive"}},select:{id:true}}))throw fail("Código já utilizado.",409);
     }
     const item=await tx.student.update({where:{id},data,select:userSelect});
+    if((data.status&&data.status!==current.status)||(data.institutionCode&&data.institutionCode!==current.institutionCode))await tx.institutionSession.deleteMany({where:{member:{institutionId:id}}});
     await audit(tx,actor,"UPDATE_INSTITUTION","INSTITUTION",id,{fields:Object.keys(body),status:item.status,institutionCode:item.institutionCode});
     return item;
   });

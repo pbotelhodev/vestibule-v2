@@ -1,0 +1,11 @@
+const router=require("express").Router();
+const {rateLimit}=require("express-rate-limit");
+const {requireStaffRole}=require("../middlewares/staffIdentity");
+const svc=require("../services/InstitutionPeopleService");
+const db=()=>require("../db/prisma");
+const admin=requireStaffRole("ADMIN");
+const limit=rateLimit({windowMs:15*60*1000,limit:30,standardHeaders:"draft-7",legacyHeaders:false,keyGenerator:req=>req.staff?.studentId||"staff",message:{message:"Muitas alterações de credenciais. Aguarde alguns minutos."}});
+const handle=fn=>async(req,res,next)=>{res.set("Cache-Control","no-store");try{res.json(await fn(req));}catch(error){if(error.status)return res.status(error.status).json({message:error.message});next(error);}};
+router.get("/institutions/:id/team/:memberId/credentials",admin,handle(req=>svc.getPlatformMemberCredentials(db(),req.staff,req.params.id,req.params.memberId)));
+router.post("/institutions/:id/team/:memberId/credentials",admin,limit,handle(req=>svc.setPlatformMemberCredentials(db(),req.staff,req.params.id,req.params.memberId,req.body)));
+module.exports=router;

@@ -1,4 +1,5 @@
 const {hasStaffRole}=require("./staffRoles");
+const {defaultStore}=require("./LocalMediaService");
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
 const publicInvoice={id:true,description:true,billing:true,amountCents:true,paidAt:true,status:true,refundedAt:true};
 const refundSummary={id:true,status:true,createdAt:true,submittedAt:true,reviewedAt:true,appealedAt:true,planCancellationStatus:true,planCanceledAt:true,invoice:{select:publicInvoice}};
@@ -107,7 +108,7 @@ async function refundDetail(db,staff,ticketId){
  if(!admin&&row.ticket.assigneeId!==staff.studentId)throw fail("Acesso restrito ao responsável pelo atendimento.",403);
  return row;
 }
-async function submitRefund(db,staff,ticketId,input){
+async function submitRefund(db,staff,ticketId,input,mediaStore=defaultStore){
  id(ticketId);
  const body=fields(input,["commercialNote","customerRequest","evidence","noEvidenceReason"]);
  const commercialNote=text(body.commercialNote,"Motivo e análise comercial",10,4000),customerRequest=text(body.customerRequest,"Pedido do cliente",3,4000),evidence=normalizeEvidence(body.evidence??[]);
@@ -119,7 +120,13 @@ async function submitRefund(db,staff,ticketId,input){
   if(row.ticket.assigneeId!==staff.studentId||row.ticket.status!=="IN_PROGRESS")throw fail("Assuma este chamado antes de encaminhar.",403);
   if(row.status!=="REQUESTED")throw fail("Solicitação já encaminhada ou analisada.",409);
   if(row.invoice.accountId!==row.ticket.subjectId||row.invoice.status!=="CONFIRMED")throw fail("Pagamento não está mais disponível para estorno.",409);
-  const result=await transaction.refundRequest.updateMany({where:{id:row.id,status:"REQUESTED"},data:{status:"PENDING_APPROVAL",commercialNote,customerRequest,evidence,noEvidenceReason,submittedBy:staff.studentId,submittedAt:new Date()}});
+  // Store only newly submitted evidence; legacy base64 stays readable without migration.
+  const storedEvidence=[];
+  for(const image of evidence){
+   const saved=await mediaStore.write("data:"+image.mime+";base64,"+image.data,{kind:"evidence",scope:"staff",ownerId:staff.studentId,relatedId:ticketId});
+   storedEvidence.push({name:image.name,mime:saved.meta.mime,url:saved.url});
+  }
+  const result=await transaction.refundRequest.updateMany({where:{id:row.id,status:"REQUESTED"},data:{status:"PENDING_APPROVAL",commercialNote,customerRequest,evidence:storedEvidence,noEvidenceReason,submittedBy:staff.studentId,submittedAt:new Date()}});
   if(result.count!==1)throw fail("Solicitação já encaminhada. Atualize a página.",409);
   await transaction.supportTicket.update({where:{id:ticketId},data:{updatedBy:staff.studentId}});
   await audit(transaction,staff.studentId,"SUBMIT_REFUND_APPROVAL",ticketId,{refundId:row.id,invoiceId:row.invoice.id,evidenceCount:evidence.length});

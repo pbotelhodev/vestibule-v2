@@ -33,10 +33,31 @@ const getQuota = async (client, access, now = new Date()) => {
       studentId: access.studentId,
       deletedAt: null,
       planAtAttempt: "FREE",
+      institutionId: null,
       registeredAt: { gte: start, lt: end },
     },
   });
   return { unlimited: false, limit: FREE_MONTHLY_LIMIT, used, remaining: Math.max(0, FREE_MONTHLY_LIMIT - used), resetsAt: end };
 };
 
-module.exports = { normalizePlan, canAccessPlan, canRepeatSimulation, monthWindow, getQuota };
+// A contracted assessment is independent of the student's monthly personal
+// quota and may only be submitted once. An independently paid Premium plan
+// can still repeat public simulations in its own scope.
+function simulationAttemptAccess({plan,quota,count=0,simulation,entitlement}){
+ const institutional=Boolean(entitlement?.institutionId);
+ const privateSchoolExam=Boolean(simulation?.ownerInstitutionId);
+ const planEligible=institutional||canAccessPlan(plan,simulation?.requiredPlan);
+ const supportsRepeat=!institutional&&!privateSchoolExam&&canRepeatSimulation(plan);
+ const blockedReason=!entitlement?.allowed?"NOT_AVAILABLE":
+   count>0&&!supportsRepeat?"ALREADY_COMPLETED":
+   !planEligible?"PLAN_REQUIRED":
+   !institutional&&!quota.unlimited&&quota.remaining===0?"FREE_LIMIT":null;
+ return {
+   institutional,privateSchoolExam,
+   consumesPersonalCredit:!institutional&&normalizePlan(plan)==="free",
+   canStart:blockedReason===null,
+   canRetry:supportsRepeat&&blockedReason===null,
+   blockedReason,
+ };
+}
+module.exports = { normalizePlan, canAccessPlan, canRepeatSimulation, monthWindow, getQuota, simulationAttemptAccess };

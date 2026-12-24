@@ -1,6 +1,7 @@
 /* eslint-disable no-unused-vars */
 import { useState, useEffect, useRef } from "react";
 import SimulationReference,{applicableReferences} from "../../ui/SimulationReference";
+import MediaImage from "../../ui/MediaImage";
 import {
   ArrowLeft,
   ArrowRight,
@@ -135,6 +136,7 @@ const StudentSimulationContent = ({ simulation, student }) => {
   };
 
   const planIsBlocked = () => {
+    if (simulation?.institutional === true) return false;
     if (studentPlan === "free" && plan !== "free") {
       return true;
     }
@@ -473,7 +475,7 @@ const StudentSimulationContent = ({ simulation, student }) => {
                 <span
                   className={`hidden shrink-0 rounded-md border px-2.5 py-1 text-[11px] font-semibold capitalize sm:inline-flex 2xl:text-xs ${theme.badge}`}
                 >
-                  Plano {plan}
+                  {simulation?.institutional ? "Institucional" : `Plano ${plan}`}
                 </span>
               </div>
 
@@ -709,7 +711,7 @@ const StudentSimulationContent = ({ simulation, student }) => {
                     key={question?.id}
                     className="min-w-0 px-4 py-6 sm:px-6 sm:py-8 md:px-8 lg:px-10 lg:py-9 2xl:px-12 2xl:py-10 min-[1920px]:px-14 min-[1920px]:py-12"
                   >
-                    {applicableReferences(simulation?.references,question.order).length>0&&<div className="mb-5 space-y-2">{applicableReferences(simulation.references,question.order).map((note,i)=><SimulationReference key={i} note={note} collapsed={note.from!==question.order}/>)}</div>}
+                    {applicableReferences(simulation?.references,question.order).length>0&&<div className="mb-5 space-y-2">{applicableReferences(simulation.references,question.order).map((note,i)=><SimulationReference key={i} note={note} simulationId={simulation?.publicId||simulation?.id} collapsed={note.from!==question.order}/>)}</div>}
                     {/* Cabeçalho da questão */}
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
                       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
@@ -756,7 +758,8 @@ const StudentSimulationContent = ({ simulation, student }) => {
                       {question?.imageUrl && (
                         <figure className="my-5 flex justify-center sm:my-7 2xl:my-8">
                           <div className="inline-flex max-w-full flex-col items-center gap-2">
-                            <img
+                            <MediaImage
+                              simulationId={simulation?.publicId||simulation?.id}
                               src={question?.imageUrl}
                               alt={question?.imageAlt || "Imagem da questão"}
                               className="max-h-60 max-w-full rounded-md object-contain"
@@ -813,7 +816,8 @@ const StudentSimulationContent = ({ simulation, student }) => {
                               {alternative?.imageUrl && (
                                 <figure className="my-5 inline-flex max-w-full flex-col items-start gap-2 sm:my-7 2xl:my-8">
                                   {/* Imagem da alternativa caso exista */}
-                                  <img
+                                  <MediaImage
+                                    simulationId={simulation?.publicId||simulation?.id}
                                     src={alternative.imageUrl}
                                     alt={
                                       alternative?.imageAlt ||

@@ -1,0 +1,138 @@
+const {test}=require("node:test");
+const assert=require("node:assert/strict");
+const bcrypt=require("bcrypt");
+const jwt=require("../src/services/institutionJwt");
+const {issueSessionToken}=require("../src/services/sessionJwt");
+const {issueStaffToken}=require("../src/services/staffJwt");
+const auth=require("../src/services/InstitutionPortalAuthService");
+const people=require("../src/services/InstitutionPeopleService");
+const {requireInstitutionRole}=require("../src/middlewares/institutionIdentity");
+
+process.env.JWT_SECRET="institution-portal-test-secret-with-more-than-32-bytes";
+const matches=(field,value)=>typeof value==="object"&&value&&"equals"in value?String(field).toLowerCase()===String(value.equals).toLowerCase():typeof value==="object"&&value&&"not"in value?field!==value.not:field===value;
+function fixture(){
+ const schools=[{id:"school-a",name:"Alpha",email:"a@example.invalid",institutionCode:"alpha",role:"INSTITUTION",status:"ACTIVE",deletedAt:null},{id:"school-b",name:"Beta",email:"b@example.invalid",institutionCode:"beta",role:"INSTITUTION",status:"ACTIVE",deletedAt:null}];
+ const passwordHash=bcrypt.hashSync("TestPassword123",4);
+ const members=[{id:"admin-a",institutionId:"school-a",name:"Admin Alpha",role:"ADMIN",email:"admin@example.invalid",active:true,subjects:[],passwordHash},{id:"manager-a",institutionId:"school-a",name:"Manager Alpha",role:"MANAGER",email:"manager@example.invalid",active:true,subjects:[],passwordHash},{id:"teacher-a",institutionId:"school-a",name:"Teacher Alpha",role:"TEACHER",email:"teacher@example.invalid",active:true,subjects:["MATEMATICA"],passwordHash},{id:"teacher-b",institutionId:"school-b",name:"Teacher Beta",role:"TEACHER",email:"teacher@example.invalid",active:true,subjects:["FISICA"],passwordHash}];
+ const profile={institutionId:"school-a",planStatus:"ACTIVE",seatLimit:4,planStartsAt:new Date(Date.now()-86400000),planEndsAt:new Date(Date.now()+86400000),pricePerStudentCents:1700,billingCycle:"monthly",moduleIds:["simulados","simulados_proprios","relatorios"],brandColor:"teal",logoUrl:"/school-logo"};
+ const students=[{id:"student-a",role:"STUDENT",name:"Student Alpha",email:"student-a@example.invalid",phone:"31999999999",status:"ACTIVE",deletedAt:null,studentType:"INSTITUTIONAL",institutionCode:"alpha",planActive:"PREMIUM"},{id:"student-b",role:"STUDENT",name:"Student Beta",email:"student-b@example.invalid",status:"ACTIVE",deletedAt:null,studentType:"INSTITUTIONAL",institutionCode:"beta"},{id:"applicant",role:"STUDENT",name:"Applicant",email:"applicant@example.invalid",status:"ACTIVE",deletedAt:null,studentType:"INDIVIDUAL",institutionCode:null}];
+ const memberships=[{id:"approved-a",institutionId:"school-a",studentId:"student-a",status:"APPROVED"},{id:"approved-b",institutionId:"school-b",studentId:"student-b",status:"APPROVED"},{id:"request-a",institutionId:"school-a",studentId:"applicant",status:"PENDING"},{id:"request-b",institutionId:"school-b",studentId:"applicant",status:"PENDING"}];
+ let sessions=[],audits=[],calls=[],counter=0;
+ const filterMembers=where=>members.filter(x=>Object.entries(where).every(([k,v])=>matches(x[k],v)));
+ const filterStudents=where=>students.filter(x=>{
+  for(const [k,v] of Object.entries(where)){
+   if(k==="membershipApplications"){
+    if(v.some&&!memberships.some(m=>m.studentId===x.id&&Object.entries(v.some).every(([mk,mv])=>matches(m[mk],mv))))return false;
+    if(v.none&&memberships.some(m=>m.studentId===x.id&&Object.entries(v.none).every(([mk,mv])=>matches(m[mk],mv))))return false;
+   }else if(k!=="OR"&&!matches(x[k],v))return false;
+  }
+  return true;
+ });
+ const filterMemberships=where=>memberships.filter(x=>Object.entries(where).every(([k,v])=>k==="student"||v?.in?v?.in?.includes(x[k])??true:matches(x[k],v)));
+ const filterSchools=where=>schools.filter(x=>Object.entries(where).every(([k,v])=>matches(x[k],v)));
+ const db={
+  $transaction:async fn=>fn(db),
+  student:{
+    findMany:async({where})=>{calls.push(["students.findMany",where]);return where.role==="INSTITUTION"?filterSchools(where):filterStudents(where);},
+    findFirst:async({where})=>where.role==="INSTITUTION"?filterSchools(where)[0]||null:filterStudents(where)[0]||null,
+    count:async({where})=>{calls.push(["students.count",where]);return filterStudents(where).length;},
+    create:async({data})=>{const row={id:"created-"+(++counter),...data};students.push(row);return Object.fromEntries(Object.entries(row).filter(([k])=>k!=="passwordHash"));},
+    updateMany:async({where,data})=>{const rows=filterStudents(where);rows.forEach(row=>Object.assign(row,data));return {count:rows.length};}
+  },
+  institutionTeamMember:{
+   findMany:async({where})=>filterMembers(where),findFirst:async({where})=>filterMembers(where)[0]||null,count:async({where})=>filterMembers(where).length,
+   create:async({data})=>{const item={id:"member-"+(++counter),...data};members.push(item);return item;},
+   update:async({where,data})=>{const x=filterMembers(where)[0];assert.ok(x);Object.assign(x,data);return x;},
+   updateMany:async({where,data})=>{const rows=filterMembers(where);rows.forEach(x=>Object.assign(x,data));return {count:rows.length};}
+  },
+  institutionProfile:{findUnique:async({where})=>where.institutionId==="school-a"?profile:{...profile,institutionId:"school-b"}},
+  institutionSession:{
+   findUnique:async({where})=>sessions.find(x=>x.tokenHash===where.tokenHash)||null,
+   create:async({data})=>{const x={id:"session-"+(++counter),...data};sessions.push(x);return x;},
+   deleteMany:async({where})=>{calls.push(["session.delete",where]);const prior=sessions.length;sessions=sessions.filter(s=>!(where.memberId===s.memberId&&(!where.id||where.id===s.id)&&(!where.expiresAt||s.expiresAt<=where.expiresAt.lte)));return {count:prior-sessions.length};}
+  },
+  institutionMembershipRequest:{
+   findFirst:async({where})=>filterMemberships(where)[0]||null,
+   findMany:async({where})=>filterMemberships(where).map(x=>({...x,student:students.find(s=>s.id===x.studentId)})),
+   count:async({where})=>filterMemberships(where).length,
+   create:async({data})=>{const x={id:"membership-"+(++counter),...data};memberships.push(x);return x;},
+   updateMany:async({where,data})=>{const rows=filterMemberships(where);rows.forEach(x=>Object.assign(x,data));return {count:rows.length};}
+  },
+  simulation:{count:async()=>0},
+  attempt:{groupBy:async({where})=>{calls.push(["attempt.group",where]);return [];},count:async()=>0,findMany:async()=>[]},
+  staffAudit:{create:async({data})=>{audits.push(data);return data;}},
+  staffAccess:{findUnique:async()=>({studentId:"platform-admin",role:"ADMIN",roles:["ADMIN"],active:true,removedAt:null,student:{status:"ACTIVE"}})}
+ };
+ return {db,schools,members,students,memberships,profile,admin:members[0],manager:members[1],teacher:members[2],calls,audits,get sessions(){return sessions}};
+}
+test("institution JWT is audience-separated, sessions store hashes and use live tenant/role/active state",async()=>{
+ const f=fixture();
+ const result=await auth.institutionLogin(f.db,{code:"ALPHA",email:"TEACHER@EXAMPLE.INVALID",password:"TestPassword123"});
+ assert.equal(result.member.id,"teacher-a");assert.equal(result.institution.id,"school-a");assert.equal(result.member.hasCredentials,true);
+ assert.equal(result.member.passwordHash,undefined);assert.equal(result.contract.pricePerStudentCents,null);assert.equal(result.permissions.canManageTeam,false);
+ assert.equal(f.sessions.length,1);assert.match(f.sessions[0].tokenHash,/^[a-f0-9]{64}$/);assert.notEqual(f.sessions[0].tokenHash,result.token);
+ assert.equal(jwt.verifyInstitutionToken(issueStaffToken("teacher-a").token),null);
+ assert.equal(jwt.verifyInstitutionToken(issueSessionToken("teacher-a").token),null);
+ const session=await auth.getInstitutionSession(f.db,result.token);assert.equal(session.member.id,"teacher-a");
+ f.teacher.subjects=["FISICA"];assert.deepEqual((await auth.getInstitutionSession(f.db,result.token)).member.subjects,["FISICA"]);
+ f.schools[0].status="SUSPENDED";assert.equal(await auth.getInstitutionSession(f.db,result.token),null);
+ f.schools[0].status="ACTIVE";f.teacher.active=false;assert.equal(await auth.getInstitutionSession(f.db,result.token),null);
+});
+test("same teacher email in another school is scoped by code; invalid code and revoked member rejected",async()=>{
+ const f=fixture();
+ const beta=await auth.institutionLogin(f.db,{code:"beta",email:"teacher@example.invalid",password:"TestPassword123"});
+ assert.equal(beta.member.id,"teacher-b");assert.equal(beta.institution.id,"school-b");
+ await assert.rejects(auth.institutionLogin(f.db,{code:"notexist",email:"teacher@example.invalid",password:"TestPassword123"}),{status:401});
+ f.teacher.active=false;
+ await assert.rejects(auth.institutionLogin(f.db,{code:"alpha",email:"teacher@example.invalid",password:"TestPassword123"}),{status:401});
+});
+test("role middleware denies teachers on management and cross-tenant mismatches",()=>{
+ let called=false,out;
+ const res={status(code){this.code=code;return this;},json(data){out=data;return this;}};
+ requireInstitutionRole("ADMIN","MANAGER")({member:{role:"TEACHER",institutionId:"a",active:true},institution:{id:"a",status:"ACTIVE"}},res,()=>called=true);
+ assert.equal(called,false);assert.equal(res.code,403);assert.ok(out.message);
+ requireInstitutionRole("MANAGER")({member:{role:"MANAGER",institutionId:"a",active:true},institution:{id:"b",status:"ACTIVE"}},res,()=>called=true);
+ assert.equal(called,false);
+});
+test("manager creates teacher with subjects, may not create manager or modify admin or other tenant; access edits revoke sessions",async()=>{
+ const f=fixture();
+ const payload={name:"Nova professora",email:"new@example.invalid",phone:"31999999999",role:"TEACHER",subjects:["MATEMATICA"],password:"Password123"};
+ await assert.rejects(people.createTeamMember(f.db,f.manager,{...payload,role:"MANAGER",subjects:[]}),{status:403});
+ await assert.rejects(people.createTeamMember(f.db,f.manager,{...payload,subjects:[]}),{status:400});
+ const {item}=await people.createTeamMember(f.db,f.manager,payload);assert.equal(item.institutionId,"school-a");assert.equal(item.passwordHash,undefined);assert.equal(item.hasCredentials,true);
+ await assert.rejects(people.updateTeamMember(f.db,f.manager,"teacher-b",{active:false}),{status:404});
+ await assert.rejects(people.updateTeamMember(f.db,f.manager,"admin-a",{active:false}),{status:403});
+ await assert.rejects(people.updateTeamMember(f.db,f.manager,"teacher-a",{role:"MANAGER",subjects:[]}),{status:403});
+ await assert.rejects(people.updateTeamMember(f.db,f.manager,"teacher-a",{email:"changed@example.invalid"}),{status:400});
+ await people.updateTeamMember(f.db,f.manager,"teacher-a",{subjects:["FISICA"],active:false});
+ assert.equal(f.teacher.active,false);assert.ok(f.calls.some(([k,w])=>k==="session.delete"&&w.memberId==="teacher-a"));
+});
+test("new student enrollment only creates new identity, enforces capacity and role, teacher sees no private contact fields",async()=>{
+ const f=fixture();const data={name:"Nova estudante",email:"new-student@example.invalid",password:"Password123"};
+ await assert.rejects(people.createStudent(f.db,f.teacher,data),{status:403});
+ await assert.rejects(people.createStudent(f.db,f.manager,{...data,email:"student-b@example.invalid"}),{status:409});
+ f.profile.seatLimit=1;await assert.rejects(people.createStudent(f.db,f.manager,data),{status:409});
+ f.profile.seatLimit=4;const {item,membership}=await people.createStudent(f.db,f.manager,data);
+ assert.equal(item.institutionCode,"alpha");assert.equal(item.planActive,"FREE");assert.equal(membership.status,"APPROVED");
+ const listing=await people.listStudents(f.db,f.teacher);
+ assert.equal(listing.items.some(s=>s.id==="student-b"),false);assert.equal(listing.items[0].email,undefined);assert.equal(listing.items[0].phone,undefined);
+ assert.ok(f.calls.some(([kind,where])=>kind==="students.findMany"&&where.membershipApplications?.some?.institutionId==="school-a"));
+});
+test("only current school's pending applications may be reviewed, contract and seat limits are checked, unlink preserves account and personal plan",async()=>{
+ const f=fixture();
+ await assert.rejects(people.reviewMembership(f.db,f.manager,"request-b",{decision:"APPROVED"}),{status:404});
+ f.profile.planStatus="SUSPENDED";await assert.rejects(people.reviewMembership(f.db,f.manager,"request-a",{decision:"APPROVED"}),{status:403});
+ f.profile.planStatus="ACTIVE";await people.reviewMembership(f.db,f.manager,"request-a",{decision:"APPROVED"});
+ assert.equal(f.students.find(s=>s.id==="applicant").institutionCode,"alpha");assert.equal(f.memberships.find(m=>m.id==="request-b").status,"PENDING");
+ await assert.rejects(people.unlinkStudent(f.db,f.manager,"student-b",{confirmation:"DESVINCULAR"}),{status:404});
+ await people.unlinkStudent(f.db,f.manager,"student-a",{confirmation:"DESVINCULAR"});
+ assert.equal(f.students[0].institutionCode,null);assert.equal(f.students[0].planActive,"PREMIUM");assert.equal(f.students[0].status,"ACTIVE");assert.equal(f.memberships[1].status,"APPROVED");
+});
+test("platform credential setup only accepts live platform admin, returns no hash, resets sessions",async()=>{
+ const f=fixture(),admin={studentId:"platform-admin",role:"ADMIN",roles:["ADMIN"],active:true};
+ await assert.rejects(people.setPlatformMemberCredentials(f.db,{...admin,role:"SALES",roles:["SALES"]},"school-a","teacher-a",{password:"Password123"}),{status:403});
+ await assert.rejects(people.setPlatformMemberCredentials(f.db,admin,"school-a","teacher-b",{password:"Password123"}),{status:404});
+ const {item}=await people.setPlatformMemberCredentials(f.db,admin,"school-a","manager-a",{password:"NewPassword123"});
+ assert.equal(item.hasCredentials,true);assert.equal(item.passwordHash,undefined);
+ assert.ok(f.calls.some(([key,w])=>key==="session.delete"&&w.memberId==="manager-a"));
+});

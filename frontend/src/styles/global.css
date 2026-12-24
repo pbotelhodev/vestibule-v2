@@ -194,3 +194,10 @@ html[data-student-plan="premium"] {
   border-top: 3px solid var(--student-plan-line, #14b8a6);
 }
 [data-student-shell] h1 { letter-spacing: -.035em; }
+
+/* Institution branding only inside an approved, active institution context. Personal plan actions retain their original colors. */
+[data-institution-theme] .student-editorial-header { background-color:var(--inst-dark);background-image:radial-gradient(ellipse at 100% -10%,var(--inst-primary) 0%,transparent 65%);border-color:var(--inst-muted); }
+[data-institution-theme] .student-editorial-header .student-editorial-accent,[data-institution-theme] .student-editorial-header .student-editorial-badge { color:var(--inst-light); }
+[data-institution-theme] .student-editorial-header .student-editorial-copy { color:rgba(255,255,255,.88); }
+[data-institution-theme] .student-editorial-header .student-editorial-muted { color:rgba(255,255,255,.72); }
+[data-institution-theme] .student-focus-header { border-top-color:var(--inst-primary); }

@@ -4,7 +4,7 @@ const svc=require("../src/services/InstitutionRemovalService");
 const admin={active:true,studentId:"admin",roles:["ADMIN"]},sales={active:true,studentId:"sales",roles:["SALES"]};
 function mockDb(){
  const rows=new Map([["learner",{id:"learner",name:"Aluno QA",email:"qa@example.invalid",role:"INSTITUTION",status:"ACTIVE",deletedAt:null,statusBeforeDeletion:null,staffAccess:null}],["staff",{id:"staff",name:"Staff",email:"staff@example.invalid",role:"STUDENT",status:"ACTIVE",deletedAt:null,statusBeforeDeletion:null,staffAccess:{}}],["school",{id:"school",name:"School",email:"school@example.invalid",role:"STUDENT",status:"ACTIVE",deletedAt:null,statusBeforeDeletion:null,staffAccess:null}]]);
- let requests=[],audits=[],sessions=[],memberships=[],changes=[],requester={active:true,roles:["SALES"],student:{status:"ACTIVE"}};
+ let requests=[],audits=[],sessions=[],memberships=[],changes=[],institutionSessions=[],requester={active:true,roles:["SALES"],student:{status:"ACTIVE"}};
  const clone=x=>x?structuredClone(x):null;
  const eligible=(row,where)=>row&&row.role==="INSTITUTION"&&!row.staffAccess&&!row.email.endsWith("@staff.vestibule.invalid")&&(typeof where.status==="string"?row.status===where.status:where.status.in.includes(row.status));
  const tx={
@@ -15,6 +15,7 @@ function mockDb(){
   },
   staffAccess:{findUnique:async()=>requester},
   studentSession:{deleteMany:async({where})=>{sessions.push(where);return {count:1};}},
+  institutionSession:{deleteMany:async({where})=>{institutionSessions.push(where);return {count:1};}},
   institutionChangeRequest:{updateMany:async({where,data})=>{changes.push({where,data});return {count:1};}},
   institutionMembershipRequest:{updateMany:async({where,data})=>{memberships.push({where,data});return {count:2};}},
   institutionRemovalRequest:{
@@ -24,7 +25,7 @@ function mockDb(){
   },
   staffAudit:{create:async({data})=>{audits.push(data);return data;}},
  };
- const db={...tx,$transaction:async fn=>fn(tx),rows,requests,audits,sessions,memberships,changes,setRequester:v=>{requester=v;}};
+ const db={...tx,$transaction:async fn=>fn(tx),rows,requests,audits,sessions,institutionSessions,memberships,changes,setRequester:v=>{requester=v;}};
  return db;
 }
 test("commercial only submits and admin approves, preserving history and revoking sessions in trash",async()=>{
@@ -38,11 +39,12 @@ test("commercial only submits and admin approves, preserving history and revokin
  const student=db.rows.get("learner");
  assert.equal(student.status,"DELETED");assert.ok(student.deletedAt);assert.equal(student.statusBeforeDeletion,"ACTIVE");
  assert.deepEqual(db.sessions,[{studentId:"learner"}]);
+ assert.deepEqual(db.institutionSessions,[{member:{institutionId:"learner"}}]);
  assert.equal(db.memberships[0].data.status,"CANCELED"); assert.deepEqual(db.memberships[0].where,{institutionId:"learner",status:"PENDING"});assert.deepEqual(db.changes[0].where,{institutionId:"learner",status:"PENDING"});assert.equal(db.changes[0].data.status,"REJECTED");
  assert.deepEqual(db.audits.map(x=>x.action),["REQUEST_INSTITUTION_REMOVAL","DELETE_INSTITUTION_TO_TRASH","APPROVE_INSTITUTION_REMOVAL"]);
  await assert.rejects(svc.reviewRemoval(db,admin,request.id,{decision:"APPROVED"}),{status:409});
  const restored=await svc.restoreInstitution(db,admin,"learner");
- assert.equal(restored.status,"ACTIVE");assert.equal(student.status,"ACTIVE");assert.equal(student.deletedAt,null);assert.equal(student.statusBeforeDeletion,null);assert.equal(db.sessions.length,2);
+ assert.equal(restored.status,"ACTIVE");assert.equal(student.status,"ACTIVE");assert.equal(student.deletedAt,null);assert.equal(student.statusBeforeDeletion,null);assert.equal(db.sessions.length,2);assert.equal(db.institutionSessions.length,2);
 });
 test("admin handles direct soft delete and suspended users restore to suspended status",async()=>{
  const db=mockDb(),student=db.rows.get("learner");student.status="SUSPENDED";

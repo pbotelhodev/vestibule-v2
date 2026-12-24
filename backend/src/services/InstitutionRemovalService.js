@@ -27,6 +27,7 @@ async function moveToTrash(tx,staff,student,reason){
  const result=await tx.student.updateMany({where:{id:student.id,...eligibleWhere,status:student.status,deletedAt:null},data:{status:"DELETED",deletedAt:new Date(),statusBeforeDeletion:student.status}});
  if(result.count!==1)throw fail("A conta foi alterada. Atualize e tente novamente.",409);
  await tx.studentSession.deleteMany({where:{studentId:student.id}});
+ await tx.institutionSession.deleteMany({where:{member:{institutionId:student.id}}});
  await tx.institutionMembershipRequest.updateMany({where:{institutionId:student.id,status:"PENDING"},data:{status:"CANCELED",reviewedAt:new Date(),reviewedBy:staff.studentId,reason:"Conta movida para a lixeira."}});
  await tx.institutionChangeRequest.updateMany({where:{institutionId:student.id,status:"PENDING"},data:{status:"REJECTED",reviewedAt:new Date(),reviewedBy:staff.studentId,reason:"Instituição movida para a lixeira."}});
  await audit(tx,staff,"DELETE_INSTITUTION_TO_TRASH",student.id,{previousStatus:student.status,reason});
@@ -79,6 +80,7 @@ async function restoreInstitution(db,staff,id){
    if(result.count!==1)throw fail("A conta já foi restaurada.",409);
    // A restauração nunca reativa sessões antigas.
    await tx.studentSession.deleteMany({where:{studentId:id}});
+   await tx.institutionSession.deleteMany({where:{member:{institutionId:id}}});
    await audit(tx,staff,"RESTORE_INSTITUTION_FROM_TRASH",id,{restoredStatus:status});
    return {restored:true,status};
  });

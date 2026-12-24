@@ -63,7 +63,7 @@ const EnterprisePage = () => {
 
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             <Link
-              to="/login"
+              to="/instituicao/login"
               className="inline-flex min-h-10 items-center justify-center whitespace-nowrap rounded-xl bg-teal-700 px-3 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-teal-600 sm:px-5 sm:py-2.5"
             >
               Entrar

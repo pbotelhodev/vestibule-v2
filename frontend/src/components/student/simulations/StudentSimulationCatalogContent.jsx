@@ -40,10 +40,12 @@ const StudentSimulationCatalogContent = ({ student, simulations = [], quota }) =
     matchesSimulationSearch(simulation, query)
   );
   const resetSearch = () => { setQuery(""); setActiveFilter("all"); };
+  const hasInstitutional = simulations.some(simulation=>simulation.institutional===true);
+  const hasQuotaBlockedPersonal = simulations.some(simulation=>!simulation.institutional&&simulation.monthlyBlocked);
 
   return (
     <div className="mx-auto w-full max-w-450 space-y-5 pb-8 md:space-y-6">
-      {quota?.institutionSimulationSource&&<div role="status" className="rounded-xl border border-teal-100 bg-[#f4faf8] px-4 py-3 text-sm text-teal-900"><span className="font-semibold">Acervo contratado pela instituição: </span>{{PLATFORM:"Vestibule",OWN:"Simulados vinculados à instituição",BOTH:"Vestibule e instituição",NONE:"Nenhum módulo de simulados ativo"}[quota.institutionSimulationSource]}</div>}
+      {quota?.institutionSimulationSource&&<div role="status" className="rounded-xl border border-teal-100 bg-[#f4faf8] px-4 py-3 text-sm text-teal-900"><span className="font-semibold">Acervo contratado pela instituição: </span>{{PLATFORM:"Vestibule",OWN:"Simulados da instituição",BOTH:"Vestibule e instituição",NONE:"Nenhum módulo de simulados ativo"}[quota.institutionSimulationSource]}{hasInstitutional&&<span className="block text-xs mt-1">As avaliações cobertas pelo contrato não descontam suas tentativas pessoais.</span>}</div>}
       {/* Header */}
       <section className="student-editorial-header rounded-2xl border p-5 shadow-sm sm:p-6 xl:p-7 2xl:p-8">
         <BrandMotionLines dark className="-z-10"/>
@@ -102,12 +104,12 @@ const StudentSimulationCatalogContent = ({ student, simulations = [], quota }) =
         </div>
       </section>
 
-      {currentPlan === "free" && (quota?.remaining === 0 || hash === "#tentativas-extras") && <FreeAttemptOptions quota={quota} />}
+      {currentPlan === "free" && (hasQuotaBlockedPersonal || hash === "#tentativas-extras") && <FreeAttemptOptions quota={quota} />}
       {quota?.plan === "free" && (
         <section className="flex flex-col gap-3 rounded-xl border border-violet-100 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-sm font-bold text-blue-950">{quota.remaining === 0 ? "Limite mensal atingido" : "Suas tentativas deste mês"}</p>
-            <p className="mt-1 text-xs text-slate-500">{quota.remaining === 0 ? "Confira as opções de tentativa extra ou aguarde a renovação mensal. Seus resultados continuam disponíveis." : "Use suas duas tentativas Free em qualquer simulado disponível no plano."}</p>
+            <p className="text-sm font-bold text-blue-950">{quota.remaining === 0 ? "Limite pessoal mensal atingido" : "Suas tentativas pessoais deste mês"}</p>
+            <p className="mt-1 text-xs text-slate-500">{quota.remaining === 0 ? "Confira opções de tentativa extra ou aguarde a renovação. As avaliações institucionais permanecem disponíveis conforme o contrato." : "Use suas duas tentativas Free em simulados pessoais disponíveis no plano."}</p>
           </div>
           <div className="w-full shrink-0 sm:w-56">
             <div className="flex justify-between gap-2 text-xs font-semibold text-violet-700"><span>{quota.used} de {quota.limit} utilizadas</span><span>{quota.remaining} restantes</span></div>
