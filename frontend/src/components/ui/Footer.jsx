@@ -105,6 +105,8 @@ const Footer = () => {
         <div className="mt-10 flex flex-col items-center gap-3 border-t border-slate-200 pt-6 text-center text-sm text-slate-500 sm:flex-row sm:justify-between sm:text-left xl:mt-9 2xl:mt-12 2xl:pt-7">
           <p>© {year} Vestibule. Todos os direitos reservados.</p>
 
+          <Link to="/staff/login" className="inline-flex min-h-9 items-center rounded-lg px-2 font-semibold text-teal-800 transition hover:bg-teal-50 hover:underline focus-visible:outline-2 focus-visible:outline-teal-600">Área do colaborador</Link>
+
           <p>
             Desenvolvido por{" "}
             <a

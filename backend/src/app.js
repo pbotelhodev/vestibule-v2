@@ -12,6 +12,8 @@ const allowedOrigins = [
   "https://vestibule.com.br",
   "https://vestibule-two.vercel.app",
   "http://localhost:5173",
+  "http://127.0.0.1:5173",
+  "http://[::1]:5173",
   "http://localhost:3000",
   "http://localhost:3333",
   "http://192.168.10.14:5173",
