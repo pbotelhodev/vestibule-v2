@@ -412,7 +412,7 @@ function UsersView({ staffRole }) {
           Cadastrar usuário
         </button>}
       </Header>
-      <nav aria-label="Seções de usuários" className="mb-5 inline-flex max-w-full flex-wrap gap-1 rounded-xl bg-slate-100 p-1">{[["students","Alunos"],["requests","Solicitações de exclusão"],...(staffRole==="ADMIN"?[["trash","Lixeira"]]:[])].map(([id,label])=><button key={id} type="button" aria-pressed={id===userView} onClick={()=>{setUserView(id);setEditor(null);setMessage("");if(id==="students")list.reload();}} className={"cursor-pointer rounded-lg px-4 py-2.5 text-sm font-semibold transition "+(id===userView?"bg-white text-teal-800 shadow-sm":"text-slate-600 hover:text-teal-800")}>{label}</button>)}</nav>
+      <nav aria-label="Seções de usuários" className="mb-5 flex w-fit max-w-full flex-wrap gap-1 rounded-xl bg-slate-100 p-1">{[["students","Alunos"],["requests","Solicitações de exclusão"],...(staffRole==="ADMIN"?[["trash","Lixeira"]]:[])].map(([id,label])=><button key={id} type="button" aria-pressed={id===userView} onClick={()=>{setUserView(id);setEditor(null);setMessage("");if(id==="students")list.reload();}} className={"cursor-pointer rounded-lg px-4 py-2.5 text-sm font-semibold transition "+(id===userView?"bg-white text-teal-800 shadow-sm":"text-slate-600 hover:text-teal-800")}>{label}</button>)}</nav>
       {userView==="requests"?<StudentRemovalRequests staffRole={staffRole}/>:userView==="trash"&&staffRole==="ADMIN"?<StudentTrash/>:<>
       <section className={panel}>
         <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
