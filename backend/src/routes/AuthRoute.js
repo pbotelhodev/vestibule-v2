@@ -12,6 +12,7 @@ router.post("/account-support", authLimit, auth.openAccessTicket);
 router.get("/me", identity, auth.me);
 router.patch("/me", identity, auth.update);
 router.post("/institution", authLimit, identity, auth.joinInstitution);
+router.delete("/institution/:id",authLimit,identity,auth.cancelInstitution);
 router.post("/change-password", authLimit, identity, auth.changePassword);
 router.post("/logout", identity, auth.logout);
 module.exports = router;

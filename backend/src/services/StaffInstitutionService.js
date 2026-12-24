@@ -48,7 +48,7 @@ async function studentsScope(db,institution){
   if(!code)return {role:"STUDENT",studentType:"INSTITUTIONAL",id:{in:[]}};
   const matches=await db.student.findMany({where:{role:"INSTITUTION",institutionCode:{equals:code,mode:"insensitive"}},select:{id:true},take:2});
   if(matches.length!==1||matches[0].id!==institution.id)throw fail("O código institucional é ambíguo. Regularize o cadastro antes de consultar alunos.",409);
-  return {role:"STUDENT",studentType:"INSTITUTIONAL",institutionCode:code};
+  return {role:"STUDENT",status:{not:"DELETED"},studentType:"INSTITUTIONAL",institutionCode:code};
 }
 const chunks=(arr,size=1000)=>Array.from({length:Math.ceil(arr.length/size)},(_,i)=>arr.slice(i*size,(i+1)*size));
 async function allStudentIds(db,scope){

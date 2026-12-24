@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useOutletContext } from "react-router-dom";
 import { UserRound, Target, ShieldCheck, CreditCard, KeyRound, LogOut, Save, Check, TrendingUp, School } from "lucide-react";
-import { updateMe, changePassword, logoutStudent, joinInstitution } from "../../../services/authServices";
+import { updateMe, changePassword, logoutStudent, joinInstitution, cancelInstitutionRequest } from "../../../services/authServices";
 
 import { formatPhone, digitsOnly } from "../../../services/formatters";
 import { getStudentResults } from "../../../services/dashboard/callDashboard";
@@ -52,16 +52,17 @@ export default function StudentProfile(){
   };
   const submitInstitution = async event => {
     event.preventDefault();
-    if (institutionBusy || student.institutionCode) return;
+    if (institutionBusy || student.institutionCode || student.institutionMembership?.status==="PENDING") return;
     setInstitutionBusy(true); setInstitutionMessage(null);
     try {
       const updated = await joinInstitution(institutionCode.trim());
       setStudent(updated); setInstitutionCode("");
-      setInstitutionMessage({success:true,text:"Instituição vinculada com sucesso."});
+      setInstitutionMessage({success:true,text:"Solicitação enviada à instituição. Aguarde a aprovação."});
     } catch (error) {
       setInstitutionMessage({success:false,text:error.response?.data?.message || "Não foi possível vincular a instituição."});
     } finally { setInstitutionBusy(false); }
   };
+  const cancelMembership=async()=>{if(institutionBusy||!student.institutionMembership?.id)return;setInstitutionBusy(true);setInstitutionMessage(null);try{setStudent(await cancelInstitutionRequest(student.institutionMembership.id));setInstitutionMessage({success:true,text:"Solicitação cancelada."});}catch(e){setInstitutionMessage({success:false,text:e?.response?.data?.message||"Não foi possível cancelar."});}finally{setInstitutionBusy(false);}};
   const submitPassword = async event => {
     event.preventDefault(); if(busy) return; if(passwords.newPassword!==passwords.confirmPassword){setMessage({success:false,text:"As senhas não coincidem."});return} setBusy(true);setMessage(null);
     try{await changePassword(passwords);navigate("/login",{replace:true,state:{alert:{type:"success",title:"Senha alterada",message:"Entre novamente com a nova senha."}}});}
@@ -100,18 +101,21 @@ export default function StudentProfile(){
         <article className={cardClass+" xl:col-span-2"}>
           <h2 className="flex items-center gap-2 text-lg font-bold text-blue-950"><School className={`size-5 ${theme.color}`}/> Vínculo institucional</h2>
           {student.institutionCode ? (
-            <p className="mt-2 flex items-center gap-2 text-sm text-emerald-700"><Check className="size-4" /> Você já está vinculado à sua instituição.</p>
+            <p className="mt-2 flex items-center gap-2 text-sm text-emerald-700"><Check className="size-4" /> Você está vinculado a {student.institutionMembership?.institution?.name||"sua instituição"}.</p>
+          ) : student.institutionMembership?.status==="PENDING"?(
+            <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"><p className="font-semibold">Aguardando aprovação</p><p className="mt-1">Sua solicitação para {student.institutionMembership.institution?.name||"a instituição"} está pendente.</p><button type="button" disabled={institutionBusy} onClick={cancelMembership} className="mt-3 cursor-pointer text-xs font-semibold underline disabled:opacity-50">Cancelar solicitação</button></div>
           ) : (
             <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-center">
               <p className="mt-2 text-xs leading-5 text-slate-500">Estuda em uma escola ou cursinho parceiro? Insira o código fornecido pela instituição.</p>
               <form onSubmit={submitInstitution} className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-end">
                 <label className="min-w-0 flex-1 text-xs font-semibold text-slate-600">Código da instituição
-                  <input className={inputClass+" uppercase"} value={institutionCode} onChange={e=>setInstitutionCode(e.target.value)} required minLength={4} maxLength={64} autoComplete="off" autoCapitalize="characters" placeholder="Ex.: ESCOLA-2027"/>
+                  <input className={inputClass} value={institutionCode} onChange={e=>setInstitutionCode(e.target.value)} required minLength={3} maxLength={64} autoComplete="off" autoCapitalize="none" placeholder="Ex.: colegiofoco"/>
                 </label>
-                <button type="submit" disabled={institutionBusy || institutionCode.trim().length < 4} className={`min-h-10 shrink-0 rounded-lg px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60 ${theme.button}`}>{institutionBusy?"Vinculando...":"Vincular instituição"}</button>
+                <button type="submit" disabled={institutionBusy || institutionCode.trim().length < 3} className={`min-h-10 shrink-0 rounded-lg px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60 ${theme.button}`}>{institutionBusy?"Enviando...":"Solicitar vínculo"}</button>
               </form>
             </div>
           )}
+          {student.institutionMembership?.status==="REJECTED"&&!student.institutionCode&&!institutionMessage&&<p className="mt-2 text-xs font-medium text-rose-700">Solicitação anterior não aprovada.{student.institutionMembership.reason?" "+student.institutionMembership.reason:""}</p>}
           {institutionMessage && <p role="status" className={`mt-2 text-xs font-medium ${institutionMessage.success?"text-emerald-700":"text-rose-700"}`}>{institutionMessage.text}</p>}
         </article>
         <form className={cardClass+" flex flex-col"} onSubmit={e=>save(e,{targetCourse:course.trim()||null,targetScore:score===""?null:Number(score)})}>

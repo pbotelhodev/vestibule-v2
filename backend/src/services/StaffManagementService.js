@@ -1,5 +1,6 @@
+const {normalizeInstitutionSlug,allocateInstitutionSlug}=require("./institutionSlug");
+const {requestInstitutionWithin}=require("./InstitutionMembershipService");
 const {reasonText}=require("./accountStatusReasons");
-const {randomBytes}=require("node:crypto");
 const bcrypt=require("bcrypt");
 const {rolesOf,hasStaffRole,operationRole}=require("./staffRoles");
 const staffRoles=["ADMIN","SALES","AFFILIATE","CONTENT"];
@@ -45,11 +46,6 @@ const nameValue=value=>{
   const name=typeof value==="string"?value.trim().replace(/\s+/g," "):"";
   if(name.length<2||name.length>180||/[<>\p{Cc}]/u.test(name))throw fail("Informe um nome válido.");
   return name;
-};
-const normalizeCode=(value,prefix)=>{
-  const code=value==null||value===""?prefix+"-"+randomBytes(8).toString("hex").toUpperCase():typeof value==="string"?value.trim().toUpperCase():"";
-  if(!(prefix==="VENDAS"?/^[A-Z0-9_-]{1,64}$/:/^[A-Z0-9_-]{4,64}$/).test(code))throw fail("Código inválido.");
-  return code;
 };
 const usernameValue=value=>{
   const username=typeof value==="string"?value.trim().toLowerCase():"";
@@ -140,7 +136,7 @@ function profileFields(body){
   return data;
 }
 // Staff identities without student credentials are not student accounts, even with a contact e-mail.
-const actualStudentWhere={role:"STUDENT",AND:[{NOT:{email:{endsWith:"@staff.vestibule.invalid"}}},{OR:[{passwordHash:{not:null}},{googleId:{not:null}},{staffAccess:{is:null}}]}]};
+const actualStudentWhere={role:"STUDENT",status:{not:"DELETED"},deletedAt:null,AND:[{NOT:{email:{endsWith:"@staff.vestibule.invalid"}}},{OR:[{passwordHash:{not:null}},{googleId:{not:null}},{staffAccess:{is:null}}]}]};
 async function overview(db,staff){
   const roles=rolesOf(staff), role=operationRole(staff);
   if(!role||!roles.length)throw fail("Acesso não autorizado.",403);
@@ -171,7 +167,7 @@ async function overview(db,staff){
 const users=(db,query)=>{const p=pagination(query);return list(db.student,{...actualStudentWhere,...searchWhere(p.search,["name","email","nickname","phone"])},userSelect,p);};
 async function createUser(db,actor,input,actorRole="ADMIN"){
   if(!["ADMIN","SALES"].includes(actorRole))throw fail("Acesso não autorizado.",403);
-  const body=pickInput(input,["name","email","nickname","phone","password","status","statusReason","planActive","planExpiresAt"]);
+  const body=pickInput(input,["name","email","nickname","phone","password","status","statusReason","planActive","planExpiresAt","institutionCode"]);
   if(actorRole==="SALES"&&(Object.hasOwn(body,"statusReason")||(Object.hasOwn(body,"planActive")&&body.planActive!=="FREE")||(Object.hasOwn(body,"status")&&body.status!=="ACTIVE")||(Object.hasOwn(body,"planExpiresAt")&&body.planExpiresAt!==null)))throw fail("Comercial só pode cadastrar estudantes Free ativos.",403);
   const fields=profileFields(body);
   const data={...fields,name:nameValue(body.name),email:validEmail(body.email),role:"STUDENT",status:statusValue(body.status??"ACTIVE"),...entitlementFields(body,{planActive:"FREE",planExpiresAt:null}),...(actorRole==="SALES"?{status:"ACTIVE",planActive:"FREE",planExpiresAt:null}:{})};
@@ -180,6 +176,7 @@ async function createUser(db,actor,input,actorRole="ADMIN"){
   data.passwordHash=await passwordValue(body.password);
   return transact(db,async tx=>{
     const item=await tx.student.create({data,select:userSelect});
+    if(typeof body.institutionCode==="string"&&body.institutionCode.trim())await requestInstitutionWithin(tx,item.id,body.institutionCode);
     await audit(tx,actor,"CREATE_USER","STUDENT",item.id,{status:item.status,planActive:item.planActive,planExpiresAt:item.planExpiresAt});
     return item;
   });
@@ -248,7 +245,7 @@ function institutionCnpjValue(value){
 }
 async function createInstitution(db,actor,input){
   const body=pickInput(input,["name","email","institutionCode","pricePerStudentCents","billingCycle","seatLimit","moduleIds","cnpj","city","responsibleName","phone"]);
-  const name=nameValue(body.name), email=validEmail(body.email),institutionCode=normalizeCode(body.institutionCode,"INST");
+  const name=nameValue(body.name), email=validEmail(body.email);
   const price=body.pricePerStudentCents??null;
   const billingCycle=body.billingCycle??null,seatLimit=body.seatLimit??null;
   const modules=["simulados","provas","relatorios","questoes","redacao"],moduleIds=body.moduleIds;
@@ -259,7 +256,7 @@ async function createInstitution(db,actor,input){
   const contact={cnpj:institutionCnpjValue(body.cnpj),city:optionalInstitutionText(body.city,"a cidade"),responsibleName:optionalInstitutionText(body.responsibleName,"o responsável",180),phone:phoneValue(body.phone)};
   const contactData=Object.fromEntries(Object.entries(contact).filter(([,value])=>value!==null));
   return transact(db,async tx=>{
-    if(await tx.student.findFirst({where:{role:"INSTITUTION",institutionCode:{equals:institutionCode,mode:"insensitive"}},select:{id:true}}))throw fail("Código já utilizado.",409);
+    const institutionCode=await allocateInstitutionSlug(tx,name,body.institutionCode);
     const item=await tx.student.create({data:{name,email,role:"INSTITUTION",status:"ACTIVE",studentType:"INSTITUTIONAL",institutionCode},select:userSelect});
     const contractData={...(price!==null?{pricePerStudentCents:price}:{}),...(billingCycle!==null?{billingCycle}:{}),...(seatLimit!==null?{seatLimit}:{}),...(moduleIds!==undefined?{moduleIds:modules.filter(x=>moduleIds.includes(x))}:{})};
     if(Object.keys(contractData).length||Object.keys(contactData).length)await tx.institutionProfile.create({data:{institutionId:item.id,...contactData,...contractData,planStatus:Object.keys(contractData).length?"PROPOSED":"NOT_CONFIGURED"}});
@@ -273,10 +270,14 @@ async function updateInstitution(db,actor,id,input){
   if(Object.hasOwn(body,"name"))data.name=nameValue(body.name);
   if(Object.hasOwn(body,"email"))data.email=validEmail(body.email);
   if(Object.hasOwn(body,"status"))data.status=statusValue(body.status);
-  if(Object.hasOwn(body,"institutionCode"))data.institutionCode=normalizeCode(body.institutionCode,"INST");
+
   return transact(db,async tx=>{
     const current=await tx.student.findUnique({where:{id},select:userSelect});
     if(!current||current.role!=="INSTITUTION")throw fail("Instituição não encontrada.",404);
+    if(Object.hasOwn(body,"institutionCode")){
+      if(typeof body.institutionCode==="string"&&body.institutionCode.trim().toLowerCase()===current.institutionCode?.toLowerCase())data.institutionCode=current.institutionCode;
+      else data.institutionCode=body.institutionCode?normalizeInstitutionSlug(body.institutionCode):await allocateInstitutionSlug(tx,data.name||current.name);
+    }
     if(data.institutionCode&&data.institutionCode!==current.institutionCode){
       if(current.institutionCode&&await tx.student.count({where:{role:"STUDENT",institutionCode:{equals:current.institutionCode,mode:"insensitive"}}}))throw fail("Há estudantes vinculados ao código atual. Preserve o vínculo antes de alterar.",409);
       if(await tx.student.findFirst({where:{id:{not:id},role:"INSTITUTION",institutionCode:{equals:data.institutionCode,mode:"insensitive"}},select:{id:true}}))throw fail("Código já utilizado.",409);

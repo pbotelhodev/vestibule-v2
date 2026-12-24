@@ -1,3 +1,4 @@
+import { StudentRemovalAction, StudentRemovalRequests, StudentTrash } from "./StudentRemoval";
 import ContractValuePreview from "./ContractValuePreview";
 import { accountStatusReasons } from "../../services/accountStatusReasons";
 import { createElement, useEffect, useState } from "react";
@@ -175,39 +176,283 @@ function Overview({staff,onTab}){
     <section className={panel+" mt-6"}><h2 className="text-base font-semibold text-[#17332f]">Atalhos de gestão</h2><div className="mt-4 grid gap-3 sm:grid-cols-2">{actions.map(([title,description,tab,Icon])=><button key={title} type="button" onClick={()=>onTab(tab)} className="group flex cursor-pointer items-center gap-3 rounded-xl border border-slate-100 p-3.5 text-left transition hover:border-teal-200 hover:bg-teal-50/50">{createElement(Icon,{className:"size-5 flex-none text-teal-700"})}<span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-slate-800">{title}</span><span className="mt-1 block text-xs leading-relaxed text-slate-500">{description}</span></span><ArrowUpRight className="size-4 shrink-0 text-slate-400 transition group-hover:text-teal-700"/></button>)}</div></section>
   </>;
 }
-function UserEditor({user,staffRole,onClose,onSaved}){
-  const create=!user,admin=staffRole==="ADMIN";
-  const [name,setName]=useState(user?.name||""),[nickname,setNickname]=useState(user?.nickname||""),[email,setEmail]=useState(user?.email||""),[phone,setPhone]=useState(user?.phone||""),[password,setPassword]=useState(""),[status,setStatus]=useState(user?.status||"ACTIVE"),[statusReason,setStatusReason]=useState(user?.statusReason||""),[plan,setPlan]=useState(user?.planActive||"FREE"),[expiry,setExpiry]=useState(user?.planExpiresAt?String(user.planExpiresAt).slice(0,10):""),[busy,setBusy]=useState(false),[error,setError]=useState("");
-  async function save(e){
-    e.preventDefault();if(busy)return;setBusy(true);setError("");
-    try{
-      const iso=expiry?(expiry===String(user?.planExpiresAt||"").slice(0,10)?user.planExpiresAt:new Date(expiry+"T23:59:59-03:00").toISOString()):null;
-      const data={name:clean(name),nickname:clean(nickname)||null,phone:clean(phone)||null,...(create||admin?{email:clean(email)}:{}),...(admin?{status,statusReason:status==="ACTIVE"?null:clean(statusReason)||null,planActive:plan,planExpiresAt:iso}:{})};
-      if(create)await api.post("/staff/users",{...data,password});
-      else await api.patch("/staff/users/"+encodeURIComponent(user.id),data);
-      setPassword("");onSaved(create?"Usuário cadastrado.":"Conta atualizada.");
-    }catch(e){setError(errText(e));}finally{setBusy(false);}
+function UserEditor({ user, staffRole, onClose, onSaved }) {
+  const create = !user,
+    admin = staffRole === "ADMIN";
+  const [name, setName] = useState(user?.name || ""),
+    [nickname, setNickname] = useState(user?.nickname || ""),
+    [email, setEmail] = useState(user?.email || ""),
+    [phone, setPhone] = useState(user?.phone || ""),
+    [password, setPassword] = useState(""),
+    [status, setStatus] = useState(user?.status || "ACTIVE"),
+    [statusReason, setStatusReason] = useState(user?.statusReason || ""),
+    [institutionCode,setInstitutionCode]=useState(""),
+    [plan, setPlan] = useState(user?.planActive || "FREE"),
+    [expiry, setExpiry] = useState(
+      user?.planExpiresAt ? String(user.planExpiresAt).slice(0, 10) : "",
+    ),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  async function save(e) {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const iso = expiry
+        ? expiry === String(user?.planExpiresAt || "").slice(0, 10)
+          ? user.planExpiresAt
+          : new Date(expiry + "T23:59:59-03:00").toISOString()
+        : null;
+      const data = {
+        name: clean(name),
+        nickname: clean(nickname) || null,
+        phone: clean(phone) || null,
+        ...(create || admin ? { email: clean(email) } : {}),
+        ...(create&&status==="ACTIVE"&&clean(institutionCode)?{institutionCode:clean(institutionCode)}:{}),
+        ...(admin ? { status, statusReason: status === "ACTIVE" ? null : clean(statusReason) || null, planActive: plan, planExpiresAt: iso } : {}),
+      };
+      if (create) await api.post("/staff/users", { ...data, password });
+      else await api.patch("/staff/users/" + encodeURIComponent(user.id), data);
+      setPassword("");
+      onSaved(create ? "Usuário cadastrado." : "Conta atualizada.");
+    } catch (e) {
+      setError(errText(e));
+    } finally {
+      setBusy(false);
+    }
   }
-  return <FormModal title={create?"Cadastrar usuário":"Editar usuário"} subtitle={create?"Configure o acesso inicial de um novo aluno.":"Atualize os dados e as permissões da conta selecionada."} onClose={onClose}><form className="p-5 sm:p-6" onSubmit={save}>
-    <div className="grid gap-4 sm:grid-cols-2">
-      <Label label="Nome completo" span><input required minLength={2} maxLength={120} className={field} value={name} onChange={e=>setName(e.target.value)} placeholder="Nome e sobrenome"/></Label>
-      <Label label="E-mail"><input required type="email" disabled={!create&&!admin} className={field} value={email} onChange={e=>setEmail(e.target.value)} placeholder="nome@exemplo.com"/></Label>
-      <Label label="Apelido"><input className={field} value={nickname} onChange={e=>setNickname(e.target.value)} maxLength={60} placeholder="Como prefere ser chamado"/></Label>
-      <Label label="Telefone"><input type="tel" className={field} value={phone} onChange={e=>setPhone(e.target.value)} placeholder="(00) 00000-0000"/></Label>
-      {create&&<Label label="Senha inicial"><input required type="password" minLength={8} maxLength={72} autoComplete="new-password" className={field} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Mínimo de 8 caracteres"/></Label>}
-      <Label label="Status"><select disabled={!admin} className={field} value={status} onChange={e=>{setStatus(e.target.value);setStatusReason("");}}>{["ACTIVE","PENDING","SUSPENDED"].map(s=><option key={s} value={s}>{statuses[s]}</option>)}</select></Label>
-      {admin&&status!=="ACTIVE"&&<Label label="Motivo exibido ao aluno" span><select required className={field} value={statusReason} onChange={e=>setStatusReason(e.target.value)}><option value="">Selecione o motivo</option>{accountStatusReasons[status]?.map(([code,label])=><option key={code} value={code}>{label}</option>)}</select><span className="mt-1 block text-xs font-normal text-slate-500">O motivo selecionado será mostrado após o aluno confirmar e-mail e senha.</span></Label>}
-      <Label label="Plano"><select disabled={!admin} className={field} value={plan} onChange={e=>{setPlan(e.target.value);if(e.target.value==="FREE")setExpiry("");}}>{Object.keys(plans).map(p=><option key={p} value={p}>{plans[p]}</option>)}</select></Label>
-      <Label label="Validade do plano"><input className={field} type="date" disabled={!admin||plan==="FREE"} value={expiry} onChange={e=>setExpiry(e.target.value)}/></Label>
-    </div><p className="mt-4 text-xs leading-relaxed text-slate-500">{admin?"O plano definido aqui é uma concessão administrativa. Não gera cobrança ou comissão.":create?"Novos estudantes cadastrados pelo comercial começam com o plano Free ativo.":"O comercial pode atualizar nome, apelido e telefone. Alterações de e-mail, plano e status exigem administração."}</p>{error&&<Notice>{error}</Notice>}<FormActions onClose={onClose} busy={busy} create={create} createLabel="Cadastrar usuário"/>
-  </form></FormModal>;
+  return (
+    <FormModal
+      title={create ? "Cadastrar usuário" : "Editar usuário"}
+      subtitle={
+        create
+          ? "Configure o acesso inicial de um novo aluno."
+          : "Atualize os dados e as permissões da conta selecionada."
+      }
+      onClose={onClose}
+    >
+      <form className="p-5 sm:p-6" onSubmit={save}>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Label label="Nome completo" span>
+            <input
+              required
+              minLength={2}
+              maxLength={120}
+              className={field}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Nome e sobrenome"
+            />
+          </Label>
+          <Label label="E-mail">
+            <input
+              required
+              type="email"
+              disabled={!create && !admin}
+              className={field}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="nome@exemplo.com"
+            />
+          </Label>
+          <Label label="Apelido">
+            <input
+              className={field}
+              value={nickname}
+              onChange={(e) => setNickname(e.target.value)}
+              maxLength={60}
+              placeholder="Como prefere ser chamado"
+            />
+          </Label>
+          <Label label="Telefone">
+            <input
+              type="tel"
+              className={field}
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="(00) 00000-0000"
+            />
+          </Label>
+          {create && (
+            <Label label="Senha inicial">
+              <input
+                required
+                type="password"
+                minLength={8}
+                maxLength={72}
+                autoComplete="new-password"
+                className={field}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Mínimo de 8 caracteres"
+              />
+            </Label>
+          )}
+          <Label label="Status">
+            <select
+              disabled={!admin}
+              className={field}
+              value={status}
+              onChange={(e) => {setStatus(e.target.value);setStatusReason("");}}
+            >
+              {["ACTIVE", "PENDING", "SUSPENDED"].map((s) => (
+                <option key={s} value={s}>
+                  {statuses[s]}
+                </option>
+              ))}
+            </select>
+          </Label>
+          {admin && status !== "ACTIVE" && (
+            <Label label="Motivo exibido ao aluno" span>
+              <select required className={field} value={statusReason} onChange={(e)=>setStatusReason(e.target.value)}><option value="">Selecione o motivo</option>{accountStatusReasons[status]?.map(([code,label])=><option key={code} value={code}>{label}</option>)}</select>
+              <span className="mt-1 block text-xs font-normal text-slate-500">O motivo selecionado será mostrado após o aluno confirmar e-mail e senha.</span>
+            </Label>
+          )}
+          {create&&status==="ACTIVE"&&<Label label="Solicitar vínculo institucional (opcional)" span><input className={field} value={institutionCode} onChange={e=>setInstitutionCode(e.target.value.toLowerCase())} placeholder="Ex.: colegiofoco" maxLength={64}/><span className="mt-1 block text-xs font-normal text-slate-500">O aluno será vinculado somente após a aprovação da solicitação.</span></Label>}
+          <Label label="Plano">
+            <select
+              disabled={!admin}
+              className={field}
+              value={plan}
+              onChange={(e) => {
+                setPlan(e.target.value);
+                if (e.target.value === "FREE") setExpiry("");
+              }}
+            >
+              {Object.keys(plans).map((p) => (
+                <option key={p} value={p}>
+                  {plans[p]}
+                </option>
+              ))}
+            </select>
+          </Label>
+          <Label label="Validade do plano">
+            <input
+              className={field}
+              type="date"
+              disabled={!admin || plan === "FREE"}
+              value={expiry}
+              onChange={(e) => setExpiry(e.target.value)}
+            />
+          </Label>
+        </div>
+        <p className="mt-4 text-xs leading-relaxed text-slate-500">
+          {admin
+            ? "O plano definido aqui é uma concessão administrativa. Não gera cobrança ou comissão."
+            : create
+              ? "Novos estudantes cadastrados pelo comercial começam com o plano Free ativo."
+              : "O comercial pode atualizar nome, apelido e telefone. Alterações de e-mail, plano e status exigem administração."}
+        </p>
+        {error && <Notice>{error}</Notice>}
+        <FormActions
+          onClose={onClose}
+          busy={busy}
+          create={create}
+          createLabel="Cadastrar usuário"
+        />
+      </form>
+    </FormModal>
+  );
 }
-function UsersView({staffRole}){
-  const list=useList("/staff/users");const [editor,setEditor]=useState(null),[message,setMessage]=useState("");
-  return <><Header title="Usuários" subtitle={staffRole==="ADMIN"?"Consulte e gerencie as contas dos estudantes, seus planos e status.":"Cadastre estudantes no plano Free e atualize os dados de contato para o atendimento."}><button type="button" className={primary} onClick={()=>setEditor({create:true})}><Plus className="size-4"/>Cadastrar usuário</button></Header>
-    <section className={panel}><div className="mb-5 flex flex-wrap items-center justify-between gap-4"><div className="min-w-0 flex-1"><h2 className="font-semibold text-[#17332f]">Base de alunos</h2><p className="mt-1 text-xs text-slate-500">{list.data?.total??"—"} contas cadastradas</p></div><div className="min-w-0 w-full sm:max-w-md"><SearchBar list={list} placeholder="Nome ou e-mail"/></div></div>
-    {message&&<Notice kind="success">{message}</Notice>}<ListState list={list}><Table columns={["Usuário","Status","Plano","Cadastro","Ações"]} items={list.data?.items} render={u=><><td className={td}><Person value={u}/></td><td className={td}><Badge value={u.status}/></td><td className={td}><Badge value={u.planActive}/><p className="mt-1 text-xs text-slate-500">{u.planExpiresAt?fmtDate(u.planExpiresAt):"Sem validade informada"}</p></td><td className={td+" whitespace-nowrap text-xs"}>{fmtDate(u.createdAt)}</td><td className={td}><button type="button" className={secondary} onClick={()=>{setEditor(u);setMessage("");}}><Pencil className="size-3.5"/>Editar</button></td></>}/><Pager list={list}/></ListState></section>
-    {editor&&<UserEditor key={editor.id||"new"} user={editor.create?null:editor} staffRole={staffRole} onClose={()=>setEditor(null)} onSaved={msg=>{setMessage(msg);setEditor(null);list.reload();}}/>}</>;
+function UsersView({ staffRole }) {
+  const list = useList("/staff/users");
+  const [userView,setUserView]=useState("students");
+  const [editor, setEditor] = useState(null),
+    [message, setMessage] = useState("");
+  return (
+    <>
+      <Header
+        title="Usuários"
+        subtitle={
+          staffRole === "ADMIN"
+            ? "Consulte e gerencie as contas dos estudantes, seus planos e status."
+            : "Cadastre estudantes no plano Free e atualize os dados de contato para o atendimento."
+        }
+      >
+        {userView==="students"&&<button
+          type="button"
+          className={primary}
+          onClick={() => setEditor({ create: true })}
+        >
+          <Plus className="size-4" />
+          Cadastrar usuário
+        </button>}
+      </Header>
+      <nav aria-label="Seções de usuários" className="mb-5 inline-flex max-w-full flex-wrap gap-1 rounded-xl bg-slate-100 p-1">{[["students","Alunos"],["requests","Solicitações de exclusão"],...(staffRole==="ADMIN"?[["trash","Lixeira"]]:[])].map(([id,label])=><button key={id} type="button" aria-pressed={id===userView} onClick={()=>{setUserView(id);setEditor(null);setMessage("");if(id==="students")list.reload();}} className={"cursor-pointer rounded-lg px-4 py-2.5 text-sm font-semibold transition "+(id===userView?"bg-white text-teal-800 shadow-sm":"text-slate-600 hover:text-teal-800")}>{label}</button>)}</nav>
+      {userView==="requests"?<StudentRemovalRequests staffRole={staffRole}/>:userView==="trash"&&staffRole==="ADMIN"?<StudentTrash/>:<>
+      <section className={panel}>
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
+          <div className="min-w-0 flex-1">
+            <h2 className="font-semibold text-[#17332f]">Base de alunos</h2>
+            <p className="mt-1 text-xs text-slate-500">
+              {list.data?.total ?? "—"} contas cadastradas
+            </p>
+          </div>
+          <div className="min-w-0 w-full sm:max-w-md">
+            <SearchBar list={list} placeholder="Nome ou e-mail" />
+          </div>
+        </div>
+        {message && <Notice kind="success">{message}</Notice>}
+        <ListState list={list}>
+          <Table
+            columns={["Usuário", "Status", "Plano", "Cadastro", "Ações"]}
+            items={list.data?.items}
+            render={(u) => (
+              <>
+                <td className={td}>
+                  <Person value={u} />
+                </td>
+                <td className={td}>
+                  <Badge value={u.status} />
+                </td>
+                <td className={td}>
+                  <Badge value={u.planActive} />
+                  <p className="mt-1 text-xs text-slate-500">
+                    {u.planExpiresAt
+                      ? fmtDate(u.planExpiresAt)
+                      : "Sem validade informada"}
+                  </p>
+                </td>
+                <td className={td + " whitespace-nowrap text-xs"}>
+                  {fmtDate(u.createdAt)}
+                </td>
+                <td className={td}>
+                  <button
+                    type="button"
+                    className={secondary}
+                    onClick={() => {
+                      setEditor(u);
+                      setMessage("");
+                    }}
+                  >
+                    <Pencil className="size-3.5" />
+                    Editar
+                  </button>
+                  <span className="ml-2 inline-flex"><StudentRemovalAction student={u} staffRole={staffRole} onChanged={msg=>{setMessage(msg);list.reload();}}/></span>
+                </td>
+              </>
+            )}
+          />
+          <Pager list={list} />
+        </ListState>
+      </section>
+      {editor && (
+        <UserEditor
+          key={editor.id || "new"}
+          user={editor.create ? null : editor}
+          staffRole={staffRole}
+          onClose={() => setEditor(null)}
+          onSaved={(msg) => {
+            setMessage(msg);
+            setEditor(null);
+            list.reload();
+          }}
+        />
+      )}
+      </>}
+    </>
+  );
 }
 function parseInstitutionPrice(value){
   const raw=clean(value).replace(/^R\$\s*/i,"");
@@ -271,7 +516,7 @@ function InstitutionEditor({ item, lead, staffRole, onSaved, onClose }) {
       const data = {
         name: clean(name),
         email: clean(email),
-        ...(clean(code) ? { institutionCode: clean(code) } : {}),
+        ...(!create||clean(code)?{institutionCode:clean(code)}:{}),
         ...(create && price !== null ? { pricePerStudentCents: price } : {}),
         ...(create&&(price!==null||seats!==null||billingCycle==="annual")?{billingCycle,...(seats!==null?{seatLimit:seats}:{})}:{}),
         ...(create
@@ -339,13 +584,15 @@ function InstitutionEditor({ item, lead, staffRole, onSaved, onClose }) {
               onChange={(e) => setEmail(e.target.value)}
             />
           </Label>
-          <Label label="Código institucional">
+          <Label label="Código institucional (subdomínio futuro)">
             <input
-              className={field + " uppercase"}
+              className={field}
               value={code}
-              onChange={(e) => setCode(e.target.value)}
-              placeholder={create ? "Gerado se vazio" : "Código de vínculo"}
-              maxLength={64}
+              onChange={(e) => setCode(e.target.value.toLowerCase())}
+              placeholder="Gerado pelo nome da escola"
+              maxLength={63}
+              autoCapitalize="none"
+              spellCheck={false}
             />
           </Label>
           {create && (

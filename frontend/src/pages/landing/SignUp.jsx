@@ -31,6 +31,8 @@ const RegisterPage = () => {
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmation, setShowConfirmation] = useState(false);
+  const [institutional,setInstitutional]=useState(false);
+  const [institutionCode,setInstitutionCode]=useState("");
   const [dataUser, setDataUser] = useState({
     name: "",
     nickname: "",
@@ -50,9 +52,9 @@ const RegisterPage = () => {
     setLoading(true);
     setAlertData(null);
     try {
-      const response = await registerStudent(dataUser);
+      const response = await registerStudent({...dataUser,...(institutional?{institutionCode:institutionCode.trim()}:{})});
       const firstName = response.student?.nickname || response.student?.name?.split(" ")[0] || "estudante";
-      navigate(checkoutAuthPath("login", checkoutReturn), { replace: true, state: { email: dataUser.email, from: checkoutReturn, alert: { type: "success", title: `Seja bem-vindo, ${firstName}!`, message: "Cadastro realizado. Entre com sua conta." } } });
+      navigate(checkoutAuthPath("login", checkoutReturn), { replace: true, state: { email: dataUser.email, from: checkoutReturn, alert: { type: "success", title: `Seja bem-vindo, ${firstName}!`, message: institutional?"Cadastro realizado! A solicitação de vínculo foi enviada à instituição. Entre com sua conta.":"Cadastro realizado. Entre com sua conta." } } });
     } catch (error) {
       setAlertData({ type: "error", title: "Não foi possível criar a conta", message: error.response?.data?.message ?? "Verifique a conexão e tente novamente." });
     } finally { setLoading(false); }
@@ -136,6 +138,7 @@ const RegisterPage = () => {
                 <button type="button" onClick={()=>setShowConfirmation(value=>!value)} aria-label={showConfirmation?"Ocultar confirmação":"Mostrar confirmação"} aria-pressed={showConfirmation} className="absolute inset-y-0 right-1 flex w-10 items-center justify-center rounded-lg text-slate-500 hover:text-teal-800 focus-visible:outline-2 focus-visible:outline-teal-700">{showConfirmation?<EyeOff className="size-5"/>:<Eye className="size-5"/>}</button>
               </div>
             </div>
+            <fieldset className="sm:col-span-2"><legend className="text-sm font-semibold text-slate-800">Como você vai estudar?</legend><div className="mt-2 grid grid-cols-2 gap-2">{[[false,"Por conta própria"],[true,"Minha escola ou cursinho"]].map(([value,label])=><label key={String(value)} className={"flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-3 text-xs font-semibold transition sm:text-sm "+(institutional===value?"border-teal-500 bg-teal-50 text-teal-800":"border-slate-200 text-slate-600")}><input type="radio" name="accountType" checked={institutional===value} onChange={()=>setInstitutional(value)} className="size-4 shrink-0 accent-teal-700"/>{label}</label>)}</div>{institutional&&<label className="mt-3 block text-sm font-semibold text-slate-800">Código da instituição<input required minLength={3} maxLength={64} autoComplete="off" autoCapitalize="none" spellCheck={false} value={institutionCode} onChange={e=>setInstitutionCode(e.target.value.toLowerCase())} placeholder="Ex.: colegiofoco" className={inputClass}/><span className="mt-2 block text-xs font-normal leading-5 text-slate-500">A escola precisa aprovar seu vínculo. Enquanto isso, você pode acessar sua conta individual.</span></label>}</fieldset>
             <button type="submit" disabled={loading} className="mt-1 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#087E76] px-4 text-[15px] font-bold text-white transition hover:bg-[#076961] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-wait disabled:opacity-70 sm:col-span-2">{loading?"Criando conta...":"Criar conta"}<ArrowRight className="size-4"/></button>
           </form>
           <div className="my-5 flex items-center gap-3 text-xs font-medium text-slate-400"><span className="h-px flex-1 bg-slate-200"/>ou<span className="h-px flex-1 bg-slate-200"/></div>

@@ -4,7 +4,7 @@ const { createHash } = require("node:crypto");
 const { issueSessionToken, verifySessionToken } = require("./sessionJwt");
 const { getQuota } = require("./attemptQuota");
 const { subscriptionPeriod, planUpgradeCreditCents } = require("./subscriptionPeriod");
-const { linkStudentInstitution } = require("./institutionLink");
+const {requestInstitutionWithin,requestInstitution,membershipState,cancelInstitutionRequest}=require("./InstitutionMembershipService");
 const { blockedAccountError } = require("./AccountAccessSupportService");
 
 const publicSelect = {
@@ -20,9 +20,9 @@ const serializeStudent = async student => {
   const now = new Date();
   const period = subscriptionPeriod(student, now);
   const planActive = period.planActive;
-  const quota = await getQuota(db, { studentId: student.id, plan: planActive });
+  const [quota,institutionMembership] = await Promise.all([getQuota(db,{studentId:student.id,plan:planActive}),membershipState(db,student)]);
   const publicStudent = Object.fromEntries(Object.keys(publicSelect).map(key => [key, student[key]]));
-  return { ...publicStudent, ...period, planUpgradeCreditCents: planUpgradeCreditCents(student, now), planQuoteAsOf: now, credits: quota.remaining, quota };
+  return { ...publicStudent, institutionMembership, ...period, planUpgradeCreditCents: planUpgradeCreditCents(student, now), planQuoteAsOf: now, credits: quota.remaining, quota };
 };
 
 const isInternalEmail = value => typeof value === "string" && value.trim().toLowerCase().endsWith("@staff.vestibule.invalid");
@@ -45,7 +45,11 @@ const registerStudent = async (data = {}) => {
   // Never accept role, plan, status or user identifiers from a signup payload.
   const passwordHash = await bcrypt.hash(password, 12);
   try {
-    const student = await db.student.create({ data: { name, nickname, email, passwordHash }, select: publicSelect });
+    const institutionCode=typeof data.institutionCode==="string"?data.institutionCode.trim():"";
+    const student = institutionCode ? await db.$transaction(async tx=>{
+      const row=await tx.student.create({data:{name,nickname,email,passwordHash},select:publicSelect});
+      await requestInstitutionWithin(tx,row.id,institutionCode);return row;
+    },{isolationLevel:"Serializable"}) : await db.student.create({ data: { name, nickname, email, passwordHash }, select: publicSelect });
     return serializeStudent(student);
   } catch (e) {
     if (e.code === "P2002") throw error("Já existe uma conta com este e-mail.", 409);
@@ -119,8 +123,9 @@ const changePassword = async (studentId, data = {}) => {
   await db.$transaction([db.student.update({where:{id:studentId},data:{passwordHash}}),db.studentSession.deleteMany({where:{studentId}})]);
 };
 const joinInstitution = async (studentId, data = {}) => {
-  await linkStudentInstitution(db, studentId, data?.code);
+  await requestInstitution(db, studentId, data?.code);
   const student = await db.student.findUnique({ where: { id: studentId }, select: publicSelect });
   return serializeStudent(student);
 };
-module.exports = { joinInstitution, registerStudent, loginStudent, getSession, logoutStudent, serializeStudent, updateStudent, changePassword };
+const cancelInstitution = async(studentId,id)=>{await cancelInstitutionRequest(db,studentId,id);return serializeStudent(await db.student.findUnique({where:{id:studentId},select:publicSelect}));};
+module.exports = { joinInstitution,cancelInstitution, registerStudent, loginStudent, getSession, logoutStudent, serializeStudent, updateStudent, changePassword };

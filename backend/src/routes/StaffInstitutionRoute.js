@@ -2,6 +2,7 @@ const router=require("express").Router();
 const {requireStaffRole}=require("../middlewares/staffIdentity");
 const {hasStaffRole}=require("../services/staffRoles");
 const service=require("../services/StaffInstitutionService");
+const membership=require("../services/InstitutionMembershipService");
 const db=()=>require("../db/prisma");
 const staffOnly=requireStaffRole("ADMIN","SALES");
 const handle=fn=>async(req,res,next)=>{
@@ -16,6 +17,8 @@ const institutionChange=(action,details,direct)=>handle(async(req,res)=>{
 });
 const base="/institutions/:id";
 router.get(base+"/detail",staffOnly,handle(async(req,res)=>res.json(await service.getDetail(db(),req.staff,req.params.id))));
+router.get(base+"/membership-requests",staffOnly,handle(async(req,res)=>res.json(await membership.listMembershipRequests(db(),req.staff,req.params.id,req.query))));
+router.post(base+"/membership-requests/:requestId",requireStaffRole("ADMIN"),handle(async(req,res)=>res.json(await membership.reviewMembershipRequest(db(),req.staff,req.params.id,req.params.requestId,req.body))));
 router.get(base+"/students",staffOnly,handle(async(req,res)=>res.json(await service.listStudents(db(),req.staff,req.params.id,req.query))));
 router.get(base+"/simulations",staffOnly,handle(async(req,res)=>res.json(await service.listSimulations(db(),req.staff,req.params.id,req.query))));
 router.get(base+"/catalog",staffOnly,handle(async(req,res)=>res.json(await service.listCatalog(db(),req.staff,req.params.id,req.query))));

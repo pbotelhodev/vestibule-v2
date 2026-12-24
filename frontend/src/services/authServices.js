@@ -24,3 +24,5 @@ export const changePassword = async data => { await api.post("/auth/change-passw
 export const joinInstitution = async code => (await api.post("/auth/institution", { code })).data.student;
 
 export const openAccountAccessTicket = async data => (await api.post("/auth/account-support",data)).data;
+
+export const cancelInstitutionRequest = async id => (await api.delete("/auth/institution/"+encodeURIComponent(id))).data.student;

@@ -1,4 +1,4 @@
-const { registerStudent, loginStudent, logoutStudent, serializeStudent, updateStudent, changePassword, joinInstitution } = require("../services/UserService");
+const { registerStudent, loginStudent, logoutStudent, serializeStudent, updateStudent, changePassword, joinInstitution, cancelInstitution } = require("../services/UserService");
 
 function handleError(res, error) {
   if (!error.statusCode) console.error("Erro de autenticação:", error.code || error.name);
@@ -40,3 +40,5 @@ exports.openAccessTicket = async (req,res)=>{
   try { const ticket=await require("../services/AccountAccessSupportService").openAccessTicket(require("../db/prisma"),req.body);return res.status(ticket.existing?200:201).json(ticket); }
   catch(error){return handleError(res,error);}
 };
+
+exports.cancelInstitution=async(req,res)=>{try{return res.json({student:await cancelInstitution(req.user.id,req.params.id)});}catch(e){return handleError(res,e);}};

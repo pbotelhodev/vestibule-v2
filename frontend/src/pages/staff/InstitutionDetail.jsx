@@ -1,3 +1,4 @@
+import InstitutionMembershipRequests from "./InstitutionMembershipRequests";
 import ContractValuePreview from "./ContractValuePreview";
 import { createElement, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -23,6 +24,7 @@ const planStatuses = ["NOT_CONFIGURED","PROPOSED","ACTIVE","SUSPENDED","ENDED"];
 const tabs = [
   {id:"overview",label:"Visão geral",Icon:Building2},
   {id:"students",label:"Alunos",Icon:GraduationCap},
+  {id:"membership",label:"Solicitações de vínculo",Icon:ClipboardList},
   {id:"simulations",label:"Simulados",Icon:ClipboardList},
   {id:"team",label:"Equipe",Icon:Users},
   {id:"plan",label:"Contrato e plano",Icon:Wallet},
@@ -256,7 +258,7 @@ function Overview({institution,profile,stats,onTab,onEdit}) {
 function Students({path,revision,staffRole}){
   const list=usePagedResource(path+"/students",revision);
   return <section className={card}><SectionTitle title="Alunos vinculados" subtitle="Pessoas que efetivamente estão relacionadas à instituição pelo código institucional."/><SearchBar resource={list} placeholder={staffRole==="ADMIN"?"Nome, apelido ou e-mail":"Nome ou apelido"}/>
-    <div className="mt-5"><ResourceState resource={list} empty={<Empty Icon={GraduationCap} title={list.query?"Nenhum aluno encontrado":"Ainda não há alunos vinculados"} subtitle={list.query?"Tente outro termo de pesquisa.":"Quando um aluno usar o código desta instituição, aparecerá nesta lista."}/>}>{items=><Table columns={["Aluno","Situação","Plano individual","Tentativas","Último acesso"]} rows={items.map(item=><tr key={item.id}><td className={td}><p className="font-semibold text-slate-900">{item.name||"—"}</p>{item.nickname&&<p className="mt-0.5 text-xs text-slate-500">{item.nickname}</p>}<p className="mt-1 break-all text-xs text-slate-500">{item.email||"—"}</p></td><td className={td}><Badge value={item.status}/></td><td className={td}><Badge value={item.planActive}/></td><td className={td+" tabular-nums"}>{count(item.attemptCount)}</td><td className={td+" whitespace-nowrap"}>{fmtDate(item.lastLoginAt)}</td></tr>)}/>}</ResourceState></div>
+    <div className="mt-5"><ResourceState resource={list} empty={<Empty Icon={GraduationCap} title={list.query?"Nenhum aluno encontrado":"Ainda não há alunos vinculados"} subtitle={list.query?"Tente outro termo de pesquisa.":"Quando o vínculo de um aluno for aprovado, ele aparecerá nesta lista."}/>}>{items=><Table columns={["Aluno","Situação","Plano individual","Tentativas","Último acesso"]} rows={items.map(item=><tr key={item.id}><td className={td}><p className="font-semibold text-slate-900">{item.name||"—"}</p>{item.nickname&&<p className="mt-0.5 text-xs text-slate-500">{item.nickname}</p>}<p className="mt-1 break-all text-xs text-slate-500">{item.email||"—"}</p></td><td className={td}><Badge value={item.status}/></td><td className={td}><Badge value={item.planActive}/></td><td className={td+" tabular-nums"}>{count(item.attemptCount)}</td><td className={td+" whitespace-nowrap"}>{fmtDate(item.lastLoginAt)}</td></tr>)}/>}</ResourceState></div>
   </section>;
 }
 function Simulations({path,revision,onChanged}) {
@@ -326,6 +328,7 @@ function InstitutionContent({institutionId,staffRole,onBack}) {
       {loading&&<p role="status" className="flex items-center gap-2 text-xs text-slate-500"><LoaderCircle className="size-3.5 animate-spin"/>Atualizando dados da instituição...</p>}
       {tab==="overview"&&<Overview institution={institution} profile={profile} stats={stats} onTab={selectTab} onEdit={()=>setEditor("contact")}/>}
       {tab==="students"&&<Students path={path} revision={revision} staffRole={staffRole}/>}
+      {tab==="membership"&&<InstitutionMembershipRequests path={path} revision={revision} staffRole={staffRole} onChanged={onChanged}/>}
       {tab==="simulations"&&<Simulations path={path} revision={revision} onChanged={onChanged}/>}
       {tab==="team"&&<Team path={path} revision={revision} onChanged={onChanged}/>}
       {tab==="plan"&&<Contract profile={profile} stats={stats} staffRole={staffRole} onEdit={()=>setEditor("contract")}/>}

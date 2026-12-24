@@ -140,7 +140,7 @@ test("institution creation checks duplicate codes and does not issue credentials
   let created;
   const db=dbTx({student:{findFirst:async()=>null,create:async q=>{created=q.data;secureSelect(q);return {...q.data,id:"new"};}},staffAudit:{create:async()=>{}}});
   const result=await service.createInstitution(db,"actor",{name:"School",email:"school@example.invalid",institutionCode:"school-1"});
-  assert.equal(result.institutionCode,"SCHOOL-1");
+  assert.equal(result.institutionCode,"school-1");
   assert.equal(result.role,"INSTITUTION");
   assert.equal(created.passwordHash,undefined);
 });
@@ -366,7 +366,7 @@ test("institution registration records optional contracted per-student price and
     assert.equal(result.id,"new-school");
     assert.deepEqual(steps.map(([step])=>step),["createStudent","createInstitutionProfile","audit"]);
     assert.deepEqual(steps[1][1],{institutionId:"new-school",pricePerStudentCents:valid,planStatus:"PROPOSED"});
-    assert.deepEqual(steps[2][1].details,{institutionCode:"SCHOOL-NEW",pricePerStudentCents:valid});
+    assert.deepEqual(steps[2][1].details,{institutionCode:"school-new",pricePerStudentCents:valid});
     assert.equal(steps[0][1].passwordHash,undefined);
   }
   for(const optional of [{}, {pricePerStudentCents:null}]){
@@ -389,7 +389,7 @@ test("institution registration normalizes optional CNPJ, city, contact and phone
   await service.createInstitution(db,"commercial",{...input,...fields});
   assert.deepEqual(steps.map(([step])=>step),["student","profile","audit"]);
   assert.deepEqual(steps[1][1],{...expected,planStatus:"NOT_CONFIGURED"});
-  assert.deepEqual(steps[2][1].details,{institutionCode:"SCHOOL-CONTACT",contactFields:["cnpj","city","responsibleName","phone"]});
+  assert.deepEqual(steps[2][1].details,{institutionCode:"school-contact",contactFields:["cnpj","city","responsibleName","phone"]});
   steps.length=0;
   await service.createInstitution(db,"admin",{...input,...fields,pricePerStudentCents:1234});
   assert.deepEqual(steps[1][1],{...expected,planStatus:"PROPOSED",pricePerStudentCents:1234});

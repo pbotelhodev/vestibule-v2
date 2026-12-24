@@ -67,6 +67,9 @@ model Student {
   role              UserRole      @default(STUDENT)
   status            UserStatus    @default(ACTIVE)
   statusReason      String?
+  deletedAt DateTime?
+  statusBeforeDeletion UserStatus?
+  removalRequests StudentRemovalRequest[] @relation("RemovalTarget")
   authProvider      AuthProvider  @default(LOCAL)
   googleId          String?       @unique
   studentType       StudentType   @default(INDIVIDUAL)
@@ -88,6 +91,8 @@ model Student {
   couponRedemptions CouponRedemption[]
   billingInvoices BillingInvoice[]
   convertedLead EnterpriseLead?
+  membershipApplications InstitutionMembershipRequest[] @relation("MembershipStudent")
+  receivedMembershipApplications InstitutionMembershipRequest[] @relation("MembershipInstitution")
   institutionProfile InstitutionProfile?
   institutionTeam InstitutionTeamMember[]
   institutionSimulations InstitutionSimulation[]
@@ -474,4 +479,47 @@ model BillingInvoice {
   @@index([status, dueAt])
   @@index([accountId, createdAt])
   @@index([paidAt])
+}
+
+enum InstitutionMembershipStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELED
+}
+
+model InstitutionMembershipRequest {
+  id String @id @default(uuid())
+  studentId String
+  institutionId String
+  status InstitutionMembershipStatus @default(PENDING)
+  createdAt DateTime @default(now())
+  reviewedAt DateTime?
+  reviewedBy String?
+  reason String?
+  student Student @relation("MembershipStudent", fields: [studentId], references: [id], onDelete: Restrict)
+  institution Student @relation("MembershipInstitution", fields: [institutionId], references: [id], onDelete: Restrict)
+  @@index([institutionId, status, createdAt])
+  @@index([studentId, createdAt])
+}
+
+enum StudentRemovalRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+model StudentRemovalRequest {
+  id String @id @default(uuid())
+  studentId String
+  student Student @relation("RemovalTarget", fields:[studentId], references:[id], onDelete:Restrict)
+  requestedBy String
+  reason String
+  status StudentRemovalRequestStatus @default(PENDING)
+  createdAt DateTime @default(now())
+  reviewedAt DateTime?
+  reviewedBy String?
+  reviewReason String?
+  @@index([status,createdAt])
+  @@index([studentId,status])
+  @@index([requestedBy,createdAt])
 }
