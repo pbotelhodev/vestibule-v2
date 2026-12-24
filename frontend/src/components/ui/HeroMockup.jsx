@@ -41,7 +41,7 @@ const HeroMockup = () => {
         <div className="motion-safe:animate-[heroCardFloat_9s_ease-in-out_infinite]">
           <SimulationCard studentPlan="free" simulation={demoSimulation} preview />
         </div>
-        <p className="mt-1 text-center text-[10px] font-medium text-slate-500">Prévia demonstrativa do simulado</p>
+        <p className="mt-1 text-center text-[10px] font-medium text-teal-50/85">Prévia demonstrativa do simulado</p>
       </div>
 
       {/* Card flutuante superior/entre centro e direita — Taxa de Acerto */}

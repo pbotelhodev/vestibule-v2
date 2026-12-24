@@ -16,6 +16,7 @@ import { useEffect, useRef, useState } from "react";
 /* Imports Components */
 import Logo from "../../components/ui/Logo";
 import Demo from "../../components/ui/demo";
+import BrandMotionLines from "../../components/ui/BrandMotionLines";
 
 const EnterprisePage = () => {
   const [demoActive, setDemoActive] = useState(false);
@@ -47,15 +48,10 @@ const EnterprisePage = () => {
 
   return (
     <main className="relative isolate min-h-dvh overflow-x-hidden bg-white text-slate-900">
-      {/* Background */}
-      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-white">
-        <div className="absolute inset-0 bg-[linear-gradient(rgba(15,23,42,0.035)_1px,transparent_1px),linear-gradient(90deg,rgba(15,23,42,0.035)_1px,transparent_1px)] bg-size-[32px_32px] sm:bg-size-[40px_40px]" />
-
-        <div className="absolute -top-28 -right-32 size-80 rounded-full border border-teal-200/50 bg-teal-100/60 shadow-[0_30px_120px_rgba(13,148,136,0.14)] sm:size-96 xl:-top-36 xl:-right-28 2xl:-right-20" />
-
-        <div className="absolute top-1/3 -left-36 size-72 rounded-full border border-teal-200/60 bg-teal-100/45 shadow-[0_30px_120px_rgba(13,148,136,0.12)] sm:size-80 xl:-left-32 2xl:-left-24" />
-
-        <div className="absolute -bottom-28 right-0 size-64 rounded-full border border-amber-200/70 bg-amber-100/70 shadow-[0_30px_120px_rgba(245,158,11,0.14)] sm:right-1/4 sm:size-72" />
+      {/* Editorial background, retaining the institutional hero and mockup. */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-0 h-[min(100dvh,850px)] overflow-hidden bg-linear-to-b from-[#f7faf9] to-white">
+        <BrandMotionLines />
+        <div className="absolute inset-0 bg-[linear-gradient(rgba(7,61,59,0.025)_1px,transparent_1px),linear-gradient(90deg,rgba(7,61,59,0.025)_1px,transparent_1px)] bg-size-[40px_40px]"/>
       </div>
 
       {/* Header */}
@@ -87,8 +83,8 @@ const EnterprisePage = () => {
         {/* Content */}
         <div className="mx-auto max-w-3xl xl:mx-0 xl:max-w-none">
 
-          <h1 className="mx-auto max-w-3xl text-4xl leading-[1.05] font-bold tracking-tight text-blue-950 sm:text-5xl xl:mx-0 xl:text-5xl 2xl:text-6xl">
-            Simulados inteligentes para acompanhar alunos com mais clareza.
+          <h1 className="mx-auto max-w-3xl text-4xl leading-[1.05] font-bold tracking-[-.045em] text-[#102b3b] sm:text-5xl xl:mx-0 xl:text-5xl 2xl:text-6xl">
+            Simulados inteligentes para acompanhar alunos com <span className="text-[#087E76]">mais clareza.</span>
           </h1>
 
           <p className="mx-auto mt-4 max-w-2xl text-base leading-7 text-slate-600 sm:text-lg sm:leading-8 xl:mx-0 xl:text-sm xl:leading-6 2xl:mt-5 2xl:text-lg 2xl:leading-8">
@@ -154,7 +150,8 @@ const EnterprisePage = () => {
 
         {/* Mockup */}
         <div className="mx-auto w-full max-w-2xl rounded-4xl border border-slate-200 bg-white/90 p-4 text-left shadow-2xl shadow-teal-950/10 backdrop-blur-xl sm:p-5 xl:max-w-xl xl:p-4 2xl:max-w-none 2xl:p-5">
-          <div className="rounded-3xl bg-linear-to-br from-teal-800 via-teal-700 to-cyan-700 p-4 text-white shadow-xl shadow-teal-950/10 2xl:p-5">
+          <div className="relative isolate overflow-hidden rounded-3xl bg-[#073D3B] p-4 text-white shadow-xl shadow-teal-950/10 2xl:p-5">
+            <BrandMotionLines dark className="-z-10"/>
             <div className="flex items-center justify-between gap-4">
               <p className="text-xs font-bold text-white/70">
                 Visão institucional
@@ -472,15 +469,8 @@ const EnterprisePage = () => {
         id="contato"
         className="relative z-10 mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-14 xl:px-8 xl:py-14 2xl:max-w-360 2xl:py-20"
       >
-        <div className="relative isolate overflow-hidden rounded-4xl bg-linear-to-br from-teal-800 via-teal-700 to-cyan-700 p-6 text-white shadow-2xl shadow-teal-950/15 sm:p-8 xl:p-8 2xl:p-14">
-          {/* Detalhes visuais */}
-          <div className="absolute inset-0 -z-10 bg-[linear-gradient(rgba(255,255,255,0.08)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.08)_1px,transparent_1px)] bg-size-[36px_36px] opacity-35" />
-          <div className="absolute -top-28 right-10 -z-10 size-80 rounded-full bg-white/12 blur-3xl" />
-          <div className="absolute -bottom-32 -left-20 -z-10 size-80 rounded-full bg-teal-400/35 blur-3xl" />
-          <div className="absolute top-8 right-8 -z-10 size-36 rounded-full border border-white/15" />
-          <div className="absolute bottom-8 right-1/3 -z-10 size-2 rounded-full bg-amber-300/80" />
-          <div className="absolute top-1/2 left-10 -z-10 size-1.5 rounded-full bg-white/70" />
-
+        <div className="relative isolate overflow-hidden rounded-4xl bg-[#073D3B] p-6 text-white shadow-2xl shadow-teal-950/15 sm:p-8 xl:p-8 2xl:p-14">
+          <BrandMotionLines dark className="-z-10"/>
           <div className="grid gap-8 xl:grid-cols-[1fr_auto] xl:items-center">
             <div>
 
@@ -495,7 +485,7 @@ const EnterprisePage = () => {
             </div>
 
             <Link to={proposalPath}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-teal-700 shadow-sm transition hover:-translate-y-0.5 hover:bg-teal-50 hover:text-teal-800 hover:shadow-xl xl:py-2.5 2xl:py-3"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#9DEBDD] px-5 py-3 text-sm font-bold text-[#073D3B] shadow-sm transition hover:-translate-y-0.5 hover:bg-[#BCF5EB] hover:shadow-xl xl:py-2.5 2xl:py-3"
             >
               Solicitar proposta
               <ArrowRight className="size-4" />

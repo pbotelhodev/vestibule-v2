@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Header from "../../components/ui/Header";
 import Footer from "../../components/ui/Footer";
 import HeroMockup from "../../components/ui/HeroMockup";
+import BrandMotionLines from "../../components/ui/BrandMotionLines";
 import previewIcon from "../../assets/vestibule-icon-green.png";
 import desktopPreview from "../../assets/dashboard-desktop.png";
 
@@ -76,18 +77,9 @@ const LandingPage = () => {
       <main>
         {/* Hero */}
         <section className="relative mt-18 overflow-hidden bg-white">
-          {/* Fundo quadriculado */}
-          <div className="absolute inset-0 bg-[linear-gradient(rgba(15,23,42,0.025)_1px,transparent_1px),linear-gradient(90deg,rgba(15,23,42,0.025)_1px,transparent_1px)] bg-size-[32px_32px] sm:bg-size-[36px_36px] 2xl:bg-size-[40px_40px]" />
-
-          {/* Bolas sólidas com glow */}
-          <div className="absolute -top-24 -right-16 size-56 animate-[floatSoft_10s_ease-in-out_infinite] rounded-full border border-blue-200/50 bg-blue-100/60 shadow-[0_30px_120px_rgba(59,130,246,0.18)] sm:right-8 sm:size-72 xl:size-72 2xl:size-88" />
-
-          <div className="absolute -bottom-24 -left-16 size-52 animate-[floatReverse_11s_ease-in-out_infinite] rounded-full border border-amber-200/70 bg-amber-100/70 shadow-[0_30px_120px_rgba(245,158,11,0.18)] sm:left-8 sm:size-64 xl:size-64 2xl:size-80" />
-
-          {/* Pontos discretos */}
-          <div className="absolute top-40 left-1/2 hidden size-2 animate-[dotFloat_5s_ease-in-out_infinite] rounded-full bg-teal-600/50 md:block" />
-
-          <div className="absolute right-1/3 bottom-40 hidden size-2 animate-[dotFloat_6s_ease-in-out_infinite_reverse] rounded-full bg-blue-500/40 md:block" />
+          {/* A base clara do hero continua; o traçado editorial substitui as bolas coloridas. */}
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[linear-gradient(rgba(7,61,59,0.025)_1px,transparent_1px),linear-gradient(90deg,rgba(7,61,59,0.025)_1px,transparent_1px)] bg-size-[40px_40px]" />
+          <BrandMotionLines className="hidden sm:block"/>
 
           {/* Conteúdo */}
           <div className="relative z-10 mx-auto flex min-h-[calc(100dvh-64px)] w-full max-w-7xl flex-col items-center justify-center gap-9 px-4 pt-10 pb-10 sm:min-h-[calc(100dvh-72px)] sm:gap-10 sm:px-6 sm:pt-14 sm:pb-14 lg:max-w-5xl lg:gap-14 lg:py-18 xl:min-h-[calc(100dvh-72px)] xl:max-w-6xl xl:flex-row xl:justify-between xl:gap-8 xl:py-8 2xl:max-w-360 2xl:gap-14 2xl:px-8">
@@ -95,9 +87,9 @@ const LandingPage = () => {
             <div className="w-full max-w-md text-center sm:max-w-xl xl:max-w-lg xl:text-left 2xl:max-w-xl">
 
 
-              <h1 className="mt-5 text-3xl leading-[1.06] font-extrabold tracking-tight text-slate-950 sm:text-5xl lg:text-5xl xl:text-5xl 2xl:text-7xl">
+              <h1 className="mt-5 text-3xl leading-[1.06] font-extrabold tracking-[-.045em] text-[#102b3b] sm:text-5xl lg:text-5xl xl:text-5xl 2xl:text-7xl">
                 Gabarite o ENEM e alcance a sua{" "}
-                <span className="text-teal-700">aprovação.</span>
+                <span className="text-[#087E76]">aprovação.</span>
               </h1>
 
               <p className="mx-auto mt-4 max-w-md text-sm leading-6 text-slate-500 sm:mt-5 sm:max-w-lg sm:text-base sm:leading-7 xl:mx-0 2xl:text-lg 2xl:leading-8">
@@ -107,7 +99,7 @@ const LandingPage = () => {
               <div className="mt-6 flex w-full flex-col items-center gap-3 sm:mt-8 sm:flex-row sm:justify-center xl:justify-start">
                 <Link
                   to="/signup"
-                  className="flex w-full items-center justify-center rounded-full bg-teal-700 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-teal-700/20 transition hover:-translate-y-0.5 hover:bg-teal-800 sm:w-fit sm:px-6"
+                  className="flex w-full items-center justify-center rounded-full bg-[#087E76] px-5 py-3 text-sm font-bold text-white shadow-lg shadow-teal-900/15 transition hover:-translate-y-0.5 hover:bg-[#076961] sm:w-fit sm:px-6"
                 >
                   Começar como aluno
                   <ChevronRight className="ml-1 size-4" />
@@ -125,26 +117,30 @@ const LandingPage = () => {
 
             {/* Hero Mockup */}
             <div className="relative mt-1 w-full max-w-90 pb-7 sm:mt-3 sm:max-w-xl sm:pb-8 lg:mt-6 lg:max-w-2xl xl:mt-0 xl:max-w-125 xl:pb-0 2xl:max-w-165">
+              <div className="pointer-events-none absolute inset-x-1 inset-y-5 isolate overflow-hidden rounded-[2.5rem] bg-[#073D3B] sm:inset-x-3 sm:inset-y-7 xl:inset-x-0 xl:inset-y-4">
+                <BrandMotionLines dark />
+              </div>
               <HeroMockup />
             </div>
           </div>
         </section>
 
         {/* Solutions */}
-        <section id="produto" className="scroll-mt-24 border-y border-teal-100 bg-linear-to-b from-teal-50/55 via-white to-white py-12 sm:py-16">
+        <section id="produto" className="scroll-mt-24 border-y border-teal-100 bg-[#f7faf9] py-12 sm:py-16">
     <div className="mx-auto w-full max-w-7xl px-5 sm:px-8 xl:px-12 2xl:max-w-360">
-      <div className="mx-auto mb-4 max-w-3xl text-center sm:mb-5"><span className={markups}>Produto</span><h2 className="mt-4 text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl lg:text-5xl">Seu desempenho, em foco.</h2><p className="mx-auto mt-4 max-w-xl text-sm leading-7 text-slate-600 sm:text-base">Simulados, histórico e análise por matéria em um único painel. Descubra onde melhorar e prepare-se com clareza.</p></div>
+      <div className="mx-auto mb-4 max-w-3xl text-center sm:mb-5"><span className={markups}>Produto</span><h2 className="mt-4 text-3xl font-extrabold tracking-[-.035em] text-[#102b3b] sm:text-4xl lg:text-5xl">Seu desempenho, em foco.</h2><p className="mx-auto mt-4 max-w-xl text-sm leading-7 text-slate-600 sm:text-base">Simulados, histórico e análise por matéria em um único painel. Descubra onde melhorar e prepare-se com clareza.</p></div>
       <DashboardPreview/>
     </div>
   </section>
 
       <section id="solucoes" className="relative mx-auto flex w-full max-w-7xl flex-col justify-center px-5 py-12 sm:px-8 sm:py-16 xl:px-12 2xl:max-w-360"><div className={markups}>Soluções</div><div className="mt-4 flex flex-col items-start gap-3"><h2 className="max-w-2xl text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl lg:text-5xl">Para quem estuda.<br/>Para quem acompanha.</h2><p className="max-w-xl text-sm leading-6 text-slate-500 sm:text-base">Uma plataforma, dois caminhos para transformar a preparação em progresso.</p></div>
         <div className="mt-8 grid gap-4 lg:grid-cols-2 lg:gap-6">
-          {solutions.map(s=>{const dark=s.key==="institution";return <article key={s.key} className={"relative flex flex-col overflow-hidden rounded-2xl border p-6 sm:p-8 "+(dark?"border-teal-950 bg-linear-to-br from-teal-700 to-teal-800 text-white":"border-slate-200 bg-white text-slate-950")}>
+          {solutions.map(s=>{const dark=s.key==="institution";return <article key={s.key} className={"relative flex flex-col overflow-hidden rounded-2xl border p-6 sm:p-8 "+(dark?"isolate border-[#073D3B] bg-[#073D3B] text-white":"border-slate-200 bg-white text-slate-950")}>
+            {dark && <BrandMotionLines dark className="-z-10"/>}
             <div className="relative flex items-center justify-between gap-2"><span className={"inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest "+(dark?"text-teal-200":"text-teal-800")}><s.Icon className="size-5"/>{s.label}</span><ArrowUpRight className={"size-5 "+(dark?"text-teal-300":"text-teal-800")}/></div>
             <h3 className="relative mt-6 max-w-[17em] text-2xl font-bold tracking-tight sm:text-3xl">{s.headline}</h3><p className={"relative mt-3 max-w-lg text-sm leading-6 "+(dark?"text-teal-100":"text-slate-600")}>{s.description}</p>
             <div className={"relative my-7 grid gap-4 border-t pt-6 sm:grid-cols-3 "+(dark?"border-white/20":"border-slate-200")}>{s.items.map(([title,desc])=><div key={title}><h4 className="text-sm font-bold">{title}</h4><p className={"mt-1 text-xs leading-5 "+(dark?"text-teal-200":"text-slate-500")}>{desc}</p></div>)}</div>
-            <Link to={s.to} state={s.state} className={"relative mt-auto w-fit "+(dark?"inline-flex min-h-12 items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-teal-800 hover:bg-teal-50":primaryBtn)}>{s.button}<ArrowRight className="size-4"/></Link>
+            <Link to={s.to} state={s.state} className={"relative mt-auto w-fit "+(dark?"inline-flex min-h-12 items-center gap-2 rounded-xl bg-[#9DEBDD] px-5 py-3 text-sm font-bold text-[#073D3B] hover:bg-[#BCF5EB]":primaryBtn)}>{s.button}<ArrowRight className="size-4"/></Link>
           </article>})}
         </div>
       </section>
@@ -178,13 +174,14 @@ const LandingPage = () => {
           <div className="mx-auto mt-8 w-full xl:mt-9 2xl:mt-10">
             <IndividualPlanCards landing />
             <p className="mt-5 text-center text-sm text-slate-500">Todos os valores dos planos individuais são mensais.</p>
-            <article className="mt-5 flex flex-col justify-between gap-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:p-6">
+            <article className="relative isolate mt-5 flex flex-col justify-between gap-4 overflow-hidden rounded-3xl bg-[#073D3B] p-5 text-white sm:flex-row sm:items-center sm:p-6">
+              <BrandMotionLines dark className="-z-10"/>
               <div className="min-w-0">
-                <div className="flex items-center gap-3"><Building2 className="size-6 text-teal-800" aria-hidden="true" /><h3 className="text-lg font-bold text-[#102b3b]">Institucional</h3></div>
-                <p className="mt-2 text-sm leading-6 text-slate-600">Uma solução personalizada para escolas e cursinhos, com gestão de turmas, simulados próprios e relatórios institucionais.</p>
-                <p className="mt-2 text-sm font-bold text-teal-800">A partir de {money(enterpriseBase)} por aluno/mês</p>
+                <div className="flex items-center gap-3"><Building2 className="size-6 text-[#9DEBDD]" aria-hidden="true" /><h3 className="text-lg font-bold text-white">Institucional</h3></div>
+                <p className="mt-2 text-sm leading-6 text-teal-50/85">Uma solução personalizada para escolas e cursinhos, com gestão de turmas, simulados próprios e relatórios institucionais.</p>
+                <p className="mt-2 text-sm font-bold text-[#9DEBDD]">A partir de {money(enterpriseBase)} por aluno/mês</p>
               </div>
-              <Link to="/planos?view=enterprise" state={{ view: "enterprise" }} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 text-sm font-bold text-white transition hover:bg-teal-800">Solicitar proposta <ArrowRight className="size-4" /></Link>
+              <Link to="/planos?view=enterprise#proposta-institucional" state={{ view: "enterprise" }} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#9DEBDD] px-5 text-sm font-bold text-[#073D3B] transition hover:bg-[#BCF5EB]">Solicitar proposta <ArrowRight className="size-4" /></Link>
             </article>
           </div>
         </section>
