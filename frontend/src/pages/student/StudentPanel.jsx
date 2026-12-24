@@ -48,6 +48,34 @@ const StudentPanel = () => {
     return () => { active = false; };
   }, [location.pathname, student?.id]);
 
+  // Recheck the entitlement while this session is open, including an approved refund.
+  useEffect(() => {
+    if (!student?.id) return;
+    let active = true, pending = false;
+    const refreshEntitlement = async () => {
+      if (document.hidden || pending || !getSessionToken()) return;
+      pending = true;
+      try {
+        const account = await getMe();
+        if (active) setStudent(current => current?.id === account.id &&
+          (current.planActive !== account.planActive ||
+           current.planExpiresAt !== account.planExpiresAt ||
+           current.planBilling !== account.planBilling) ? account : current);
+      } catch {
+        // The central session handler processes unauthorized responses.
+      } finally { pending = false; }
+    };
+    window.addEventListener("focus", refreshEntitlement);
+    document.addEventListener("visibilitychange", refreshEntitlement);
+    const timer = setInterval(refreshEntitlement, 30000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+      window.removeEventListener("focus", refreshEntitlement);
+      document.removeEventListener("visibilitychange", refreshEntitlement);
+    };
+  }, [student?.id]);
+
   useEffect(() => {
     if (!student) return;
     const root = document.documentElement;

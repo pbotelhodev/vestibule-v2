@@ -1,7 +1,7 @@
 const {hasStaffRole}=require("./staffRoles");
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
 const publicInvoice={id:true,description:true,billing:true,amountCents:true,paidAt:true,status:true,refundedAt:true};
-const refundSummary={id:true,status:true,createdAt:true,submittedAt:true,reviewedAt:true,appealedAt:true,invoice:{select:publicInvoice}};
+const refundSummary={id:true,status:true,createdAt:true,submittedAt:true,reviewedAt:true,appealedAt:true,planCancellationStatus:true,planCanceledAt:true,invoice:{select:publicInvoice}};
 const publicRefund={...refundSummary,decisionReason:true,appealReason:true,previousDecisionReason:true,previousReviewedAt:true};
 const studentTicket={id:true,title:true,description:true,studentResponse:true,source:true,status:true,priority:true,createdAt:true,updatedAt:true,refundRequest:{select:publicRefund}};
 const scope={status:"ACTIVE",role:"STUDENT",deletedAt:null,NOT:{email:{endsWith:"@staff.vestibule.invalid"}}};
@@ -126,6 +126,24 @@ async function submitRefund(db,staff,ticketId,input){
   return transaction.refundRequest.findUnique({where:{id:row.id},select:refundSummary});
  });
 }
+// Cancel only the entitlement actually financed by the approved invoice.
+async function cancelPlanForRefund(transaction,invoice,now=new Date()){
+ const account=await transaction.student.findUnique({where:{id:invoice.accountId},select:{id:true,role:true,planActive:true,planStartedAt:true,planExpiresAt:true,planPaidCents:true}});
+ if(!account||account.role!=="STUDENT")return {status:"NEEDS_REVIEW"};
+ if(account.planActive==="FREE"||(account.planExpiresAt&&+new Date(account.planExpiresAt)<=+now))return {status:"ALREADY_FREE"};
+ if(!["PRO","PREMIUM"].includes(account.planActive)||!["monthly","annual"].includes(invoice.billing)||!invoice.paidAt)return {status:"NEEDS_REVIEW"};
+ if(!account.planStartedAt||!Number.isSafeInteger(account.planPaidCents))return {status:"NEEDS_REVIEW"};
+ const start=+new Date(account.planStartedAt),paid=+new Date(invoice.paidAt);
+ if(!Number.isFinite(start)||!Number.isFinite(paid))return {status:"NEEDS_REVIEW"};
+ if(start-paid>86400000)return {status:"DIFFERENT_TERM"};
+ if(Math.abs(start-paid)>86400000||account.planPaidCents!==invoice.amountCents)return {status:"NEEDS_REVIEW"};
+ // A separate confirmed purchase is not revoked by refunding an earlier one.
+ const newer=await transaction.billingInvoice.findFirst({where:{accountId:account.id,id:{not:invoice.id},status:"CONFIRMED",billing:{in:["monthly","annual"]},paidAt:{gte:invoice.paidAt}},select:{id:true}});
+ if(newer)return {status:"DIFFERENT_TERM"};
+ const result=await transaction.student.updateMany({where:{id:account.id,planActive:account.planActive,planStartedAt:account.planStartedAt,planExpiresAt:account.planExpiresAt,planPaidCents:account.planPaidCents},data:{planActive:"FREE",planStartedAt:null,planExpiresAt:null,planPaidCents:null}});
+ if(result.count!==1)throw fail("A assinatura foi alterada simultaneamente. Atualize e tente novamente.",409);
+ return {status:"CANCELED",before:{planActive:account.planActive,planStartedAt:account.planStartedAt?.toISOString?.()??null,planExpiresAt:account.planExpiresAt?.toISOString?.()??null,planPaidCents:account.planPaidCents}};
+}
 async function decideRefund(db,staff,ticketId,input){
  id(ticketId);
  const body=fields(input,["decision","reason"]);
@@ -133,16 +151,18 @@ async function decideRefund(db,staff,ticketId,input){
  const decisionReason=text(body.reason,"Motivo da decisão",3,2000);
  return tx(db,async transaction=>{
   await assertStaff(transaction,staff,"ADMIN");
-  const row=await transaction.refundRequest.findUnique({where:{ticketId},select:{id:true,status:true,submittedBy:true,invoice:{select:{id:true,status:true,accountId:true}},ticket:{select:{subjectId:true}}}});
+  const row=await transaction.refundRequest.findUnique({where:{ticketId},select:{id:true,status:true,submittedBy:true,invoice:{select:{id:true,status:true,accountId:true,billing:true,paidAt:true,amountCents:true}},ticket:{select:{subjectId:true}}}});
   if(!row)throw fail("Solicitação não encontrada.",404);
   if(row.status!=="PENDING_APPROVAL"||!row.submittedBy)throw fail("Aguarde o encaminhamento da análise.",409);
   if(body.decision==="APPROVED"&&(row.invoice.status!=="CONFIRMED"||row.invoice.accountId!==row.ticket.subjectId))throw fail("Pagamento não está mais disponível para estorno.",409);
-  const result=await transaction.refundRequest.updateMany({where:{id:row.id,status:"PENDING_APPROVAL"},data:{status:body.decision,decisionReason,reviewedBy:staff.studentId,reviewedAt:new Date()}});
+  const now=new Date();
+  const cancellation=body.decision==="APPROVED"?await cancelPlanForRefund(transaction,row.invoice,now):null;
+  const result=await transaction.refundRequest.updateMany({where:{id:row.id,status:"PENDING_APPROVAL"},data:{status:body.decision,decisionReason,reviewedBy:staff.studentId,reviewedAt:now,planCancellationStatus:cancellation?.status??null,planCanceledAt:cancellation?.status==="CANCELED"?now:null}});
   if(result.count!==1)throw fail("Solicitação já analisada.",409);
   await transaction.supportTicket.update({where:{id:ticketId},data:{status:"RESOLVED",updatedBy:staff.studentId}});
-  await audit(transaction,staff.studentId,"DECIDE_REFUND_APPROVAL",ticketId,{refundId:row.id,invoiceId:row.invoice.id,decision:body.decision});
-  // Approval is not financial execution; reconciliation remains separate.
+  await audit(transaction,staff.studentId,"DECIDE_REFUND_APPROVAL",ticketId,{refundId:row.id,invoiceId:row.invoice.id,decision:body.decision,planCancellationStatus:cancellation?.status??null,previousPlan:cancellation?.before??null});
+  // Approval cancels the matching entitlement, not the financial transfer.
   return transaction.refundRequest.findUnique({where:{id:row.id},select:publicRefund});
  });
 }
-module.exports={listOwnSupport,createOwnTicket,createOwnRefund,contestOwnRefund,refundDetail,submitRefund,decideRefund,refundSummary,eligibleInvoice,normalizeEvidence};
+module.exports={listOwnSupport,createOwnTicket,createOwnRefund,contestOwnRefund,refundDetail,submitRefund,decideRefund,cancelPlanForRefund,refundSummary,eligibleInvoice,normalizeEvidence};

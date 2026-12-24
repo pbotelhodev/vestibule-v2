@@ -13,12 +13,12 @@ test("refund eligibility uses São Paulo calendar month or annual seven-day wind
  assert.equal(svc.eligibleInvoice({...bill,paidAt:new Date(+now+1)},now),false);
  assert.equal(svc.eligibleInvoice({...bill,billing:"one_time"},now),false);
 });
-function fixture({invoice=bill}={}){
- const events=[],state={ticket:null,row:null,audit:events};
+function fixture({invoice=bill,account={id:"student",role:"STUDENT",planActive:"PRO",planStartedAt:bill.paidAt,planExpiresAt:new Date("2030-01-01T00:00:00Z"),planPaidCents:bill.amountCents},newer=null}={}){
+ const events=[],state={ticket:null,row:null,audit:events,account:{...account}};
  const transaction={
-  student:{findFirst:async({where})=>where.id==="student"?{id:"student"}:null},
+  student:{findFirst:async({where})=>where.id==="student"?{id:"student"}:null,findUnique:async()=>({...state.account}),updateMany:async({data})=>{Object.assign(state.account,data);return {count:1}}},
   supportTicket:{count:async()=>0,create:async({data})=>{state.ticket={id:"ticket",status:"OPEN",assigneeId:null,...data};return state.ticket;},findMany:async({where})=>{assert.equal(where.subjectId,"student");assert.equal(where.createdBy,"student");return []},findUnique:async()=>({...state.ticket,refundRequest:state.row}),findFirst:async()=>({...state.ticket,refundRequest:state.row}),update:async({data})=>{Object.assign(state.ticket,data);return {...state.ticket,refundRequest:state.row}},updateMany:async({data})=>{Object.assign(state.ticket,data);return {count:1}}},
-  billingInvoice:{findMany:async({where})=>{assert.equal(where.accountId,"student");assert.deepEqual(where.refundRequest,{is:null});return [bill]},findFirst:async({where})=>where.accountId==="student"&&where.id==="invoice"?{...invoice,refundRequest:state.row}:null},
+  billingInvoice:{findMany:async({where})=>{assert.equal(where.accountId,"student");assert.deepEqual(where.refundRequest,{is:null});return [bill]},findFirst:async({where})=>where.id?.not?newer:where.accountId==="student"&&where.id==="invoice"?{...invoice,refundRequest:state.row}:null},
   refundRequest:{create:async({data})=>{state.row={id:"refund",status:"REQUESTED",invoice:bill,...data};return state.row;},findUnique:async({where})=>where.ticketId==="ticket"||where.id==="refund"?{...state.row,ticket:state.ticket}:null,updateMany:async({where,data})=>{assert.equal(where.status,state.row.status);Object.assign(state.row,data);return {count:1}}},
   staffAccess:{findUnique:async({where})=>({active:true,role:where.studentId==="admin"?"ADMIN":"SALES",roles:[where.studentId==="admin"?"ADMIN":"SALES"],student:{status:"ACTIVE",name:"Staff"}})},
   staffAudit:{create:async({data})=>events.push(data)}
@@ -55,7 +55,7 @@ test("commercial must claim; required evidence or justification, only admin deci
  await assert.rejects(svc.decideRefund(db,sales,"ticket",{decision:"APPROVED",reason:"Approved"}),{status:403});
  assert.equal((await svc.refundDetail(db,admin,"ticket")).customerRequest,valid.customerRequest);
  await svc.decideRefund(db,admin,"ticket",{decision:"APPROVED",reason:"Pedido autorizado"});
- assert.equal(state.row.status,"APPROVED");assert.equal(state.ticket.status,"RESOLVED");assert.equal(bill.status,"CONFIRMED");
+ assert.equal(state.row.status,"APPROVED");assert.equal(state.ticket.status,"RESOLVED");assert.equal(bill.status,"CONFIRMED");assert.equal(state.account.planActive,"FREE");assert.equal(state.row.planCancellationStatus,"CANCELED");assert.equal(state.account.planExpiresAt,null);
  await assert.rejects(svc.decideRefund(db,admin,"ticket",{decision:"REJECTED",reason:"Again"}),{status:409});
  assert.ok(state.audit.some(x=>x.action==="SUBMIT_REFUND_APPROVAL"));assert.ok(state.audit.some(x=>x.action==="DECIDE_REFUND_APPROVAL"));
 });
@@ -81,6 +81,7 @@ test("admin can claim, document and decide their own refund review without skipp
  assert.equal(bill.status,"CONFIRMED");
  await svc.decideRefund(db,admin,"ticket",{decision:"REJECTED",reason:"Pedido não elegível"});
  assert.equal(state.row.status,"REJECTED");
+ assert.equal(state.account.planActive,"PRO");
  assert.equal(state.row.reviewedBy,"admin");
  assert.equal(state.ticket.status,"RESOLVED");
  assert.equal(bill.status,"CONFIRMED");
@@ -105,4 +106,18 @@ test("a denied refund may be contested once, preserving history and requiring ne
  await svc.decideRefund(db,admin,"ticket",{decision:"APPROVED",reason:"Nova análise aprovada"});
  assert.equal(state.row.status,"APPROVED");assert.equal(state.row.previousDecisionReason,"Motivo anterior");assert.equal(bill.status,"CONFIRMED");
  assert.ok(state.audit.some(x=>x.action==="STUDENT_CONTEST_REFUND"));
+});
+
+test("approval only cancels the matching paid entitlement and preserves separately purchased plans",async()=>{
+ const {db,state}=fixture({newer:{id:"later-invoice"}});
+ await svc.createOwnRefund(db,"student",{invoiceId:"invoice",reason:"Refund requested"},now);
+ await support.claimSupport(db,"admin","ticket","ADMIN");
+ await svc.submitRefund(db,admin,"ticket",{commercialNote:"Conferi solicitação.",customerRequest:"Pediu estorno",evidence:[],noEvidenceReason:"Cliente não possui imagens."});
+ await svc.decideRefund(db,admin,"ticket",{decision:"APPROVED",reason:"Pedido aprovado"});
+ assert.equal(state.account.planActive,"PRO");assert.equal(state.row.planCancellationStatus,"DIFFERENT_TERM");assert.equal(bill.status,"CONFIRMED");
+ const newer=fixture({account:{id:"student",role:"STUDENT",planActive:"PREMIUM",planStartedAt:new Date("2026-12-20T00:00:00Z"),planExpiresAt:new Date("2030-01-01T00:00:00Z"),planPaidCents:4490}});
+ assert.equal((await svc.cancelPlanForRefund(newer.db,bill,now)).status,"DIFFERENT_TERM");
+ const unknown=fixture({account:{id:"student",role:"STUDENT",planActive:"PRO",planExpiresAt:new Date("2030-01-01T00:00:00Z")}});
+ assert.equal((await svc.cancelPlanForRefund(unknown.db,bill,now)).status,"NEEDS_REVIEW");
+ assert.equal(unknown.state.account.planActive,"PRO");
 });
