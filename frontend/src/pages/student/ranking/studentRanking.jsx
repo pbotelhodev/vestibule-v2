@@ -22,7 +22,13 @@ function Podium({ ranking, theme }) {
 
 export default function StudentRanking() {
   const { student } = useOutletContext();
-  const theme = planThemes[student?.planActive?.toLowerCase()] || planThemes.free;
+  const plan = student?.planActive?.toLowerCase();
+  const theme = planThemes[plan] || planThemes.free;
+  const reward = {
+    free: "1 mês de Pro grátis",
+    pro: "1 mês de Premium grátis",
+    premium: "mais 1 mês de Premium grátis",
+  }[plan];
   const [data,setData] = useState(null);
   const [error,setError] = useState(false);
   const [revision,setRevision] = useState(0);
@@ -44,21 +50,16 @@ export default function StudentRanking() {
       </div>
       <Link to="/student/simulados" className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-bold text-white shadow-sm sm:self-center ${theme.button}`}>Explorar simulados <ArrowRight className="size-4" /></Link>
     </header>
-    <section aria-label="Premiação mensal" className="flex flex-col gap-3 rounded-2xl border border-amber-200 bg-linear-to-r from-amber-50 via-white to-amber-50/50 p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5">
+    {reward && <section aria-label="Premiação mensal" className="flex flex-col gap-3 rounded-2xl border border-amber-200 bg-linear-to-r from-amber-50 via-white to-amber-50/50 p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5">
       <div className="flex min-w-0 items-start gap-3">
         <Trophy aria-hidden="true" className="mt-0.5 size-6 shrink-0 text-amber-600"/>
         <div>
-          <h2 className="font-bold text-blue-950">Conquiste um mês de benefício no ranking</h2>
-          <p className="mt-1 text-sm leading-6 text-slate-600">Quem terminar o mês em primeiro lugar pela melhor média de acertos recebe o benefício conforme seu plano atual:</p>
-          <ul className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-            <li className="rounded-lg border border-amber-100 bg-white px-3 py-2 text-xs leading-relaxed text-slate-600"><strong className="text-slate-900">Free</strong> → 1 mês de Pro</li>
-            <li className="rounded-lg border border-amber-100 bg-white px-3 py-2 text-xs leading-relaxed text-slate-600"><strong className="text-slate-900">Pro</strong> → 1 mês de Premium</li>
-            <li className="rounded-lg border border-amber-100 bg-white px-3 py-2 text-xs leading-relaxed text-slate-600"><strong className="text-slate-900">Premium</strong> → mais 1 mês de Premium</li>
-          </ul>
+          <h2 className="font-bold text-blue-950">Ganhe {reward}</h2>
+          <p className="mt-1 text-sm leading-6 text-slate-600">Termine o mês em primeiro lugar pela melhor média de acertos para receber {reward}.</p>
         </div>
       </div>
       <p className="shrink-0 text-xs leading-relaxed text-slate-500 sm:max-w-40 sm:text-right">Benefício liberado após o fechamento e a conferência do ranking mensal.</p>
-    </section>
+    </section>}
     {error ? <section className={card}><h2 className="font-bold text-slate-900">Não foi possível carregar o ranking.</h2><p className="mt-1 text-sm text-slate-500">Tente novamente em instantes.</p><button className="mt-4 flex items-center gap-2 text-sm font-bold" style={{color:theme.dark}} onClick={() => {setError(false);setRevision(n=>n+1);}}><RefreshCw className="size-4" /> Tentar novamente</button></section> : !data ? <CardSkeleton layout="ranking" /> : <>
       <section className="grid gap-6 rounded-3xl border bg-white p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(300px,0.85fr)]" style={{borderColor:theme.border}}>
         <div className="flex min-w-0 items-start gap-4">

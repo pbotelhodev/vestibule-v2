@@ -3,6 +3,7 @@ const bcrypt = require("bcrypt");
 const { createHash } = require("node:crypto");
 const { issueSessionToken, verifySessionToken } = require("./sessionJwt");
 const { getQuota, normalizePlan } = require("./attemptQuota");
+const { linkStudentInstitution } = require("./institutionLink");
 
 const publicSelect = {
   id: true, name: true, nickname: true, email: true, role: true, status: true,
@@ -108,4 +109,9 @@ const changePassword = async (studentId, data = {}) => {
   const passwordHash = await bcrypt.hash(newPassword,12);
   await db.$transaction([db.student.update({where:{id:studentId},data:{passwordHash}}),db.studentSession.deleteMany({where:{studentId}})]);
 };
-module.exports = { registerStudent, loginStudent, getSession, logoutStudent, serializeStudent, updateStudent, changePassword };
+const joinInstitution = async (studentId, data = {}) => {
+  await linkStudentInstitution(db, studentId, data?.code);
+  const student = await db.student.findUnique({ where: { id: studentId }, select: publicSelect });
+  return serializeStudent(student);
+};
+module.exports = { joinInstitution, registerStudent, loginStudent, getSession, logoutStudent, serializeStudent, updateStudent, changePassword };

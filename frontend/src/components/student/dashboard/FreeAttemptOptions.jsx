@@ -1,14 +1,51 @@
 import { Link } from "react-router-dom";
-import { ArrowRight, CirclePlay, CreditCard, Megaphone } from "lucide-react";
+import { useState } from "react";
+import { ArrowRight, CirclePlay, CreditCard } from "lucide-react";
+
+function DashboardAd() {
+  const videoUrl = import.meta.env.VITE_DASHBOARD_AD_VIDEO_URL?.trim();
+  const [videoFailed, setVideoFailed] = useState(false);
+
+  return (
+    <article aria-label="Publicidade" className="min-w-0 self-center">
+      <div className="@container relative aspect-video w-full overflow-hidden rounded-2xl bg-slate-950 shadow-sm ring-1 ring-slate-900/10">
+        {videoUrl && !videoFailed ? (
+          <video
+            src={videoUrl}
+            autoPlay
+            muted
+            playsInline
+            controls
+            preload="metadata"
+            onError={() => setVideoFailed(true)}
+            className="absolute inset-0 size-full object-contain"
+            aria-label="Vídeo publicitário"
+          />
+        ) : (
+          <Link
+            to="/planos"
+            state={{ view: "pro" }}
+            className="absolute inset-0 flex flex-col justify-center overflow-hidden bg-linear-to-br from-blue-950 via-indigo-950 to-violet-900 p-[5%] text-white"
+          >
+            <span aria-hidden="true" className="pointer-events-none absolute -right-[15%] -top-[45%] aspect-square w-[70%] rounded-full border-[32px] border-white/10" />
+            <div className="relative flex flex-col items-start gap-1.5 @sm:gap-3">
+              <span className="text-[10px] font-semibold tracking-wide text-indigo-200 sm:text-xs">Vestibule Pro</span>
+              <h2 className="max-w-[80%] text-base font-bold leading-tight tracking-tight @xs:text-xl @md:text-2xl">Mais simulados.<br />Mais preparação.</h2>
+              <p className="text-xs text-indigo-100 @md:text-sm">Simulados distintos ilimitados · R$ 29/mês</p>
+              <span className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-indigo-950">Conhecer o Pro <ArrowRight className="size-3.5" /></span>
+            </div>
+          </Link>
+        )}
+        <span className="pointer-events-none absolute right-2 top-2 rounded bg-black/65 px-2 py-1 text-[10px] font-medium text-white">Publicidade</span>
+      </div>
+    </article>
+  );
+}
 
 export default function FreeAttemptOptions({ showAd = false, quota }) {
-  return <section aria-label="Opções de tentativas extras" className={"grid gap-3 "+(showAd?"xl:grid-cols-[minmax(0,.72fr)_minmax(0,1.28fr)]":"")}>
-    {showAd && <article className="flex min-w-0 flex-col justify-center rounded-2xl border border-violet-100 bg-violet-50/75 p-4 sm:p-5">
-      <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-violet-800"><Megaphone className="size-4" aria-hidden="true"/>Publicidade</div>
-      <h2 className="mt-2 text-lg font-bold leading-tight text-blue-950">Mais preparação com o Vestibule Pro.</h2>
-      <p className="mt-2 text-sm leading-6 text-slate-600">Simulados distintos ilimitados, análise por matéria e uma experiência sem anúncios.</p><p className="mt-3 text-xl font-bold text-violet-800">R$ 29 <span className="text-xs font-medium text-slate-500">/mês</span></p><Link to="/planos" state={{view:"pro"}} className="mt-3 inline-flex w-fit items-center gap-2 rounded-lg bg-violet-700 px-3 py-2 text-sm font-bold text-white hover:bg-violet-800">Conhecer o Pro <ArrowRight className="size-4"/></Link><p className="mt-3 text-[10px] text-slate-500">Publicidade do Vestibule. Anúncios de parceiros em breve.</p>
-    </article>}
-    <article className="min-w-0 rounded-2xl border border-violet-100 bg-white p-4 shadow-sm sm:p-5">
+  return <section aria-label="Opções de tentativas extras" className={"grid gap-3 "+(showAd?"items-center rounded-2xl border border-violet-100 bg-white p-3 shadow-sm xl:grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)]":"")}>
+    {showAd && <DashboardAd />}
+    <article className={"min-w-0 rounded-2xl "+(showAd?"p-1 sm:p-2":"border border-violet-100 bg-white p-4 shadow-sm sm:p-5")}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div><h2 className="text-base font-bold text-blue-950">Quer fazer mais simulados?</h2><p className="mt-1 text-xs leading-5 text-slate-500">{quota?.remaining===0?"Sua cota mensal Free terminou.":"Continue praticando além da cota mensal Free."} Conheça as opções de acesso.</p></div>
         <Link to="/planos" state={{view:"pro"}} className="inline-flex shrink-0 items-center gap-1 text-sm font-bold text-violet-700 hover:underline">Conhecer Pro <ArrowRight className="size-4"/></Link>

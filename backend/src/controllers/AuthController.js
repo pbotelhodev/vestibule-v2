@@ -1,4 +1,4 @@
-const { registerStudent, loginStudent, logoutStudent, serializeStudent, updateStudent, changePassword } = require("../services/UserService");
+const { registerStudent, loginStudent, logoutStudent, serializeStudent, updateStudent, changePassword, joinInstitution } = require("../services/UserService");
 
 function handleError(res, error) {
   if (!error.statusCode) console.error("Erro de autenticação:", error.code || error.name);
@@ -28,4 +28,9 @@ exports.update = async (req, res) => {
 exports.changePassword = async (req,res) => {
  try { await changePassword(req.user.id,req.body); return res.status(204).end(); }
  catch (error) { return handleError(res,error); }
+};
+
+exports.joinInstitution = async (req, res) => {
+  try { return res.json({ student: await joinInstitution(req.user.id, req.body) }); }
+  catch (error) { return handleError(res, error); }
 };

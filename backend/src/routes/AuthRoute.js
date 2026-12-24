@@ -10,6 +10,7 @@ router.post("/register", authLimit, auth.register);
 router.post("/login", authLimit, auth.login);
 router.get("/me", identity, auth.me);
 router.patch("/me", identity, auth.update);
+router.post("/institution", authLimit, identity, auth.joinInstitution);
 router.post("/change-password", authLimit, identity, auth.changePassword);
 router.post("/logout", identity, auth.logout);
 module.exports = router;

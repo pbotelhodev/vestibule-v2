@@ -125,7 +125,7 @@ function Recommendations({ recommendations, theme }) {
   return <section className={card}>
     <div className="mb-5"><div><p className="mb-2 text-xs font-bold uppercase tracking-[.2em]" style={{color:theme.dark}}>Inteligência Premium</p><h2 className={heading}>Recomendações inteligentes</h2><p className="mt-1 text-sm text-slate-500">Orientações personalizadas com base nos seus acertos, erros e respostas em branco.</p></div></div>
     {!recommendations.length ? <EmptyState theme={theme} title="Nenhuma recomendação acionável por enquanto" icon={Sparkles}>Conclua mais simulados; usaremos os resultados reais para indicar seus próximos passos.</EmptyState> :
-      <div className="grid items-start gap-3 lg:grid-cols-3">{recommendations.map((recommendation) => {
+      <div className="grid items-stretch gap-3 lg:grid-cols-3">{recommendations.map((recommendation) => {
         const [label, badge] = priority[recommendation.priority] || priority.low;
         return <article key={recommendation.id} className="flex flex-col rounded-3xl border p-4 transition hover:-translate-y-0.5 hover:shadow-md md:p-5" style={{borderColor:theme.border}}>
           <div className="flex flex-wrap items-center gap-2"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${badge}`}>{label}</span>{recommendation.sampleSize === "limited" && <span className="text-xs text-slate-500">Amostra limitada</span>}</div>
