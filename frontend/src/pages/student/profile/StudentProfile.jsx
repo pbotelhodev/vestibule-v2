@@ -101,7 +101,7 @@ export default function StudentProfile(){
         <article className={cardClass+" xl:col-span-2"}>
           <h2 className="flex items-center gap-2 text-lg font-bold text-blue-950"><School className={`size-5 ${theme.color}`}/> Vínculo institucional</h2>
           {student.institutionCode ? (
-            <p className="mt-2 flex items-center gap-2 text-sm text-emerald-700"><Check className="size-4" /> Você está vinculado a {student.institutionMembership?.institution?.name||"sua instituição"}.</p>
+            <p className="mt-2 flex items-center gap-2 text-sm text-emerald-700"><Check className="size-4" /> Você está vinculado a {student.institutionMembership?.institution?.name||"sua instituição"}.{student.institutionMembership?.institutionAvailable===false&&<span className="text-amber-800"> A instituição está indisponível no momento.</span>}</p>
           ) : student.institutionMembership?.status==="PENDING"?(
             <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"><p className="font-semibold">Aguardando aprovação</p><p className="mt-1">Sua solicitação para {student.institutionMembership.institution?.name||"a instituição"} está pendente.</p><button type="button" disabled={institutionBusy} onClick={cancelMembership} className="mt-3 cursor-pointer text-xs font-semibold underline disabled:opacity-50">Cancelar solicitação</button></div>
           ) : (

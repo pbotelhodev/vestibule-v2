@@ -78,7 +78,7 @@ async function snapshot(tx,record){
    if(!lead)throw fail("Solicitação comercial não encontrada.",404);
    return serialize({lead});
  }
- const institution=await tx.student.findFirst({where:{id:institutionId,role:"INSTITUTION"},select:institutionFields});
+ const institution=await tx.student.findFirst({where:{id:institutionId,role:"INSTITUTION",status:{not:"DELETED"},deletedAt:null},select:institutionFields});
  if(!institution)throw fail("Instituição não encontrada.",404);
  const before={institution};
  if(action==="UPDATE_PROFILE")before.profile=await tx.institutionProfile.findUnique({where:{institutionId},select:profileFields});

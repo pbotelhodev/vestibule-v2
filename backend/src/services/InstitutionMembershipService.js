@@ -37,8 +37,9 @@ async function requestInstitutionWithin(tx,studentId,rawCode){
 async function requestInstitution(db,studentId,rawCode){return transaction(db,tx=>requestInstitutionWithin(tx,studentId,rawCode));}
 async function membershipState(db,student){
   if(student.institutionCode){
-    const matches=await db.student.findMany({where:{role:"INSTITUTION",institutionCode:{equals:student.institutionCode,mode:"insensitive"}},select:schoolSelect,take:2});
-    return {status:"APPROVED",institution:matches.length===1?matches[0]:{name:null,institutionCode:student.institutionCode}};
+    const matches=await db.student.findMany({where:{role:"INSTITUTION",institutionCode:{equals:student.institutionCode,mode:"insensitive"}},select:{...schoolSelect,status:true},take:2});
+    const school=matches.length===1?matches[0]:null;
+    return {status:"APPROVED",institution:school??{name:null,institutionCode:student.institutionCode},institutionAvailable:school?.status==="ACTIVE"};
   }
   return db.institutionMembershipRequest.findFirst({where:{studentId:student.id},select:requestSelect,orderBy:[{createdAt:"desc"},{id:"desc"}]});
 }
@@ -54,7 +55,7 @@ function guard(staff,write=false){
 }
 async function listMembershipRequests(db,staff,institutionId,query={}){
   guard(staff);
-  const school=await db.student.findFirst({where:{id:institutionId,role:"INSTITUTION"},select:{id:true}});
+  const school=await db.student.findFirst({where:{id:institutionId,role:"INSTITUTION",status:{not:"DELETED"},deletedAt:null},select:{id:true}});
   if(!school)throw fail("Instituição não encontrada.",404);
   const page=Number(query.page??1),pageSize=Number(query.pageSize??20),status=query.status??"PENDING";
   if(!Number.isSafeInteger(page)||page<1||page>100000||!Number.isSafeInteger(pageSize)||pageSize<1||pageSize>100||!["ALL","PENDING","APPROVED","REJECTED","CANCELED"].includes(status))throw fail("Filtros inválidos.");

@@ -1,3 +1,4 @@
+import { InstitutionRemovalAction, InstitutionRemovalRequests, InstitutionTrash } from "./InstitutionRemoval";
 import { StudentRemovalAction, StudentRemovalRequests, StudentTrash } from "./StudentRemoval";
 import ContractValuePreview from "./ContractValuePreview";
 import { accountStatusReasons } from "../../services/accountStatusReasons";
@@ -35,8 +36,6 @@ const groups = [
   { label:"Gestão", tabs:[
     {id:"users",label:"Usuários",Icon:Users,roles:["ADMIN","SALES"]},
     {id:"institutions",label:"Instituições",Icon:Building2,roles:["ADMIN","SALES"]},
-    {id:"institution-approvals",label:"Aprovações institucionais",Icon:BadgeCheck,roles:["ADMIN"]},
-    {id:"institution-approvals",label:"Minhas solicitações",Icon:BadgeCheck,roles:["SALES"]},
     {id:"support",label:"Chamados",Icon:CircleHelp,roles:["ADMIN","SALES"]},
     {id:"simulations",label:"Simulados",Icon:ClipboardList,roles:["ADMIN","CONTENT"]},
     {id:"attempts",label:"Tentativas",Icon:Activity,roles:["ADMIN"]},
@@ -157,9 +156,43 @@ function StatGrid({items}){
     </Tag>;
   })}</div>;
 }
-function PendingInstitutionApprovals({admin,onOpen}){
-  const q=useRequest("/staff/institution-approvals",{status:"PENDING",page:1,pageSize:1});
-  return <section className={panel+" mt-6 flex flex-wrap items-center justify-between gap-4"}><div className="flex min-w-0 items-center gap-3"><BadgeCheck className="size-6 shrink-0 text-teal-700"/><div><h2 className="text-sm font-semibold text-[#17332f]">{admin?"Aprovações institucionais":"Minhas solicitações"}</h2><p className="mt-1 text-xs text-slate-500">{q.loading?"Consultando solicitações…":q.error?"Não foi possível consultar a quantidade.":q.data?.total!=null?Number(q.data.total).toLocaleString("pt-BR")+" pendente(s) de aprovação":"Consulte os pedidos enviados."}</p></div></div><button type="button" className={secondary} onClick={onOpen}>{admin?"Revisar solicitações":"Acompanhar solicitações"}<ArrowUpRight className="size-4"/></button></section>;
+function PendingInstitutionApprovals({ admin, onOpen }) {
+  const q = useRequest("/staff/institution-approvals", {
+    status: "PENDING",
+    page: 1,
+    pageSize: 1,
+  });
+  const removals=useRequest("/staff/institution-removals",{status:"PENDING",page:1,pageSize:1});
+  return (
+    <section
+      className={
+        panel + " mt-6 flex flex-wrap items-center justify-between gap-4"
+      }
+    >
+      <div className="flex min-w-0 items-center gap-3">
+        <BadgeCheck className="size-6 shrink-0 text-teal-700" />
+        <div>
+          <h2 className="text-sm font-semibold text-[#17332f]">
+            {admin ? "Aprovações institucionais" : "Minhas solicitações"}
+          </h2>
+          <p className="mt-1 text-xs text-slate-500">
+            {(q.loading||removals.loading)
+              ? "Consultando solicitações…"
+              : (q.error||removals.error)
+                ? "Não foi possível consultar a quantidade."
+                : q.data?.total != null
+                  ? Number(q.data.total+(removals.data?.total||0)).toLocaleString("pt-BR") +
+                    " pendente(s) de aprovação"
+                  : "Consulte os pedidos enviados."}
+          </p>
+        </div>
+      </div>
+      <button type="button" className={secondary} onClick={onOpen}>
+        {admin ? "Revisar solicitações" : "Acompanhar solicitações"}
+        <ArrowUpRight className="size-4" />
+      </button>
+    </section>
+  );
 }
 function Overview({staff,onTab}){
   const q=useRequest("/staff/overview");
@@ -775,8 +808,11 @@ function InstitutionEditor({ item, lead, staffRole, onSaved, onClose }) {
     </FormModal>
   );
 }
-function Institutions({ staffRole, onOpen }) {
-  const [view,setView]=useState("institutions");
+function Institutions({ staffRole, onOpen, initialSection="institutions" }) {
+  const [view,setView]=useState(initialSection);
+  const [approvalView,setApprovalView]=useState("changes");
+  const leadView=view==="leads"||view==="archived-leads";
+  const switchView=id=>{setView(id);setMessage("");setError("");list.setPage(1);if(id==="institutions"||id==="leads"||id==="archived-leads")list.reload();};
   const list = useList("/staff/institutions",{leadArchive:view==="archived-leads"?"archived":"active"}),
     [editor, setEditor] = useState(null),
     [message, setMessage] = useState(""),
@@ -816,42 +852,20 @@ function Institutions({ staffRole, onOpen }) {
             : "Cadastre escolas e cursinhos, gerencie seus códigos e acompanhe solicitações comerciais."
         }
       >
-        <button
+        {(view==="institutions"||leadView)&&<button
           type="button"
           className={primary}
           onClick={() => setEditor({ create: true })}
         >
           <Plus className="size-4" />
           Cadastrar instituição
-        </button>
+        </button>}
       </Header>
+      <nav aria-label="Seções de instituições" className="mb-5 inline-flex max-w-full flex-wrap gap-1 rounded-xl bg-slate-100 p-1">{[["institutions","Instituições"],["leads","Solicitações comerciais"],["approvals","Aprovações"],...(staffRole==="ADMIN"?[["trash","Lixeira"]]:[])].map(([id,label])=><button key={id} type="button" aria-pressed={id===view||(id==="leads"&&leadView)} onClick={()=>switchView(id)} className={"cursor-pointer rounded-lg px-4 py-2.5 text-sm font-semibold transition "+((id===view||(id==="leads"&&leadView))?"bg-white text-teal-800 shadow-sm":"text-slate-600 hover:text-teal-800")}>{label}</button>)}</nav>
+      {view==="approvals"?<><div className="mb-4 inline-flex max-w-full flex-wrap gap-1 rounded-xl border border-slate-200 bg-white p-1">{[["changes","Alterações institucionais"],["removals","Solicitações de exclusão"]].map(([id,label])=><button key={id} type="button" aria-pressed={approvalView===id} onClick={()=>setApprovalView(id)} className={"cursor-pointer rounded-lg px-3 py-2 text-xs font-semibold "+(approvalView===id?"bg-teal-50 text-teal-800":"text-slate-500 hover:text-teal-800")}>{label}</button>)}</div>{approvalView==="changes"?<InstitutionApprovals staffRole={staffRole}/>:<InstitutionRemovalRequests staffRole={staffRole}/>}</>:view==="trash"&&staffRole==="ADMIN"?<InstitutionTrash/>:<>
       <section className={panel}>
         <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
-          <div className="inline-flex max-w-full gap-1 rounded-xl bg-slate-100 p-1">
-            {[
-              ["institutions", "Instituições"],
-              ["leads", "Solicitações comerciais"],
-              ["archived-leads","Excluídas"],
-            ].map(([id, label]) => (
-              <button
-                type="button"
-                key={id}
-                onClick={() => {
-                  setView(id);
-                  list.setPage(1);
-                  setMessage("");
-                }}
-                className={
-                  "cursor-pointer rounded-lg px-3 py-2 text-xs font-semibold transition sm:text-sm " +
-                  (id === view
-                    ? "bg-white text-teal-800 shadow-sm"
-                    : "text-slate-500 hover:text-teal-800")
-                }
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          {leadView?<div className="inline-flex max-w-full gap-1 rounded-xl bg-slate-100 p-1">{[["leads","Solicitações"],["archived-leads","Excluídas"]].map(([id,label])=><button key={id} type="button" onClick={()=>switchView(id)} aria-pressed={view===id} className={"cursor-pointer rounded-lg px-3 py-2 text-xs font-semibold "+(view===id?"bg-white text-teal-800 shadow-sm":"text-slate-600")}>{label}</button>)}</div>:<div><h2 className="font-semibold text-[#17332f]">Instituições cadastradas</h2><p className="mt-1 text-xs text-slate-500">{list.data?.total??"—"} instituição(ões)</p></div>}
           <div className="w-full min-w-0 sm:max-w-md">
             <SearchBar list={list} placeholder="Nome, e-mail ou instituição" />
           </div>
@@ -907,6 +921,7 @@ function Institutions({ staffRole, onOpen }) {
                         <Pencil className="size-3.5" />
                         Editar
                       </button>
+                      <span className="ml-2 inline-flex"><InstitutionRemovalAction institution={i} staffRole={staffRole} onChanged={msg=>{setMessage(msg);list.reload();}}/></span>
                     </td>
                   </>
                 )}
@@ -965,15 +980,16 @@ function Institutions({ staffRole, onOpen }) {
                       <label className="sr-only" htmlFor={"lead-" + l.id}>
                         Alterar status
                       </label>
-                      {l.archivedAt?<span className="text-xs text-slate-500">Histórico preservado</span>:l.convertedInstitutionId?<button type="button" className={secondary} onClick={()=>onOpen(l.convertedInstitutionId)}>Ver instituição</button>:<>
+                      {l.archivedAt?<span className="text-xs text-slate-500">Histórico preservado</span>:l.convertedInstitutionId?(l.convertedInstitution?.status==="DELETED"?<span className="text-xs text-slate-500">Instituição na lixeira</span>:<button type="button" className={secondary} onClick={()=>onOpen(l.convertedInstitutionId)}>Ver instituição</button>):<>
                       <select
                         className={field + " min-w-40"}
                         id={"lead-" + l.id}
-                        value={l.status}
+                        value={l.status==="CLOSED"?"":l.status}
                         disabled={saving === l.id || Boolean(l.pendingAction)}
                         onChange={(e) => change(l.id, e.target.value)}
                       >
-                        {["PENDING_CONTACT", "CONTACTED", "CLOSED"].map((s) => (
+                        {l.status==="CLOSED"&&<option value="" disabled>Selecione o status</option>}
+                        {["PENDING_CONTACT", "CONTACTED"].map((s) => (
                           <option key={s} value={s}>
                             {statuses[s]}
                           </option>
@@ -1005,6 +1021,7 @@ function Institutions({ staffRole, onOpen }) {
           }}
         />
       )}
+      </>}
     </>
   );
 }
@@ -1029,7 +1046,7 @@ function Commissions({isAdmin}){
 export default function StaffPanel(){
   const [staff,setStaff]=useState(null),[status,setStatus]=useState(()=>getStaffSessionToken()?"loading":"login"),[retry,setRetry]=useState(0),[mobileMenu,setMobileMenu]=useState(false),[loggingOut,setLoggingOut]=useState(false);
   const [params,setParams]=useSearchParams();
-  const requested=params.get("view"),institutionId=requested==="institutions"?params.get("institution"):null;
+  const requested=params.get("view")==="institution-approvals"?"institutions":params.get("view"),institutionId=requested==="institutions"?params.get("institution"):null;
   useEffect(()=>{
     let alive=true;
     const expire=()=>{if(alive)setStatus("login");};
@@ -1048,12 +1065,12 @@ export default function StaffPanel(){
     if(name)document.title=name+" | Vestibule";
     window.scrollTo(0,0);
   },[tab,institutionId]); // eslint-disable-line react-hooks/exhaustive-deps
-  const onTab=id=>{if(available.some(t=>t.id===id)){setParams({view:id});setMobileMenu(false);}};
+  const onTab=id=>{if(id==="institution-approvals"&&available.some(t=>t.id==="institutions")){setParams({view:"institutions",section:"approvals"});setMobileMenu(false);return;}if(available.some(t=>t.id===id)){setParams({view:id});setMobileMenu(false);}};
   async function logout(){if(loggingOut)return;setLoggingOut(true);try{await staffLogout();}finally{setStatus("login");setLoggingOut(false);}}
   if(status==="login")return <Navigate to="/staff/login" replace/>;
   if(status!=="ready")return <main className="grid min-h-dvh place-items-center bg-[#f7faf9] p-5"><div className={panel+" w-full max-w-md text-center"}><img src={VestibuleLogo} className="mx-auto h-12 w-auto max-w-full object-contain" alt="Vestibule"/>{status==="loading"?<div className="mt-5"><Busy/></div>:<><h1 className="mt-5 text-xl font-semibold text-[#17332f]">{status==="denied"?"Acesso não autorizado":"Não foi possível verificar seu acesso"}</h1><p className="mt-2 text-sm leading-relaxed text-slate-500">{status==="denied"?"Esta área é exclusiva para colaboradores autorizados.":"Verifique sua conexão e tente novamente."}</p><div className="mt-5 flex flex-wrap justify-center gap-2"><button className={secondary} type="button" onClick={logout}>Trocar usuário</button>{status==="error"&&<button type="button" onClick={()=>setRetry(n=>n+1)} className={primary}>Tentar novamente</button>}</div></>}</div></main>;
   const contents={
-    overview:<Overview staff={staff} onTab={onTab}/>,users:<UsersView staffRole={effectiveRole}/>,institutions:<><div className={institutionId?"hidden":""}><Institutions staffRole={effectiveRole} onOpen={id=>setParams({view:"institutions",institution:id})}/></div>{institutionId&&<InstitutionDetail key={institutionId} institutionId={institutionId} staffRole={effectiveRole} onBack={()=>setParams({view:"institutions"})}/>}</>,support:<SupportPage/>,"institution-approvals":<InstitutionApprovals staffRole={effectiveRole}/>,attempts:<Attempts/>,
+    overview:<Overview staff={staff} onTab={onTab}/>,users:<UsersView staffRole={effectiveRole}/>,institutions:<><div className={institutionId?"hidden":""}><Institutions staffRole={effectiveRole} initialSection={params.get("section")==="approvals"||params.get("view")==="institution-approvals"?"approvals":"institutions"} onOpen={id=>setParams({view:"institutions",institution:id})}/></div>{institutionId&&<InstitutionDetail key={institutionId} institutionId={institutionId} staffRole={effectiveRole} onBack={()=>setParams({view:"institutions"})}/>}</>,support:<SupportPage/>,attempts:<Attempts/>,
     collaborators:<StaffCollaborators key="all"/>,commercial:<StaffCollaborators key="SALES" area="SALES" onManage={()=>onTab("collaborators")}/>,affiliates:<StaffCollaborators key="AFFILIATE" area="AFFILIATE" onManage={()=>onTab("collaborators")}/>,content:<StaffCollaborators key="CONTENT" area="CONTENT" onManage={()=>onTab("collaborators")}/>,
     simulations:<StaffSimulations staff={staff} role={staff.role}/>,finance:<StaffFinance/>,commissions:<Commissions isAdmin/>,"my-sales":<Commissions isAdmin={false}/>,audit:<Audit/>
   };

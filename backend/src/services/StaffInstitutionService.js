@@ -36,7 +36,7 @@ const writeTx=async(db,fn)=>{
 const audit=(db,staff,action,targetType,targetId,details)=>db.staffAudit.create({data:{actorStudentId:staff.studentId,action,targetType,targetId,details}});
 
 async function institutionById(db,id){
-  const institution=await db.student.findFirst({where:{id:idValue(id),role:"INSTITUTION"},select:institutionSelect});
+  const institution=await db.student.findFirst({where:{id:idValue(id),role:"INSTITUTION",status:{not:"DELETED"},deletedAt:null},select:institutionSelect});
   if(!institution)throw fail("Instituição não encontrada.",404);
   return institution;
 }

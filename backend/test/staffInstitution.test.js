@@ -8,7 +8,7 @@ const empty={institutionId:"school",cnpj:null,city:null,phone:null,responsibleNa
 const proposal={seatLimit:100,moduleIds:["relatorios","simulados"],billingCycle:"monthly",pricePerStudentCents:500,planStatus:"PROPOSED",planStartsAt:"2027-01-01",planEndsAt:"2027-12-31"};
 function dbFor(read={}){
  const tx={
-  student:{findFirst:async q=>{assert.deepEqual(q.where,{id:"school",role:"INSTITUTION"});assert.equal(q.select.passwordHash,undefined);return institution;},
+  student:{findFirst:async q=>{assert.deepEqual(q.where,{id:"school",role:"INSTITUTION",status:{not:"DELETED"},deletedAt:null});assert.equal(q.select.passwordHash,undefined);return institution;},
    findMany:async q=>{if(q.where.role==="INSTITUTION"){assert.deepEqual(q.where.institutionCode,{equals:"SCHOOL-123",mode:"insensitive"});return [{id:"school"}];}
     assert.equal(q.where.role,"STUDENT");assert.equal(q.where.studentType,scope.studentType);assert.equal(q.where.institutionCode,scope.institutionCode);return [{id:"s1"},{id:"s2"}];},
    count:async q=>{assert.deepEqual(q.where,{...scope,status:"ACTIVE"});return 1;}},
