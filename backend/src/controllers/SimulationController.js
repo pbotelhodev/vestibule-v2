@@ -4,7 +4,7 @@ const { findSimulationCatalog, findSimulationExam } = require(
 
 const listSimulations = async (req, res) => {
   try {
-    const listedSimulations = await findSimulationCatalog();
+    const listedSimulations = await findSimulationCatalog(undefined,req.user);
     return res.status(200).json(listedSimulations);
   } catch (error) {
     return res.status(500).json({

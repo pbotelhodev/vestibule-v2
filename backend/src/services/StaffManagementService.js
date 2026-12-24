@@ -1,5 +1,6 @@
 const {reopenAssignedTickets}=require("./supportAssignment");
 const {normalizeInstitutionSlug,allocateInstitutionSlug}=require("./institutionSlug");
+const {normalizeContractModules}=require("./institutionContract");
 const {requestInstitutionWithin}=require("./InstitutionMembershipService");
 const {reasonText}=require("./accountStatusReasons");
 const bcrypt=require("bcrypt");
@@ -255,8 +256,7 @@ async function createInstitution(db,actor,input){
   const name=nameValue(body.name), email=validEmail(body.email);
   const price=body.pricePerStudentCents??null;
   const billingCycle=body.billingCycle??null,seatLimit=body.seatLimit??null;
-  const modules=["simulados","provas","relatorios","questoes","redacao"],moduleIds=body.moduleIds;
-  if(moduleIds!==undefined&&(!Array.isArray(moduleIds)||moduleIds.length>modules.length||moduleIds.some(x=>!modules.includes(x))||new Set(moduleIds).size!==moduleIds.length))throw fail("Selecione módulos válidos.");
+  const moduleIds=body.moduleIds===undefined?undefined:normalizeContractModules(body.moduleIds);
   if(billingCycle!==null&&!["monthly","annual"].includes(billingCycle))throw fail("Escolha um contrato mensal ou anual.");
   if(seatLimit!==null&&(!Number.isSafeInteger(seatLimit)||seatLimit<1||seatLimit>100000))throw fail("Informe uma quantidade de alunos entre 1 e 100.000.");
   if(price!==null&&(!Number.isSafeInteger(price)||price<0||price>100000000))throw fail("Informe um valor por aluno válido em centavos.");
@@ -265,7 +265,7 @@ async function createInstitution(db,actor,input){
   return transact(db,async tx=>{
     const institutionCode=await allocateInstitutionSlug(tx,name,body.institutionCode);
     const item=await tx.student.create({data:{name,email,role:"INSTITUTION",status:"ACTIVE",studentType:"INSTITUTIONAL",institutionCode},select:userSelect});
-    const contractData={...(price!==null?{pricePerStudentCents:price}:{}),...(billingCycle!==null?{billingCycle}:{}),...(seatLimit!==null?{seatLimit}:{}),...(moduleIds!==undefined?{moduleIds:modules.filter(x=>moduleIds.includes(x))}:{})};
+    const contractData={...(price!==null?{pricePerStudentCents:price}:{}),...(billingCycle!==null?{billingCycle}:{}),...(seatLimit!==null?{seatLimit}:{}),...(moduleIds!==undefined?{moduleIds}:{})};
     if(Object.keys(contractData).length||Object.keys(contactData).length)await tx.institutionProfile.create({data:{institutionId:item.id,...contactData,...contractData,planStatus:Object.keys(contractData).length?"PROPOSED":"NOT_CONFIGURED"}});
     await audit(tx,actor,"CREATE_INSTITUTION","INSTITUTION",item.id,{institutionCode,...contractData,...(Object.keys(contactData).length?{contactFields:Object.keys(contactData)}:{})});return item;
   });

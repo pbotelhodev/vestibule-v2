@@ -1,3 +1,5 @@
+import InstitutionContractModules from "./InstitutionContractModules";
+import {contractedModuleLabels} from "../../services/institutionContract";
 import InstitutionMembershipRequests from "./InstitutionMembershipRequests";
 import ContractValuePreview from "./ContractValuePreview";
 import { createElement, useEffect, useRef, useState } from "react";
@@ -19,7 +21,6 @@ const PAGE_SIZE = 10;
 const statuses = {ACTIVE:"Ativo",PENDING:"Pendente",SUSPENDED:"Suspenso",NOT_CONFIGURED:"Não configurado",PROPOSED:"Proposta",ENDED:"Encerrado",CANCELLED:"Cancelado",EXPIRED:"Expirado"};
 const planNames = {FREE:"Free",PRO:"Pro",PREMIUM:"Premium"};
 const teamRoles = {TEACHER:"Professor",MANAGER:"Gestor",ADMIN:"Administrador institucional"};
-const modules = {simulados:"Simulados",provas:"Provas",relatorios:"Relatórios",questoes:"Banco de questões",redacao:"Redação"};
 const planStatuses = ["NOT_CONFIGURED","PROPOSED","ACTIVE","SUSPENDED","ENDED"];
 const tabs = [
   {id:"overview",label:"Visão geral",Icon:Building2},
@@ -183,7 +184,7 @@ function ContractEditor({profile,path,staffRole,onClose,onSaved}) {
       onSaved(institutionWriteNotice(response,"Dados do contrato atualizados."));
     }catch(e){setError(errorText(e));}finally{setBusy(false);}
   }
-  return <Dialog title={staffRole==="ADMIN"?"Editar registro de contrato":"Preparar proposta de contrato"} subtitle="Este registro é administrativo. Ele não gera cobrança nem ativa acesso pago." onClose={onClose} busy={busy}><form onSubmit={submit} className="p-5 sm:p-6">
+  return <Dialog title={staffRole==="ADMIN"?"Editar registro de contrato":"Preparar proposta de contrato"} subtitle="Registre os recursos contratados e sua vigência. Isso não gera cobrança nem altera a assinatura individual." onClose={onClose} busy={busy}><form onSubmit={submit} className="p-5 sm:p-6">
     <div className="grid gap-4 sm:grid-cols-2">
       <Label label="Situação contratual"><select className={input} value={planStatus} onChange={e=>setPlanStatus(e.target.value)}>{choices.map(value=><option key={value} value={value}>{statuses[value]||value}</option>)}</select></Label>
       <Label label="Modalidade"><select className={input} value={billingCycle} onChange={e=>setBillingCycle(e.target.value)}><option value="">Não definida</option><option value="monthly">Mensal</option><option value="annual">Anual</option></select></Label>
@@ -192,7 +193,7 @@ function ContractEditor({profile,path,staffRole,onClose,onSaved}) {
       <ContractValuePreview monthlyCents={unitPrice===""?null:Math.round(Number(unitPrice)*100)} billingCycle={billingCycle} seatLimit={seatLimit===""?null:Number(seatLimit)}/>
       <Label label="Início"><input className={input} type="date" min="1900-01-01" max="2200-12-31" value={startsAt} onChange={e=>setStartsAt(e.target.value)}/></Label>
       <Label label="Término"><input className={input} type="date" value={endsAt} min={startsAt||"1900-01-01"} max="2200-12-31" onChange={e=>setEndsAt(e.target.value)}/></Label>
-      <fieldset className="sm:col-span-2"><legend className="text-sm font-semibold text-slate-700">Módulos registrados</legend><div className="mt-3 grid gap-2 sm:grid-cols-2">{Object.entries(modules).map(([id,name])=><label key={id} className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200 px-3 py-3 text-sm font-medium text-slate-700 hover:border-teal-300"><input type="checkbox" className="size-4 accent-teal-700" checked={moduleIds.includes(id)} onChange={()=>setModuleIds(prev=>prev.includes(id)?prev.filter(x=>x!==id):[...prev,id])}/>{name}</label>)}</div></fieldset>
+      <InstitutionContractModules value={moduleIds} onChange={setModuleIds} disabled={busy}/>
     </div>{error&&<Notice>{error}</Notice>}<Actions onClose={onClose} busy={busy}/>
   </form></Dialog>;
 }
@@ -223,7 +224,7 @@ function CatalogDialog({path,onClose,onSaved}) {
     try{const response=await api.post(path+"/simulations",{simulationId:item.id});setSuccess(institutionWriteNotice(response,"Simulado vinculado: "+item.title));setRevision(n=>n+1);onSaved(institutionWriteNotice(response,"Simulado associado à instituição."));}
     catch(e){setError(errorText(e));}finally{setBusy(null);}
   }
-  return <Dialog title="Vincular simulado do catálogo" subtitle="Selecione uma prova publicada para registrar nesta instituição. Isso não modifica planos nem libera acesso automaticamente." onClose={onClose} busy={!!busy}><div className="p-5 sm:p-6">
+  return <Dialog title="Vincular simulado do catálogo" subtitle="Selecione um simulado publicado para compor o acervo desta instituição. A disponibilidade depende do contrato vigente e do acesso individual do aluno." onClose={onClose} busy={!!busy}><div className="p-5 sm:p-6">
     <SearchBar resource={list} placeholder="Título ou código do simulado"/>
     {error&&<Notice>{error}</Notice>}{success&&<Notice success>{success}</Notice>}
     <div className="mt-4"><ResourceState resource={list} empty={<Empty title="Nenhum simulado encontrado" subtitle="Revise a busca ou publique um simulado no catálogo."/>}>{items=><div className="divide-y divide-slate-100 rounded-xl border border-slate-200">{items.map(item=><div key={item.id} className="flex flex-wrap items-center justify-between gap-3 p-3.5"><div className="min-w-0 flex-1"><p className="break-words text-sm font-semibold text-slate-900">{item.title}</p><p className="mt-1 text-xs text-slate-500">{item.subject||"Sem matéria"} · {planNames[item.requiredPlan]||item.requiredPlan||"—"}</p></div><button type="button" className={item.assigned?secondary:primary} disabled={!!busy||item.assigned} onClick={()=>assign(item)}>{item.assigned?<><CheckCircle2 className="size-4"/>Vinculado</>:busy===item.id?<LoaderCircle className="size-4 animate-spin"/>:<><Plus className="size-4"/>Vincular</>}</button></div>)}</div>}</ResourceState></div>
@@ -287,10 +288,10 @@ function Contract({profile,stats,staffRole,onEdit}) {
       {!canEdit&&staffRole==="SALES"&&<div className="mb-5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">Apenas o administrador pode alterar um contrato registrado com situação diferente de proposta.</div>}
       <dl className="grid gap-x-6 gap-y-6 sm:grid-cols-2"><Fact label="Situação do registro" value={<Badge value={profile.planStatus||"NOT_CONFIGURED"}/>}/><Fact label="Modalidade" value={cycleText(profile.billingCycle)}/><Fact label="Valor mensal por aluno" value={money(profile.pricePerStudentCents)}/><Fact label="Capacidade prevista" value={hasLimit?count(limit)+" alunos":"—"}/><Fact label="Início" value={fmtDate(profile.planStartsAt)} Icon={CalendarDays}/><Fact label="Término" value={fmtDate(profile.planEndsAt)} Icon={CalendarDays}/></dl>
       <div className="mt-5"><ContractValuePreview monthlyCents={profile.pricePerStudentCents} billingCycle={profile.billingCycle} seatLimit={profile.seatLimit}/></div>
-      <section aria-label="Contrato assinado" className="mt-6 rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-sm font-semibold text-slate-700">Contrato assinado</h3><p className="mt-1 text-xs leading-relaxed text-slate-500">O envio de documentos ainda não está disponível.</p></div><button type="button" disabled className={secondary}><ClipboardList className="size-4"/>Anexar contrato</button></div></section><div className="mt-4 rounded-xl border border-teal-100 bg-teal-50/70 p-4"><p className="flex items-start gap-2 text-xs font-medium leading-5 text-teal-900"><ShieldCheck className="mt-0.5 size-4 shrink-0"/>Este é um registro administrativo. Não comprova pagamento, não inicia cobranças e não altera a assinatura dos alunos.</p></div>
+      <section aria-label="Contrato assinado" className="mt-6 rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-sm font-semibold text-slate-700">Contrato assinado</h3><p className="mt-1 text-xs leading-relaxed text-slate-500">O envio de documentos ainda não está disponível.</p></div><button type="button" disabled className={secondary}><ClipboardList className="size-4"/>Anexar contrato</button></div></section><div className="mt-4 rounded-xl border border-teal-100 bg-teal-50/70 p-4"><p className="flex items-start gap-2 text-xs font-medium leading-5 text-teal-900"><ShieldCheck className="mt-0.5 size-4 shrink-0"/>Não comprova pagamento nem inicia cobranças. O contrato vigente define o acervo institucional sem alterar os planos individuais dos alunos.</p></div>
     </section>
     <div className="grid gap-4"><section className={card}><SectionTitle title="Capacidade prevista" subtitle="Alunos atualmente vinculados e limite registrado."/><p className="flex flex-wrap items-baseline gap-2 text-3xl font-bold tracking-tight text-[#102b3b]">{count(occupied)}<span className="text-sm font-semibold text-slate-500">/ {hasLimit?count(limit):"Não definido"}</span></p>{ratio!=null?<><div className="my-4 h-2.5 overflow-hidden rounded-full bg-slate-100"><div role="progressbar" aria-label="Ocupação da capacidade" aria-valuenow={ratio} aria-valuemin={0} aria-valuemax={100} style={{width:ratio+"%"}} className={"h-full rounded-full "+(Number(occupied)>Number(limit)?"bg-amber-500":"bg-teal-600")}/></div><p className="text-xs text-slate-500">{ratio}% da capacidade registrada {Number(occupied)>Number(limit)&&"· Limite ultrapassado"}</p></>:<p className="mt-3 text-xs text-slate-500">Nenhum limite registrado para calcular a ocupação.</p>}</section>
-      <section className={card}><SectionTitle title="Módulos registrados"/>{profile.moduleIds?.length?<div className="flex flex-wrap gap-2">{profile.moduleIds.map(id=><span key={id} className="inline-flex items-center gap-1.5 rounded-full border border-teal-100 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-900"><CheckCircle2 className="size-3.5"/>{modules[id]||id}</span>)}</div>:<p className="text-sm leading-6 text-slate-500">Nenhum módulo registrado.</p>}</section></div>
+      <section className={card}><SectionTitle title="Recursos contratados"/>{contractedModuleLabels(profile.moduleIds).length?<div className="flex flex-wrap gap-2">{contractedModuleLabels(profile.moduleIds).map(label=><span key={label} className="inline-flex items-center gap-1.5 rounded-full border border-teal-100 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-900"><CheckCircle2 className="size-3.5"/>{label}</span>)}</div>:<p className="text-sm leading-6 text-slate-500">Nenhum módulo registrado.</p>}</section></div>
   </div>;
 }
 

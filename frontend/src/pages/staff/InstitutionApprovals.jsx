@@ -1,3 +1,4 @@
+import {contractedModuleLabels} from "../../services/institutionContract";
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, CircleAlert, Eye, EyeOff, LoaderCircle, RefreshCw, Search, X } from "lucide-react";
 import { staffApi as api } from "../../services/staffAuth";
@@ -79,6 +80,7 @@ function displayValue(key,value,reveal,missing="—"){
  if(key==="planStartsAt"||key==="planEndsAt")return dateOnly(value);
  if(key==="active")return value===true?"Sim":value===false?"Não":"—";
  if(key==="seatLimit")return Number.isFinite(Number(value))?Number(value).toLocaleString("pt-BR"):"—";
+ if(key==="moduleIds"&&Array.isArray(value))return contractedModuleLabels(value).join(", ")||"Nenhum";
  if(Array.isArray(value))return value.length?value.map(v=>enumLabels[v]||String(v)).join(", "):"Nenhum";
  return typeof value==="object"?"Informação não disponível":enumLabels[value]??String(value);
 }

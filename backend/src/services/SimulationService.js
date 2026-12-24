@@ -1,9 +1,11 @@
 const { effectivePlan } = require("./subscriptionPeriod");
+const {institutionSimulationPolicy,simulationScopeWhere}=require("./institutionContract");
 const db = require(`../db/prisma`);
 
-const findSimulationCatalog = async (database = db) => {
+const findSimulationCatalog = async (database = db, student) => {
+  const policy=await institutionSimulationPolicy(database,student);
   const foundSimulationCatalog = await database.simulation.findMany({
-    where: { published: true, reviewStatus: "APPROVED" },
+    where: { published: true, reviewStatus: "APPROVED", ...simulationScopeWhere(policy) },
     // New approvals first; legacy published records preserve their creation order.
     orderBy: [{ reviewedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }, { id: "asc" }],
     select: {
@@ -18,8 +20,11 @@ const findSimulationCatalog = async (database = db) => {
 
 const findSimulationExam = async (publicId, student, database = db) => {
   const { canAccessPlan, canRepeatSimulation, normalizePlan, getQuota } = require("./attemptQuota");
+  const policy=await institutionSimulationPolicy(database,student);
+  if(policy.mode==="NONE")return null;
+  const scope=simulationScopeWhere(policy);
   const metadata = await database.simulation.findFirst({
-    where: { publicId, published: true, reviewStatus: "APPROVED" },
+    where: { publicId, published: true, reviewStatus: "APPROVED", ...scope },
     select: { id: true, publicId: true, title: true, description: true, subject: true, timePerQuestionsSecond: true, requiredPlan: true },
   });
   if (!metadata) return null;
@@ -34,6 +39,7 @@ const findSimulationExam = async (publicId, student, database = db) => {
       publicId,
       published: true,
       reviewStatus: "APPROVED",
+      ...scope,
     },
     select: {
       id: true,

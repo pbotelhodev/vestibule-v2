@@ -1,3 +1,4 @@
+import InstitutionContractModules from "./InstitutionContractModules";
 import { InstitutionRemovalAction, InstitutionRemovalRequests, InstitutionTrash } from "./InstitutionRemoval";
 import { StudentRemovalAction, StudentRemovalRequests, StudentTrash } from "./StudentRemoval";
 import ContractValuePreview from "./ContractValuePreview";
@@ -558,6 +559,7 @@ function InstitutionEditor({ item, lead, staffRole, onSaved, onClose }) {
         email: clean(email),
         ...(!create||clean(code)?{institutionCode:clean(code)}:{}),
         ...(create && price !== null ? { pricePerStudentCents: price } : {}),
+        ...(create?{moduleIds}:{}),
         ...(create&&(price!==null||seats!==null||billingCycle==="annual")?{billingCycle,...(seats!==null?{seatLimit:seats}:{})}:{}),
         ...(create
           ? {
@@ -751,7 +753,7 @@ function InstitutionEditor({ item, lead, staffRole, onSaved, onClose }) {
                 Informe o valor mensal já negociado por aluno. O contrato anual soma 12 meses.
               </span>
             </Label>
-            {lead&&<fieldset className="sm:col-span-2"><legend className="text-sm font-semibold text-slate-700">Módulos contratados</legend><div className="mt-2 grid gap-2 sm:grid-cols-2">{Object.entries({simulados:"Simulados",provas:"Provas",relatorios:"Relatórios",questoes:"Banco de questões",redacao:"Redação"}).map(([id,label])=><label key={id} className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 p-3 text-sm"><input type="checkbox" className="size-4 accent-teal-700" checked={moduleIds.includes(id)} onChange={()=>setModuleIds(prev=>prev.includes(id)?prev.filter(x=>x!==id):[...prev,id])}/>{label}</label>)}</div></fieldset>}
+            <InstitutionContractModules value={moduleIds} onChange={setModuleIds} disabled={busy}/>
             <ContractValuePreview monthlyCents={parseInstitutionPrice(priceText)} billingCycle={billingCycle} seatLimit={seatLimit===""?null:Number(seatLimit)}/>
             </>
           )}

@@ -1,4 +1,5 @@
 const { effectivePlan } = require("./subscriptionPeriod");
+const {institutionSimulationPolicy,simulationScopeWhere,canUseInstitutionSimulation}=require("./institutionContract");
 const db = require("../db/prisma");
 const { normalizePlan, canAccessPlan, canRepeatSimulation, getQuota } = require("./attemptQuota");
 
@@ -27,7 +28,7 @@ const getStudentAccess = async (authenticatedStudent, database = db) => {
 
   const student = await database.student.findUnique({
     where: { id: studentId },
-    select: { id: true, planActive: true, planExpiresAt: true, role: true, status: true },
+    select: { id: true, planActive: true, planExpiresAt: true, role: true, status: true, studentType:true, institutionCode:true },
   });
 
   if (!student) {
@@ -39,6 +40,7 @@ const getStudentAccess = async (authenticatedStudent, database = db) => {
 
   return {
     studentId: student.id,
+    student,
     plan,
     canViewSubjects: plan === "pro" || plan === "premium",
     canViewRecommendations: plan === "premium",
@@ -107,10 +109,12 @@ const createAttempt = async (publicId, data, authenticatedStudent) => {
     },
   });
 
-  if (!simulation || !simulation.published) {
+  if (!simulation || !simulation.published || simulation.reviewStatus!=="APPROVED" || simulation.deletedAt) {
     throw createError("Simulado não encontrado.", 404);
   }
 
+  const institutionPolicy=await institutionSimulationPolicy(db,access.student);
+  if(!await canUseInstitutionSimulation(db,institutionPolicy,simulation.id))throw createError("Este simulado não faz parte do acervo contratado da instituição.",403);
   if (!canAccessPlan(access.plan, simulation.requiredPlan)) {
     throw createError("Seu plano não permite realizar este simulado.", 403);
   }
@@ -169,6 +173,10 @@ const createAttempt = async (publicId, data, authenticatedStudent) => {
       return await db.$transaction(
         async (tx) => {
           const registeredAt = new Date();
+          const currentAccess=await getStudentAccess(authenticatedStudent,tx);
+          const currentPolicy=await institutionSimulationPolicy(tx,currentAccess.student,registeredAt);
+          if(!await canUseInstitutionSimulation(tx,currentPolicy,simulation.id))throw createError("Este simulado não faz parte do acervo contratado da instituição.",403);
+          if(currentAccess.plan!==access.plan)throw createError("Seu plano foi alterado. Atualize a página antes de continuar.",409);
           const quota = await getQuota(tx, access, registeredAt);
           if (!canRepeatSimulation(access.plan) && await tx.attempt.findFirst({
             where: { studentId: access.studentId, simulationId: simulation.id, deletedAt:null },
@@ -620,8 +628,9 @@ const getSimulationAttempts = async (publicId, authenticatedStudent, database = 
 
 const getAttemptOverview = async (authenticatedStudent) => {
   const access = await getStudentAccess(authenticatedStudent);
+  const policy=await institutionSimulationPolicy(db,access.student);
   const simulations = await db.simulation.findMany({
-    where: { published: true },
+    where: { published: true, ...simulationScopeWhere(policy) },
     select: {
       publicId: true,
       requiredPlan: true,
@@ -632,6 +641,7 @@ const getAttemptOverview = async (authenticatedStudent) => {
   return {
     ...quota,
     plan: access.plan,
+    institutionSimulationSource:policy.mode==="PERSONAL"?null:policy.mode,
     counts: Object.fromEntries(simulations.map(s => [s.publicId, s._count.attempts])),
     canStart: Object.fromEntries(simulations.map(s => [s.publicId, canAccessPlan(access.plan, s.requiredPlan) && (quota.unlimited || quota.remaining > 0) && (canRepeatSimulation(access.plan) || s._count.attempts === 0)])),
   };

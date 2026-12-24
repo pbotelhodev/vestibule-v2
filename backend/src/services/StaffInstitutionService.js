@@ -2,7 +2,7 @@ const {effectivePlan}=require("./subscriptionPeriod");
 const {hasStaffRole}=require("./staffRoles");
 const TEAM_ROLES=["TEACHER","MANAGER","ADMIN"];
 const PLAN_STATUSES=["NOT_CONFIGURED","PROPOSED","ACTIVE","SUSPENDED","ENDED"];
-const MODULES=["simulados","provas","relatorios","questoes","redacao"];
+const {normalizeContractModules}=require("./institutionContract");
 const contactFields=["cnpj","city","phone","responsibleName"];
 const planFields=["seatLimit","moduleIds","billingCycle","pricePerStudentCents","planStatus","planStartsAt","planEndsAt"];
 const profileFields=[...contactFields,...planFields];
@@ -209,7 +209,7 @@ function profilePatch(staff,previous,input){
     seatLimit:v=>boundedInt(v,1,100000,"a quantidade de vagas"),pricePerStudentCents:v=>boundedInt(v,0,100000000,"o valor por aluno"),
     planStartsAt:dateValue,planEndsAt:dateValue,
     billingCycle:v=>{if(v==null||v==="")return null;if(!["monthly","annual"].includes(v))throw fail("Modalidade inválida.");return v;},
-    moduleIds:v=>{if(!Array.isArray(v)||v.length>MODULES.length||v.some(id=>!MODULES.includes(id))||new Set(v).size!==v.length)throw fail("Selecione módulos válidos.");return MODULES.filter(id=>v.includes(id));},
+    moduleIds:normalizeContractModules,
     planStatus:v=>{if(!PLAN_STATUSES.includes(v))throw fail("Status do plano inválido.");return v;}
   }))if(Object.hasOwn(body,field))data[field]=validator(body[field]);
 

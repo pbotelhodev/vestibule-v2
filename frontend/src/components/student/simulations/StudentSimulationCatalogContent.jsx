@@ -1,6 +1,6 @@
 import BrandMotionLines from "../../ui/BrandMotionLines";
 import FreeAttemptOptions from "../dashboard/FreeAttemptOptions";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowRight,
@@ -26,7 +26,6 @@ const StudentSimulationCatalogContent = ({ student, simulations = [], quota }) =
   const currentPlan = planThemesSimulation[planKey] ? planKey : "free";
 
   const theme = planThemesSimulation[currentPlan];
-  useEffect(() => { if (currentPlan === "premium" && activeFilter === "locked") setActiveFilter("all"); }, [currentPlan, activeFilter]);
   const selectedFilter = currentPlan === "premium" && activeFilter === "locked" ? "all" : activeFilter;
   const filters = [
     { id: "all", label: "Todos" },
@@ -44,6 +43,7 @@ const StudentSimulationCatalogContent = ({ student, simulations = [], quota }) =
 
   return (
     <div className="mx-auto w-full max-w-450 space-y-5 pb-8 md:space-y-6">
+      {quota?.institutionSimulationSource&&<div role="status" className="rounded-xl border border-teal-100 bg-[#f4faf8] px-4 py-3 text-sm text-teal-900"><span className="font-semibold">Acervo contratado pela instituição: </span>{{PLATFORM:"Vestibule",OWN:"Simulados vinculados à instituição",BOTH:"Vestibule e instituição",NONE:"Nenhum módulo de simulados ativo"}[quota.institutionSimulationSource]}</div>}
       {/* Header */}
       <section className="student-editorial-header rounded-2xl border p-5 shadow-sm sm:p-6 xl:p-7 2xl:p-8">
         <BrandMotionLines dark className="-z-10"/>
