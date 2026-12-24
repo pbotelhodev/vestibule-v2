@@ -41,6 +41,7 @@ app.post("/api/staff/support/:id/refund/submit",require("./middlewares/staffIden
 app.use(express.json());
 app.use("/api/auth", require("./routes/AuthRoute"));
 app.use("/api/student/support",require("./routes/StudentSupportRoute"));
+app.use("/api/student/attempt-removals",require("./routes/AttemptRemovalRoute").student);
 app.use("/api/enterprise", require("./routes/EnterpriseRoute"));
 app.use("/api/checkout", require("./routes/CheckoutQuoteRoute"));
 // Staff permissions are fetched afresh on every request, never trusted from JWT claims.
@@ -58,7 +59,8 @@ app.use("/api/staff",
   require("./routes/StaffInstitutionApprovalRoute"),
   require("./routes/StaffCommissionRoute"),
   require("./routes/StaffFinanceRoute"),
-  require("./routes/StaffSimulationRoute")
+  require("./routes/StaffSimulationRoute"),
+  require("./routes/AttemptRemovalRoute").staff
 );
 app.get("/api/student/results", require("./middlewares/attemptIdentity"), async (req,res,next) => {
   try { res.json({ results: await require("./services/StudentResultsService").getStudentResults(req.user) }); }

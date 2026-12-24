@@ -25,7 +25,7 @@ const findSimulationExam = async (publicId, student, database = db) => {
   if (!metadata) return null;
   const plan = effectivePlan(student);
   const quota = await getQuota(database, { studentId: student.id, plan });
-  const alreadyDone = !canRepeatSimulation(plan) && await database.attempt.count({ where: { studentId: student.id, simulationId: metadata.id } }) > 0;
+  const alreadyDone = !canRepeatSimulation(plan) && await database.attempt.count({ where: { studentId: student.id, simulationId: metadata.id, deletedAt:null } }) > 0;
   if (!canAccessPlan(plan, metadata.requiredPlan) || (!quota.unlimited && quota.remaining === 0) || alreadyDone) {
     return { ...metadata, questions: [] };
   }

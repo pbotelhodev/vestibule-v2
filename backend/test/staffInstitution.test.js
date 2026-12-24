@@ -15,7 +15,7 @@ function dbFor(read={}){
   institutionProfile:{findUnique:async q=>{assert.deepEqual(q.where,{institutionId:"school"});return null;}},
   institutionSimulation:{findMany:async q=>{assert.deepEqual(q.where,{institutionId:"school"});return [{simulationId:"assigned",createdAt:"2027-01-01"},{simulationId:"both",createdAt:"2027-01-01"}];}},
   institutionTeamMember:{count:async q=>{assert.equal(q.where.institutionId,"school");return q.where.active?2:3;}},
-  attempt:{groupBy:async q=>{assert.deepEqual(q.where,{studentId:{in:["s1","s2"]}});return [{studentId:"s1",simulationId:"attempted",_count:{_all:2}},{studentId:"s1",simulationId:"both",_count:{_all:1}}];}},
+  attempt:{groupBy:async q=>{assert.deepEqual(q.where,{studentId:{in:["s1","s2"]},deletedAt:null});return [{studentId:"s1",simulationId:"attempted",_count:{_all:2}},{studentId:"s1",simulationId:"both",_count:{_all:1}}];}},
   ...read,
  };
  return {...tx,$transaction:async(fn,opts)=>{assert.ok(["RepeatableRead","Serializable"].includes(opts.isolationLevel));return fn(tx);}};
@@ -38,12 +38,12 @@ test("student list includes real scoped attempts and masks email for sales",asyn
    assert.deepEqual(q.where,{...scope,OR:[{name:{contains:"Test",mode:"insensitive"}},{nickname:{contains:"Test",mode:"insensitive"}}]});
    assert.equal(q.select.passwordHash,undefined);return [learner];
  },count:async q=>{assert.equal(q.where.institutionCode,"SCHOOL-123");return 1;}},
- attempt:{groupBy:async q=>{assert.deepEqual(q.where,{studentId:{in:["s1"]}});return [{studentId:"s1",_count:{_all:3}}];}}});
+ attempt:{groupBy:async q=>{assert.deepEqual(q.where,{studentId:{in:["s1"]},deletedAt:null});return [{studentId:"s1",_count:{_all:3}}];}}});
  const result=await svc.listStudents(db,sales,"school",{search:"Test"});
  assert.equal(result.total,1);assert.equal(result.items[0].attemptCount,3);assert.notEqual(result.items[0].email,learner.email);assert.equal(result.items[0].planActive,"FREE");
 });
 test("simulation report queries solely assigned or attempted IDs from the institution",async()=>{
- const db=dbFor({attempt:{groupBy:async q=>{assert.deepEqual(q.where,{studentId:{in:["s1","s2"]}});return [{simulationId:"attempted",_count:{_all:2}},{simulationId:"both",_count:{_all:1}}];}},
+ const db=dbFor({attempt:{groupBy:async q=>{assert.deepEqual(q.where,{studentId:{in:["s1","s2"]},deletedAt:null});return [{simulationId:"attempted",_count:{_all:2}},{simulationId:"both",_count:{_all:1}}];}},
  simulation:{findMany:async q=>{assert.deepEqual(new Set(q.where.id.in),new Set(["assigned","both","attempted"]));return [{id:"both",title:"Both"},{id:"attempted",title:"Attempted"},{id:"assigned",title:"Assigned"}];},
  count:async q=>{assert.deepEqual(new Set(q.where.id.in),new Set(["assigned","both","attempted"]));return 3;}}});
  const {items,total}=await svc.listSimulations(db,admin,"school");

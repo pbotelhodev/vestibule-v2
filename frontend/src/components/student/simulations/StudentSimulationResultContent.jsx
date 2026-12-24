@@ -1,4 +1,5 @@
 /* eslint-disable no-unused-vars */
+import StudentAttemptRemoval from "./StudentAttemptRemoval";
 import {
   ArrowLeft,
   BookOpenCheck,
@@ -265,6 +266,7 @@ const StudentSimulationResultContent = ({
           </div>
         </div>
       </header>
+      <StudentAttemptRemoval key={attemptId} attemptId={attemptId}/>
 
       {/* ======================================================
           RESULTADO PRINCIPAL

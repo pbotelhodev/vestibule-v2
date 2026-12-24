@@ -9,7 +9,7 @@ const getStudentResults = async (student) => {
   const [quota, attempts] = await Promise.all([
     getQuota(db, { studentId: student.id, plan }, now),
     db.attempt.findMany({
-      where: { studentId: student.id },
+      where: { studentId: student.id, deletedAt:null },
       orderBy: { registeredAt: "desc" },
       select: {
         id: true, startedAt: true, finishedAt: true, registeredAt: true,

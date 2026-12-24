@@ -56,7 +56,7 @@ const getMonthRanking = async (db, studentId, {start,end}) => {
   // Attempt has no Student relation in the existing schema; ignore orphan
   // attempts and accounts other than active students without selecting emails.
   const attempts = await db.attempt.findMany({
-    where:{registeredAt:{gte:start, lt:end}},
+    where:{deletedAt:null,registeredAt:{gte:start, lt:end}},
     select:{studentId:true, simulationId:true, answers:{select:{alternative:{select:{isCorrect:true}}}}},
   });
   const ids = [...new Set(attempts.map(a=>a.studentId))];
@@ -75,7 +75,7 @@ async function bestHistoricalRank(db, studentId, now, currentRank) {
   if (best === 1) return best;
   const currentStart = monthWindow(now).start;
   const historical = await db.attempt.findMany({
-    where:{studentId,registeredAt:{lt:currentStart}},
+    where:{studentId,deletedAt:null,registeredAt:{lt:currentStart}},
     select:{registeredAt:true},
   });
   const candidates = new Map();

@@ -149,7 +149,7 @@ async function overview(db,staff){
   if(!role||!roles.length)throw fail("Acesso não autorizado.",403);
   if(hasStaffRole(staff,"ADMIN")){
     const [users,institutions,leads,simulations,attempts,collaborators,sales,affiliates,content,openSupport]=await Promise.all([
-      db.student.count({where:actualStudentWhere}),db.student.count({where:{role:"INSTITUTION",status:{not:"DELETED"},deletedAt:null}}),db.enterpriseLead.count({where:{archivedAt:null}}),db.simulation.count({where:{deletedAt:null}}),db.attempt.count(),
+      db.student.count({where:actualStudentWhere}),db.student.count({where:{role:"INSTITUTION",status:{not:"DELETED"},deletedAt:null}}),db.enterpriseLead.count({where:{archivedAt:null}}),db.simulation.count({where:{deletedAt:null}}),db.attempt.count({where:{deletedAt:null}}),
       db.staffAccess.count({where:{removedAt:null}}),db.staffAccess.count({where:{roles:{has:"SALES"},removedAt:null}}),db.staffAccess.count({where:{roles:{has:"AFFILIATE"},removedAt:null}}),db.staffAccess.count({where:{roles:{has:"CONTENT"},removedAt:null}}),db.supportTicket.count({where:{status:{in:["OPEN","IN_PROGRESS"]}}})
     ]);
     return {role,roles,totals:{users,institutions,leads,simulations,attempts,collaborators,sales,affiliates,content,openSupport}};
@@ -338,12 +338,13 @@ async function archiveLead(db,actor,id){
 }
 async function attempts(db,query){
   const p=pagination(query);
-  let where={};
+  const trash=query.trash==="true"||query.trash===true;
+  let where={deletedAt:trash?{not:null}:null};
   if(p.search){
     const matching=await db.student.findMany({where:searchWhere(p.search,["name","email"]),select:{id:true},take:1000});
-    where={OR:[{studentId:{in:matching.map(s=>s.id)}},{simulation:{title:{contains:p.search,mode:"insensitive"}}}]};
+    where={...where,OR:[{studentId:{in:matching.map(s=>s.id)}},{id:{contains:p.search,mode:"insensitive"}},{simulation:{title:{contains:p.search,mode:"insensitive"}}}]};
   }
-  const [rows,total]=await Promise.all([db.attempt.findMany({where,skip:p.skip,take:p.take,orderBy:{registeredAt:"desc"},select:{id:true,studentId:true,startedAt:true,finishedAt:true,registeredAt:true,planAtAttempt:true,simulation:{select:{title:true,publicId:true}},answers:{select:{alternative:{select:{isCorrect:true}}}}}}),db.attempt.count({where})]);
+  const [rows,total]=await Promise.all([db.attempt.findMany({where,skip:p.skip,take:p.take,orderBy:{registeredAt:"desc"},select:{id:true,studentId:true,startedAt:true,finishedAt:true,registeredAt:true,deletedAt:true,finishedReason:true,planAtAttempt:true,simulation:{select:{title:true,publicId:true}},answers:{select:{alternative:{select:{isCorrect:true}}}}}}),db.attempt.count({where})]);
   const studentIds=[...new Set(rows.map(a=>a.studentId))];
   const students=studentIds.length?await db.student.findMany({where:{id:{in:studentIds}},select:{id:true,name:true,email:true}}):[];
   const map=new Map(students.map(s=>[s.id,s]));

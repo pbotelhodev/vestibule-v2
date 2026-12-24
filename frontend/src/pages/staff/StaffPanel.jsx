@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { staffApi as api, getStaffSessionToken, staffLogout } from "../../services/staffAuth";
 import StaffSimulations from "./StaffSimulations";
+import AttemptManagement from "./AttemptManagement";
 import StaffFinance from "./StaffFinance";
 import CommissionWallet, { CommissionRefundNotice } from "./CommissionWallet";
 import StaffProfile from "./StaffProfile";
@@ -1039,11 +1040,7 @@ function Institutions({ staffRole, onOpen, initialSection="institutions" }) {
   );
 }
 function Attempts({navigation}) {
-  const list=useList("/staff/attempts");
-  return <><Header title="Simulados" subtitle="Gerencie o acervo, aprove publicações e acompanhe as tentativas dos alunos."/>{navigation}
-      <section className={panel}>
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-4"><div className="min-w-0 flex-1"><h2 className="font-semibold text-[#17332f]">Tentativas dos alunos</h2><p className="mt-1 text-xs text-slate-500">{list.data?.total??"—"} registro(s)</p></div><div className="w-full min-w-0 sm:max-w-md"><SearchBar list={list} placeholder="Pesquisar estudante ou simulado"/></div></div>
-        <ListState list={list}><Table columns={["Estudante","Simulado","Plano","Finalização","Resultado"]} items={list.data?.items} render={a=><><td className={td}><Person value={a.student||{name:a.studentName,email:a.studentEmail}}/></td><td className={td}><p className="font-semibold">{a.simulation?.title||a.simulationTitle||"—"}</p><p className="mt-1 text-xs text-slate-500">{a.simulation?.publicId||a.simulationId||""}</p></td><td className={td}><Badge value={a.planAtAttempt}/></td><td className={td+" text-xs whitespace-nowrap"}>{fmtDate(a.finishedAt||a.registeredAt)}<p className="mt-1 text-xs text-slate-500">{a.finishedReason||""}</p></td><td className={td}>{a.accuracy!=null?<><strong className="text-lg font-semibold text-teal-800">{Number(a.accuracy).toLocaleString("pt-BR",{maximumFractionDigits:1})}%</strong><p className="mt-1 whitespace-nowrap text-xs text-slate-500">{a.totalCorrect??"—"}/{a.totalQuestions??"—"} acertos</p></>:"—"}</td></>}/><Pager list={list}/></ListState></section></>;
+  return <><Header title="Simulados" subtitle="Gerencie o acervo, aprove publicações e acompanhe as tentativas dos alunos."/>{navigation}<AttemptManagement/></>;
 }
 function Audit(){
   const list=useList("/staff/audit");

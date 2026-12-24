@@ -186,6 +186,7 @@ model Attempt {
   finishedAt     DateTime
   finishedReason Reason
   registeredAt   DateTime @default(now())
+  deletedAt      DateTime?
   planAtAttempt  Plan?
 
   answers    AttemptAnswer[]
@@ -646,4 +647,34 @@ model RefundRequest {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@index([status,createdAt])
+}
+
+enum AttemptRemovalStatus {
+  REQUESTED
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  RESTORED
+  PURGED
+}
+
+model AttemptRemovalRequest {
+  id String @id @default(uuid())
+  attemptId String
+  studentId String
+  simulationTitle String
+  attemptFinishedAt DateTime
+  reason String
+  status AttemptRemovalStatus @default(REQUESTED)
+  source String @default("STUDENT")
+  forwardedBy String?
+  forwardingReason String?
+  reviewedBy String?
+  reviewReason String?
+  reviewedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([studentId, createdAt])
+  @@index([attemptId, status])
+  @@index([status, createdAt])
 }

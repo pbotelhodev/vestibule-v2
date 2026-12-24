@@ -1,3 +1,4 @@
+import {AttemptRemovalRequests} from "./AttemptManagement";
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, Eye, LoaderCircle, Pencil, Plus, RefreshCw, Search, UserCheck, X } from "lucide-react";
 import { staffApi as api } from "../../services/staffAuth";
@@ -75,6 +76,7 @@ function TicketForm({ticket,onClose,onSaved}){
     </form></section></div>;
 }
 export default function SupportPage(){
+  const [showAttemptRequests,setShowAttemptRequests]=useState(false);
   const [query,setQuery]=useState(""),[search,setSearch]=useState(""),[status,setStatus]=useState("DASHBOARD"),[globalProtocol,setGlobalProtocol]=useState(false),[page,setPage]=useState(1),[version,setVersion]=useState(0),[response,setResponse]=useState(null),[editor,setEditor]=useState(null),[message,setMessage]=useState(""),[actionError,setActionError]=useState(""),[claiming,setClaiming]=useState(null);
   const key=JSON.stringify([search,status,page,version,globalProtocol]);
   useEffect(()=>{let alive=true;api.get("/staff/support",{params:{search,...(globalProtocol?{}:queueViews[status].params),page,pageSize:20}}).then(r=>{if(alive){if(!r.data.canReviewRefunds&&!["OPEN","MINE","RESOLVED"].includes(status)){setStatus("OPEN");setPage(1);}const max=Math.max(1,Math.ceil((r.data.total||0)/(r.data.pageSize||20)));if(page>max){setPage(max);return;}setResponse({key,data:r.data,error:""});}}).catch(e=>{if(alive)setResponse({key,data:null,error:errorText(e)});});return()=>{alive=false;};},[key,search,status,page,globalProtocol]);
@@ -90,8 +92,9 @@ export default function SupportPage(){
   const isAdmin=!!response?.data?.canReviewRefunds;
   const roleKnown=!!response?.data;
   const tabs=Object.entries(queueViews).filter(([id])=>isAdmin||["OPEN","MINE","RESOLVED"].includes(id)).map(([id,value])=>[id,!isAdmin&&id==="MINE"?"Meus chamados":value.label]);
+  if(showAttemptRequests)return <><header className="mb-5 flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-semibold text-[#17332f]">Chamados</h1><p className="mt-1 text-sm text-slate-500">Solicitações de exclusão de tentativas</p></div><button type="button" className={secondary} onClick={()=>setShowAttemptRequests(false)}>Voltar aos chamados</button></header><AttemptRemovalRequests isAdmin={isAdmin}/></>;
   return <>
-    <header className="mb-4 flex flex-wrap items-end justify-between gap-4"><div><h1 className="text-[clamp(1.65rem,3vw,2.25rem)] font-semibold leading-tight tracking-[-.04em] text-[#17332f]">Chamados</h1><p className="mt-2 text-sm leading-relaxed text-slate-500">Registre e acompanhe os atendimentos de estudantes e instituições.</p></div><button type="button" className={primary} onClick={()=>setEditor({create:true})}><Plus className="size-4"/>Novo chamado</button></header>
+    <header className="mb-4 flex flex-wrap items-end justify-between gap-4"><div><h1 className="text-[clamp(1.65rem,3vw,2.25rem)] font-semibold leading-tight tracking-[-.04em] text-[#17332f]">Chamados</h1><p className="mt-2 text-sm leading-relaxed text-slate-500">Registre e acompanhe os atendimentos de estudantes e instituições.</p></div><div className="flex flex-wrap gap-2"><button type="button" className={secondary} onClick={()=>setShowAttemptRequests(true)}>Exclusão de tentativas</button><button type="button" className={primary} onClick={()=>setEditor({create:true})}><Plus className="size-4"/>Novo chamado</button></div></header>
     {roleKnown&&!isAdmin&&<div className="mb-5"><SupportAnalytics version={version} isAdmin={false}/></div>}
     {roleKnown&&<nav aria-label="Etapas dos chamados" className={"mb-4 grid w-full gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm "+(isAdmin?"grid-cols-2 sm:grid-cols-12 xl:grid-cols-7":"grid-cols-3")}>{tabs.map(([id,label],index)=><button key={id} type="button" aria-pressed={id===status} onClick={()=>switchStatus(id)} className={"min-h-11 min-w-0 cursor-pointer rounded-xl px-2.5 py-2.5 text-center text-sm font-semibold leading-5 transition "+(isAdmin?((id==="REFUND_APPROVAL"?"col-span-2 ":"")+(index<4?"sm:col-span-3 ":"sm:col-span-4 ")+"xl:col-span-1 "):"")+(id===status?"bg-[#087E76] text-white shadow-sm":"text-slate-600 hover:bg-teal-50 hover:text-teal-800")}>{label}</button>)}</nav>}
     {isAdmin&&status==="DASHBOARD"?<><SupportDashboard summary={response?.data?.summary} onSelect={id=>{setQuery("");setSearch("");switchStatus(id);}}/><SupportAnalytics version={version} isAdmin={isAdmin}/>{message&&<Notice success>{message}</Notice>}</>:<section className={panel}>

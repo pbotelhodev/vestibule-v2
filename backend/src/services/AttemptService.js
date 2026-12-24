@@ -171,7 +171,7 @@ const createAttempt = async (publicId, data, authenticatedStudent) => {
           const registeredAt = new Date();
           const quota = await getQuota(tx, access, registeredAt);
           if (!canRepeatSimulation(access.plan) && await tx.attempt.findFirst({
-            where: { studentId: access.studentId, simulationId: simulation.id },
+            where: { studentId: access.studentId, simulationId: simulation.id, deletedAt:null },
             select: { id: true },
           })) {
             throw createError("Somente o plano Premium permite refazer um simulado já concluído.", 403);
@@ -380,6 +380,7 @@ const getAttemptResult = async (
   const attempt = await db.attempt.findFirst({
     where: {
       id: attemptId,
+      deletedAt:null,
       studentId: access.studentId,
       simulation: {
         publicId,
@@ -590,6 +591,7 @@ const getSimulationAttempts = async (publicId, authenticatedStudent) => {
     where: {
       simulationId: simulation.id,
       studentId: access.studentId,
+      deletedAt:null,
     },
     orderBy: {
       finishedAt: "desc",
@@ -614,7 +616,7 @@ const getAttemptOverview = async (authenticatedStudent) => {
     select: {
       publicId: true,
       requiredPlan: true,
-      _count: { select: { attempts: { where: { studentId: access.studentId } } } },
+      _count: { select: { attempts: { where: { studentId: access.studentId, deletedAt:null } } } },
     },
   });
   const quota = await getQuota(db, access);

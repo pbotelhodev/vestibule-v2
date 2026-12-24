@@ -31,6 +31,7 @@ const getQuota = async (client, access, now = new Date()) => {
   const used = await client.attempt.count({
     where: {
       studentId: access.studentId,
+      deletedAt: null,
       planAtAttempt: "FREE",
       registeredAt: { gte: start, lt: end },
     },

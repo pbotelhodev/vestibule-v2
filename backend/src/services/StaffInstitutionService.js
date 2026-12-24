@@ -58,7 +58,7 @@ async function allStudentIds(db,scope){
 async function groupedAttempts(db,studentIds,by){
   const result=[];
   for(const ids of chunks(studentIds)){
-    const grouped=await db.attempt.groupBy({by,where:{studentId:{in:ids}},_count:{_all:true}});
+    const grouped=await db.attempt.groupBy({by,where:{studentId:{in:ids},deletedAt:null},_count:{_all:true}});
     result.push(...grouped);
   }
   return result;
