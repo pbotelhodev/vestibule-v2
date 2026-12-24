@@ -1,8 +1,10 @@
-import { createElement, useState } from "react";
+import { createElement, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Building2, UserRound, Calculator, Copy } from "lucide-react";
+import { ArrowLeft, ArrowRight, Building2, UserRound, Calculator, Copy, CheckCircle2, X, MessageCircle } from "lucide-react";
 import Logo from "../../components/ui/Logo.jsx";
 import IndividualPlanCards from "../../components/ui/IndividualPlanCards";
+import api from "../../services/api";
+import { formatCnpj, formatPhone, digitsOnly } from "../../services/formatters";
 
 import { enterpriseBase, enterpriseServices as serviceOptions, enterpriseRate, annualEnterpriseRate, money } from "../../services/pricing";
 
@@ -52,42 +54,183 @@ function UserPlans() {
   </section>;
 }
 function EnterprisePlans() {
-  const [data,setData]=useState({instituicao:"",cnpj:"",cidade:"",alunos:"",nome:"",cargo:"",email:"",whatsapp:""});
-  const [selected,setSelected]=useState([]);
-  const [summary,setSummary]=useState("");
-  const [copyStatus,setCopyStatus]=useState("");
-  const price=enterpriseRate(selected);
-  const annualRate=annualEnterpriseRate(price);
-  const quantity=Math.max(0,Math.floor(Number(data.alunos)||0));
-  const change = (key,value) => {setData(prev=>({...prev,[key]:value}));setSummary("");setCopyStatus("")};
-  const toggle=id=>{setSelected(prev=>prev.includes(id)?prev.filter(v=>v!==id):[...prev,id]);setSummary("");setCopyStatus("")};
-  const quote=e=>{
-    e.preventDefault();setCopyStatus("");
-    const lines=["Estimativa institucional - Vestibule","Instituição: "+data.instituicao,"CNPJ: "+(data.cnpj||"Não informado"),"Cidade: "+(data.cidade||"Não informada"),"Alunos: "+quantity,"Representante: "+data.nome,"Cargo: "+(data.cargo||"Não informado"),"E-mail: "+data.email,"WhatsApp: "+(data.whatsapp||"Não informado"),"Serviços: Cadastro de alunos, professores e turmas, acompanhamento básico, ambiente exclusivo e implantação guiada"+(selected.length?", "+serviceOptions.filter(o=>selected.includes(o.id)).map(o=>o.label).join(", "):""),"Mensal: "+money(price)+" por aluno; total "+money(price*quantity)+"/mês","Anual: "+money(annualRate)+" por aluno/mês; total "+money(annualRate*quantity*12)+"/ano","Estimativa local, sem envio ou compromisso comercial."];
-    setSummary(lines.join("\n"));
+  const [data, setData] = useState({ instituicao:"", cnpj:"", cidade:"", alunos:"", nome:"", cargo:"", email:"", whatsapp:"" });
+  const [selected, setSelected] = useState([]);
+  const [billingCycle, setBillingCycle] = useState("monthly");
+  const [summary, setSummary] = useState("");
+  const [receipt, setReceipt] = useState(null);
+  const [copyStatus, setCopyStatus] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const dialogRef = useRef(null);
+  const price = enterpriseRate(selected);
+  const annualRate = annualEnterpriseRate(price);
+  const quantity = Math.max(0, Math.floor(Number(data.alunos) || 0));
+  const clearReceipt = () => { setSummary(""); setReceipt(null); setCopyStatus(""); setError(""); };
+  const change = (key, value) => {
+    if (busy) return;
+    const formatted = key === "cnpj" ? formatCnpj(value) : key === "whatsapp" ? formatPhone(value) : value;
+    setData(prev => ({ ...prev, [key]: formatted }));
+    clearReceipt();
   };
-  const copy=async()=>{try{await navigator.clipboard.writeText(summary);setCopyStatus("Resumo copiado.")}catch{setCopyStatus("Selecione e copie o texto abaixo.")}};
-  const field=(key,label,placeholder,type="text",required=false)=> <label className="block min-w-0 text-sm font-semibold text-slate-700">{label}<input value={data[key]} onChange={e=>change(key,e.target.value)} placeholder={placeholder} className={fieldClass} type={type} required={required} {...(type==="number"?{min:1,step:1}:{})}/></label>;
+  const toggle = id => {
+    if (busy) return;
+    setSelected(prev => prev.includes(id) ? prev.filter(v => v !== id) : [...prev, id]);
+    clearReceipt();
+  };
+  const chooseCycle = cycle => {
+    if (busy || billingCycle === cycle) return;
+    setBillingCycle(cycle);
+    clearReceipt();
+  };
+  useEffect(() => {
+    if (receipt && dialogRef.current && !dialogRef.current.open) dialogRef.current.showModal();
+  }, [receipt]);
+
+  const quote = async event => {
+    event.preventDefault();
+    if (busy || receipt) return;
+    setError(""); setCopyStatus("");
+    const cnpj = digitsOnly(data.cnpj);
+    const whatsapp = digitsOnly(data.whatsapp);
+    const nationalPhone = whatsapp.startsWith("55") && whatsapp.length >= 12 ? whatsapp.slice(2) : whatsapp;
+    if (cnpj && cnpj.length !== 14) { setError("Informe o CNPJ completo, com 14 dígitos."); return; }
+    if (!/^[1-9]\d[2-9]\d{7,8}$/.test(nationalPhone) || (data.whatsapp.startsWith("+") && !whatsapp.startsWith("55"))) { setError("Informe um WhatsApp brasileiro válido com DDD."); return; }
+    if (!Number.isSafeInteger(Number(data.alunos)) || quantity < 1 || quantity > 100000) { setError("Informe uma quantidade válida de alunos."); return; }
+    const payload = {
+      institutionName: data.instituicao.trim(),
+      cnpj: cnpj || undefined,
+      city: data.cidade.trim(),
+      studentCount: quantity,
+      representativeName: data.nome.trim(),
+      role: data.cargo.trim(),
+      email: data.email.trim(),
+      whatsapp: nationalPhone,
+      moduleIds: [...selected],
+      billingCycle,
+    };
+    setBusy(true);
+    try {
+      const response = await api.post("/enterprise/lead", payload);
+      const result = response.data;
+      if (!result?.receiptId || !result?.pricing) throw new Error("Resposta inválida.");
+      const quotePrice = result.pricing;
+      const selectedLabels = serviceOptions.filter(o => payload.moduleIds.includes(o.id)).map(o => o.label);
+      const lines = [
+        "Solicitação institucional - Vestibule",
+        "Protocolo: " + result.receiptId,
+        "Instituição: " + payload.institutionName,
+        "CNPJ: " + (cnpj ? formatCnpj(cnpj) : "Não informado"),
+        "Cidade: " + (payload.city || "Não informada"),
+        "Alunos: " + quantity.toLocaleString("pt-BR"),
+        "Representante: " + payload.representativeName,
+        "Cargo: " + (payload.role || "Não informado"),
+        "E-mail: " + payload.email,
+        "WhatsApp: " + formatPhone(nationalPhone),
+        "",
+        "Base: cadastro de alunos, professores e turmas, acompanhamento básico, ambiente exclusivo e implantação guiada.",
+        "Recursos adicionais: " + (selectedLabels.join(", ") || "Nenhum"),
+        "Modalidade: " + (billingCycle === "annual" ? "Anual" : "Mensal"),
+        "Mensal: " + money(quotePrice.pricePerStudent) + " por aluno/mês · " + money(quotePrice.monthlyTotal) + "/mês",
+        "Anual: " + money(annualEnterpriseRate(quotePrice.pricePerStudent)) + " por aluno/mês · " + money(annualEnterpriseRate(quotePrice.pricePerStudent)*quantity*12) + "/ano",
+        "Total: " + money(quotePrice.total) + (billingCycle === "annual" ? "/ano" : "/mês"),
+        "",
+        "Solicitação registrada, sem compromisso comercial."
+      ];
+      setSummary(lines.join("\n"));
+      setReceipt(result);
+    } catch (err) {
+      setError(err.response?.data?.message || "Não foi possível enviar sua solicitação. Confira os dados e tente novamente.");
+    } finally { setBusy(false); }
+  };
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(summary); setCopyStatus("Resumo copiado."); }
+    catch { setCopyStatus("Selecione e copie o texto abaixo."); }
+  };
+  const field = (key, label, placeholder, type = "text", required = false, props = {}) => (
+    <label className="block min-w-0 text-sm font-semibold text-slate-700">
+      {label}<input value={data[key]} onChange={e=>change(key,e.target.value)} placeholder={placeholder} className={fieldClass} type={type} required={required} disabled={busy} {...props} />
+    </label>
+  );
   return <section className="mx-auto max-w-7xl px-4 py-10 sm:px-8 sm:py-14">
-    <div className="mb-6"><h2 className="text-2xl font-bold tracking-tight text-[#102b3b]">Configure sua solução institucional</h2><p className="mt-1 text-sm text-slate-500">Comece com R$ 5 por aluno ativo/mês e adicione apenas os recursos de que sua instituição precisa.</p></div>
-    <form onSubmit={quote} className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
-      <div className="space-y-5">
-        <article className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-7">
-          <h3 className="flex items-center gap-2 text-lg font-bold text-[#102b3b]"><Building2 className="size-5 text-teal-800"/> Instituição</h3><div className="mt-5 grid gap-4 sm:grid-cols-2">{field("instituicao","Nome da instituição","Ex.: Colégio Alfa","text",true)}{field("cnpj","CNPJ","00.000.000/0001-00")}{field("cidade","Cidade","Montes Claros")}{field("alunos","Número de alunos","Ex.: 450","number",true)}</div>
-        </article>
-        <article className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-7">
-          <h3 className="flex items-center gap-2 text-lg font-bold text-[#102b3b]"><UserRound className="size-5 text-teal-800"/> Representante</h3><div className="mt-5 grid gap-4 sm:grid-cols-2">{field("nome","Nome","Seu nome","text",true)}{field("cargo","Cargo","Coordenação")}{field("email","E-mail","nome@instituicao.com","email",true)}{field("whatsapp","WhatsApp","(00) 00000-0000","tel")}</div>
-        </article>
-        <article className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-7"><h3 className="text-lg font-bold text-[#102b3b]">Recursos desejados</h3><div className="mt-5 grid gap-3 sm:grid-cols-2">{serviceOptions.map(option=><label key={option.id} className={"flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-4 transition "+(selected.includes(option.id)?"border-teal-300 bg-teal-50":"border-slate-200 bg-white hover:border-teal-200")}><span className="flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" checked={selected.includes(option.id)} onChange={()=>toggle(option.id)} className="size-4 accent-teal-700"/>{option.label}</span><span className="shrink-0 text-xs font-bold text-teal-800">+{money(option.price)}</span></label>)}</div><p className="mt-4 text-xs leading-5 text-slate-500">Base inclusa: cadastro de alunos, professores e turmas, acompanhamento básico, ambiente exclusivo e implantação guiada.</p></article>
+    <div className="mb-6">
+      <h2 className="text-2xl font-bold tracking-tight text-[#102b3b]">Configure sua solução institucional</h2>
+      <p className="mt-1 text-sm text-slate-500">Comece com {money(enterpriseBase)} por aluno ativo/mês e adicione apenas os recursos de que sua instituição precisa.</p>
+    </div>
+    <form onSubmit={quote} className="space-y-6">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
+        <div className="min-w-0 space-y-5">
+          <article className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-7">
+            <h3 className="flex items-center gap-2 text-lg font-bold text-[#102b3b]"><Building2 className="size-5 text-teal-800"/> Instituição</h3>
+            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              {field("instituicao","Nome da instituição","Ex.: Colégio Alfa","text",true,{autoComplete:"organization",maxLength:150})}
+              {field("cnpj","CNPJ","00.000.000/0001-00","text",false,{inputMode:"numeric",maxLength:18})}
+              {field("cidade","Cidade","Montes Claros","text",false,{autoComplete:"address-level2",maxLength:100})}
+              {field("alunos","Número de alunos","Ex.: 450","number",true,{min:1,max:100000,step:1,inputMode:"numeric"})}
+            </div>
+          </article>
+          <article className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-7">
+            <h3 className="flex items-center gap-2 text-lg font-bold text-[#102b3b]"><UserRound className="size-5 text-teal-800"/> Representante</h3>
+            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              {field("nome","Nome","Seu nome","text",true,{autoComplete:"name",maxLength:120})}
+              {field("cargo","Cargo","Coordenação","text",false,{autoComplete:"organization-title",maxLength:100})}
+              {field("email","E-mail","nome@instituicao.com","email",true,{autoComplete:"email",maxLength:254})}
+              {field("whatsapp","WhatsApp","(00) 00000-0000","tel",true,{autoComplete:"tel",inputMode:"tel",maxLength:19})}
+            </div>
+          </article>
+          <article className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-7">
+            <h3 className="text-lg font-bold text-[#102b3b]">Recursos desejados</h3>
+            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+              {serviceOptions.map(option => <label key={option.id} className={"flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-4 transition "+(selected.includes(option.id)?"border-teal-300 bg-teal-50":"border-slate-200 bg-white hover:border-teal-200")}>
+                <span className="flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" checked={selected.includes(option.id)} disabled={busy} onChange={()=>toggle(option.id)} className="size-4 shrink-0 accent-teal-700"/>{option.label}</span>
+                <span className="shrink-0 text-xs font-bold text-teal-800">+{money(option.price)}</span>
+              </label>)}
+            </div>
+            <p className="mt-4 text-xs leading-5 text-slate-500">Base inclusa: cadastro de alunos, professores e turmas, acompanhamento básico, ambiente exclusivo e implantação guiada.</p>
+          </article>
+        </div>
+        <aside className="min-w-0 rounded-3xl bg-[#102b3b] p-6 text-white shadow-xl shadow-teal-950/10 lg:sticky lg:top-24 sm:p-7">
+          <h3 className="flex items-center gap-2 text-xl font-bold"><Calculator className="size-5 text-teal-300"/> Estimativa</h3>
+          <p className="mt-2 text-sm text-slate-300">Valores por aluno ativo, sem compromisso.</p>
+          <dl className="mt-6 space-y-3 text-sm">
+            <div className="flex justify-between gap-2"><dt className="text-slate-300">Base institucional</dt><dd>{money(enterpriseBase)}</dd></div>
+            {serviceOptions.filter(o=>selected.includes(o.id)).map(o=><div className="flex justify-between gap-2" key={o.id}><dt className="text-slate-300">{o.label}</dt><dd className="shrink-0">{money(o.price)}</dd></div>)}
+            <div className="flex justify-between gap-2"><dt className="text-slate-300">Professores e implantação</dt><dd>Inclusos</dd></div>
+          </dl>
+          <div className="my-5 h-px bg-white/15"/>
+          <fieldset className="space-y-3">
+            <legend className="mb-2 text-xs font-semibold text-slate-300">Modalidade de contratação</legend>
+            {[{id:"monthly",label:"Mensal",rate:price,total:price*quantity,period:"/ mês",suffix:"/ aluno/mês"},{id:"annual",label:"Anual • 10% de desconto",rate:annualRate,total:annualRate*quantity*12,period:"/ ano",suffix:"/ aluno/mês"}].map(option=>
+              <label key={option.id} className={"block cursor-pointer rounded-2xl border p-4 transition "+(billingCycle===option.id?"border-teal-300 bg-teal-900/60 ring-1 ring-teal-300/25":"border-white/10 bg-white/10 hover:bg-white/15")}>
+                <span className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-200">{option.label}<input type="radio" name="billingCycle" value={option.id} checked={billingCycle===option.id} onChange={()=>chooseCycle(option.id)} disabled={busy} className="size-4 accent-teal-400" /></span>
+                <span className="mt-2 block text-3xl font-extrabold">{money(option.rate)} <span className="text-xs font-medium text-slate-300">{option.suffix}</span></span>
+                {quantity>0&&<span className="mt-2 block text-xs text-slate-200">Total: {money(option.total)} {option.period}</span>}
+              </label>
+            )}
+          </fieldset>
+          <button type="submit" disabled={busy || Boolean(receipt)} className="mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#14B8A6] px-4 text-sm font-bold text-slate-950 hover:bg-teal-300 disabled:opacity-60">
+            {busy ? "Enviando..." : receipt ? "Solicitação enviada" : "Enviar solicitação"}{receipt ? <CheckCircle2 className="size-4"/> : <ArrowRight className="size-4"/>}
+          </button>
+          {error && <p role="alert" className="mt-3 rounded-lg border border-rose-300/40 bg-rose-500/15 p-3 text-xs leading-5 text-rose-100">{error}</p>}
+          <p className="mt-3 text-xs leading-5 text-slate-300">Ao enviar, autoriza o contato sobre esta proposta pelo WhatsApp informado.</p>
+        </aside>
       </div>
-      <aside className="rounded-3xl bg-[#102b3b] p-6 text-white shadow-xl shadow-teal-950/10 lg:sticky lg:top-24 sm:p-7">
-        <h3 className="flex items-center gap-2 text-xl font-bold"><Calculator className="size-5 text-teal-300"/> Estimativa</h3><p className="mt-2 text-sm text-slate-300">Valores por aluno ativo, sem compromisso.</p>
-        <dl className="mt-6 space-y-3 text-sm"><div className="flex justify-between gap-2"><dt className="text-slate-300">Base institucional</dt><dd>{money(enterpriseBase)}</dd></div>{serviceOptions.filter(o=>selected.includes(o.id)).map(o=><div className="flex justify-between gap-2" key={o.id}><dt className="text-slate-300">{o.label}</dt><dd>{money(o.price)}</dd></div>)}<div className="flex justify-between gap-2"><dt className="text-slate-300">Professores e implantação</dt><dd>Inclusos</dd></div></dl>
-        <div className="my-5 h-px bg-white/15"/>
-        <div className="space-y-3"><div className="rounded-2xl bg-white/10 p-4"><p className="text-xs font-semibold text-slate-300">Mensal</p><p className="mt-2 text-3xl font-extrabold">{money(price)} <span className="text-xs font-medium text-slate-300">/ aluno</span></p>{quantity>0&&<p className="mt-2 text-xs text-slate-300">Total: {money(price*quantity)} / mês</p>}</div><div className="rounded-2xl border border-teal-300/40 bg-teal-900/50 p-4"><p className="text-xs font-semibold text-teal-200">Anual • 10% de desconto</p><p className="mt-2 text-3xl font-extrabold">{money(annualRate)} <span className="text-xs font-medium text-teal-100">/ aluno/mês</span></p>{quantity>0&&<p className="mt-2 text-xs text-teal-100">Total: {money(annualRate*quantity*12)} / ano</p>}</div></div>
-        <button type="submit" className="mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#14B8A6] px-4 text-sm font-bold text-slate-950 hover:bg-teal-300">Gerar resumo da proposta<ArrowRight className="size-4"/></button><p className="mt-3 text-xs leading-5 text-slate-300">O resumo é gerado aqui mesmo, sem enviar seus dados.</p>
-      </aside>
-      {summary&&<article className="rounded-3xl border border-teal-200 bg-white p-5 sm:p-7 lg:col-span-2"><div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-lg font-bold text-[#102b3b]">Resumo da estimativa</h3><button type="button" onClick={copy} className="flex items-center gap-2 rounded-xl bg-teal-800 px-4 py-2.5 text-sm font-bold text-white hover:bg-teal-900"><Copy className="size-4"/> Copiar resumo</button></div><textarea readOnly className={fieldClass+" mt-4 min-h-64"} value={summary} aria-label="Resumo da estimativa"/><p role="status" className="mt-2 text-sm text-slate-600">{copyStatus||"Nenhuma proposta foi enviada."}</p></article>}
+      {summary && <article className="min-w-0 rounded-3xl border border-teal-200 bg-white p-5 sm:p-7">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 className="text-lg font-bold text-[#102b3b]">Resumo da solicitação</h3>
+          <button type="button" onClick={copy} className="flex items-center gap-2 rounded-xl bg-teal-800 px-4 py-2.5 text-sm font-bold text-white hover:bg-teal-900"><Copy className="size-4"/> Copiar resumo</button>
+        </div>
+        <pre tabIndex={0} aria-label="Resumo da solicitação" className="mt-4 w-full whitespace-pre-wrap wrap-break-word rounded-xl border border-slate-200 bg-slate-50 p-4 font-sans text-sm leading-6 text-slate-700">{summary}</pre>
+        <p role="status" className="mt-2 text-sm text-teal-800">{copyStatus || "Solicitação registrada com sucesso."}</p>
+      </article>}
     </form>
+    <dialog ref={dialogRef} aria-labelledby="lead-success-title" aria-describedby="lead-success-message" className="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-md rounded-3xl border border-teal-100 bg-white p-6 text-center text-slate-900 shadow-2xl backdrop:bg-slate-950/55 sm:p-8">
+      <button type="button" onClick={()=>dialogRef.current?.close()} aria-label="Fechar confirmação" className="absolute right-4 top-4 grid size-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-100"><X className="size-5"/></button>
+      <div className="mx-auto grid size-16 place-items-center rounded-full bg-teal-50 text-teal-700"><CheckCircle2 className="size-9" aria-hidden="true"/></div>
+      <h2 id="lead-success-title" className="mt-5 text-2xl font-extrabold tracking-tight text-[#102b3b]">Solicitação enviada!</h2>
+      <p id="lead-success-message" className="mt-3 text-sm leading-6 text-slate-600">Recebemos suas informações. Nossa equipe entrará em contato pelo WhatsApp informado para conversar sobre a proposta.</p>
+      {receipt && <div className="mt-4 rounded-xl border border-teal-100 bg-teal-50 p-3 text-sm text-teal-800"><MessageCircle className="mr-1.5 inline size-4" aria-hidden="true"/>{formatPhone(receipt.contact?.whatsapp || data.whatsapp)}</div>}
+      <button type="button" autoFocus onClick={()=>dialogRef.current?.close()} className="mt-6 min-h-12 w-full rounded-xl bg-teal-700 px-5 text-sm font-bold text-white hover:bg-teal-800">Entendido</button>
+    </dialog>
   </section>;
 }

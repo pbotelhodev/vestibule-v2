@@ -1,0 +1,75 @@
+const MODULE_PRICES = Object.freeze({simulados:300,provas:200,relatorios:200,questoes:100,redacao:400});
+const BASE_PRICE = 500;
+const ANNUAL_DISCOUNT = 10;
+const invalid = message => Object.assign(new Error(message),{status:400});
+
+function cleanText(value, field, max=120) {
+  if (typeof value !== "string") throw invalid("Informe " + field + ".");
+  const result = value.trim().replace(/\s+/g," ");
+  if (result.length < 2 || result.length > max || /[<>\u0000-\u001F\u007F]/.test(result)) throw invalid("Confira " + field + ".");
+  return result;
+}
+
+function optionalText(value, field, max=120) {
+  return value == null || (typeof value === "string" && !value.trim()) ? "" : cleanText(value,field,max);
+}
+
+function cleanCnpj(value) {
+  if (value == null || (typeof value === "string" && !value.trim())) return null;
+  if (typeof value !== "string" || !/^[\d.\/-\s]+$/.test(value)) throw invalid("Informe um CNPJ válido de 14 dígitos.");
+  const digits = value.replace(/\D/g,"");
+  if (digits.length !== 14) throw invalid("Informe um CNPJ válido de 14 dígitos.");
+  return digits;
+}
+
+function cleanWhatsapp(value) {
+  if (typeof value !== "string" || !/^\+?[\d().\-\s]+$/.test(value.trim())) throw invalid("Informe um WhatsApp brasileiro com DDD.");
+  let digits = value.replace(/\D/g,"");
+  if ((digits.length === 12 || digits.length === 13) && digits.startsWith("55")) digits=digits.slice(2);
+  else if (value.trim().startsWith("+")) throw invalid("Informe um WhatsApp brasileiro com DDD.");
+  if (!/^[1-9]\d[2-9]\d{7,8}$/.test(digits)) throw invalid("Informe um WhatsApp brasileiro com DDD.");
+  return "+55" + digits;
+}
+
+function normalizeLead(body) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) throw invalid("Confira os dados da solicitação.");
+  const institutionName = cleanText(body.institutionName,"o nome da instituição",180);
+  const cnpj = cleanCnpj(body.cnpj);
+  const city = optionalText(body.city,"a cidade");
+  const count = body.studentCount;
+  const studentCount = typeof count === "string" && /^\d+$/.test(count.trim()) ? Number(count.trim()) : count;
+  if (!Number.isInteger(studentCount) || studentCount <= 0 || studentCount > 100000) throw invalid("Informe uma quantidade inteira de alunos entre 1 e 100.000.");
+  const representativeName = cleanText(body.representativeName,"o nome do responsável");
+  const role = optionalText(body.role,"o cargo");
+  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  if (email.length > 254 || !/^[^\s@<>]+@[^\s@<>.]+(?:\.[^\s@<>.]+)+$/.test(email) || /[\x00-\x1f\x7f]/.test(email)) throw invalid("Informe um e-mail válido.");
+  const whatsapp = cleanWhatsapp(body.whatsapp);
+  if (!Array.isArray(body.moduleIds) || body.moduleIds.length > Object.keys(MODULE_PRICES).length || body.moduleIds.some(id => typeof id !== "string" || !Object.hasOwn(MODULE_PRICES,id))) throw invalid("Selecione módulos válidos.");
+  const unique = new Set(body.moduleIds);
+  if (unique.size !== body.moduleIds.length) throw invalid("Não repita módulos na seleção.");
+  const moduleIds = Object.keys(MODULE_PRICES).filter(id=>unique.has(id));
+  const billingCycle = body.billingCycle;
+  if (!["monthly","annual"].includes(billingCycle)) throw invalid("Escolha a modalidade mensal ou anual.");
+  const modulePricePerStudentCents = moduleIds.reduce((sum,id)=>sum+MODULE_PRICES[id],0);
+  const pricePerStudentCents = BASE_PRICE+modulePricePerStudentCents;
+  const monthlyTotalCents=pricePerStudentCents*studentCount;
+  const annualDiscountPercent=billingCycle==="annual"?ANNUAL_DISCOUNT:0;
+  const totalCents=billingCycle==="annual"?Math.round(monthlyTotalCents*12*(100-ANNUAL_DISCOUNT)/100):monthlyTotalCents;
+  return {institutionName,cnpj,city,studentCount,representativeName,role,email,whatsapp,moduleIds,billingCycle,
+    basePerStudentCents:BASE_PRICE,modulePricePerStudentCents,pricePerStudentCents,monthlyTotalCents,annualDiscountPercent,totalCents};
+}
+
+async function createLead(db, body) {
+  const data = normalizeLead(body);
+  const result = await db.enterpriseLead.create({data,select:{id:true}});
+  return {
+    receiptId:result.id,
+    contact:{representativeName:data.representativeName,email:data.email,whatsapp:data.whatsapp},
+    pricing:{billingCycle:data.billingCycle,studentCount:data.studentCount,moduleIds:data.moduleIds,
+      basePerStudent:data.basePerStudentCents/100,modulePricePerStudent:data.modulePricePerStudentCents/100,
+      pricePerStudent:data.pricePerStudentCents/100,monthlyTotal:data.monthlyTotalCents/100,
+      annualDiscountPercent:data.annualDiscountPercent,total:data.totalCents/100},
+  };
+}
+
+module.exports = { normalizeLead, createLead };

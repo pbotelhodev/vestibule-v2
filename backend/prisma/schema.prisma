@@ -189,3 +189,35 @@ model AttemptAnswer {
  * npx prisma db push       → empurra schema para banco sem migration
  * npx prisma db pull       → puxa banco existente para o schema
  */
+
+
+enum EnterpriseLeadStatus {
+  PENDING_CONTACT
+  CONTACTED
+  CLOSED
+}
+
+model EnterpriseLead {
+  id                         String               @id @default(uuid())
+  institutionName            String
+  cnpj                       String?
+  city                       String
+  studentCount               Int
+  representativeName         String
+  role                       String
+  email                      String
+  whatsapp                   String
+  moduleIds                  String[]
+  billingCycle               String
+  basePerStudentCents        Int
+  modulePricePerStudentCents Int
+  pricePerStudentCents        Int
+  monthlyTotalCents          Int
+  annualDiscountPercent      Int
+  totalCents                 Int
+  status                     EnterpriseLeadStatus @default(PENDING_CONTACT)
+  createdAt                  DateTime             @default(now())
+  updatedAt                  DateTime             @updatedAt
+
+  @@index([status, createdAt])
+}

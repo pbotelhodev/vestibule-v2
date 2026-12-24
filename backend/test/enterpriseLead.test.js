@@ -1,0 +1,101 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const {normalizeLead,createLead}=require("../src/services/EnterpriseLeadService");
+const fixture={
+  institutionName:"  Escola   Fictícia  ",cnpj:"12.345.678/0001-00",city:"  Montes Claros ",
+  studentCount:"100",representativeName:"  Responsável de Teste ",role:"Direção",
+  email:" TESTE@EXAMPLE.INVALID ",whatsapp:"(38) 99999-0000",
+  moduleIds:["redacao","simulados"],billingCycle:"annual",
+};
+
+test("lead normalizes inputs and prices annual quote in integer cents", () => {
+  const lead=normalizeLead({...fixture,total:0,pricePerStudent:0,status:"CLOSED"});
+  assert.equal(lead.institutionName,"Escola Fictícia");
+  assert.equal(lead.cnpj,"12345678000100");
+  assert.equal(lead.email,"teste@example.invalid");
+  assert.equal(lead.whatsapp,"+5538999990000");
+  assert.equal(lead.studentCount,100);
+  assert.deepEqual(lead.moduleIds,["simulados","redacao"]);
+  assert.equal(lead.monthlyTotalCents,120000);
+  assert.equal(lead.totalCents,1296000);
+  assert.equal(lead.annualDiscountPercent,10);
+  assert.equal(lead.status,undefined);
+});
+
+test("base only monthly quote allows omitted optional fields",()=>{
+  const lead=normalizeLead({...fixture,billingCycle:"monthly",moduleIds:[],city:"",role:"",cnpj:"  "});
+  assert.equal(lead.monthlyTotalCents,50000);
+  assert.equal(lead.totalCents,50000);
+  assert.equal(lead.annualDiscountPercent,0);
+  assert.equal(lead.cnpj,null);
+  assert.equal(lead.city,"");
+  assert.equal(lead.role,"");
+});
+
+test("all five module prices are authoritative and integer safe for maximum",()=>{
+  const lead=normalizeLead({...fixture,studentCount:100000,moduleIds:["simulados","provas","relatorios","questoes","redacao"]});
+  assert.equal(lead.pricePerStudentCents,1700);
+  assert.equal(lead.totalCents,1836000000);
+});
+
+test("invalid contact, quantities, cycles, unknown or repeated modules are rejected before persistence",async()=>{
+  for(const patch of [
+    {whatsapp:""}, {whatsapp:"+1 212 555 0000"}, {whatsapp:"foo 38 99999 0000"},
+    {cnpj:"123"}, {studentCount:0}, {studentCount:1.2}, {studentCount:100001}, {studentCount:"1e2"},
+    {email:"nope"}, {billingCycle:"weekly"}, {moduleIds:["unknown"]}, {moduleIds:["provas","provas"]},
+    {moduleIds:"provas"}, {institutionName:" "}, {representativeName:" "},
+  ]){
+    await assert.rejects(()=>createLead({enterpriseLead:{create:()=>{throw Error("Unexpected DB write");}}},{...fixture,...patch}),{status:400});
+  }
+});
+
+test("normalizes Brazilian numbers with or without country code",()=>{
+  for(const whatsapp of ["+55 (38) 99999-0000","5538999990000","38999990000"]){
+    assert.equal(normalizeLead({...fixture,whatsapp}).whatsapp,"+5538999990000");
+  }
+  assert.equal(normalizeLead({...fixture,whatsapp:"3833330000"}).whatsapp,"+553833330000");
+});
+
+test("valid lead is persisted only once and receipt exposes only own contact and authoritative price",async()=>{
+  let calls=0;
+  const result=await createLead({enterpriseLead:{create:async q=>{
+    calls++;
+    assert.deepEqual(q.select,{id:true});
+    assert.equal(q.data.city,"Montes Claros");
+    assert.equal(q.data.totalCents,1296000);
+    return {id:"fixture-receipt"};
+  }}},fixture);
+  assert.equal(calls,1);
+  assert.equal(result.receiptId,"fixture-receipt");
+  assert.deepEqual(result.contact,{representativeName:"Responsável de Teste",email:"teste@example.invalid",whatsapp:"+5538999990000"});
+  assert.equal(result.pricing.total,12960);
+  assert.equal(result.pricing.monthlyTotal,1200);
+  assert.deepEqual(Object.keys(result),["receiptId","contact","pricing"]);
+});
+
+test("registered lead route sends no-store and 201, invalid request cannot create",async()=>{
+  const path=require.resolve("../src/db/prisma");
+  let created=0;
+  require.cache[path]={id:path,filename:path,loaded:true,exports:{enterpriseLead:{create:async()=>{created++;return {id:"receipt-test"};}}}};
+  try {
+    const router=require("../src/routes/EnterpriseRoute");
+    const layers=router.stack.filter(l=>l.route);
+    assert.equal(layers.length,1);
+    assert.equal(layers[0].route.path,"/lead");
+    assert.deepEqual(Object.keys(layers[0].route.methods),["post"]);
+    assert.equal(layers[0].route.stack.length,2); // rate-limit middleware plus handler
+    const handler=layers[0].route.stack.at(-1).handle;
+    const invoke=async body=>{
+      const output={};
+      const res={set:(k,v)=>{output[k]=v;return res;},status:v=>{output.status=v;return res;},json:v=>{output.body=v;return res;}};
+      await handler({body},res,error=>{throw error;});
+      return output;
+    };
+    const valid=await invoke(fixture);
+    assert.equal(valid.status,201);
+    assert.equal(valid["Cache-Control"],"no-store");
+    assert.equal(valid.body.receiptId,"receipt-test");
+    assert.equal((await invoke({})).status,400);
+    assert.equal(created,1);
+  }finally {delete require.cache[path];}
+});

@@ -3,6 +3,7 @@ import { Link, useNavigate, useOutletContext } from "react-router-dom";
 import { UserRound, Target, ShieldCheck, CreditCard, KeyRound, LogOut, Save, Check, TrendingUp, School } from "lucide-react";
 import { updateMe, changePassword, logoutStudent, joinInstitution } from "../../../services/authServices";
 
+import { formatPhone, digitsOnly } from "../../../services/formatters";
 import { getStudentResults } from "../../../services/dashboard/callDashboard";
 import { userPlansData } from "../../../services/userPlans";
 import CardSkeleton from "../../../components/ui/CardSkeleton";
@@ -29,7 +30,7 @@ export default function StudentProfile(){
   const savedGoal = student.targetScore == null ? null : Number(student.targetScore);
   const [name,setName] = useState(student.name);
   const [nickname,setNickname] = useState(student.nickname ?? "");
-  const [phone,setPhone] = useState(student.phone ?? "");
+  const [phone,setPhone] = useState(formatPhone(student.phone));
   const [course,setCourse] = useState(student.targetCourse ?? "");
   const [score,setScore] = useState(student.targetScore ?? "");
   const [institutionCode,setInstitutionCode] = useState("");
@@ -43,7 +44,7 @@ export default function StudentProfile(){
   const initials = displayName.split(/\s+/).filter(Boolean).slice(0,2).map(s=>s[0].toUpperCase()).join("");
   const save = async (event, fields) => {
     event.preventDefault(); if(busy) return; setBusy(true); setMessage(null);
-    try { const updated = await updateMe(fields); setStudent(updated); if (Object.hasOwn(fields,"name")) {setName(updated.name);setNickname(updated.nickname ?? "");setPhone(updated.phone ?? "")} if (Object.hasOwn(fields,"targetCourse")) {setCourse(updated.targetCourse ?? "");setScore(updated.targetScore ?? "")} setMessage({success:true,text:"Alterações salvas."}); }
+    try { const updated = await updateMe(fields); setStudent(updated); if (Object.hasOwn(fields,"name")) {setName(updated.name);setNickname(updated.nickname ?? "");setPhone(formatPhone(updated.phone))} if (Object.hasOwn(fields,"targetCourse")) {setCourse(updated.targetCourse ?? "");setScore(updated.targetScore ?? "")} setMessage({success:true,text:"Alterações salvas."}); }
     catch(e){console.error("Falha ao salvar perfil:", e);setMessage({success:false,text:e.response?.data?.message ?? "Não foi possível salvar as alterações."});}
     finally{setBusy(false)}
   };
@@ -78,12 +79,12 @@ export default function StudentProfile(){
       </header>
       {message && <div role="status" className={`rounded-xl border p-3 text-sm font-medium ${message.success?"border-emerald-100 bg-emerald-50 text-emerald-700":"border-rose-100 bg-rose-50 text-rose-700"}`}>{message.text}</div>}
       <div className="grid items-stretch gap-3 xl:grid-cols-2">
-        <form className={cardClass+ " flex flex-col justify-between"} onSubmit={e=>save(e,{name:name.trim(),nickname:nickname.trim() || null,phone:phone.trim()})}>
+        <form className={cardClass+ " flex flex-col justify-between"} onSubmit={e=>save(e,{name:name.trim(),nickname:nickname.trim() || null,phone:digitsOnly(phone)})}>
           <div className="flex items-center gap-3"><UserRound className={`size-5 shrink-0 ${theme.color}`} aria-hidden="true"/><div><h2 className="text-lg font-bold text-blue-950">Dados pessoais</h2><p className="text-xs text-slate-500">Edite seus dados de identificação.</p></div></div>
           <div className="mt-4 grid flex-1 content-center gap-3 sm:grid-cols-2">
             <label className="text-xs font-semibold text-slate-600">Nome completo<input className={inputClass} value={name} onChange={e=>setName(e.target.value)} required minLength={2} maxLength={120}/></label>
             <label className="text-xs font-semibold text-slate-600">Como quer ser chamado<input className={inputClass} value={nickname} onChange={e=>setNickname(e.target.value)} maxLength={60} autoComplete="nickname" placeholder="Ex.: Juninho"/><span className="mt-1 block font-normal text-slate-500">Seu apelido aparecerá no painel e no ranking.</span></label>
-            <label className="text-xs font-semibold text-slate-600">Telefone<input className={inputClass} type="tel" value={phone} onChange={e=>setPhone(e.target.value)} maxLength={24} placeholder="Não informado"/></label>
+            <label className="text-xs font-semibold text-slate-600">Telefone<input className={inputClass} type="tel" value={phone} onChange={e=>setPhone(formatPhone(e.target.value))} autoComplete="tel" inputMode="tel" maxLength={24} placeholder="Não informado"/></label>
             <label className="text-xs font-semibold text-slate-600">E-mail<input className={inputClass+" bg-slate-50"} readOnly value={student.email} type="email"/></label>
           </div>
           <button type="submit" disabled={busy} className={`mt-4 inline-flex w-fit items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60 ${theme.button}`}><Save className="size-4"/> Salvar dados</button>

@@ -36,6 +36,7 @@ app.use(
 
 app.use(express.json());
 app.use("/api/auth", require("./routes/AuthRoute"));
+app.use("/api/enterprise", require("./routes/EnterpriseRoute"));
 app.get("/api/student/results", require("./middlewares/attemptIdentity"), async (req,res,next) => {
   try { res.json({ results: await require("./services/StudentResultsService").getStudentResults(req.user) }); }
   catch (error) { next(error); }
