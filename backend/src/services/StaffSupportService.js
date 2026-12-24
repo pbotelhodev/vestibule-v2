@@ -1,11 +1,13 @@
 const {pagination,actualStudentWhere}=require("./StaffManagementService");
+const {hasStaffRole}=require("./staffRoles");
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
 const statuses=["OPEN","IN_PROGRESS","RESOLVED"];
 const priorities=["LOW","NORMAL","HIGH"];
 const subjects={OR:[actualStudentWhere,{role:"INSTITUTION"}]};
 const select={
   id:true,subjectId:true,title:true,description:true,status:true,priority:true,
-  createdBy:true,updatedBy:true,createdAt:true,updatedAt:true,
+  createdBy:true,updatedBy:true,createdAt:true,updatedAt:true,assigneeId:true,assignedAt:true,reopenedAt:true,reopenedReason:true,
+  assignee:{select:{studentId:true,username:true,student:{select:{name:true}}}},
   subject:{select:{id:true,name:true,email:true,role:true}}
 };
 const bodyFields=(body,allowed)=>{
@@ -37,7 +39,12 @@ const transact=async(db,fn)=>{
     throw error;
   }
 };
-async function listSupport(db,query={},role="ADMIN"){
+const present=(item,actor)=>({...item,canEdit:item.status==="IN_PROGRESS"&&!!actor&&item.assigneeId===actor});
+async function activeAgent(tx,actor){
+  const staff=await tx.staffAccess.findUnique({where:{studentId:actor},select:{active:true,removedAt:true,role:true,roles:true,student:{select:{status:true}}}});
+  if(!staff?.active||staff.removedAt||staff.student?.status!=="ACTIVE"||!hasStaffRole(staff,"ADMIN","SALES"))throw fail("Acesso não autorizado.",403);
+}
+async function listSupport(db,query={},role="ADMIN",actor=null){
   access(role);
   const p=pagination(query);
   const where={subject:{is:subjects}};
@@ -51,7 +58,7 @@ async function listSupport(db,query={},role="ADMIN"){
     db.supportTicket.findMany({where,select,skip:p.skip,take:p.take,orderBy:[{updatedAt:"desc"},{id:"asc"}]}),
     db.supportTicket.count({where})
   ]);
-  return {items,total,page:p.page,pageSize:p.pageSize};
+  return {items:items.map(item=>present(item,actor)),total,page:p.page,pageSize:p.pageSize};
 }
 async function createSupport(db,actor,input,role="ADMIN"){
   access(role);
@@ -68,6 +75,20 @@ async function createSupport(db,actor,input,role="ADMIN"){
     return item;
   });
 }
+async function claimSupport(db,actor,id,role="ADMIN"){
+  access(role);idValue(id);
+  return transact(db,async tx=>{
+    await activeAgent(tx,actor);
+    const current=await tx.supportTicket.findFirst({where:{id,subject:{is:subjects}},select:{id:true,subjectId:true,status:true,assigneeId:true}});
+    if(!current)throw fail("Chamado não encontrado.",404);
+    if(current.status!=="OPEN"||current.assigneeId)throw fail("Este chamado já foi assumido ou concluído. Atualize a fila.",409);
+    const result=await tx.supportTicket.updateMany({where:{id,status:"OPEN",assigneeId:null},data:{status:"IN_PROGRESS",assigneeId:actor,assignedAt:new Date(),updatedBy:actor}});
+    if(result.count!==1)throw fail("Outro colaborador assumiu este chamado. Atualize a fila.",409);
+    const item=await tx.supportTicket.findUnique({where:{id},select});
+    await audit(tx,actor,"CLAIM_SUPPORT_TICKET",id,{subjectId:current.subjectId,assigneeId:actor});
+    return present(item,actor);
+  });
+}
 async function updateSupport(db,actor,id,input,role="ADMIN"){
   access(role);
   idValue(id);
@@ -79,11 +100,14 @@ async function updateSupport(db,actor,id,input,role="ADMIN"){
   if(Object.hasOwn(body,"status"))data.status=enumValue(body.status,statuses,"Status");
   if(Object.hasOwn(body,"priority"))data.priority=enumValue(body.priority,priorities,"Prioridade");
   return transact(db,async tx=>{
-    const current=await tx.supportTicket.findFirst({where:{id,subject:{is:subjects}},select:{id:true,subjectId:true,status:true,priority:true}});
+    const current=await tx.supportTicket.findFirst({where:{id,subject:{is:subjects}},select:{id:true,subjectId:true,status:true,priority:true,assigneeId:true}});
     if(!current)throw fail("Chamado não encontrado.",404);
+    if(current.status!=="IN_PROGRESS"||current.assigneeId!==actor)throw fail("Somente o responsável pode editar um chamado pendente.",403);
+    await activeAgent(tx,actor);
+    if(data.status==="OPEN"){data.assigneeId=null;data.assignedAt=null;}
     const item=await tx.supportTicket.update({where:{id},data,select});
     await audit(tx,actor,"UPDATE_SUPPORT_TICKET",id,{subjectId:current.subjectId,fields:Object.keys(body),before:{status:current.status,priority:current.priority},after:{status:item.status,priority:item.priority}});
-    return item;
+    return present(item,actor);
   });
 }
-module.exports={listSupport,createSupport,updateSupport};
+module.exports={listSupport,createSupport,claimSupport,updateSupport};

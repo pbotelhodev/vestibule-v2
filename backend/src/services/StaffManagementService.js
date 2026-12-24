@@ -1,3 +1,4 @@
+const {reopenAssignedTickets}=require("./supportAssignment");
 const {normalizeInstitutionSlug,allocateInstitutionSlug}=require("./institutionSlug");
 const {requestInstitutionWithin}=require("./InstitutionMembershipService");
 const {reasonText}=require("./accountStatusReasons");
@@ -435,6 +436,7 @@ async function updateCollaborator(db,actor,id,input){
     if(body.restore||data.active===false||Object.hasOwn(data,"passwordHash")||rolesChanged||(data.username&&data.username!==prev.username)){
       await tx.staffSession.deleteMany({where:{studentId:id}});
     }
+    if(prevRoles.includes("SALES")&&(!item.active||!roles.includes("SALES"))&&(prev.active||rolesChanged))await reopenAssignedTickets(tx,actor,id,"STAFF_UNAVAILABLE");
     const snapshot=({role,roles,active,username,promoCode,commissionBps,removedAt})=>({role,roles,active,username,promoCode,commissionBps,removedAt});
     await audit(tx,actor,body.restore?"RESTORE_STAFF":"UPDATE_STAFF","STAFF",id,{before:snapshot(prev),after:snapshot(item),passwordChanged:passwordHash!==undefined});
     return item;
@@ -449,6 +451,7 @@ async function removeCollaborator(db,actor,id){
     if(current.removedAt)return current;
     const item=await tx.staffAccess.update({where:{studentId:id},data:{active:false,removedAt:new Date()},select:collaboratorSelect});
     await tx.staffSession.deleteMany({where:{studentId:id}});
+    if(hasStaffRole(current,"SALES"))await reopenAssignedTickets(tx,actor,id,"STAFF_REMOVED");
     await audit(tx,actor,"REMOVE_STAFF","STAFF",id,{role:current.role,roles:rolesOf(current),username:current.username,wasActive:current.active,removedAt:item.removedAt});
     return item;
   });

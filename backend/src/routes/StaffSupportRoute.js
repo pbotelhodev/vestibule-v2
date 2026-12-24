@@ -11,7 +11,8 @@ const handle=fn=>async(req,res,next)=>{
   try{await fn(req,res);}
   catch(error){if(error.status)return res.status(error.status).json({error:error.message,message:error.message});next(error);}
 };
-router.get("/support",commercial,handle(async(req,res)=>res.json(await service.listSupport(db(),req.query,operationRole(req.staff)))));
+router.get("/support",commercial,handle(async(req,res)=>res.json(await service.listSupport(db(),req.query,operationRole(req.staff),req.user.id))));
 router.post("/support",commercial,handle(async(req,res)=>res.status(201).json({item:await service.createSupport(db(),req.user.id,req.body,operationRole(req.staff))})));
+router.post("/support/:id/claim",commercial,handle(async(req,res)=>res.json({item:await service.claimSupport(db(),req.user.id,req.params.id,operationRole(req.staff))})));
 router.patch("/support/:id",commercial,handle(async(req,res)=>res.json({item:await service.updateSupport(db(),req.user.id,req.params.id,req.body,operationRole(req.staff))})));
 module.exports=router;

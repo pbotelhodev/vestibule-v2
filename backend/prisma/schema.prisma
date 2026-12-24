@@ -269,6 +269,7 @@ model StaffAccess {
   commissionBps Int @default(0)
   removedAt DateTime?
   sessions StaffSession[]
+  assignedSupportTickets SupportTicket[] @relation("SupportAssignee")
   couponRedemptions CouponRedemption[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -403,11 +404,17 @@ model SupportTicket {
   priority SupportPriority @default(NORMAL)
   createdBy String
   updatedBy String?
+  assigneeId String?
+  assignedAt DateTime?
+  reopenedAt DateTime?
+  reopenedReason String?
+  assignee StaffAccess? @relation("SupportAssignee", fields: [assigneeId], references: [studentId], onDelete: Restrict)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   subject Student @relation(fields: [subjectId], references: [id], onDelete: Restrict)
   @@index([status, createdAt])
   @@index([subjectId])
+  @@index([assigneeId, status])
 }
 
 enum SimulationReviewStatus {
