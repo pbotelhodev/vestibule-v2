@@ -326,7 +326,7 @@ const SimulationCard = ({ simulation, studentPlan, preview = false }) => {
               "inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-sm font-bold transition-all duration-300 focus-visible:outline-2 focus-visible:outline-teal-500 xl:min-h-10 xl:text-xs 2xl:min-h-11 2xl:text-sm",
               finalStatus === "locked"
                 ? upgradeNeeded ? "bg-slate-100 text-slate-700 hover:bg-slate-200" : "bg-slate-100 text-slate-400 cursor-not-allowed"
-                : `${currentTheme.button} hover:-translate-y-0.5 hover:shadow-lg`,
+                : `${preview ? "text-white bg-teal-700 shadow-teal-700/25" : currentTheme.button} hover:-translate-y-0.5 hover:shadow-lg`,
             ].join(" ")}
           >
             {upgradeNeeded ? (<><span className="group-hover:hidden group-focus-within:hidden">Bloqueado</span><span className="hidden group-hover:inline group-focus-within:inline">Adquirir plano {requiredPlanLabel[requiredPlan]}</span></>) : currentStatus.buttonLabel}
