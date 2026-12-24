@@ -28,6 +28,7 @@ import {
 import { getStudentRanking } from "../../../services/performace/servicesPerformace";
 import ReviewQueue from "../../../components/student/dashboard/ReviewQueue";
 import CardSkeleton from "../../../components/ui/CardSkeleton";
+import { getPlanExpiry } from "../../../services/planExpiry";
 
 const themes = {
   free: {
@@ -158,7 +159,7 @@ function Empty({ theme, Icon = BookOpenCheck, title, description, children }) {
     </div>
   );
 }
-function Quota({ quota, plan, theme }) {
+function Quota({ quota, plan, theme, expiry }) {
   const unlimited = plan !== "free";
   const remaining = quota?.remaining;
   return (
@@ -195,6 +196,7 @@ function Quota({ quota, plan, theme }) {
                 ? "Refaça suas provas e acompanhe cada evolução."
                 : "Acesse os simulados Free e Pro, sem limite mensal."}
             </p>
+            {expiry && <p className="mt-3 flex items-center gap-1.5 text-xs font-medium text-slate-600"><CalendarDays className="size-4 shrink-0" aria-hidden="true"/>Vigência até {expiry.date}</p>}
           </>
         ) : (
           <>
@@ -946,6 +948,7 @@ export default function StudentDashboard() {
       Icon: Clock3,
     },
   ];
+  const expiry = getPlanExpiry(student);
   return (
     <section className="mx-auto w-full max-w-450 space-y-4 pb-8 md:space-y-5">
       <header className="student-editorial-header rounded-2xl border p-4 shadow-sm sm:p-6">
@@ -985,9 +988,10 @@ export default function StudentDashboard() {
               </Button>
             </div>
           </div>
-          <Quota quota={quota} plan={plan} theme={theme} />
+          <Quota quota={quota} plan={plan} theme={theme} expiry={expiry} />
         </div>
       </header>
+      {expiry?.showRenewal && <aside role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-200 bg-teal-50 p-4"><div className="flex min-w-0 items-start gap-3"><CalendarDays className="mt-0.5 size-5 shrink-0 text-teal-800" aria-hidden="true"/><div><h2 className="font-bold text-teal-950">{expiry.days===0 ? "Sua assinatura vence hoje" : `Sua assinatura vence em ${expiry.days} ${expiry.days===1?"dia":"dias"}`}</h2><p className="mt-1 text-sm text-teal-800">Vigência até {expiry.date}. Renove sem perder os dias já pagos.</p></div></div><Link to={`/checkout/${plan}?billing=annual&method=pix`} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#087E76] px-4 py-2 text-sm font-bold text-white hover:bg-teal-800">Renovar assinatura <ArrowRight className="size-4"/></Link></aside>}
       {plan === "premium" && (
         <nav
           aria-label="Dashboard Premium"

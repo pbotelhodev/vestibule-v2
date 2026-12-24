@@ -9,6 +9,7 @@ import { getMe, updateMe } from "../../services/authServices";
 import { getSessionToken } from "../../services/authSession";
 import { formatPhone, digitsOnly } from "../../services/formatters";
 import { individualBilling, money } from "../../services/pricing";
+import { getPlanExpiry } from "../../services/planExpiry";
 
 const tealTheme = {
   accent: "text-teal-800",
@@ -41,6 +42,7 @@ function PaymentModal({ open, onClose, plan, method, pricing, mode }) {
       </div>
       <div className="space-y-4 p-5 sm:p-6">
         {mode === "upgrade" && <p className="rounded-xl border border-teal-100 bg-teal-50 p-3 text-sm leading-6 text-teal-900">Valor do Premium antes do crédito: {money(pricing.total)}. O saldo do período Pro pago e ainda não utilizado será abatido após a conferência do histórico de pagamentos. Nenhuma cobrança será iniciada sem um valor final confirmado.</p>}
+        {mode === "downgrade" && <p className="rounded-xl border border-teal-100 bg-teal-50 p-3 text-sm leading-6 text-teal-900">A contratação do Pro só será registrada após a confirmação do pagamento. O novo período começará após o fim do Premium já pago, preservando os benefícios em vigor.</p>}
         {mode === "renew" && <p className="rounded-xl border border-teal-100 bg-teal-50 p-3 text-sm leading-6 text-teal-900">A renovação acrescentará 12 meses ao fim do período vigente, sem substituir os dias já pagos.</p>}
         {pix ? <>
           <p className="text-sm leading-6 text-slate-600">Abra o aplicativo do seu banco e leia o QR Code ou use o Pix Copia e Cola.</p>
@@ -81,6 +83,7 @@ export default function Checkout() {
   const renewing = mode === "renew";
   const upgrading = mode === "upgrade";
   const premiumToPro = mode === "downgrade";
+  const expiry = getPlanExpiry(student);
   const billing = renewing || search.get("billing") === "annual" ? "annual" : "monthly";
   const method = search.get("method") === "card" ? "card" : "pix";
   const pricing = individualBilling(plan, billing);
@@ -135,7 +138,7 @@ export default function Checkout() {
       setContactError(error.response?.data?.message || "Não foi possível salvar seus dados. Tente novamente.");
     } finally { setSavingContact(false); }
   };
-  const actionLabel = renewing ? "Renovar por mais um ano" : upgrading ? "Ver upgrade para Premium" : premiumToPro ? "Gerenciar assinatura" : "Assinar " + selectedPlan.name;
+  const actionLabel = renewing ? "Renovar por mais um ano" : upgrading ? "Ver upgrade para Premium" : premiumToPro ? "Contratar Pro para o próximo período" : "Assinar " + selectedPlan.name;
   const Icon = selectedPlan.Icon;
 
   return (
@@ -203,7 +206,7 @@ export default function Checkout() {
               </div>
             </section>}
             {renewing && <p className="mt-4 text-sm leading-6 text-teal-800">Seu próximo ano começa após o término do período contratado, sem perder os dias restantes.</p>}
-            {premiumToPro && <p className="mt-4 text-sm leading-6 text-amber-800">Seu Premium está ativo. Gerencie a assinatura atual antes de solicitar outro plano.</p>}
+            {premiumToPro && <div className="mt-4 rounded-xl border border-teal-100 bg-teal-50 p-4 text-sm leading-6 text-teal-900"><p className="font-semibold">Seu Premium continua ativo até o fim do período já pago.</p><p>Ao contratar o Pro, o novo período começa após o término do Premium, sem perder os benefícios restantes.</p>{expiry && <p className="mt-1 font-medium">Vigência atual até {expiry.date}.</p>}</div>}
             <div className="my-7 border-t border-slate-200"/>
             <fieldset className="min-w-0">
               <legend className="text-xl font-bold tracking-tight text-[#102b3b]">Periodicidade</legend>
@@ -266,15 +269,15 @@ export default function Checkout() {
               </div>
               {upgrading && <div className="mt-4 rounded-xl border border-white/15 bg-white/10 p-3.5 text-sm leading-6 text-teal-50"><div className="flex justify-between gap-3 font-semibold"><span>Saldo proporcional do Pro</span><span>A conferir</span></div><div className="mt-2 flex justify-between gap-3 border-t border-white/15 pt-2 font-bold text-[#9DEBDD]"><span>Total do upgrade</span><span>A calcular</span></div><p className="mt-2 text-xs text-teal-50/75">O valor pago pelo período restante será descontado do novo plano após confirmar o histórico financeiro.</p></div>}
               {status === "guest" ? <Link to={checkoutAuthPath("login", path)} state={{from:path}} className={summaryAction}>Entrar para continuar <ArrowRight className="size-4"/></Link> :
-              premiumToPro ? <Link to="/student/perfil" className={summaryAction}>{actionLabel}<ArrowRight className="size-4"/></Link> :
+
               <button type="button" disabled={!accountComplete || savingContact} onClick={()=>setPaymentNotice(true)} className={summaryAction}>{status === "ready" && !accountComplete ? "Complete seus dados" : actionLabel}<ArrowRight className="size-4"/></button>}
 
-              <p className="mt-3 text-center text-xs leading-5 text-teal-50/70">{renewing ? "A extensão só será registrada após confirmar o pagamento e o período vigente." : "Seu plano só será ativado após a confirmação do pagamento."}</p>
+              <p className="mt-3 text-center text-xs leading-5 text-teal-50/70">{renewing ? "A extensão só será registrada após confirmar o pagamento e o período vigente." : premiumToPro ? "A nova assinatura depende da confirmação do pagamento e começa ao fim do Premium vigente." : "Seu plano só será ativado após a confirmação do pagamento."}</p>
             </div>
           </aside>
         </div>
       </div>
-      <PaymentModal open={paymentNotice && accountComplete && !premiumToPro} onClose={()=>setPaymentNotice(false)} plan={selectedPlan.name} method={method} pricing={pricing} mode={mode}/>
+      <PaymentModal open={paymentNotice && accountComplete} onClose={()=>setPaymentNotice(false)} plan={selectedPlan.name} method={method} pricing={pricing} mode={mode}/>
     </main>
   );
 }

@@ -1,3 +1,4 @@
+const { effectivePlan } = require("./subscriptionPeriod");
 const { monthWindow, normalizePlan } = require("./attemptQuota");
 
 
@@ -98,7 +99,7 @@ const getStudentRanking = async (db, student, now=new Date()) => {
   const current = await getMonthRanking(db, student.id, {start,end});
   return {
     ...current,
-    bestRank:normalizePlan(student.planActive) === "premium" ? await bestHistoricalRank(db,student.id,now,current.myRank) : null,
+    bestRank:effectivePlan(student) === "premium" ? await bestHistoricalRank(db,student.id,now,current.myRank) : null,
     period:{start,end,label:new Intl.DateTimeFormat("pt-BR",{month:"long",year:"numeric",timeZone:"America/Sao_Paulo"}).format(start)},
     methodology:"Classificação pela média percentual de acertos das melhores tentativas dos simulados distintos no mês, todos com o mesmo peso. A média é arredondada para uma casa decimal. Médias iguais compartilham a posição; quantidade de tentativas ou acertos não desempata. Exibimos os 100 melhores e sua posição, quando disponível. A melhor posição histórica é recalculada nos meses registrados, usando os mesmos critérios e os estudantes atualmente ativos.",
   };

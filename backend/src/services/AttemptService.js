@@ -1,3 +1,4 @@
+const { effectivePlan } = require("./subscriptionPeriod");
 const db = require("../db/prisma");
 const { normalizePlan, canAccessPlan, canRepeatSimulation, getQuota } = require("./attemptQuota");
 
@@ -26,7 +27,7 @@ const getStudentAccess = async (authenticatedStudent) => {
 
   const student = await db.student.findUnique({
     where: { id: studentId },
-    select: { id: true, planActive: true, role: true, status: true },
+    select: { id: true, planActive: true, planExpiresAt: true, role: true, status: true },
   });
 
   if (!student) {
@@ -34,7 +35,7 @@ const getStudentAccess = async (authenticatedStudent) => {
   }
 
   if (student.status !== "ACTIVE" || student.role !== "STUDENT") throw createError("Acesso não permitido.", 403);
-  const plan = normalizePlan(student.planActive);
+  const plan = effectivePlan(student);
 
   return {
     studentId: student.id,

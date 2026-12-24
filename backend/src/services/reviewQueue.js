@@ -1,9 +1,10 @@
+const { effectivePlan } = require("./subscriptionPeriod");
 const { normalizePlan } = require("./attemptQuota");
 
 const err = (message, status) => Object.assign(new Error(message), { status });
 const assertPremium = user => {
   if (!user?.id) throw err("Sessão inválida.", 401);
-  if (normalizePlan(user.planActive) !== "premium") throw err("Revisão exclusiva do plano Premium.", 403);
+  if (effectivePlan(user) !== "premium") throw err("Revisão exclusiva do plano Premium.", 403);
 };
 const pendingWhere = user => ({
   markedForReview: true,

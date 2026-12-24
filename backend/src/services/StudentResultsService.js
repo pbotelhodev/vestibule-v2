@@ -1,9 +1,10 @@
+const { effectivePlan } = require("./subscriptionPeriod");
 const db = require("../db/prisma");
 const { normalizePlan, getQuota } = require("./attemptQuota");
 const { percent, summarize, summarizeMonthly, subjectsPerformance, recommendations } = require("./studentAnalytics");
 
 const getStudentResults = async (student) => {
-  const plan = normalizePlan(student.planActive);
+  const plan = effectivePlan(student);
   const now = new Date();
   const [quota, attempts] = await Promise.all([
     getQuota(db, { studentId: student.id, plan }, now),
