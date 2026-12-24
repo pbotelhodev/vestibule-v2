@@ -1,0 +1,1 @@
+ALTER TABLE "RefundRequest" ADD COLUMN "appealedAt" TIMESTAMP(3), ADD COLUMN "appealReason" TEXT, ADD COLUMN "previousDecisionReason" TEXT, ADD COLUMN "previousReviewedAt" TIMESTAMP(3), ADD COLUMN "previousReview" JSONB;

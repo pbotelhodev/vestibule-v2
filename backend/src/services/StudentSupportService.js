@@ -1,8 +1,8 @@
 const {hasStaffRole}=require("./staffRoles");
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
 const publicInvoice={id:true,description:true,billing:true,amountCents:true,paidAt:true,status:true,refundedAt:true};
-const refundSummary={id:true,status:true,createdAt:true,submittedAt:true,reviewedAt:true,invoice:{select:publicInvoice}};
-const publicRefund={...refundSummary,decisionReason:true};
+const refundSummary={id:true,status:true,createdAt:true,submittedAt:true,reviewedAt:true,appealedAt:true,invoice:{select:publicInvoice}};
+const publicRefund={...refundSummary,decisionReason:true,appealReason:true,previousDecisionReason:true,previousReviewedAt:true};
 const studentTicket={id:true,title:true,description:true,studentResponse:true,source:true,status:true,priority:true,createdAt:true,updatedAt:true,refundRequest:{select:publicRefund}};
 const scope={status:"ACTIVE",role:"STUDENT",deletedAt:null,NOT:{email:{endsWith:"@staff.vestibule.invalid"}}};
 const dateParts=d=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit"}).formatToParts(d);
@@ -55,6 +55,30 @@ async function createOwnRefund(db,actor,input,now=new Date()){
   return transaction.supportTicket.findUnique({where:{id:ticket.id},select:studentTicket});
  });
 }
+async function contestOwnRefund(db,actor,ticketId,input){
+ id(ticketId);
+ const body=fields(input,["reason"]),reason=text(body.reason,"Motivo da contestação",10,2000);
+ return tx(db,async transaction=>{
+  await assertStudent(transaction,actor);
+  const row=await transaction.refundRequest.findUnique({where:{ticketId},select:{
+   id:true,status:true,appealedAt:true,decisionReason:true,reviewedAt:true,reviewedBy:true,submittedBy:true,submittedAt:true,commercialNote:true,customerRequest:true,evidence:true,noEvidenceReason:true,
+   invoice:{select:{id:true,accountId:true,status:true,refundedAt:true}},ticket:{select:{id:true,subjectId:true,createdBy:true,source:true,status:true}}
+  }});
+  if(!row||row.ticket.subjectId!==actor||row.ticket.createdBy!==actor||row.ticket.source!=="REFUND"||row.invoice.accountId!==actor)throw fail("Solicitação não encontrada.",404);
+  if(row.appealedAt)throw fail("Esta decisão já foi contestada. Acompanhe o protocolo existente.",409);
+  if(row.status!=="REJECTED"||row.ticket.status!=="RESOLVED"||row.invoice.status!=="CONFIRMED"||row.invoice.refundedAt)throw fail("Esta solicitação não está disponível para contestação.",409);
+  const now=new Date();
+  const previousReview={reviewedBy:row.reviewedBy??null,submittedBy:row.submittedBy??null,submittedAt:row.submittedAt?.toISOString?.()??null,commercialNote:row.commercialNote??null,customerRequest:row.customerRequest??null,evidence:row.evidence??[],noEvidenceReason:row.noEvidenceReason??null};
+  const result=await transaction.refundRequest.updateMany({where:{id:row.id,status:"REJECTED",appealedAt:null},data:{
+    status:"REQUESTED",appealedAt:now,appealReason:reason,previousDecisionReason:row.decisionReason,previousReviewedAt:row.reviewedAt,previousReview,
+    reviewedAt:null,reviewedBy:null,decisionReason:null,submittedAt:null,submittedBy:null,commercialNote:null,customerRequest:null,evidence:[],noEvidenceReason:null
+  }});
+  if(result.count!==1)throw fail("A solicitação já foi contestada. Atualize a página.",409);
+  await transaction.supportTicket.update({where:{id:ticketId},data:{status:"OPEN",assigneeId:null,assignedAt:null,assigneeNameSnapshot:null,reopenedAt:null,reopenedReason:null,updatedBy:actor}});
+  await audit(transaction,actor,"STUDENT_CONTEST_REFUND",ticketId,{refundId:row.id,invoiceId:row.invoice.id,previousDecision:"REJECTED",previousReviewedBy:row.reviewedBy,previousReviewedAt:row.reviewedAt?.toISOString?.()??null});
+  return transaction.supportTicket.findUnique({where:{id:ticketId},select:studentTicket});
+ });
+}
 const maxBytes=800*1024;
 const magic=(type,b)=>{
  if(type==="image/png")return b.length>=24&&b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))&&b.subarray(12,16).toString()==="IHDR";
@@ -73,7 +97,7 @@ function normalizeEvidence(v){
   return {name,mime:item.mime,data:item.data};
  });
 }
-const detailSelect={...publicRefund,commercialNote:true,customerRequest:true,evidence:true,noEvidenceReason:true,submittedBy:true,reviewedBy:true,ticket:{select:{id:true,status:true,assigneeId:true,subjectId:true,title:true,description:true}}};
+const detailSelect={...publicRefund,commercialNote:true,customerRequest:true,evidence:true,noEvidenceReason:true,previousReview:true,submittedBy:true,reviewedBy:true,ticket:{select:{id:true,status:true,assigneeId:true,subjectId:true,title:true,description:true}}};
 async function refundDetail(db,staff,ticketId){
  id(ticketId);
  const admin=hasStaffRole(staff,"ADMIN");
@@ -121,4 +145,4 @@ async function decideRefund(db,staff,ticketId,input){
   return transaction.refundRequest.findUnique({where:{id:row.id},select:publicRefund});
  });
 }
-module.exports={listOwnSupport,createOwnTicket,createOwnRefund,refundDetail,submitRefund,decideRefund,refundSummary,eligibleInvoice,normalizeEvidence};
+module.exports={listOwnSupport,createOwnTicket,createOwnRefund,contestOwnRefund,refundDetail,submitRefund,decideRefund,refundSummary,eligibleInvoice,normalizeEvidence};

@@ -8,4 +8,5 @@ const run=fn=>async(req,res,next)=>{res.set("Cache-Control","no-store");try{awai
 router.get("/",identity,run(async(req,res)=>res.json(await svc.listOwnSupport(db(),req.user.id))));
 router.post("/",identity,limit,run(async(req,res)=>res.status(201).json({item:await svc.createOwnTicket(db(),req.user.id,req.body)})));
 router.post("/refund",identity,limit,run(async(req,res)=>res.status(201).json({item:await svc.createOwnRefund(db(),req.user.id,req.body)})));
+router.post("/refund/:id/contest",identity,limit,run(async(req,res)=>res.json({item:await svc.contestOwnRefund(db(),req.user.id,req.params.id,req.body)})));
 module.exports=router;

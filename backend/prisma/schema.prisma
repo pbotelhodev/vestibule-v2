@@ -610,6 +610,11 @@ model RefundRequest {
   reviewedAt DateTime?
   reviewedBy String?
   decisionReason String?
+  appealedAt DateTime?
+  appealReason String?
+  previousDecisionReason String?
+  previousReviewedAt DateTime?
+  previousReview Json?
   commercialNote String?
   customerRequest String?
   evidence Json?

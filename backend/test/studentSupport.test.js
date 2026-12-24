@@ -85,3 +85,24 @@ test("admin can claim, document and decide their own refund review without skipp
  assert.equal(state.ticket.status,"RESOLVED");
  assert.equal(bill.status,"CONFIRMED");
 });
+
+test("a denied refund may be contested once, preserving history and requiring new administrative approval",async()=>{
+ const {db,state}=fixture();
+ await svc.createOwnRefund(db,"student",{invoiceId:"invoice",reason:"Refund requested"},now);
+ await assert.rejects(svc.contestOwnRefund(db,"student","ticket",{reason:"I disagree with the decision."}),{status:409});
+ const valid={commercialNote:"Conferi solicitação.",customerRequest:"Pediu estorno",evidence:[],noEvidenceReason:"Cliente não possui imagens."};
+ await support.claimSupport(db,"admin","ticket","ADMIN");
+ await svc.submitRefund(db,admin,"ticket",valid);
+ await svc.decideRefund(db,admin,"ticket",{decision:"REJECTED",reason:"Motivo anterior"});
+ await assert.rejects(svc.contestOwnRefund(db,"another","ticket",{reason:"I disagree with the decision."}),{status:403});
+ await svc.contestOwnRefund(db,"student","ticket",{reason:"Tenho novos fatos para análise."});
+ assert.equal(state.row.status,"REQUESTED");assert.equal(state.ticket.status,"OPEN");assert.equal(state.ticket.assigneeId,null);
+ assert.equal(state.row.previousDecisionReason,"Motivo anterior");assert.equal(state.row.previousReview.commercialNote,valid.commercialNote);
+ assert.equal(state.row.decisionReason,null);assert.equal(state.row.reviewedBy,null);assert.equal(state.row.submittedAt,null);assert.equal(bill.status,"CONFIRMED");
+ await assert.rejects(svc.contestOwnRefund(db,"student","ticket",{reason:"Tenho novos fatos novamente."}),{status:409});
+ await assert.rejects(svc.decideRefund(db,admin,"ticket",{decision:"APPROVED",reason:"Approved"}),{status:409});
+ await support.claimSupport(db,"sales","ticket","SALES");await svc.submitRefund(db,sales,"ticket",valid);
+ await svc.decideRefund(db,admin,"ticket",{decision:"APPROVED",reason:"Nova análise aprovada"});
+ assert.equal(state.row.status,"APPROVED");assert.equal(state.row.previousDecisionReason,"Motivo anterior");assert.equal(bill.status,"CONFIRMED");
+ assert.ok(state.audit.some(x=>x.action==="STUDENT_CONTEST_REFUND"));
+});
