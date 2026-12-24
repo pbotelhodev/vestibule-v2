@@ -13,8 +13,8 @@ const card = "min-w-0 rounded-2xl border border-slate-200/90 bg-white p-5 shadow
 const input = "mt-1.5 min-h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 outline-none transition placeholder:font-normal placeholder:text-slate-400 hover:border-slate-300 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15 disabled:bg-slate-50 disabled:text-slate-500";
 const primary = "inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#087E76] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#06655f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50";
 const secondary = "inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-45";
-const th = "whitespace-nowrap px-4 py-3 text-left text-xs font-semibold text-slate-500";
-const td = "px-4 py-4 text-sm text-slate-600 align-top";
+const th = "whitespace-nowrap px-4 py-3.5 text-left text-[11px] font-semibold uppercase tracking-[.09em] text-slate-500";
+const td = "px-4 py-4 text-sm text-slate-700 align-middle";
 const PAGE_SIZE = 10;
 const statuses = {ACTIVE:"Ativo",PENDING:"Pendente",SUSPENDED:"Suspenso",NOT_CONFIGURED:"Não configurado",PROPOSED:"Proposta",ENDED:"Encerrado",CANCELLED:"Cancelado",EXPIRED:"Expirado"};
 const planNames = {FREE:"Free",PRO:"Pro",PREMIUM:"Premium"};
@@ -59,11 +59,10 @@ function Notice({children,success=false}){
   return <div role={success?"status":"alert"} className={"my-3 rounded-xl border px-4 py-3 text-sm font-medium "+(success?"border-teal-200 bg-teal-50 text-teal-900":"border-red-200 bg-red-50 text-red-900")}>{children}</div>;
 }
 function Loading({label="Carregando..."}) {
-  return <div role="status" className="flex min-h-36 items-center justify-center gap-2 text-sm text-slate-500"><LoaderCircle className="size-5 animate-spin text-teal-700"/>{label}</div>;
+  return <div role="status" className="flex min-h-28 items-center justify-center gap-2 rounded-xl bg-slate-50/70 p-5 text-sm text-slate-500"><LoaderCircle className="size-5 animate-spin text-teal-700"/>{label}</div>;
 }
-function Empty({Icon=ClipboardList,title,subtitle,action}){
-  return <div className="flex min-h-56 flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/60 p-6 text-center">
-    <div className="mb-3 flex size-12 items-center justify-center rounded-2xl bg-teal-50 text-teal-700">{createElement(Icon,{className:"size-6"})}</div>
+function Empty({title,subtitle,action}){
+  return <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-5 py-8 text-center">
     <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
     <p className="mt-1 max-w-md text-sm leading-6 text-slate-500">{subtitle}</p>{action&&<div className="mt-4">{action}</div>}
   </div>;
@@ -105,7 +104,7 @@ function Fact({label,value,Icon}) {
   return <div className="min-w-0"><dt className="flex items-center gap-2 text-xs font-semibold text-slate-500">{Icon&&createElement(Icon,{className:"size-4 text-teal-700"})}{label}</dt><dd className="mt-1.5 break-words text-sm font-medium leading-5 text-slate-900">{value}</dd></div>;
 }
 function SectionTitle({title,subtitle,action}) {
-  return <header className="mb-5 flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-lg font-bold tracking-tight text-[#102b3b]">{title}</h2>{subtitle&&<p className="mt-1 text-sm leading-6 text-slate-500">{subtitle}</p>}</div>{action}</header>;
+  return <header className="mb-5 flex flex-wrap items-start justify-between gap-3"><div><h2 className="font-semibold text-[#17332f]">{title}</h2>{subtitle&&<p className="mt-1 text-xs leading-relaxed text-slate-500">{subtitle}</p>}</div>{action}</header>;
 }
 
 function usePagedResource(path,revision=0) {
@@ -130,24 +129,24 @@ function usePagedResource(path,revision=0) {
   return {draft,setDraft,query,page,setPage,data,loading,error,retry:()=>setRetry(n=>n+1),search:()=>{setPage(1);setQuery(clean(draft));},clear:()=>{setPage(1);setDraft("");setQuery("");},maxPage};
 }
 function SearchBar({resource,placeholder}) {
-  return <form className="flex w-full max-w-md items-center gap-2" onSubmit={event=>{event.preventDefault();resource.search();}}>
+  return <form className="flex w-full min-w-0 max-w-md flex-wrap items-center gap-2" onSubmit={event=>{event.preventDefault();resource.search();}}>
     <div className="relative min-w-0 flex-1"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400"/><input aria-label="Pesquisar" className={input+" mt-0 pl-10 pr-10"} value={resource.draft} onChange={event=>resource.setDraft(event.target.value)} placeholder={placeholder}/>{resource.draft&&<button type="button" className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer rounded p-0.5 text-slate-400 hover:text-slate-700" aria-label="Limpar busca" onClick={resource.clear}><X className="size-4"/></button>}</div>
-    <button type="submit" className={secondary} disabled={resource.loading}>Buscar</button>
+    <button type="submit" className={primary} disabled={resource.loading}>Buscar</button>
   </form>;
 }
 function Pager({resource}){
   const total=Number(resource.data?.total||0);
-  if(total<=PAGE_SIZE) return null;
-  return <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4"><span className="text-xs font-medium text-slate-500">Página {resource.page} de {resource.maxPage} · {count(total)} registros</span><div className="flex gap-2"><button type="button" aria-label="Página anterior" className={secondary} disabled={resource.loading||resource.page<=1} onClick={()=>resource.setPage(n=>Math.max(1,n-1))}><ChevronLeft className="size-4"/></button><button type="button" aria-label="Próxima página" className={secondary} disabled={resource.loading||resource.page>=resource.maxPage} onClick={()=>resource.setPage(n=>n+1)}><ChevronRight className="size-4"/></button></div></div>;
+  if(resource.loading||resource.error||!resource.data) return null;
+  return <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4"><span className="text-xs font-medium text-slate-500">{count(total)} registro(s) · página {resource.page} de {resource.maxPage}</span><div className="flex gap-2"><button type="button" aria-label="Página anterior" className={secondary} disabled={resource.loading||resource.page<=1} onClick={()=>resource.setPage(n=>Math.max(1,n-1))}><ChevronLeft className="size-4"/></button><button type="button" aria-label="Próxima página" className={secondary} disabled={resource.loading||resource.page>=resource.maxPage} onClick={()=>resource.setPage(n=>n+1)}><ChevronRight className="size-4"/></button></div></div>;
 }
 function ResourceState({resource,empty,children}) {
   if(resource.loading) return <Loading/>;
   if(resource.error) return <><Notice>{resource.error}</Notice><button type="button" onClick={resource.retry} className={secondary}>Tentar novamente</button></>;
-  if(!resource.data?.items?.length) return empty;
+  if(!resource.data?.items?.length) return <>{empty}<Pager resource={resource}/></>;
   return <>{children(resource.data.items)}<Pager resource={resource}/></>;
 }
 function Table({columns,rows}) {
-  return <div className="-mx-1 overflow-x-auto"><table className="w-full min-w-[670px] border-collapse"><thead className="border-y border-slate-200/80 bg-slate-50/80"><tr>{columns.map(column=><th key={column} className={th}>{column}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{rows}</tbody></table></div>;
+  return <div className="w-full overflow-x-auto rounded-xl border border-slate-100"><table className="w-full min-w-[670px] border-collapse text-left text-sm"><thead className="bg-[#f5f9f8]"><tr className="border-b border-slate-100">{columns.map(column=><th scope="col" key={column} className={th}>{column}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{rows}</tbody></table></div>;
 }
 
 function ContactEditor({profile,path,onClose,onSaved}) {
@@ -322,7 +321,7 @@ function InstitutionContent({institutionId,staffRole,onBack}) {
           {institution.institutionCode&&<div className="shrink-0 rounded-xl border border-white/15 bg-white/10 p-3.5"><p className="text-[11px] font-medium text-teal-100/80">Código de vínculo</p><div className="mt-1.5 flex items-center gap-3"><code className="max-w-[230px] break-all text-sm font-semibold">{institution.institutionCode}</code><button type="button" aria-label="Copiar código institucional" onClick={copyCode} className="cursor-pointer rounded-lg p-1.5 text-teal-100 transition hover:bg-white/10 hover:text-white">{copied?<CheckCircle2 className="size-4"/>:<Copy className="size-4"/>}</button></div></div>}
         </div>
       </header>
-      <nav aria-label="Seções da instituição" className="flex gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm">{tabs.map(({id,label,Icon})=><button type="button" key={id} aria-current={tab===id?"page":undefined} onClick={()=>selectTab(id)} className={"inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-lg px-3.5 py-2.5 text-xs font-semibold transition sm:text-sm "+(tab===id?"bg-teal-50 text-teal-800":"text-slate-500 hover:bg-slate-50 hover:text-slate-800")}>{createElement(Icon,{className:"size-4"})}{label}</button>)}</nav>
+      <nav aria-label="Seções da instituição" className="flex w-fit max-w-full flex-wrap gap-1 rounded-xl bg-slate-100 p-1">{tabs.map(({id,label})=><button type="button" key={id} aria-pressed={tab===id} onClick={()=>selectTab(id)} className={"cursor-pointer rounded-lg px-4 py-2.5 text-sm font-semibold transition "+(tab===id?"bg-white text-teal-800 shadow-sm":"text-slate-600 hover:text-teal-800")}>{label}</button>)}</nav>
       {staffRole==="SALES"&&<div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-100 bg-teal-50/70 px-4 py-3 text-xs leading-relaxed text-teal-900"><span>Alterações institucionais propostas pelo Comercial dependem de aprovação administrativa antes de serem aplicadas.</span><Link className="font-bold underline underline-offset-2" to="/staff?view=institution-approvals">Minhas solicitações</Link></div>}
       {notice&&<Notice success>{notice}</Notice>}
       {loading&&<p role="status" className="flex items-center gap-2 text-xs text-slate-500"><LoaderCircle className="size-3.5 animate-spin"/>Atualizando dados da instituição...</p>}
