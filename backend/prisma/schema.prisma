@@ -87,6 +87,7 @@ model Student {
   staffAccess       StaffAccess?
   couponRedemptions CouponRedemption[]
   billingInvoices BillingInvoice[]
+  convertedLead EnterpriseLead?
   institutionProfile InstitutionProfile?
   institutionTeam InstitutionTeamMember[]
   institutionSimulations InstitutionSimulation[]
@@ -236,6 +237,9 @@ model EnterpriseLead {
   annualDiscountPercent      Int
   totalCents                 Int
   status                     EnterpriseLeadStatus @default(PENDING_CONTACT)
+  archivedAt DateTime?
+  convertedInstitutionId String? @unique
+  convertedInstitution Student? @relation(fields: [convertedInstitutionId], references: [id], onDelete: Restrict)
   createdAt                  DateTime             @default(now())
   updatedAt                  DateTime             @updatedAt
 
@@ -416,6 +420,8 @@ enum InstitutionChangeAction {
   ASSIGN_SIMULATION
   UNASSIGN_SIMULATION
   UPDATE_LEAD
+  CONVERT_LEAD
+  ARCHIVE_LEAD
 }
 
 enum InstitutionChangeStatus {

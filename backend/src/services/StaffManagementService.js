@@ -146,7 +146,7 @@ async function overview(db,staff){
   if(!role||!roles.length)throw fail("Acesso não autorizado.",403);
   if(hasStaffRole(staff,"ADMIN")){
     const [users,institutions,leads,simulations,attempts,collaborators,sales,affiliates,content,openSupport]=await Promise.all([
-      db.student.count({where:actualStudentWhere}),db.student.count({where:{role:"INSTITUTION"}}),db.enterpriseLead.count(),db.simulation.count(),db.attempt.count(),
+      db.student.count({where:actualStudentWhere}),db.student.count({where:{role:"INSTITUTION"}}),db.enterpriseLead.count({where:{archivedAt:null}}),db.simulation.count(),db.attempt.count(),
       db.staffAccess.count({where:{removedAt:null}}),db.staffAccess.count({where:{roles:{has:"SALES"},removedAt:null}}),db.staffAccess.count({where:{roles:{has:"AFFILIATE"},removedAt:null}}),db.staffAccess.count({where:{roles:{has:"CONTENT"},removedAt:null}}),db.supportTicket.count({where:{status:{in:["OPEN","IN_PROGRESS"]}}})
     ]);
     return {role,roles,totals:{users,institutions,leads,simulations,attempts,collaborators,sales,affiliates,content,openSupport}};
@@ -158,7 +158,7 @@ async function overview(db,staff){
     result.commissionBps=staff.commissionBps??0;
   }
   if(hasStaffRole(staff,"SALES")){
-    const [institutions,leads,users,openSupport]=await Promise.all([db.student.count({where:{role:"INSTITUTION"}}),db.enterpriseLead.count(),db.student.count({where:actualStudentWhere}),db.supportTicket.count({where:{status:{in:["OPEN","IN_PROGRESS"]}}})]);
+    const [institutions,leads,users,openSupport]=await Promise.all([db.student.count({where:{role:"INSTITUTION"}}),db.enterpriseLead.count({where:{archivedAt:null}}),db.student.count({where:actualStudentWhere}),db.supportTicket.count({where:{status:{in:["OPEN","IN_PROGRESS"]}}})]);
     Object.assign(totals,{institutions,leads,users,openSupport});
   }
   if(hasStaffRole(staff,"CONTENT")){
@@ -221,11 +221,14 @@ async function updateUser(db,actor,id,input,actorRole="ADMIN"){
     return item;
   });
 }
-const leadSelect={id:true,institutionName:true,city:true,cnpj:true,studentCount:true,representativeName:true,role:true,email:true,whatsapp:true,moduleIds:true,billingCycle:true,totalCents:true,status:true,createdAt:true};
+const leadSelect={id:true,institutionName:true,city:true,cnpj:true,studentCount:true,representativeName:true,role:true,email:true,whatsapp:true,moduleIds:true,billingCycle:true,pricePerStudentCents:true,monthlyTotalCents:true,annualDiscountPercent:true,totalCents:true,status:true,archivedAt:true,convertedInstitutionId:true,createdAt:true};
 async function institutions(db,query){
   const p=pagination(query);
-  const [accounts,leads]=await Promise.all([list(db.student,{role:"INSTITUTION",...searchWhere(p.search,["name","email","institutionCode"])},userSelect,p),list(db.enterpriseLead,searchWhere(p.search,["institutionName","email","representativeName","city"]),leadSelect,p)]);
-  return {...accounts,leads:leads.items,leadsTotal:leads.total};
+  if(query.leadArchive!=null&&!["active","archived"].includes(query.leadArchive))throw fail("Filtro de solicitações inválido.");
+  const [accounts,leads]=await Promise.all([list(db.student,{role:"INSTITUTION",...searchWhere(p.search,["name","email","institutionCode"])},userSelect,p),list(db.enterpriseLead,{...searchWhere(p.search,["institutionName","email","representativeName","city"]),archivedAt:query.leadArchive==="archived"?{not:null}:null},leadSelect,p)]);
+  const pending=leads.items.length?await db.institutionChangeRequest.findMany({where:{resourceId:{in:leads.items.map(x=>x.id)},status:"PENDING",action:{in:["UPDATE_LEAD","CONVERT_LEAD","ARCHIVE_LEAD"]}},select:{resourceId:true,action:true}}):[];
+  const byLead=new Map(pending.map(x=>[x.resourceId,x.action]));
+  return {...accounts,leads:leads.items.map(x=>({...x,pendingAction:byLead.get(x.id)||null})),leadsTotal:leads.total};
 }
 // Registration normalizes optional institution profile fields identically to the detail editor.
 function optionalInstitutionText(value,field,max=120){
@@ -244,10 +247,12 @@ function institutionCnpjValue(value){
   return digits;
 }
 async function createInstitution(db,actor,input){
-  const body=pickInput(input,["name","email","institutionCode","pricePerStudentCents","billingCycle","seatLimit","cnpj","city","responsibleName","phone"]);
+  const body=pickInput(input,["name","email","institutionCode","pricePerStudentCents","billingCycle","seatLimit","moduleIds","cnpj","city","responsibleName","phone"]);
   const name=nameValue(body.name), email=validEmail(body.email),institutionCode=normalizeCode(body.institutionCode,"INST");
   const price=body.pricePerStudentCents??null;
   const billingCycle=body.billingCycle??null,seatLimit=body.seatLimit??null;
+  const modules=["simulados","provas","relatorios","questoes","redacao"],moduleIds=body.moduleIds;
+  if(moduleIds!==undefined&&(!Array.isArray(moduleIds)||moduleIds.length>modules.length||moduleIds.some(x=>!modules.includes(x))||new Set(moduleIds).size!==moduleIds.length))throw fail("Selecione módulos válidos.");
   if(billingCycle!==null&&!["monthly","annual"].includes(billingCycle))throw fail("Escolha um contrato mensal ou anual.");
   if(seatLimit!==null&&(!Number.isSafeInteger(seatLimit)||seatLimit<1||seatLimit>100000))throw fail("Informe uma quantidade de alunos entre 1 e 100.000.");
   if(price!==null&&(!Number.isSafeInteger(price)||price<0||price>100000000))throw fail("Informe um valor por aluno válido em centavos.");
@@ -256,7 +261,7 @@ async function createInstitution(db,actor,input){
   return transact(db,async tx=>{
     if(await tx.student.findFirst({where:{role:"INSTITUTION",institutionCode:{equals:institutionCode,mode:"insensitive"}},select:{id:true}}))throw fail("Código já utilizado.",409);
     const item=await tx.student.create({data:{name,email,role:"INSTITUTION",status:"ACTIVE",studentType:"INSTITUTIONAL",institutionCode},select:userSelect});
-    const contractData={...(price!==null?{pricePerStudentCents:price}:{}),...(billingCycle!==null?{billingCycle}:{}),...(seatLimit!==null?{seatLimit}:{})};
+    const contractData={...(price!==null?{pricePerStudentCents:price}:{}),...(billingCycle!==null?{billingCycle}:{}),...(seatLimit!==null?{seatLimit}:{}),...(moduleIds!==undefined?{moduleIds:modules.filter(x=>moduleIds.includes(x))}:{})};
     if(Object.keys(contractData).length||Object.keys(contactData).length)await tx.institutionProfile.create({data:{institutionId:item.id,...contactData,...contractData,planStatus:Object.keys(contractData).length?"PROPOSED":"NOT_CONFIGURED"}});
     await audit(tx,actor,"CREATE_INSTITUTION","INSTITUTION",item.id,{institutionCode,...contractData,...(Object.keys(contactData).length?{contactFields:Object.keys(contactData)}:{})});return item;
   });
@@ -285,10 +290,42 @@ async function updateLead(db,actor,id,input){
   const body=pickInput(input,["status"]);
   if(!["PENDING_CONTACT","CONTACTED","CLOSED"].includes(body.status))throw fail("Status inválido.");
   return transact(db,async tx=>{
-    const prev=await tx.enterpriseLead.findUnique({where:{id},select:{status:true}});
+    const prev=await tx.enterpriseLead.findUnique({where:{id},select:{status:true,archivedAt:true,convertedInstitutionId:true}});
     if(!prev)throw fail("Solicitação não encontrada.",404);
+    if(prev.archivedAt||prev.convertedInstitutionId)throw fail("Esta solicitação já foi encerrada.",409);
     const item=await tx.enterpriseLead.update({where:{id},data:{status:body.status},select:leadSelect});
     await audit(tx,actor,"UPDATE_LEAD","ENTERPRISE_LEAD",id,{before:prev.status,after:item.status});return item;
+  });
+}
+async function contactedLead(tx,id){
+  const lead=await tx.enterpriseLead.findUnique({where:{id},select:leadSelect});
+  if(!lead)throw fail("Solicitação comercial não encontrada.",404);
+  if(lead.status!=="CONTACTED"||lead.archivedAt||lead.convertedInstitutionId)throw fail("A solicitação precisa estar contatada e disponível.",409);
+  return lead;
+}
+async function convertLead(db,actor,id,input){
+  const body=pickInput(input,["name","email","institutionCode","pricePerStudentCents","billingCycle","seatLimit","moduleIds","cnpj","city","responsibleName","phone"]);
+  return transact(db,async tx=>{
+    const lead=await contactedLead(tx,id);
+    // Annual public proposals already contain a discount; the negotiated monthly
+    // equivalent must not be discounted twice when creating the actual contract.
+    const netMonthly=lead.billingCycle==="annual"?Math.round(lead.totalCents/(12*lead.studentCount)):lead.pricePerStudentCents;
+    const data={name:lead.institutionName,email:lead.email,cnpj:lead.cnpj,city:lead.city,responsibleName:lead.representativeName,phone:lead.whatsapp,seatLimit:lead.studentCount,billingCycle:lead.billingCycle,pricePerStudentCents:netMonthly,moduleIds:lead.moduleIds,...body};
+    if(data.pricePerStudentCents==null||data.seatLimit==null||!["monthly","annual"].includes(data.billingCycle))throw fail("Informe o valor mensal por aluno, a quantidade e a modalidade contratada.");
+    const institution=await createInstitution({$transaction:fn=>fn(tx)},actor,data);
+    const updated=await tx.enterpriseLead.updateMany({where:{id,status:"CONTACTED",archivedAt:null,convertedInstitutionId:null},data:{status:"CLOSED",convertedInstitutionId:institution.id}});
+    if(updated.count!==1)throw fail("Solicitação alterada. Atualize e tente novamente.",409);
+    await audit(tx,actor,"CONVERT_LEAD","ENTERPRISE_LEAD",id,{institutionId:institution.id});
+    return institution;
+  });
+}
+async function archiveLead(db,actor,id){
+  return transact(db,async tx=>{
+    await contactedLead(tx,id);
+    const result=await tx.enterpriseLead.updateMany({where:{id,status:"CONTACTED",archivedAt:null,convertedInstitutionId:null},data:{status:"CLOSED",archivedAt:new Date()}});
+    if(result.count!==1)throw fail("Solicitação alterada. Atualize e tente novamente.",409);
+    await audit(tx,actor,"ARCHIVE_LEAD","ENTERPRISE_LEAD",id,{status:"CLOSED"});
+    return tx.enterpriseLead.findUnique({where:{id},select:leadSelect});
   });
 }
 async function attempts(db,query){
@@ -416,4 +453,4 @@ async function removeCollaborator(db,actor,id){
   });
 }
 const sales=staff=>{if(!hasStaffRole(staff,"AFFILIATE"))throw fail("Acesso não autorizado.",403);return {code:staff.promoCode??null,active:staff.active,commissionBps:staff.commissionBps??0};};
-module.exports={overview,users,createUser,updateUser,institutions,createInstitution,updateInstitution,updateLead,attempts,collaborators,grantCollaborator,updateCollaborator,removeCollaborator,sales,pagination,actualStudentWhere};
+module.exports={overview,users,createUser,updateUser,institutions,createInstitution,updateInstitution,updateLead,convertLead,archiveLead,attempts,collaborators,grantCollaborator,updateCollaborator,removeCollaborator,sales,pagination,actualStudentWhere};

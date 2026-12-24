@@ -17,7 +17,9 @@ const actions={
   UPDATE_TEAM:"Atualização de integrante",
   ASSIGN_SIMULATION:"Vincular simulado",
   UNASSIGN_SIMULATION:"Desvincular simulado",
-  UPDATE_LEAD:"Atualização de proposta comercial"
+  UPDATE_LEAD:"Atualização de proposta comercial",
+  CONVERT_LEAD:"Cadastrar instituição a partir de proposta",
+  ARCHIVE_LEAD:"Excluir solicitação comercial"
 };
 const statuses={PENDING:"Pendente",APPROVED:"Aprovada",REJECTED:"Rejeitada"};
 const tones={PENDING:"border-amber-200 bg-amber-50 text-amber-800",APPROVED:"border-teal-200 bg-teal-50 text-teal-800",REJECTED:"border-rose-200 bg-rose-50 text-rose-700"};
@@ -87,8 +89,11 @@ function comparison(request){
   const assigned=Boolean(before.association);
   return {rows:[{key:"simulation",label:"Simulado",before:before.simulation?.title||resourceText(request)||"Simulado",after:before.simulation?.title||resourceText(request)||"Simulado",same:true},{key:"association",label:"Vínculo institucional",before:assigned?"Vinculado":"Não vinculado",after:request.action==="ASSIGN_SIMULATION"?"Vinculado":"Não vinculado",same:assigned===(request.action==="ASSIGN_SIMULATION")}],creation:false,unknown:!actions[request.action]||Object.keys(payload).some(k=>k!=="simulationId")};
  }
+ if(request.action==="ARCHIVE_LEAD")return {rows:[{key:"status",label:"Solicitação",before:"Contatada",after:"Excluída (histórico preservado)",same:false}],creation:false,unknown:false};
+ const lead=before.lead;
+ const convertedOriginal=lead?{name:lead.institutionName,email:lead.email,cnpj:lead.cnpj,city:lead.city,responsibleName:lead.representativeName,phone:lead.whatsapp,seatLimit:lead.studentCount,moduleIds:lead.moduleIds,billingCycle:lead.billingCycle,pricePerStudentCents:lead.billingCycle==="annual"?Math.round(lead.totalCents/(12*lead.studentCount)):lead.pricePerStudentCents}:null;
  const creation=["CREATE_INSTITUTION","CREATE_TEAM"].includes(request.action);
- const original=request.action==="UPDATE_INSTITUTION"?before.institution:request.action==="UPDATE_PROFILE"?before.profile:request.action==="UPDATE_TEAM"?before.member:request.action==="UPDATE_LEAD"?before.lead:null;
+ const original=request.action==="UPDATE_INSTITUTION"?before.institution:request.action==="UPDATE_PROFILE"?before.profile:request.action==="UPDATE_TEAM"?before.member:request.action==="UPDATE_LEAD"?before.lead:request.action==="CONVERT_LEAD"?convertedOriginal:null;
  const rows=fieldOrder.filter(key=>Object.hasOwn(payload,key)).map(key=>({key,label:fieldNames[key],before:original?.[key],after:payload[key],same:!creation&&JSON.stringify(original?.[key]??null)===JSON.stringify(payload[key]??null)}));
  return {rows,creation,unknown:!actions[request.action]||Object.keys(payload).some(key=>!fieldNames[key])||rows.length===0};
 }

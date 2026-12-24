@@ -3,12 +3,13 @@ const institutions = require("./StaffInstitutionService");
 const {hasStaffRole} = require("./staffRoles");
 
 const ACTION_FIELDS=Object.freeze({
- CREATE_INSTITUTION:["name","email","institutionCode","pricePerStudentCents","billingCycle","seatLimit","cnpj","city","responsibleName","phone"],
+ CREATE_INSTITUTION:["name","email","institutionCode","pricePerStudentCents","billingCycle","seatLimit","moduleIds","cnpj","city","responsibleName","phone"],
  UPDATE_INSTITUTION:["name","email","institutionCode","status"],
  UPDATE_PROFILE:["cnpj","city","phone","responsibleName","seatLimit","moduleIds","billingCycle","pricePerStudentCents","planStatus","planStartsAt","planEndsAt"],
  CREATE_TEAM:["name","email","phone","role","active"],
  UPDATE_TEAM:["name","email","phone","role","active"],
- ASSIGN_SIMULATION:["simulationId"],UNASSIGN_SIMULATION:[],UPDATE_LEAD:["status"]
+ ASSIGN_SIMULATION:["simulationId"],UNASSIGN_SIMULATION:[],UPDATE_LEAD:["status"],
+ CONVERT_LEAD:["name","email","institutionCode","pricePerStudentCents","billingCycle","seatLimit","moduleIds","cnpj","city","responsibleName","phone"],ARCHIVE_LEAD:[]
 });
 const ACTIONS=Object.keys(ACTION_FIELDS);
 const STATUSES=["PENDING","APPROVED","REJECTED"];
@@ -47,7 +48,7 @@ function normalizeEnvelope(action,envelope){
  let resourceId=idOrNull(envelope.resourceId);
  const body=envelope.payload;
  if(!plain(body)||Object.keys(body).some(key=>!ACTION_FIELDS[action].includes(key)))throw fail("Dados da solicitação inválidos.");
- if(action!=="UNASSIGN_SIMULATION"&&Object.keys(body).length===0)throw fail("Informe os dados da alteração.");
+ if(!["UNASSIGN_SIMULATION","ARCHIVE_LEAD"].includes(action)&&Object.keys(body).length===0)throw fail("Informe os dados da alteração.");
  for(const [key,value] of Object.entries(body)){
    if(key==="moduleIds"){
      if(!Array.isArray(value)||value.some(item=>typeof item!=="string"))throw fail("Selecione módulos válidos.");
@@ -59,8 +60,8 @@ function normalizeEnvelope(action,envelope){
    if(!validId(payload.simulationId)||resourceId&&resourceId!==payload.simulationId)throw fail("Identificador de simulado inválido.");
    resourceId=payload.simulationId;
  }
- const withInstitution=!["CREATE_INSTITUTION","UPDATE_LEAD"].includes(action);
- const withResource=["UPDATE_TEAM","ASSIGN_SIMULATION","UNASSIGN_SIMULATION","UPDATE_LEAD"].includes(action);
+ const withInstitution=!["CREATE_INSTITUTION","UPDATE_LEAD","CONVERT_LEAD","ARCHIVE_LEAD"].includes(action);
+ const withResource=["UPDATE_TEAM","ASSIGN_SIMULATION","UNASSIGN_SIMULATION","UPDATE_LEAD","CONVERT_LEAD","ARCHIVE_LEAD"].includes(action);
  if(Boolean(institutionId)!==withInstitution||Boolean(resourceId)!==withResource)throw fail("Identificadores da solicitação inválidos.");
  return {action,institutionId,resourceId,payload};
 }
@@ -68,12 +69,12 @@ const institutionFields={id:true,name:true,email:true,status:true,institutionCod
 const profileFields={institutionId:true,cnpj:true,city:true,phone:true,responsibleName:true,seatLimit:true,moduleIds:true,billingCycle:true,pricePerStudentCents:true,planStatus:true,planStartsAt:true,planEndsAt:true,updatedAt:true};
 const teamFields={id:true,institutionId:true,name:true,email:true,phone:true,role:true,active:true,updatedAt:true};
 const simulationFields={id:true,title:true,subject:true,requiredPlan:true,published:true,reviewStatus:true,updatedAt:true};
-const leadFields={id:true,institutionName:true,status:true,updatedAt:true};
+const leadFields={id:true,institutionName:true,status:true,archivedAt:true,convertedInstitutionId:true,updatedAt:true};
 async function snapshot(tx,record){
  const {action,institutionId,resourceId}=record;
  if(action==="CREATE_INSTITUTION")return null;
- if(action==="UPDATE_LEAD"){
-   const lead=await tx.enterpriseLead.findUnique({where:{id:resourceId},select:leadFields});
+ if(["UPDATE_LEAD","CONVERT_LEAD","ARCHIVE_LEAD"].includes(action)){
+   const lead=await tx.enterpriseLead.findUnique({where:{id:resourceId},select:action==="CONVERT_LEAD"?{...leadFields,email:true,cnpj:true,city:true,representativeName:true,whatsapp:true,studentCount:true,moduleIds:true,billingCycle:true,pricePerStudentCents:true,totalCents:true}:leadFields});
    if(!lead)throw fail("Solicitação comercial não encontrada.",404);
    return serialize({lead});
  }
@@ -110,6 +111,8 @@ async function apply(tx,record,staff){
  case "ASSIGN_SIMULATION":return institutions.assignSimulation(db,staff,institutionId,payload);
  case "UNASSIGN_SIMULATION":return institutions.unassignSimulation(db,staff,institutionId,resourceId);
  case "UPDATE_LEAD":return {item:await management.updateLead(db,actor,resourceId,payload)};
+ case "CONVERT_LEAD":return {item:await management.convertLead(db,actor,resourceId,payload)};
+ case "ARCHIVE_LEAD":return {item:await management.archiveLead(db,actor,resourceId)};
  default:throw fail("Solicitação inválida.");
  }
 }
@@ -123,8 +126,8 @@ async function preflight(tx,record,staff){
    await tx.$executeRawUnsafe("ROLLBACK TO SAVEPOINT institution_approval_preflight");
    await tx.$executeRawUnsafe("RELEASE SAVEPOINT institution_approval_preflight");
  }
- if(record.action==="CREATE_INSTITUTION"||record.action==="UPDATE_INSTITUTION"){
-   if(record.action==="CREATE_INSTITUTION"||Object.hasOwn(record.payload,"institutionCode"))record.payload.institutionCode=result.item.institutionCode;
+ if(["CREATE_INSTITUTION","UPDATE_INSTITUTION","CONVERT_LEAD"].includes(record.action)){
+   if(["CREATE_INSTITUTION","CONVERT_LEAD"].includes(record.action)||Object.hasOwn(record.payload,"institutionCode"))record.payload.institutionCode=result.item.institutionCode;
    if(Object.hasOwn(record.payload,"email"))record.payload.email=result.item.email;
    if(Object.hasOwn(record.payload,"name"))record.payload.name=result.item.name;
  }
@@ -132,13 +135,14 @@ async function preflight(tx,record,staff){
 async function duplicatePending(tx,record){
  const {action,institutionId,resourceId,payload}=record;
  const payloadFilter=action==="CREATE_INSTITUTION"?{path:["email"],equals:payload.email}:{equals:payload};
- const duplicate=await tx.institutionChangeRequest.findFirst({where:{action,institutionId,resourceId,status:"PENDING",payload:payloadFilter},select:{id:true}});
+ const terminalLead=["CONVERT_LEAD","ARCHIVE_LEAD"].includes(action);
+ const duplicate=await tx.institutionChangeRequest.findFirst({where:terminalLead?{action:{in:["CONVERT_LEAD","ARCHIVE_LEAD"]},resourceId,status:"PENDING"}:{action,institutionId,resourceId,status:"PENDING",payload:payloadFilter},select:{id:true}});
  if(duplicate)throw fail("Já existe uma solicitação pendente para esta alteração.",409);
 }
 const selectFields={id:true,action:true,institutionId:true,resourceId:true,requestedBy:true,payload:true,before:true,status:true,reviewedAt:true,reviewedBy:true,reason:true,result:true,createdAt:true,updatedAt:true};
 function resourceName(item){
  const before=item.before||{},payload=item.payload||{};
- if(item.action==="UPDATE_LEAD")return before.lead?.institutionName||null;
+ if(["UPDATE_LEAD","CONVERT_LEAD","ARCHIVE_LEAD"].includes(item.action))return before.lead?.institutionName||null;
  if(["CREATE_TEAM","UPDATE_TEAM"].includes(item.action))return item.result?.item?.name||payload.name||before.member?.name||null;
  if(["ASSIGN_SIMULATION","UNASSIGN_SIMULATION"].includes(item.action))return before.simulation?.title||null;
  return null;
@@ -243,7 +247,7 @@ async function approveInstitutionChange(db,staff,id){
    const result=serialize(applied);
    const updated=await tx.institutionChangeRequest.update({where:{id:row.id},data:{
      status:"APPROVED",reviewedAt:new Date(),reviewedBy:reviewerId,reason:null,result,
-     ...(row.action==="CREATE_INSTITUTION"?{institutionId:applied.item.id}:{}),
+     ...(["CREATE_INSTITUTION","CONVERT_LEAD"].includes(row.action)?{institutionId:applied.item.id}:{}),
      ...(row.action==="CREATE_TEAM"?{resourceId:applied.item.id}:{})
    },select:selectFields});
    await audit(tx,reviewerId,"INSTITUTION_CHANGE_REQUEST_APPROVED",row.id,auditDetails(updated));

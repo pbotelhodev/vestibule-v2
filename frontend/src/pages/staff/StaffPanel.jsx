@@ -218,35 +218,548 @@ function parseInstitutionPrice(value){
   const cents=Number(integer)*100+Number(decimal.padEnd(2,"0"));
   return Number.isSafeInteger(cents)&&cents>=0&&cents<=100000000?cents:NaN;
 }
-function InstitutionEditor({item,staffRole,onSaved,onClose}){
-  const create=!item;
-  const [name,setName]=useState(item?.name||""),[email,setEmail]=useState(item?.email||""),[code,setCode]=useState(item?.institutionCode||""),[status,setStatus]=useState(item?.status||"ACTIVE"),[priceText,setPriceText]=useState(""),[billingCycle,setBillingCycle]=useState("monthly"),[seatLimit,setSeatLimit]=useState(""),[cnpj,setCnpj]=useState(""),[city,setCity]=useState(""),[uf,setUf]=useState(""),[responsibleName,setResponsibleName]=useState(""),[phone,setPhone]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("");
-  async function submit(e){e.preventDefault();if(busy)return;setError("");const price=create?parseInstitutionPrice(priceText):null;const seats=create&&seatLimit!==""?Number(seatLimit):null;if(seats!==null&&(!Number.isSafeInteger(seats)||seats<1||seats>100000)){setError("Informe uma quantidade de alunos entre 1 e 100.000.");return;}if(Number.isNaN(price)){setError("Informe um valor válido, de R$ 0,00 até R$ 1.000.000,00.");return;}if(create&&cnpj&&digitsOnly(cnpj).length!==14){setError("Informe o CNPJ completo, com 14 dígitos.");return;}if(create&&phone&&(digitsOnly(phone).length<10||digitsOnly(phone).length>15)){setError("Informe um telefone válido, com DDD.");return;}if(create&&uf&&!clean(city)){setError("Informe a cidade correspondente à UF.");return;}setBusy(true);try{
-    const data={name:clean(name),email:clean(email),...(clean(code)?{institutionCode:clean(code)}:{}),...(create&&price!==null?{pricePerStudentCents:price}:{}),...(create&&(price!==null||seats!==null||billingCycle==="annual")?{billingCycle,...(seats!==null?{seatLimit:seats}:{})}:{}),...(create?{...(cnpj?{cnpj:digitsOnly(cnpj)}:{}),...(clean(city)?{city:clean(city)+(uf?" / "+uf:"")}:{}),...(clean(responsibleName)?{responsibleName:clean(responsibleName)}:{}),...(phone?{phone:digitsOnly(phone)}:{})}:{})};
-    const response=create?await api.post("/staff/institutions",data):await api.patch("/staff/institutions/"+encodeURIComponent(item.id),{...data,status});onSaved(response.data?.queued?"Solicitação enviada para aprovação. Os dados oficiais serão atualizados somente após a análise.":create?"Instituição cadastrada.":"Instituição atualizada.");
-  }catch(e){setError(errText(e));}finally{setBusy(false);}}
-  return <FormModal title={create?"Cadastrar instituição":"Editar instituição"} subtitle={staffRole==="SALES"?"O código permite vincular alunos à instituição. O cadastro e as alterações dependem de aprovação administrativa.":"O código institucional permite vincular alunos à instituição."} onClose={onClose}><form onSubmit={submit} className="p-5 sm:p-6"><div className="grid gap-4 sm:grid-cols-2">
-    <Label label="Nome da instituição" span><input required className={field} value={name} onChange={e=>setName(e.target.value)} placeholder="Nome da escola ou cursinho"/></Label>
-    <Label label="E-mail institucional"><input required type="email" className={field} value={email} onChange={e=>setEmail(e.target.value)}/></Label>
-    <Label label="Código institucional"><input className={field+" uppercase"} value={code} onChange={e=>setCode(e.target.value)} placeholder={create?"Gerado se vazio":"Código de vínculo"} maxLength={64}/></Label>
-    {create&&<>
-      <Label label="CNPJ"><input className={field} value={cnpj} onChange={e=>setCnpj(formatCnpj(e.target.value))} inputMode="numeric" placeholder="00.000.000/0000-00" maxLength={18}/></Label>
-      <Label label="Telefone / WhatsApp"><input className={field} value={phone} onChange={e=>setPhone(formatPhone(e.target.value))} type="tel" placeholder="(00) 00000-0000" maxLength={24}/></Label>
-      <Label label="Cidade"><input className={field} value={city} onChange={e=>setCity(e.target.value)} maxLength={110} placeholder="Nome da cidade"/></Label>
-      <Label label="UF"><select className={field} value={uf} onChange={e=>setUf(e.target.value)}><option value="">Selecione a UF</option>{["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"].map(v=><option value={v} key={v}>{v}</option>)}</select></Label>
-      <Label label="Responsável institucional" span><input className={field} value={responsibleName} onChange={e=>setResponsibleName(e.target.value)} maxLength={180} placeholder="Nome do responsável"/></Label>
-    </>}
-    {create&&<><Label label="Tipo de contrato"><select className={field} value={billingCycle} onChange={e=>setBillingCycle(e.target.value)}><option value="monthly">Mensal</option><option value="annual">Anual</option></select></Label><Label label="Quantidade de alunos contratados"><input className={field} type="number" min="1" max="100000" step="1" value={seatLimit} onChange={e=>setSeatLimit(e.target.value)} placeholder="100"/></Label><Label label="Valor mensal contratado por aluno (R$)" span><div className="relative"><span className="pointer-events-none absolute left-3.5 top-3.5 text-sm font-semibold text-slate-500">R$</span><input className={field+" pl-10"} inputMode="decimal" value={priceText} onChange={e=>setPriceText(e.target.value)} onBlur={()=>{const cents=parseInstitutionPrice(priceText);if(cents!==null&&Number.isFinite(cents))setPriceText((cents/100).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2}));}} placeholder="0,00" maxLength={24}/></div><span className="mt-1.5 block text-xs font-normal leading-relaxed text-slate-500">Informe o valor mensal já negociado por aluno. O contrato anual soma 12 meses.</span></Label><ContractValuePreview monthlyCents={parseInstitutionPrice(priceText)} billingCycle={billingCycle} seatLimit={seatLimit===""?null:Number(seatLimit)}/></>}
-    {!create&&<Label label="Status"><select className={field} value={status} onChange={e=>setStatus(e.target.value)}>{["ACTIVE","PENDING","SUSPENDED"].map(s=><option key={s} value={s}>{statuses[s]}</option>)}</select></Label>}
-    </div>{create&&<section aria-label="Contrato assinado" className="mt-5 rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-sm font-semibold text-slate-700">Contrato assinado</h3><p className="mt-1 text-xs leading-relaxed text-slate-500">O envio de documentos ainda não está disponível.</p></div><button type="button" disabled className={secondary}><FileText className="size-4"/>Anexar contrato</button></div></section>}<p className="mt-4 text-xs leading-relaxed text-slate-500">O cadastro não gera cobrança nem assinatura automaticamente.</p>{error&&<Notice>{error}</Notice>}<FormActions onClose={onClose} busy={busy} create={create} createLabel={staffRole==="SALES"?"Solicitar cadastro":"Cadastrar instituição"} update={staffRole==="SALES"?"Enviar para aprovação":"Salvar alterações"}/></form></FormModal>;
+function InstitutionEditor({ item, lead, staffRole, onSaved, onClose }) {
+  const create = !item;
+  const cityParts=String(lead?.city||"").split(" / ");
+  const leadCity=cityParts.length===2&&/^[A-Z]{2}$/.test(cityParts[1])?[null,cityParts[0],cityParts[1]]:null;
+  const originalMonthly=lead?.billingCycle==="annual"?Math.round(lead.totalCents/(12*lead.studentCount)):lead?.pricePerStudentCents;
+  const [name, setName] = useState(item?.name || lead?.institutionName || ""),
+    [email, setEmail] = useState(item?.email || lead?.email || ""),
+    [code, setCode] = useState(item?.institutionCode || ""),
+    [status, setStatus] = useState(item?.status || "ACTIVE"),
+    [priceText, setPriceText] = useState(Number.isSafeInteger(originalMonthly)?(originalMonthly/100).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2}):""),
+    [billingCycle,setBillingCycle]=useState(lead?.billingCycle||"monthly"),
+    [seatLimit,setSeatLimit]=useState(lead?.studentCount!=null?String(lead.studentCount):""),
+    [moduleIds,setModuleIds]=useState(lead?.moduleIds||[]),
+    [cnpj, setCnpj] = useState(formatCnpj(lead?.cnpj)),
+    [city, setCity] = useState(leadCity?.[1]||lead?.city||""),
+    [uf, setUf] = useState(leadCity?.[2]||""),
+    [responsibleName, setResponsibleName] = useState(lead?.representativeName||""),
+    [phone, setPhone] = useState(formatPhone(lead?.whatsapp)),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  async function submit(e) {
+    e.preventDefault();
+    if (busy) return;
+    setError("");
+    const price = create ? parseInstitutionPrice(priceText) : null;
+    const seats = create && seatLimit!=="" ? Number(seatLimit) : null;
+    if(seats!==null&&(!Number.isSafeInteger(seats)||seats<1||seats>100000)){setError("Informe uma quantidade de alunos entre 1 e 100.000.");return;}
+    if(lead&&(price===null||seats===null)){setError("Informe o valor mensal e a quantidade contratada de alunos.");return;}
+    if (Number.isNaN(price)) {
+      setError("Informe um valor válido, de R$ 0,00 até R$ 1.000.000,00.");
+      return;
+    }
+    if (create && cnpj && digitsOnly(cnpj).length !== 14) {
+      setError("Informe o CNPJ completo, com 14 dígitos.");
+      return;
+    }
+    if (
+      create &&
+      phone &&
+      (digitsOnly(phone).length < 10 || digitsOnly(phone).length > 15)
+    ) {
+      setError("Informe um telefone válido, com DDD.");
+      return;
+    }
+    if (create && uf && !clean(city)) {
+      setError("Informe a cidade correspondente à UF.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const data = {
+        name: clean(name),
+        email: clean(email),
+        ...(clean(code) ? { institutionCode: clean(code) } : {}),
+        ...(create && price !== null ? { pricePerStudentCents: price } : {}),
+        ...(create&&(price!==null||seats!==null||billingCycle==="annual")?{billingCycle,...(seats!==null?{seatLimit:seats}:{})}:{}),
+        ...(create
+          ? {
+              ...(cnpj ? { cnpj: digitsOnly(cnpj) } : {}),
+              ...(clean(city)
+                ? { city: clean(city) + (uf ? " / " + uf : "") }
+                : {}),
+              ...(clean(responsibleName)
+                ? { responsibleName: clean(responsibleName) }
+                : {}),
+              ...(phone ? { phone: digitsOnly(phone) } : {}),
+            }
+          : {}),
+      };
+      const response = lead
+        ? await api.post("/staff/leads/"+encodeURIComponent(lead.id)+"/convert",{...data,cnpj:cnpj?digitsOnly(cnpj):null,city:clean(city)?clean(city)+(uf?" / "+uf:""):null,responsibleName:clean(responsibleName)||null,phone:phone?digitsOnly(phone):null,moduleIds})
+        : create
+        ? await api.post("/staff/institutions", data)
+        : await api.patch(
+            "/staff/institutions/" + encodeURIComponent(item.id),
+            { ...data, status },
+          );
+      onSaved(
+        response.data?.queued
+          ? "Solicitação enviada para aprovação. Os dados oficiais serão atualizados somente após a análise."
+          : create
+            ? "Instituição cadastrada."
+            : "Instituição atualizada.",
+      );
+    } catch (e) {
+      setError(errText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <FormModal
+      title={lead?"Cadastrar a partir da solicitação":create ? "Cadastrar instituição" : "Editar instituição"}
+      subtitle={
+        staffRole === "SALES"
+          ? "O código permite vincular alunos à instituição. O cadastro e as alterações dependem de aprovação administrativa."
+          : "O código institucional permite vincular alunos à instituição."
+      }
+      onClose={onClose}
+    >
+      <form onSubmit={submit} className="p-5 sm:p-6">
+        {lead&&<p className="mb-4 rounded-xl border border-teal-100 bg-teal-50 p-3 text-sm leading-6 text-teal-900">Dados preenchidos com a proposta comercial. Ajuste os valores e módulos negociados antes de cadastrar. {lead.billingCycle==="annual"&&"O valor mensal inclui o desconto anual original da proposta."}</p>}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Label label="Nome da instituição" span>
+            <input
+              required
+              className={field}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Nome da escola ou cursinho"
+            />
+          </Label>
+          <Label label="E-mail institucional">
+            <input
+              required
+              type="email"
+              className={field}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </Label>
+          <Label label="Código institucional">
+            <input
+              className={field + " uppercase"}
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              placeholder={create ? "Gerado se vazio" : "Código de vínculo"}
+              maxLength={64}
+            />
+          </Label>
+          {create && (
+            <>
+              <Label label="CNPJ">
+                <input
+                  className={field}
+                  value={cnpj}
+                  onChange={(e) => setCnpj(formatCnpj(e.target.value))}
+                  inputMode="numeric"
+                  placeholder="00.000.000/0000-00"
+                  maxLength={18}
+                />
+              </Label>
+              <Label label="Telefone / WhatsApp">
+                <input
+                  className={field}
+                  value={phone}
+                  onChange={(e) => setPhone(formatPhone(e.target.value))}
+                  type="tel"
+                  placeholder="(00) 00000-0000"
+                  maxLength={24}
+                />
+              </Label>
+              <Label label="Cidade">
+                <input
+                  className={field}
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                  maxLength={110}
+                  placeholder="Nome da cidade"
+                />
+              </Label>
+              <Label label="UF">
+                <select
+                  className={field}
+                  value={uf}
+                  onChange={(e) => setUf(e.target.value)}
+                >
+                  <option value="">Selecione a UF</option>
+                  {[
+                    "AC",
+                    "AL",
+                    "AP",
+                    "AM",
+                    "BA",
+                    "CE",
+                    "DF",
+                    "ES",
+                    "GO",
+                    "MA",
+                    "MT",
+                    "MS",
+                    "MG",
+                    "PA",
+                    "PB",
+                    "PR",
+                    "PE",
+                    "PI",
+                    "RJ",
+                    "RN",
+                    "RS",
+                    "RO",
+                    "RR",
+                    "SC",
+                    "SP",
+                    "SE",
+                    "TO",
+                  ].map((v) => (
+                    <option value={v} key={v}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+              </Label>
+              <Label label="Responsável institucional" span>
+                <input
+                  className={field}
+                  value={responsibleName}
+                  onChange={(e) => setResponsibleName(e.target.value)}
+                  maxLength={180}
+                  placeholder="Nome do responsável"
+                />
+              </Label>
+            </>
+          )}
+          {create && (
+            <>
+            <Label label="Tipo de contrato"><select className={field} value={billingCycle} onChange={e=>setBillingCycle(e.target.value)}><option value="monthly">Mensal</option><option value="annual">Anual</option></select></Label>
+            <Label label="Quantidade de alunos contratados"><input className={field} type="number" min="1" max="100000" step="1" value={seatLimit} onChange={e=>setSeatLimit(e.target.value)} placeholder="100"/></Label>
+            <Label label="Valor mensal contratado por aluno (R$)" span>
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3.5 top-3.5 text-sm font-semibold text-slate-500">
+                  R$
+                </span>
+                <input
+                  className={field + " pl-10"}
+                  inputMode="decimal"
+                  value={priceText}
+                  onChange={(e) => setPriceText(e.target.value)}
+                  onBlur={() => {
+                    const cents = parseInstitutionPrice(priceText);
+                    if (cents !== null && Number.isFinite(cents))
+                      setPriceText(
+                        (cents / 100).toLocaleString("pt-BR", {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        }),
+                      );
+                  }}
+                  placeholder="0,00"
+                  maxLength={24}
+                />
+              </div>
+              <span className="mt-1.5 block text-xs font-normal leading-relaxed text-slate-500">
+                Informe o valor mensal já negociado por aluno. O contrato anual soma 12 meses.
+              </span>
+            </Label>
+            {lead&&<fieldset className="sm:col-span-2"><legend className="text-sm font-semibold text-slate-700">Módulos contratados</legend><div className="mt-2 grid gap-2 sm:grid-cols-2">{Object.entries({simulados:"Simulados",provas:"Provas",relatorios:"Relatórios",questoes:"Banco de questões",redacao:"Redação"}).map(([id,label])=><label key={id} className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 p-3 text-sm"><input type="checkbox" className="size-4 accent-teal-700" checked={moduleIds.includes(id)} onChange={()=>setModuleIds(prev=>prev.includes(id)?prev.filter(x=>x!==id):[...prev,id])}/>{label}</label>)}</div></fieldset>}
+            <ContractValuePreview monthlyCents={parseInstitutionPrice(priceText)} billingCycle={billingCycle} seatLimit={seatLimit===""?null:Number(seatLimit)}/>
+            </>
+          )}
+          {!create && (
+            <Label label="Status">
+              <select
+                className={field}
+                value={status}
+                onChange={(e) => setStatus(e.target.value)}
+              >
+                {["ACTIVE", "PENDING", "SUSPENDED"].map((s) => (
+                  <option key={s} value={s}>
+                    {statuses[s]}
+                  </option>
+                ))}
+              </select>
+            </Label>
+          )}
+        </div>
+        {create && (
+          <section
+            aria-label="Contrato assinado"
+            className="mt-5 rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-700">
+                  Contrato assinado
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                  O envio de documentos ainda não está disponível.
+                </p>
+              </div>
+              <button type="button" disabled className={secondary}>
+                <FileText className="size-4" />
+                Anexar contrato
+              </button>
+            </div>
+          </section>
+        )}
+        <p className="mt-4 text-xs leading-relaxed text-slate-500">
+          O cadastro não gera cobrança nem assinatura automaticamente.
+        </p>
+        {error && <Notice>{error}</Notice>}
+        <FormActions
+          onClose={onClose}
+          busy={busy}
+          create={create}
+          createLabel={
+            staffRole === "SALES"
+              ? "Solicitar cadastro"
+              : "Cadastrar instituição"
+          }
+          update={
+            staffRole === "SALES"
+              ? "Enviar para aprovação"
+              : "Salvar alterações"
+          }
+        />
+      </form>
+    </FormModal>
+  );
 }
-function Institutions({staffRole,onOpen}){
-  const list=useList("/staff/institutions"),[view,setView]=useState("institutions"),[editor,setEditor]=useState(null),[message,setMessage]=useState(""),[error,setError]=useState(""),[saving,setSaving]=useState(null);
-  async function change(id,status){setSaving(id);setError("");try{const response=await api.patch("/staff/leads/"+encodeURIComponent(id),{status});setMessage(response.data?.queued?"Solicitação enviada para aprovação. O status atual permanece até a análise.":"Status da solicitação atualizado.");list.reload();}catch(e){setError(errText(e));}finally{setSaving(null);}}
-  return <><Header title="Instituições" subtitle={staffRole==="SALES"?"Proponha cadastros e alterações institucionais para aprovação da administração.":"Cadastre escolas e cursinhos, gerencie seus códigos e acompanhe solicitações comerciais."}><button type="button" className={primary} onClick={()=>setEditor({create:true})}><Plus className="size-4"/>Cadastrar instituição</button></Header>
-    <section className={panel}><div className="mb-5 flex flex-wrap items-center justify-between gap-4"><div className="inline-flex max-w-full gap-1 rounded-xl bg-slate-100 p-1">{[["institutions","Instituições"],["leads","Solicitações comerciais"]].map(([id,label])=><button type="button" key={id} onClick={()=>{setView(id);list.setPage(1);setMessage("");}} className={"cursor-pointer rounded-lg px-3 py-2 text-xs font-semibold transition sm:text-sm "+(id===view?"bg-white text-teal-800 shadow-sm":"text-slate-500 hover:text-teal-800")}>{label}</button>)}</div><div className="w-full min-w-0 sm:max-w-md"><SearchBar list={list} placeholder="Nome, e-mail ou instituição"/></div></div>
-    {message&&<Notice kind="success">{message}</Notice>}{error&&<Notice>{error}</Notice>}<ListState list={list}>{view==="institutions"?<><Table columns={["Instituição","E-mail","Código","Status","Cadastro","Ações"]} items={list.data?.items} render={i=><><td className={td}><button type="button" className="flex cursor-pointer items-center gap-2 text-left font-semibold text-[#087E76] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-teal-600" onClick={()=>onOpen(i.id)}>{i.name||"—"}<ArrowUpRight className="size-3.5 shrink-0"/></button></td><td className={td}>{i.email||"—"}</td><td className={td}><code className="rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">{i.institutionCode||i.code||"—"}</code></td><td className={td}><Badge value={i.status}/></td><td className={td+" whitespace-nowrap text-xs"}>{fmtDate(i.createdAt)}</td><td className={td}><button className={secondary} type="button" onClick={()=>{setEditor(i);setMessage("");}}><Pencil className="size-3.5"/>Editar</button></td></>}/><Pager list={list}/></>:<><Table columns={["Solicitação","Instituição","Status","Cadastro","Ações"]} items={list.data?.leads} render={l=><><td className={td}><p className="font-semibold text-slate-900">{l.representativeName||"—"}</p><p className="mt-1 text-xs text-slate-500">{l.email||"—"}</p>{l.whatsapp&&<p className="mt-1 text-xs text-slate-500">{l.whatsapp}</p>}</td><td className={td}><p className="font-semibold">{l.institutionName||"—"}</p><p className="mt-1 text-xs text-slate-500">{[l.city,l.studentCount!=null?l.studentCount+" aluno(s)":null].filter(Boolean).join(" · ")}</p></td><td className={td}><Badge value={l.status}/></td><td className={td+" whitespace-nowrap text-xs"}>{fmtDate(l.createdAt)}</td><td className={td}><label className="sr-only" htmlFor={"lead-"+l.id}>Alterar status</label><select className={field+" min-w-40"} id={"lead-"+l.id} value={l.status} disabled={saving===l.id} onChange={e=>change(l.id,e.target.value)}>{["PENDING_CONTACT","CONTACTED","CLOSED"].map(s=><option key={s} value={s}>{statuses[s]}</option>)}</select></td></>}/><Pager list={list} total={list.data?.leadsTotal}/></>}</ListState></section>
-    {editor&&<InstitutionEditor key={editor.id||"new"} item={editor.create?null:editor} staffRole={staffRole} onClose={()=>setEditor(null)} onSaved={msg=>{setEditor(null);setMessage(msg);list.reload();}}/>}</>;
+function Institutions({ staffRole, onOpen }) {
+  const [view,setView]=useState("institutions");
+  const list = useList("/staff/institutions",{leadArchive:view==="archived-leads"?"archived":"active"}),
+    [editor, setEditor] = useState(null),
+    [message, setMessage] = useState(""),
+    [error, setError] = useState(""),
+    [saving, setSaving] = useState(null),[archiveTarget,setArchiveTarget]=useState(null);
+  async function archive(){
+    if(!archiveTarget||saving)return;setSaving(archiveTarget.id);setError("");
+    try{const response=await api.post("/staff/leads/"+encodeURIComponent(archiveTarget.id)+"/archive",{});setMessage(response.data?.queued?"Exclusão enviada para aprovação.":"Solicitação excluída. O histórico foi preservado.");setArchiveTarget(null);list.reload();}catch(e){setError(errText(e));setArchiveTarget(null);}finally{setSaving(null);}
+  }
+  async function change(id, status) {
+    setSaving(id);
+    setError("");
+    try {
+      const response = await api.patch(
+        "/staff/leads/" + encodeURIComponent(id),
+        { status },
+      );
+      setMessage(
+        response.data?.queued
+          ? "Solicitação enviada para aprovação. O status atual permanece até a análise."
+          : "Status da solicitação atualizado.",
+      );
+      list.reload();
+    } catch (e) {
+      setError(errText(e));
+    } finally {
+      setSaving(null);
+    }
+  }
+  return (
+    <>
+      <Header
+        title="Instituições"
+        subtitle={
+          staffRole === "SALES"
+            ? "Proponha cadastros e alterações institucionais para aprovação da administração."
+            : "Cadastre escolas e cursinhos, gerencie seus códigos e acompanhe solicitações comerciais."
+        }
+      >
+        <button
+          type="button"
+          className={primary}
+          onClick={() => setEditor({ create: true })}
+        >
+          <Plus className="size-4" />
+          Cadastrar instituição
+        </button>
+      </Header>
+      <section className={panel}>
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
+          <div className="inline-flex max-w-full gap-1 rounded-xl bg-slate-100 p-1">
+            {[
+              ["institutions", "Instituições"],
+              ["leads", "Solicitações comerciais"],
+              ["archived-leads","Excluídas"],
+            ].map(([id, label]) => (
+              <button
+                type="button"
+                key={id}
+                onClick={() => {
+                  setView(id);
+                  list.setPage(1);
+                  setMessage("");
+                }}
+                className={
+                  "cursor-pointer rounded-lg px-3 py-2 text-xs font-semibold transition sm:text-sm " +
+                  (id === view
+                    ? "bg-white text-teal-800 shadow-sm"
+                    : "text-slate-500 hover:text-teal-800")
+                }
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="w-full min-w-0 sm:max-w-md">
+            <SearchBar list={list} placeholder="Nome, e-mail ou instituição" />
+          </div>
+        </div>
+        {message && <Notice kind="success">{message}</Notice>}
+        {error && <Notice>{error}</Notice>}
+        <ListState list={list}>
+          {view === "institutions" ? (
+            <>
+              <Table
+                columns={[
+                  "Instituição",
+                  "E-mail",
+                  "Código",
+                  "Status",
+                  "Cadastro",
+                  "Ações",
+                ]}
+                items={list.data?.items}
+                render={(i) => (
+                  <>
+                    <td className={td}>
+                      <button
+                        type="button"
+                        className="flex cursor-pointer items-center gap-2 text-left font-semibold text-[#087E76] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-teal-600"
+                        onClick={() => onOpen(i.id)}
+                      >
+                        {i.name || "—"}
+                        <ArrowUpRight className="size-3.5 shrink-0" />
+                      </button>
+                    </td>
+                    <td className={td}>{i.email || "—"}</td>
+                    <td className={td}>
+                      <code className="rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">
+                        {i.institutionCode || i.code || "—"}
+                      </code>
+                    </td>
+                    <td className={td}>
+                      <Badge value={i.status} />
+                    </td>
+                    <td className={td + " whitespace-nowrap text-xs"}>
+                      {fmtDate(i.createdAt)}
+                    </td>
+                    <td className={td}>
+                      <button
+                        className={secondary}
+                        type="button"
+                        onClick={() => {
+                          setEditor(i);
+                          setMessage("");
+                        }}
+                      >
+                        <Pencil className="size-3.5" />
+                        Editar
+                      </button>
+                    </td>
+                  </>
+                )}
+              />
+              <Pager list={list} />
+            </>
+          ) : (
+            <>
+              <Table
+                columns={[
+                  "Solicitação",
+                  "Instituição",
+                  "Status",
+                  "Cadastro",
+                  "Ações",
+                ]}
+                items={list.data?.leads}
+                render={(l) => (
+                  <>
+                    <td className={td}>
+                      <p className="font-semibold text-slate-900">
+                        {l.representativeName || "—"}
+                      </p>
+                      <p className="mt-1 text-xs text-slate-500">
+                        {l.email || "—"}
+                      </p>
+                      {l.whatsapp && (
+                        <p className="mt-1 text-xs text-slate-500">
+                          {l.whatsapp}
+                        </p>
+                      )}
+                    </td>
+                    <td className={td}>
+                      <p className="font-semibold">
+                        {l.institutionName || "—"}
+                      </p>
+                      <p className="mt-1 text-xs text-slate-500">
+                        {[
+                          l.city,
+                          l.studentCount != null
+                            ? l.studentCount + " aluno(s)"
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </p>
+                    </td>
+                    <td className={td}>
+                      <Badge value={l.archivedAt?"Excluída":l.convertedInstitutionId?"Convertida":l.status} />
+                      {l.pendingAction&&<p className="mt-1 text-xs font-semibold text-amber-700">Aguardando aprovação</p>}
+                    </td>
+                    <td className={td + " whitespace-nowrap text-xs"}>
+                      {fmtDate(l.createdAt)}
+                    </td>
+                    <td className={td}>
+                      <label className="sr-only" htmlFor={"lead-" + l.id}>
+                        Alterar status
+                      </label>
+                      {l.archivedAt?<span className="text-xs text-slate-500">Histórico preservado</span>:l.convertedInstitutionId?<button type="button" className={secondary} onClick={()=>onOpen(l.convertedInstitutionId)}>Ver instituição</button>:<>
+                      <select
+                        className={field + " min-w-40"}
+                        id={"lead-" + l.id}
+                        value={l.status}
+                        disabled={saving === l.id || Boolean(l.pendingAction)}
+                        onChange={(e) => change(l.id, e.target.value)}
+                      >
+                        {["PENDING_CONTACT", "CONTACTED", "CLOSED"].map((s) => (
+                          <option key={s} value={s}>
+                            {statuses[s]}
+                          </option>
+                        ))}
+                      </select>
+                      {l.status==="CONTACTED"&&<div className="mt-2 flex flex-wrap items-center gap-2"><button type="button" className={primary+" !min-h-9 !px-3 !py-2 !text-xs"} disabled={saving===l.id||Boolean(l.pendingAction)} onClick={()=>{setEditor({create:true,lead:l});setMessage("");}}><Plus className="size-3.5"/>Cadastrar</button><button type="button" className={secondary+" !min-h-9 !px-3 !py-2 !text-xs !text-rose-700"} disabled={saving===l.id||Boolean(l.pendingAction)} onClick={()=>setArchiveTarget(l)}>Excluir</button></div>}
+                      </>}
+                    </td>
+                  </>
+                )}
+              />
+              <Pager list={list} total={list.data?.leadsTotal} />
+            </>
+          )}
+        </ListState>
+      </section>
+      {archiveTarget&&<FormModal title="Excluir solicitação comercial?" subtitle={"A solicitação de "+archiveTarget.institutionName+" sairá da lista ativa. O histórico será preservado."} onClose={()=>setArchiveTarget(null)}><div className="flex flex-wrap justify-end gap-2 p-5"><button type="button" className={secondary} disabled={Boolean(saving)} onClick={()=>setArchiveTarget(null)}>Cancelar</button><button type="button" className={primary+" !bg-rose-700 hover:!bg-rose-800"} disabled={Boolean(saving)} onClick={archive}>{staffRole==="SALES"?"Solicitar exclusão":"Excluir solicitação"}</button></div></FormModal>}
+      {editor && (
+        <InstitutionEditor
+          key={editor.lead?.id || editor.id || "new"}
+          lead={editor.lead}
+          item={editor.create ? null : editor}
+          staffRole={staffRole}
+          onClose={() => setEditor(null)}
+          onSaved={(msg) => {
+            setEditor(null);
+            setMessage(msg);
+            list.reload();
+          }}
+        />
+      )}
+    </>
+  );
 }
 function Attempts(){
   const list=useList("/staff/attempts");

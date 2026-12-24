@@ -26,6 +26,8 @@ router.get("/institutions",commercial,handle(async(req,res)=>res.json(await serv
 router.post("/institutions",commercial,institutionChange("CREATE_INSTITUTION",req=>({institutionId:null,resourceId:null,payload:req.body}),async(req,res)=>res.status(201).json({item:await service.createInstitution(db(),req.user.id,req.body)})));
 router.patch("/institutions/:id",commercial,institutionChange("UPDATE_INSTITUTION",req=>({institutionId:req.params.id,resourceId:null,payload:req.body}),async(req,res)=>res.json({item:await service.updateInstitution(db(),req.user.id,req.params.id,req.body)})));
 router.patch("/leads/:id",commercial,institutionChange("UPDATE_LEAD",req=>({institutionId:null,resourceId:req.params.id,payload:req.body}),async(req,res)=>res.json({item:await service.updateLead(db(),req.user.id,req.params.id,req.body)})));
+router.post("/leads/:id/convert",commercial,institutionChange("CONVERT_LEAD",req=>({institutionId:null,resourceId:req.params.id,payload:req.body}),async(req,res)=>res.status(201).json({item:await service.convertLead(db(),req.user.id,req.params.id,req.body)})));
+router.post("/leads/:id/archive",commercial,institutionChange("ARCHIVE_LEAD",req=>({institutionId:null,resourceId:req.params.id,payload:{}}),async(req,res)=>res.json({item:await service.archiveLead(db(),req.user.id,req.params.id)})));
 router.get("/attempts",admin,handle(async(req,res)=>res.json(await service.attempts(db(),req.query))));
 router.get("/collaborators",admin,handle(async(req,res)=>res.json(await service.collaborators(db(),req.query))));
 router.post("/collaborators",admin,handle(async(req,res)=>res.status(201).json({item:await service.grantCollaborator(db(),req.user.id,req.body)})));

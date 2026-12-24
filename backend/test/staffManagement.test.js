@@ -412,3 +412,21 @@ test("manual institutional contract stores the monthly negotiated price, cycle a
     assert.deepEqual(steps.at(-1),{institutionId:"new-school",pricePerStudentCents:1700,billingCycle,seatLimit:50,planStatus:"PROPOSED"});
   }
 });
+
+test("contacted commercial proposals convert exactly once and archive without deleting history",async()=>{
+  const lead={id:"lead-1",institutionName:"School Lead",status:"CONTACTED",email:"lead@example.invalid",city:"Montes Claros / MG",cnpj:null,representativeName:"Consultor",whatsapp:"+5538999990000",studentCount:50,moduleIds:["simulados","redacao"],billingCycle:"annual",pricePerStudentCents:1000,totalCents:540000,archivedAt:null,convertedInstitutionId:null};
+  const steps=[];
+  const db=dbTx({enterpriseLead:{findUnique:async()=>({...lead}),updateMany:async q=>{Object.assign(lead,q.data);return {count:1};}},student:{findFirst:async()=>null,create:async q=>({...q.data,id:"inst-1"})},institutionProfile:{create:async q=>{steps.push(q.data);return q.data;}},staffAudit:{create:async()=>{}}});
+  const item=await service.convertLead(db,"admin",lead.id,{name:"School Negotiated",seatLimit:75,moduleIds:["simulados"]});
+  assert.equal(item.name,"School Negotiated");
+  assert.equal(lead.status,"CLOSED");assert.equal(lead.convertedInstitutionId,"inst-1");
+  assert.equal(steps[0].seatLimit,75);assert.equal(steps[0].pricePerStudentCents,900);assert.equal(steps[0].billingCycle,"annual");assert.deepEqual(steps[0].moduleIds,["simulados"]);
+  await assert.rejects(service.convertLead(db,"admin",lead.id,{}),{status:409});
+  await assert.rejects(service.archiveLead(db,"admin",lead.id),{status:409});
+  lead.status="PENDING_CONTACT";lead.convertedInstitutionId=null;
+  await assert.rejects(service.archiveLead(db,"admin",lead.id),{status:409});
+  lead.status="CONTACTED";
+  const archived=await service.archiveLead(db,"admin",lead.id);
+  assert.ok(archived.archivedAt);assert.equal(archived.status,"CLOSED");
+  await assert.rejects(service.convertLead(db,"admin",lead.id,{}),{status:409});
+});

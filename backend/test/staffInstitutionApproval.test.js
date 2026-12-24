@@ -3,7 +3,7 @@ const assert=require("node:assert/strict");
 const svc=require("../src/services/StaffInstitutionApprovalService");
 const roles=(id,role,extra={})=>({studentId:id,role,roles:[role],active:true,removedAt:null,student:{id,role:"STUDENT",status:"ACTIVE"},...extra});
 const admin=roles("reviewer","ADMIN"),sales=roles("requester","SALES",{roles:["SALES","CONTENT"]}),content=roles("creator","CONTENT");
-test("all eight actions have strict fields and scoped identifiers",()=>{
+test("all institution actions have strict fields and scoped identifiers",()=>{
  const examples=[
  ["CREATE_INSTITUTION",{payload:{name:"Test school",email:"school@example.invalid"}}],
  ["UPDATE_INSTITUTION",{institutionId:"inst",payload:{name:"New name"}}],
@@ -12,7 +12,9 @@ test("all eight actions have strict fields and scoped identifiers",()=>{
  ["UPDATE_TEAM",{institutionId:"inst",resourceId:"teacher",payload:{active:false}}],
  ["ASSIGN_SIMULATION",{institutionId:"inst",payload:{simulationId:"sim"}}],
  ["UNASSIGN_SIMULATION",{institutionId:"inst",resourceId:"sim",payload:{}}],
- ["UPDATE_LEAD",{resourceId:"lead",payload:{status:"CONTACTED"}}]
+ ["UPDATE_LEAD",{resourceId:"lead",payload:{status:"CONTACTED"}}],
+ ["CONVERT_LEAD",{resourceId:"lead",payload:{name:"School",moduleIds:["simulados"],billingCycle:"annual",seatLimit:50}}],
+ ["ARCHIVE_LEAD",{resourceId:"lead",payload:{}}]
  ];
  for(const [action,envelope] of examples)assert.equal(svc.normalizeEnvelope(action,envelope).action,action);
  assert.equal(svc.normalizeEnvelope("ASSIGN_SIMULATION",{institutionId:"inst",payload:{simulationId:"sim"}}).resourceId,"sim");

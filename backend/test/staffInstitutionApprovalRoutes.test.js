@@ -10,6 +10,8 @@ const fixtures=[
  [managementRoute,"post","/institutions",management,"createInstitution","CREATE_INSTITUTION",null,null,body,201],
  [managementRoute,"patch","/institutions/:id",management,"updateInstitution","UPDATE_INSTITUTION","school",null,body,200],
  [managementRoute,"patch","/leads/:id",management,"updateLead","UPDATE_LEAD",null,"school",body,200],
+ [managementRoute,"post","/leads/:id/convert",management,"convertLead","CONVERT_LEAD",null,"school",body,201],
+ [managementRoute,"post","/leads/:id/archive",management,"archiveLead","ARCHIVE_LEAD",null,"school",{},200],
  [institutionRoute,"patch","/institutions/:id/profile",institution,"updateProfile","UPDATE_PROFILE","school",null,body,200],
  [institutionRoute,"post","/institutions/:id/team",institution,"createTeamMember","CREATE_TEAM","school",null,body,201],
  [institutionRoute,"patch","/institutions/:id/team/:memberId",institution,"updateTeamMember","UPDATE_TEAM","school","member",body,200],
