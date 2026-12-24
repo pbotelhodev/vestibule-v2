@@ -92,15 +92,17 @@ async function reviewMembershipRequest(db,staff,institutionId,id,input){
 // Unlink is deliberately an admin-only action. It removes neither learning records nor payment state.
 async function unlinkStudent(db,staff,studentId,input){
   guard(staff,true);
-  if(typeof studentId!=="string"||!studentId||studentId===staff.studentId)throw fail("Aluno inválido.",400);
+  if(typeof studentId!=="string"||!studentId)throw fail("Aluno inválido.",400);
   if(!input||typeof input!=="object"||Array.isArray(input)||Object.keys(input).some(k=>!["expectedInstitutionCode","confirmation"].includes(k))||input.confirmation!=="DESVINCULAR"||typeof input.expectedInstitutionCode!=="string"||!input.expectedInstitutionCode.trim()||input.expectedInstitutionCode.length>64)throw fail("Confirme o vínculo institucional que deseja remover.");
   return transaction(db,async tx=>{
-    const student=await tx.student.findFirst({where:{id:studentId,role:"STUDENT",status:{not:"DELETED"},deletedAt:null,staffAccess:{is:null},NOT:{email:{endsWith:"@staff.vestibule.invalid"}}},select:{id:true,institutionCode:true,studentType:true}});
+    // Same student-identity rule used by the Alunos list, including genuine students who also collaborate.
+    const targetWhere={id:studentId,role:"STUDENT",status:{not:"DELETED"},deletedAt:null,AND:[{NOT:{email:{endsWith:"@staff.vestibule.invalid"}}},{OR:[{passwordHash:{not:null}},{googleId:{not:null}},{staffAccess:{is:null}}]}]};
+    const student=await tx.student.findFirst({where:targetWhere,select:{id:true,institutionCode:true,studentType:true}});
     if(!student)throw fail("Aluno não encontrado ou indisponível.",404);
     if(!student.institutionCode)throw fail("O aluno não possui vínculo institucional.",409);
     if(student.institutionCode!==input.expectedInstitutionCode)throw fail("O vínculo foi alterado. Atualize a lista antes de continuar.",409);
     const requests=await tx.institutionMembershipRequest.findMany({where:{studentId,status:{in:["APPROVED","PENDING"]}},select:{id:true,institutionId:true,status:true,reviewedAt:true,reviewedBy:true}});
-    const updated=await tx.student.updateMany({where:{id:studentId,role:"STUDENT",status:{not:"DELETED"},deletedAt:null,institutionCode:student.institutionCode,staffAccess:{is:null}},data:{institutionCode:null,studentType:"INDIVIDUAL"}});
+    const updated=await tx.student.updateMany({where:{...targetWhere,institutionCode:student.institutionCode},data:{institutionCode:null,studentType:"INDIVIDUAL"}});
     if(updated.count!==1)throw fail("O vínculo foi alterado. Atualize a lista antes de continuar.",409);
     const canceled=await tx.institutionMembershipRequest.updateMany({where:{studentId,status:{in:["APPROVED","PENDING"]}},data:{status:"CANCELED",reviewedAt:new Date(),reviewedBy:staff.studentId,reason:"Vínculo removido pela administração."}});
     if(canceled.count!==requests.length)throw fail("O histórico de vínculo foi alterado. Tente novamente.",409);
