@@ -6,7 +6,7 @@ import { updateMe, changePassword, logoutStudent, joinInstitution, cancelInstitu
 import { formatPhone, digitsOnly } from "../../../services/formatters";
 import { getStudentResults } from "../../../services/dashboard/callDashboard";
 import { userPlansData } from "../../../services/userPlans";
-import CardSkeleton from "../../../components/ui/CardSkeleton";
+
 import { getPlanExpiry } from "../../../services/planExpiry";
 
 const themes = {
@@ -70,13 +70,13 @@ export default function StudentProfile(){
     finally{setBusy(false)}
   };
   const exit = async () => {try{await logoutStudent()}catch(error){console.warn("Não foi possível encerrar a sessão no servidor.",error)}navigate("/login",{replace:true})};
-  if (resultsStatus === "loading") return <CardSkeleton layout="profile" student={student}/>;
+
   return (
     <section className="mx-auto w-full max-w-450 space-y-3 pb-5">
       <header className="student-editorial-header min-w-0 rounded-2xl border p-4 shadow-sm sm:p-5">
         <div className="flex flex-wrap items-center gap-4">
           <div className={`grid size-16 shrink-0 place-items-center rounded-2xl text-xl font-bold text-white ${theme.avatar}`}>{initials}</div>
-          <div className="min-w-0 flex-1"><span className="text-xs font-semibold student-editorial-accent">Minha conta</span><h1 className="mt-1 wrap-break-word text-2xl font-bold student-editorial-title">{displayName}</h1>{student.nickname && student.nickname !== student.name && <p className="mt-1 text-sm student-editorial-copy">{student.name}</p>}<p className="mt-1 break-all text-sm student-editorial-muted">{student.email}</p></div>
+          <div className="min-w-0 flex-1"><span className="text-xs font-semibold student-editorial-accent">Meu perfil</span><h1 className="mt-1 wrap-break-word text-2xl font-bold student-editorial-title">{displayName}</h1>{student.nickname && student.nickname !== student.name && <p className="mt-1 text-sm student-editorial-copy">{student.name}</p>}<p className="mt-1 break-all text-sm student-editorial-muted">{student.email}</p></div>
           <span className={`rounded-lg border px-3 py-2 text-xs font-semibold capitalize ${theme.soft}`}>Plano {student.planActive}</span>
         </div>
       </header>
@@ -88,7 +88,7 @@ export default function StudentProfile(){
             <label className="text-xs font-semibold text-slate-600">Nome completo<input className={inputClass} value={name} onChange={e=>setName(e.target.value)} required minLength={2} maxLength={120}/></label>
             <label className="text-xs font-semibold text-slate-600">Como quer ser chamado<input className={inputClass} value={nickname} onChange={e=>setNickname(e.target.value)} maxLength={60} autoComplete="nickname" placeholder="Ex.: Juninho"/><span className="mt-1 block font-normal text-slate-500">Seu apelido aparecerá no painel e no ranking.</span></label>
             <label className="text-xs font-semibold text-slate-600">Telefone<input className={inputClass} type="tel" value={phone} onChange={e=>setPhone(formatPhone(e.target.value))} autoComplete="tel" inputMode="tel" maxLength={24} placeholder="Não informado"/></label>
-            <label className="text-xs font-semibold text-slate-600">E-mail<input className={inputClass+" bg-slate-50"} readOnly value={student.email} type="email"/></label>
+            <label className="text-xs font-semibold text-slate-600">E-mail<input className={inputClass+" bg-slate-50"} readOnly value={student.email} type="email"/><span className="mt-1 block font-normal text-slate-500">Para alterar seu e-mail de acesso, procure o suporte.</span></label>
           </div>
           <button type="submit" disabled={busy} className={`mt-4 inline-flex w-fit items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60 ${theme.button}`}><Save className="size-4"/> Salvar dados</button>
         </form>

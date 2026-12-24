@@ -51,34 +51,94 @@ async function settleCommission(db,staff,id,reference){
     return {...row,settledAt,settlementRef:ref};
   });
 }
+// Manual reconciliation records facts verified outside the platform; never sends or refunds money.
+const manualActions={receive:"CONFIRMED",refund:"REFUNDED",cancel:"CANCELED",reschedule:"PENDING"};
+function evidence(input){
+  const reference=typeof input?.reference==="string"?input.reference.trim():"";
+  const reason=typeof input?.reason==="string"?input.reason.trim():"";
+  if(input?.verified!==true||!validId(reference,160)||!validId(reason,300))throw fail("Confirme a operação e informe referência e motivo.");
+  return {reference,reason};
+}
+async function serial(db,fn){
+  for(let n=0;n<4;n++)try{return await db.$transaction(fn,{isolationLevel:"Serializable"});}catch(e){if(e.code!=="P2034"||n===3)throw e;}
+}
+async function reconcileInvoice(db,staff,id,input,now=new Date()){
+  admin(staff);
+  const {reference,reason}=evidence(input),action=input.action;
+  if(!validId(id)||!Object.hasOwn(manualActions,action)||!validId(input.expectedUpdatedAt,60))throw fail("Operação inválida.");
+  const expected=date(input.expectedUpdatedAt);
+  const operationAt=action==="reschedule"?date(input.dueAt):date(input.occurredAt)||now;
+  if(!operationAt||(action==="reschedule"?+operationAt<=+now:+operationAt>+now))throw fail(action==="reschedule"?"Informe um novo vencimento futuro.":"A data da operação não pode estar no futuro.");
+  return serial(db,async tx=>{
+    const row=await tx.billingInvoice.findUnique({where:{id}});
+    if(!row)throw fail("Cobrança não encontrada.",404);
+    if(+row.updatedAt!==+expected)throw fail("Cobrança atualizada. Recarregue antes de registrar.",409);
+    if(action==="refund"?row.status!=="CONFIRMED":row.status!=="PENDING")throw fail("Operação incompatível com a situação da cobrança.",409);
+    if(action==="refund"&&(!row.paidAt||+operationAt<+row.paidAt))throw fail("Estorno não pode anteceder o pagamento.");
+    const data={status:manualActions[action]};
+    if(action==="receive")data.paidAt=operationAt;
+    if(action==="refund")data.refundedAt=operationAt;
+    if(action==="reschedule")data.dueAt=operationAt;
+    const result=await tx.billingInvoice.updateMany({where:{id,status:row.status,updatedAt:expected},data});
+    if(result.count!==1)throw fail("Cobrança atualizada. Recarregue antes de registrar.",409);
+    if(action==="refund")await tx.couponRedemption.updateMany({where:{paymentRef:row.paymentRef,status:"CONFIRMED"},data:{status:"REFUNDED"}});
+    await tx.staffAudit.create({data:{actorStudentId:staff.studentId,action:"INVOICE_"+action.toUpperCase(),targetType:"BillingInvoice",targetId:id,details:{reference,reason,amountCents:row.amountCents,previousStatus:row.status,status:data.status,operationAt:operationAt.toISOString(),previousDueAt:row.dueAt?.toISOString()??null}}});
+    return {id,status:data.status};
+  });
+}
+async function recoverCommission(db,staff,id,input,now=new Date()){
+  admin(staff);
+  const {reference,reason}=evidence(input);
+  if(!validId(id))throw fail("Comissão inválida.");
+  return serial(db,async tx=>{
+    const row=await tx.couponRedemption.findUnique({where:{id}});
+    if(!row)throw fail("Comissão não encontrada.",404);
+    if(row.recoveredAt)throw fail("Devolução já conciliada.",409);
+    if(row.status!=="REFUNDED"||!row.settledAt||row.commissionCents<=0)throw fail("Não há comissão estornada a recuperar.",409);
+    const result=await tx.couponRedemption.updateMany({where:{id,status:"REFUNDED",settledAt:{not:null},recoveredAt:null,commissionCents:{gt:0}},data:{recoveredAt:now,recoveryRef:reference}});
+    if(result.count!==1)throw fail("Comissão alterada. Atualize a página.",409);
+    await tx.staffAudit.create({data:{actorStudentId:staff.studentId,action:"COMMISSION_RECOVERED",targetType:"CouponRedemption",targetId:id,details:{amountCents:row.commissionCents,sellerId:row.sellerId,reference,reason}}});
+    return {id,recoveredAt:now,recoveryRef:reference};
+  });
+}
+async function movementDetails(db,staff,type,id){
+  admin(staff);
+  if(!["invoice","commission"].includes(type)||!validId(id))throw fail("Registro inválido.");
+  const invoice=type==="invoice";
+  const row=await (invoice?db.billingInvoice:db.couponRedemption).findUnique({where:{id},select:{id:true,paymentRef:true}});
+  if(!row)throw fail("Movimentação não encontrada.",404);
+  const history=await db.staffAudit.findMany({where:{targetType:invoice?"BillingInvoice":"CouponRedemption",targetId:id},select:{action:true,details:true,createdAt:true},orderBy:{createdAt:"desc"},take:30});
+  return {paymentRef:row.paymentRef,history};
+}
 const amount=(r,key)=>r._sum?.[key]??0;
 const summary=(r,key)=>({count:r._count._all,amountCents:amount(r,key)});
 const paging=(query)=>{
   const number=(v,def,max)=>v==null?def:/^\d+$/.test(String(v))&&Number(v)>=1&&Number(v)<=max?Number(v):null;
   const page=number(query.page,1,100000),pageSize=number(query.pageSize,20,100),view=query.view??"all";
-  if(!page||!pageSize||!["all","received","pending","overdue","refunds","commissions","settled"].includes(view)|| (query.search!=null&&typeof query.search!=="string"))throw fail("Filtros inválidos.");
+  if(!page||!pageSize||!["all","received","pending","overdue","refunds","canceled","commissions","settled","reversed","recovered"].includes(view)|| (query.search!=null&&typeof query.search!=="string"))throw fail("Filtros inválidos.");
   return {page,pageSize,view,search:(query.search||"").trim().slice(0,100),skip:(page-1)*pageSize};
 };
 async function financeReport(db,staff,query={},now=new Date()){
   admin(staff);
   const p=paging(query);
   const received={status:"CONFIRMED"},pending={status:"PENDING",OR:[{dueAt:null},{dueAt:{gte:now}}]},overdue={status:"PENDING",dueAt:{lt:now}},refunds={status:"REFUNDED"};
-  const owed={status:"CONFIRMED",commissionCents:{gt:0},settledAt:null},settled={status:"CONFIRMED",commissionCents:{gt:0},settledAt:{not:null}},reversed={status:"REFUNDED",commissionCents:{gt:0},settledAt:{not:null}};
+  const owed={status:"CONFIRMED",commissionCents:{gt:0},settledAt:null},settled={status:"CONFIRMED",commissionCents:{gt:0},settledAt:{not:null}},reversed={status:"REFUNDED",commissionCents:{gt:0},settledAt:{not:null},recoveredAt:null},recovered={...reversed,recoveredAt:{not:null}};
   const active={role:"STUDENT",status:"ACTIVE",staffAccess:{is:null},planActive:{in:["PRO","PREMIUM"]}};
-  const paymentFilters={all:{},received,pending,overdue,refunds};
-  const isCommission=["commissions","settled"].includes(p.view);
+  const paymentFilters={all:{},received,pending,overdue,refunds,canceled:{status:"CANCELED"}};
+  const commissionFilters={commissions:owed,settled,reversed,recovered};
+  const isCommission=Object.hasOwn(commissionFilters,p.view);
   const contains={contains:p.search,mode:"insensitive"};
-  const where={...(isCommission?(p.view==="settled"?settled:owed):paymentFilters[p.view])};
-  if(p.search)where.AND=[{OR:isCommission?[{promoCode:contains},{seller:{is:{username:contains}}},{buyer:{is:{name:contains}}}]:[{description:contains},{account:{is:{name:contains}}},{account:{is:{email:contains}}}]}];
+  const where={...(isCommission?commissionFilters[p.view]:paymentFilters[p.view])};
+  if(p.search)where.AND=[{OR:isCommission?[{promoCode:contains},{seller:{is:{username:contains}}},{buyer:{is:{name:contains}}}]:[{description:contains},{paymentRef:contains},{account:{is:{name:contains}}},{account:{is:{email:contains}}}]}];
   const gross=db.billingInvoice.aggregate({where:{status:{in:["CONFIRMED","REFUNDED"]}},_sum:{amountCents:true},_count:{_all:true}});
   const agg=where=>db.billingInvoice.aggregate({where,_sum:{amountCents:true},_count:{_all:true}});
   const comm=where=>db.couponRedemption.aggregate({where,_sum:{commissionCents:true},_count:{_all:true}});
-  const selectInvoice={id:true,description:true,amountCents:true,status:true,paymentMethod:true,billing:true,dueAt:true,paidAt:true,refundedAt:true,createdAt:true,account:{select:{name:true,email:true,role:true}}};
-  const selectCommission={id:true,promoCode:true,paidCents:true,commissionCents:true,billing:true,paymentMethod:true,createdAt:true,settledAt:true,settlementRef:true,seller:{select:{username:true,student:{select:{name:true}}}},buyer:{select:{name:true}}};
+  const selectInvoice={id:true,description:true,amountCents:true,status:true,paymentMethod:true,billing:true,dueAt:true,paidAt:true,refundedAt:true,createdAt:true,updatedAt:true,account:{select:{name:true,email:true,role:true}}};
+  const selectCommission={id:true,promoCode:true,paidCents:true,commissionCents:true,billing:true,paymentMethod:true,createdAt:true,settledAt:true,settlementRef:true,recoveredAt:true,recoveryRef:true,status:true,seller:{select:{username:true,student:{select:{name:true}}}},buyer:{select:{name:true}}};
   const table=isCommission?db.couponRedemption:db.billingInvoice;
-  const [g,net,month,pend,late,ref,unpaid,paid,claw,pro,premium,unknown,expired,institutions,items,total]=await db.$transaction([
+  const [g,net,month,pend,late,ref,unpaid,paid,claw,returned,pro,premium,unknown,expired,institutions,items,total]=await db.$transaction([
     gross,agg(received),agg({...received,paidAt:{gte:monthStart(now)}}),agg(pending),agg(overdue),agg(refunds),
-    comm(owed),comm(settled),comm(reversed),
+    comm(owed),comm(settled),comm(reversed),comm(recovered),
     db.student.count({where:{...active,planActive:"PRO",planExpiresAt:{gt:now}}}),
     db.student.count({where:{...active,planActive:"PREMIUM",planExpiresAt:{gt:now}}}),
     db.student.count({where:{...active,planExpiresAt:null}}),
@@ -87,6 +147,6 @@ async function financeReport(db,staff,query={},now=new Date()){
     table.findMany({where,select:isCommission?selectCommission:selectInvoice,skip:p.skip,take:p.pageSize,orderBy:[{createdAt:"desc"},{id:"desc"}]}),
     table.count({where})
   ],{isolationLevel:"RepeatableRead"});
-  return {asOf:now,totals:{gross:summary(g,"amountCents"),received:summary(net,"amountCents"),month:summary(month,"amountCents"),pending:summary(pend,"amountCents"),overdue:summary(late,"amountCents"),refunds:summary(ref,"amountCents"),commissionDue:summary(unpaid,"commissionCents"),commissionSettled:summary(paid,"commissionCents"),commissionReversed:summary(claw,"commissionCents"),subscriptions:{pro,premium,unknown,expired,institutions}},items,total,page:p.page,pageSize:p.pageSize,view:p.view};
+  return {asOf:now,totals:{gross:summary(g,"amountCents"),received:summary(net,"amountCents"),month:summary(month,"amountCents"),pending:summary(pend,"amountCents"),overdue:summary(late,"amountCents"),refunds:summary(ref,"amountCents"),commissionDue:summary(unpaid,"commissionCents"),commissionSettled:summary(paid,"commissionCents"),commissionReversed:summary(claw,"commissionCents"),commissionRecovered:summary(returned,"commissionCents"),subscriptions:{pro,premium,unknown,expired,institutions}},items,total,page:p.page,pageSize:p.pageSize,view:p.view};
 }
-module.exports={writeVerifiedInvoice,recordVerifiedInvoice,financeReport,settleCommission,monthStart};
+module.exports={writeVerifiedInvoice,recordVerifiedInvoice,financeReport,settleCommission,reconcileInvoice,recoverCommission,movementDetails,monthStart};

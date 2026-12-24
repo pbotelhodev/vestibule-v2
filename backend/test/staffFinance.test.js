@@ -64,3 +64,55 @@ test("every finance endpoint checks administrator role",()=>{
     for(const role of ["ADMIN","SALES","AFFILIATE","CONTENT"]){let called=false,code;gate({staff:{...admin,roles:[role]}},{status(n){code=n;return this},json(){return this}},()=>{called=true});assert.equal(called,role==="ADMIN");if(!called)assert.equal(code,403);}
   }
 });
+
+
+test("manual finance reconciliation validates evidence, status and stale versions and records audit",async()=>{
+  const {reconcileInvoice}=require("../src/services/StaffFinanceService");
+  const db=fakeDb();
+  const initial={...input,id:"invoice",updatedAt:now};
+  let row={...initial};
+  db.billingInvoice.findUnique=async({where})=>where.id===row.id?{...row}:null;
+  db.billingInvoice.updateMany=async({where,data})=>{
+    if(where.id!==row.id||where.status!==row.status||+where.updatedAt!==+row.updatedAt)return {count:0};
+    row={...row,...data,updatedAt:new Date(+row.updatedAt+1)};return {count:1};
+  };
+  const payload={action:"receive",reference:"TEST-RECEIPT",reason:"Conferência externa",verified:true,expectedUpdatedAt:now.toISOString()};
+  for(const role of ["SALES","CONTENT","AFFILIATE"])await assert.rejects(reconcileInvoice(db,{...admin,roles:[role]},row.id,payload,now),{status:403});
+  await assert.rejects(reconcileInvoice(db,admin,row.id,{...payload,verified:false},now),{status:400});
+  await assert.rejects(reconcileInvoice(db,admin,row.id,{...payload,reference:""},now),{status:400});
+  await assert.rejects(reconcileInvoice(db,admin,row.id,{...payload,action:"refund"},now),{status:409});
+  await assert.rejects(reconcileInvoice(db,admin,row.id,{...payload,action:"reschedule",dueAt:now.toISOString()},now),{status:400});
+  await reconcileInvoice(db,admin,row.id,{...payload,action:"reschedule",dueAt:new Date(+now+86400000).toISOString()},now);
+  assert.equal(row.status,"PENDING");assert.equal(+row.dueAt,+now+86400000);
+  await assert.rejects(reconcileInvoice(db,admin,row.id,payload,now),{status:409});
+  await reconcileInvoice(db,admin,row.id,{...payload,expectedUpdatedAt:row.updatedAt.toISOString()},now);
+  assert.equal(row.status,"CONFIRMED");
+  assert.equal(+row.paidAt,+now);
+  await assert.rejects(reconcileInvoice(db,admin,row.id,{...payload,action:"cancel",expectedUpdatedAt:row.updatedAt.toISOString()},now),{status:409});
+  await assert.rejects(reconcileInvoice(db,admin,row.id,{...payload,action:"refund",occurredAt:new Date(+now-1).toISOString(),expectedUpdatedAt:row.updatedAt.toISOString()},now),{status:400});
+  await reconcileInvoice(db,admin,row.id,{...payload,action:"refund",expectedUpdatedAt:row.updatedAt.toISOString()},now);
+  assert.equal(row.status,"REFUNDED");assert.equal(db.coupon.status,"REFUNDED");assert.equal(row.amountCents,initial.amountCents);
+  assert.deepEqual(db.audit.map(x=>x.action),["INVOICE_RESCHEDULE","INVOICE_RECEIVE","INVOICE_REFUND"]);
+  assert.equal(db.audit[2].details.reference,payload.reference);
+  row={...initial};
+  await reconcileInvoice(db,admin,row.id,{...payload,action:"cancel"},now);
+  assert.equal(row.status,"CANCELED");
+});
+test("commission recovery requires an actually paid refunded commission and confirmed evidence",async()=>{
+  const {recoverCommission}=require("../src/services/StaffFinanceService");
+  const db=fakeDb();
+  const payload={verified:true,reference:"TEST-RETURN",reason:"Devolução efetiva"};
+  await assert.rejects(recoverCommission(db,{...admin,roles:["AFFILIATE"]},"coupon",payload,now),{status:403});
+  await assert.rejects(recoverCommission(db,admin,"coupon",payload,now),{status:409});
+  db.coupon.status="REFUNDED";db.coupon.settledAt=now;db.coupon.recoveredAt=null;
+  const update=db.couponRedemption.updateMany;
+  db.couponRedemption.updateMany=async({where,data})=>{
+    assert.deepEqual(where.settledAt,{not:null});assert.equal(where.recoveredAt,null);
+    if(db.coupon.recoveredAt)return {count:0};
+    return update({where:{id:where.id,status:where.status},data});
+  };
+  await assert.rejects(recoverCommission(db,admin,"coupon",{...payload,verified:false},now),{status:400});
+  await recoverCommission(db,admin,"coupon",payload,now);
+  assert.equal(db.coupon.recoveryRef,"TEST-RETURN");assert.equal(db.audit[0].action,"COMMISSION_RECOVERED");
+  await assert.rejects(recoverCommission(db,admin,"coupon",payload,now),{status:409});
+});

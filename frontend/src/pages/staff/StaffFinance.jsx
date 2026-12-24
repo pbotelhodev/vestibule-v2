@@ -8,6 +8,8 @@ import {
   X,
 } from "lucide-react";
 import { staffApi as api } from "../../services/staffAuth";
+import { Link } from "react-router-dom";
+import FinanceMovement from "./FinanceMovement";
 
 const money = (value) =>
   (Number(value ?? 0) / 100).toLocaleString("pt-BR", {
@@ -38,8 +40,8 @@ const tones = {
 const tabs = [
   ["all", "Todas"], ["received", "Recebimentos"],
   ["pending", "A vencer"], ["overdue", "Inadimplência"],
-  ["refunds", "Reembolsos"], ["commissions", "Comissões a pagar"],
-  ["settled", "Comissões pagas"],
+  ["refunds", "Reembolsos"], ["canceled", "Canceladas"], ["commissions", "Comissões a pagar"],
+  ["settled", "Comissões pagas"], ["reversed", "Comissões a recuperar"], ["recovered", "Comissões recuperadas"],
 ];
 const btn = "inline-flex cursor-pointer min-h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800 focus-visible:outline-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-40";
 const primary = "inline-flex cursor-pointer min-h-11 items-center justify-center gap-2 rounded-xl bg-[#087E76] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#06655f] focus-visible:outline-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50";
@@ -109,7 +111,7 @@ function FinanceOverview({ totals: t, asOf, view, onSelect }) {
             <div>
               <p className="text-xs font-medium text-teal-50/75">Receita confirmada • histórico</p>
               <p className="mt-1 break-words text-lg font-semibold tracking-tight tabular-nums">{money(t.received.amountCents)}</p>
-              <p className="mt-1 text-xs text-teal-50/70">{number(t.received.count)} pagamentos confirmados</p>
+              <button type="button" onClick={() => onSelect("received")} className="mt-1 cursor-pointer text-xs font-semibold text-teal-50 underline underline-offset-4">{number(t.received.count)} pagamentos · Ver recebimentos</button>
             </div>
             <div>
               <p className="text-xs font-medium text-teal-50/75">Receita bruta • histórico</p>
@@ -129,7 +131,7 @@ function FinanceOverview({ totals: t, asOf, view, onSelect }) {
 
         <div className={panel + " flex min-w-0 flex-col justify-between p-5 sm:p-6"}>
           <div>
-            <p className="text-sm font-semibold text-slate-600">Assinaturas individuais vigentes</p>
+            <div className="flex items-center justify-between gap-2"><p className="text-sm font-semibold text-slate-600">Assinaturas individuais vigentes</p><Link to="/staff?view=users" className="cursor-pointer whitespace-nowrap text-xs font-semibold text-teal-700 hover:underline">Gerenciar ↗</Link></div>
             <div className="mt-2 flex flex-wrap items-end gap-x-3 gap-y-2">
               <p className="text-[clamp(2rem,4vw,2.75rem)] font-bold leading-none tracking-[-.05em] text-[#17332f] tabular-nums">{number(activeSubscriptions)}</p>
               <span className="pb-0.5 text-xs text-slate-500">planos pagos ativos</span>
@@ -145,11 +147,11 @@ function FinanceOverview({ totals: t, asOf, view, onSelect }) {
           </div>
           <div className="mt-4 grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2">
             <div className="min-w-0">
-              <p className="text-xs font-medium text-slate-500">Instituições ativas</p>
+              <Link to="/staff?view=institutions" className="cursor-pointer text-xs font-medium text-teal-700 hover:underline">Instituições ativas ↗</Link>
               <p className="mt-1 text-lg font-semibold tracking-tight text-[#17332f] tabular-nums">{number(subscriptions.institutions)}</p>
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-medium text-slate-500">Vigências vencidas</p>
+              <Link to="/staff?view=users" className="cursor-pointer text-xs font-medium text-teal-700 hover:underline">Vigências vencidas ↗</Link>
               <p className="mt-1 text-lg font-semibold tracking-tight tabular-nums text-[#17332f]">{number(subscriptions.expired)}</p>
             </div>
           </div>
@@ -160,7 +162,7 @@ function FinanceOverview({ totals: t, asOf, view, onSelect }) {
       <section className="mt-6">
         <div className="mb-3">
           <h2 className="text-base font-semibold tracking-tight text-[#17332f]">Cobranças e comissões</h2>
-          <p className="mt-1 text-xs leading-5 text-slate-500">Escolha um indicador para consultar os registros correspondentes.</p>
+          <p className="mt-1 text-xs leading-5 text-slate-500">Escolha um indicador para consultar e gerenciar suas movimentações.</p>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <FinanceTile label="A receber" value={t.pending.amountCents} count={t.pending.count} detail="cobranças não vencidas" tone="text-[#17332f]" selected={view === "pending"} onClick={() => onSelect("pending")} />
@@ -179,9 +181,10 @@ function FinanceOverview({ totals: t, asOf, view, onSelect }) {
           <button type="button" onClick={() => onSelect("settled")} className={btn + " ml-auto"}>
             Ver pagas <ArrowUpRight className="size-4" aria-hidden="true" />
           </button>
+          {t.commissionRecovered?.amountCents > 0 && <button type="button" onClick={() => onSelect("recovered")} className={btn}>Devoluções conciliadas · {money(t.commissionRecovered.amountCents)}</button>}
           {t.commissionReversed.amountCents > 0 && (
             <p className="w-full rounded-xl border border-amber-100 bg-amber-50 px-3.5 py-3 text-sm text-amber-900">
-              <strong>Conciliação a revisar:</strong> {money(t.commissionReversed.amountCents)} em comissões já pagas sobre estornos.
+              <strong>Conciliação a revisar:</strong> {money(t.commissionReversed.amountCents)} em comissões já pagas sobre estornos. <button type="button" onClick={() => onSelect("reversed")} className="ml-2 cursor-pointer font-semibold underline">Ver e registrar devolução</button>
             </p>
           )}
         </div>
@@ -264,13 +267,13 @@ function Settlement({ item, onClose, onSaved }) {
   );
 }
 
-function MovementTable({ data, commission, onEdit }) {
+function MovementTable({ data, commission, onEdit, onManage }) {
   return (
     <div className="w-full overflow-x-auto rounded-xl border border-slate-100">
       <table className="w-full min-w-[650px] border-collapse text-left text-sm">
         <thead className="bg-[#f5f9f8]">
           <tr className="border-b border-slate-100 text-[11px] font-semibold uppercase tracking-[.09em] text-slate-500">
-            {(commission ? ["Divulgador / cliente","Cupom","Comissão","Data","Conciliação"] : ["Cliente","Cobrança","Valor","Status","Data"]).map(label => (
+            {(commission ? ["Divulgador / cliente","Cupom","Comissão","Data","Conciliação","Ações"] : ["Cliente","Cobrança","Valor","Status","Data","Ações"]).map(label => (
               <th key={label} scope="col" className="whitespace-nowrap px-4 py-3.5">{label}</th>
             ))}
           </tr>
@@ -285,13 +288,15 @@ function MovementTable({ data, commission, onEdit }) {
                   <td className={td}><code className="whitespace-nowrap rounded-md bg-teal-50 px-2 py-1 text-xs font-semibold text-teal-800">{row.promoCode || "—"}</code></td>
                   <td className={td + " whitespace-nowrap font-semibold tabular-nums text-teal-800"}>{money(row.commissionCents)}</td>
                   <td className={td + " whitespace-nowrap text-xs"}>{date(row.createdAt)}</td>
-                  <td className={td}>{row.settledAt ? <><p className="whitespace-nowrap font-medium text-teal-800">{date(row.settledAt)}</p><p className="mt-1 max-w-40 truncate text-xs text-slate-500" title={row.settlementRef}>{row.settlementRef}</p></> : <button type="button" className={btn + " whitespace-nowrap !text-xs"} onClick={() => onEdit(row)}>Registrar pago</button>}</td>
+                  <td className={td}>{row.recoveredAt ? <><p className="font-semibold text-teal-800">Devolvida</p><p className="text-xs text-slate-500">{date(row.recoveredAt)}</p></> : row.status === "REFUNDED" ? <span className="font-semibold text-amber-700">A recuperar</span> : row.settledAt ? <><p className="whitespace-nowrap font-medium text-teal-800">{date(row.settledAt)}</p><p className="mt-1 max-w-40 truncate text-xs text-slate-500" title={row.settlementRef}>{row.settlementRef}</p></> : <button type="button" className={btn + " whitespace-nowrap !text-xs"} onClick={() => onEdit(row)}>Registrar pago</button>}</td>
+                  <td className={td}><button type="button" className={btn + " whitespace-nowrap !text-xs"} onClick={() => onManage(row, true)}>{row.status === "REFUNDED" && !row.recoveredAt ? "Registrar devolução" : "Detalhes"}</button></td>
                 </> : <>
                   <td className={td}><p className="font-semibold text-[#17332f]">{row.account?.name || "—"}</p><p className="mt-1 max-w-56 break-all text-xs text-slate-500">{row.account?.email || "—"}</p></td>
                   <td className={td}><p className="font-medium">{row.description}</p><p className="mt-1 text-xs text-slate-500">{methods[row.paymentMethod] || "Forma não registrada"}</p></td>
                   <td className={td + " whitespace-nowrap font-semibold tabular-nums text-[#17332f]"}>{money(row.amountCents)}</td>
                   <td className={td}><span className={"whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold " + (tones[status] || "bg-slate-100 text-slate-600")}>{states[status] || status}</span></td>
                   <td className={td + " whitespace-nowrap text-xs"}>{date(row.refundedAt || row.paidAt || row.dueAt || row.createdAt)}<p className="mt-1 text-xs text-slate-500">{row.refundedAt ? "Estorno" : row.paidAt ? "Pagamento" : row.dueAt ? "Vencimento" : "Criação"}</p></td>
+                  <td className={td}><button type="button" className={btn + " whitespace-nowrap !text-xs"} onClick={() => onManage(row, false)}>{row.status === "CONFIRMED" ? "Estorno / detalhes" : row.status === "PENDING" ? "Gerenciar" : "Detalhes"}</button></td>
                 </>}
               </tr>
             );
@@ -310,6 +315,9 @@ const blankMessages = {
   refunds: "Nenhum reembolso neste filtro.",
   commissions: "Nenhuma comissão a pagar neste filtro.",
   settled: "Nenhuma comissão conciliada neste filtro.",
+  canceled: "Nenhuma cobrança cancelada neste filtro.",
+  reversed: "Nenhuma comissão a recuperar neste filtro.",
+  recovered: "Nenhuma comissão recuperada neste filtro.",
 };
 
 export default function StaffFinance() {
@@ -320,6 +328,7 @@ export default function StaffFinance() {
   const [version, setVersion] = useState(0);
   const [result, setResult] = useState(null);
   const [editing, setEditing] = useState(null);
+  const [movement, setMovement] = useState(null);
   const [notice, setNotice] = useState("");
   const key = JSON.stringify([view, page, search, version]);
   useEffect(() => {
@@ -340,7 +349,7 @@ export default function StaffFinance() {
   const data = loading || result?.error ? null : result?.data;
   const snapshot = data || result?.data || result?.snapshot;
   const error = !loading && result?.error;
-  const commission = ["commissions", "settled"].includes(view);
+  const commission = ["commissions", "settled", "reversed", "recovered"].includes(view);
   const last = Math.max(1, Math.ceil((data?.total || 0) / (data?.pageSize || 20)));
   const refresh = () => setVersion(n => n + 1);
   const change = value => { setView(value); setPage(1); setNotice(""); };
@@ -385,7 +394,7 @@ export default function StaffFinance() {
                 <label className="relative min-w-40 flex-1">
                   <span className="sr-only">Pesquisar movimentações</span>
                   <Search className="pointer-events-none absolute left-3.5 top-3.5 size-4 text-slate-400" />
-                  <input type="search" value={input} onChange={e => setInput(e.target.value)} maxLength={100} placeholder={commission ? "Divulgador, cliente ou cupom" : "Cliente, e-mail ou descrição"} className={field + " pl-10"}/>
+                  <input type="search" value={input} onChange={e => setInput(e.target.value)} maxLength={100} placeholder={commission ? "Divulgador, cliente ou cupom" : "Cliente, e-mail, descrição ou referência"} className={field + " pl-10"}/>
                 </label>
                 <button type="submit" className={primary}>Buscar</button>
                 {(input || search) && <button type="button" className={btn} onClick={() => { setInput(""); setSearch(""); setPage(1); }}>Limpar</button>}
@@ -400,7 +409,7 @@ export default function StaffFinance() {
             {loading ? <Skeleton/> : error ? (
               <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">{error} <button type="button" className="font-bold underline" onClick={refresh}>Tentar novamente</button></div>
             ) : data?.items?.length ? (
-              <MovementTable data={data} commission={commission} onEdit={setEditing}/>
+              <MovementTable data={data} commission={commission} onEdit={setEditing} onManage={(item, isCommission) => setMovement({ item, isCommission })}/>
             ) : (
               <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-5 py-8 text-center">
                 <p className="text-sm font-semibold text-slate-700">Nenhuma movimentação registrada</p>
@@ -420,6 +429,7 @@ export default function StaffFinance() {
           <p className="mt-3 text-xs leading-5 text-slate-500">Receitas consideram somente valores confirmados, não descontam comissões, tarifas ou tributos. Planos vigentes e valores contratados não representam receitas por si só.</p>
         </>
       )}
+      {movement && <FinanceMovement {...movement} onClose={() => setMovement(null)} onSaved={() => { setMovement(null); setPage(1); setNotice("Operação registrada e auditada. Os indicadores foram atualizados."); refresh(); }}/>}
       {editing && <Settlement item={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); setNotice("Comissão conciliada e registrada na auditoria."); refresh(); }}/>}
     </>
   );
