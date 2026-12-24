@@ -3,7 +3,8 @@ const { registerStudent, loginStudent, logoutStudent, serializeStudent, updateSt
 function handleError(res, error) {
   if (!error.statusCode) console.error("Erro de autenticação:", error.code || error.name);
   const message = error.statusCode ? error.message : "Não foi possível concluir a operação.";
-  return res.status(error.statusCode || 500).json({ message });
+  res.set("Cache-Control","no-store");
+  return res.status(error.statusCode || 500).json({ message, ...(error.accountAccess?{accountAccess:error.accountAccess}:{}) });
 }
 exports.register = async (req, res) => {
   try { const student = await registerStudent(req.body); return res.status(201).json({ student }); }
@@ -33,4 +34,9 @@ exports.changePassword = async (req,res) => {
 exports.joinInstitution = async (req, res) => {
   try { return res.json({ student: await joinInstitution(req.user.id, req.body) }); }
   catch (error) { return handleError(res, error); }
+};
+exports.openAccessTicket = async (req,res)=>{
+  res.set("Cache-Control","no-store");
+  try { const ticket=await require("../services/AccountAccessSupportService").openAccessTicket(require("../db/prisma"),req.body);return res.status(ticket.existing?200:201).json(ticket); }
+  catch(error){return handleError(res,error);}
 };

@@ -5,6 +5,7 @@ const { issueSessionToken, verifySessionToken } = require("./sessionJwt");
 const { getQuota } = require("./attemptQuota");
 const { subscriptionPeriod, planUpgradeCreditCents } = require("./subscriptionPeriod");
 const { linkStudentInstitution } = require("./institutionLink");
+const { blockedAccountError } = require("./AccountAccessSupportService");
 
 const publicSelect = {
   id: true, name: true, nickname: true, email: true, role: true, status: true,
@@ -60,9 +61,11 @@ const loginStudent = async (data = {}) => {
   if (isInternalEmail(email)) throw error("E-mail ou senha inválidos.", 401);
   const student = await db.student.findUnique({ where: { email } });
   // Uniform failure message; no privileged fields are returned.
-  if (!student?.passwordHash || !(await bcrypt.compare(password, student.passwordHash)) || student.status !== "ACTIVE" || student.role !== "STUDENT") {
+  const valid = await bcrypt.compare(password,student?.passwordHash || "$2b$12$C6UzMDM.H6dfI/f/IKcEe.9DwkQxM15W7sk28eZmcE2ozs1uyRQ6W");
+  if (!valid || !student?.passwordHash || student.role !== "STUDENT") {
     throw error("E-mail ou senha inválidos.", 401);
   }
+  if(student.status !== "ACTIVE") throw blockedAccountError(student);
   const { token, expiresAt } = issueSessionToken(student.id);
   const updated = await db.$transaction(async tx => {
     await tx.studentSession.deleteMany({ where: { studentId: student.id, expiresAt: { lte: new Date() } } });

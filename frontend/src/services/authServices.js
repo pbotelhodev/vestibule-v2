@@ -22,3 +22,5 @@ export const updateMe = async fields => (await api.patch("/auth/me", fields)).da
 export const changePassword = async data => { await api.post("/auth/change-password", data); clearSessionToken(); };
 
 export const joinInstitution = async code => (await api.post("/auth/institution", { code })).data.student;
+
+export const openAccountAccessTicket = async data => (await api.post("/auth/account-support",data)).data;

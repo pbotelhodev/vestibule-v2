@@ -1,3 +1,4 @@
+const {reasonText}=require("./accountStatusReasons");
 const {randomBytes}=require("node:crypto");
 const bcrypt=require("bcrypt");
 const {rolesOf,hasStaffRole,operationRole}=require("./staffRoles");
@@ -11,7 +12,7 @@ const normalizeRoleInput=body=>{
   return collaboratorsRoles.filter(r=>raw.includes(r));
 };
 const fail=(msg,status=400)=>Object.assign(new Error(msg),{status});
-const userSelect={id:true,name:true,email:true,nickname:true,phone:true,status:true,role:true,studentType:true,institutionCode:true,planActive:true,planExpiresAt:true,createdAt:true,lastLoginAt:true};
+const userSelect={id:true,name:true,email:true,nickname:true,phone:true,status:true,statusReason:true,role:true,studentType:true,institutionCode:true,planActive:true,planExpiresAt:true,createdAt:true,lastLoginAt:true};
 const collaboratorSelect={studentId:true,role:true,roles:true,active:true,username:true,promoCode:true,commissionBps:true,removedAt:true,createdAt:true,student:{select:{id:true,name:true,email:true,status:true}}};
 const pickInput=(body,allowed)=>{
   if(!body || typeof body!=="object" || Array.isArray(body) || Object.keys(body).some(k=>!allowed.includes(k))) throw fail("Dados inválidos.");
@@ -110,6 +111,11 @@ async function passwordValue(value){
   if(typeof value!=="string"||value.length<8||Buffer.byteLength(value,"utf8")>72)throw fail("Informe uma senha com pelo menos 8 caracteres e no máximo 72 bytes.");
   return bcrypt.hash(value,12);
 }
+function statusReasonValue(value,status){
+  if(value==null||value==="")return null;
+  if(typeof value!=="string"||!reasonText(status,value))throw fail("Selecione um motivo válido para o status informado.");
+  return value;
+}
 function statusValue(value){
   if(!["ACTIVE","PENDING","SUSPENDED"].includes(value))throw fail("Status inválido.");
   return value;
@@ -165,11 +171,12 @@ async function overview(db,staff){
 const users=(db,query)=>{const p=pagination(query);return list(db.student,{...actualStudentWhere,...searchWhere(p.search,["name","email","nickname","phone"])},userSelect,p);};
 async function createUser(db,actor,input,actorRole="ADMIN"){
   if(!["ADMIN","SALES"].includes(actorRole))throw fail("Acesso não autorizado.",403);
-  const body=pickInput(input,["name","email","nickname","phone","password","status","planActive","planExpiresAt"]);
-  if(actorRole==="SALES"&&((Object.hasOwn(body,"planActive")&&body.planActive!=="FREE")||(Object.hasOwn(body,"status")&&body.status!=="ACTIVE")||(Object.hasOwn(body,"planExpiresAt")&&body.planExpiresAt!==null)))throw fail("Comercial só pode cadastrar estudantes Free ativos.",403);
+  const body=pickInput(input,["name","email","nickname","phone","password","status","statusReason","planActive","planExpiresAt"]);
+  if(actorRole==="SALES"&&(Object.hasOwn(body,"statusReason")||(Object.hasOwn(body,"planActive")&&body.planActive!=="FREE")||(Object.hasOwn(body,"status")&&body.status!=="ACTIVE")||(Object.hasOwn(body,"planExpiresAt")&&body.planExpiresAt!==null)))throw fail("Comercial só pode cadastrar estudantes Free ativos.",403);
   const fields=profileFields(body);
   const data={...fields,name:nameValue(body.name),email:validEmail(body.email),role:"STUDENT",status:statusValue(body.status??"ACTIVE"),...entitlementFields(body,{planActive:"FREE",planExpiresAt:null}),...(actorRole==="SALES"?{status:"ACTIVE",planActive:"FREE",planExpiresAt:null}:{})};
   if(data.email.endsWith("@staff.vestibule.invalid"))throw fail("Domínio reservado para acessos internos.");
+  if(Object.hasOwn(body,"statusReason")&&data.status!=="ACTIVE")data.statusReason=statusReasonValue(body.statusReason,data.status);
   data.passwordHash=await passwordValue(body.password);
   return transact(db,async tx=>{
     const item=await tx.student.create({data,select:userSelect});
@@ -179,7 +186,7 @@ async function createUser(db,actor,input,actorRole="ADMIN"){
 }
 async function updateUser(db,actor,id,input,actorRole="ADMIN"){
   if(!["ADMIN","SALES"].includes(actorRole))throw fail("Acesso não autorizado.",403);
-  const body=pickInput(input,["name","email","nickname","phone","status","planActive","planExpiresAt"]);
+  const body=pickInput(input,["name","email","nickname","phone","status","statusReason","planActive","planExpiresAt"]);
   if(actorRole==="SALES"&&Object.keys(body).some(k=>!["name","nickname","phone"].includes(k)))throw fail("Comercial só pode alterar nome, apelido e telefone. Para alterar login ou assinatura, acione a administração.",403);
   if(!Object.keys(body).length)throw fail("Nenhuma alteração informada.");
   if(actor===id&&Object.hasOwn(body,"status")&&body.status!=="ACTIVE")throw fail("Não é permitido suspender sua própria conta administrativa.",403);
@@ -197,6 +204,11 @@ async function updateUser(db,actor,id,input,actorRole="ADMIN"){
       data.status=statusValue(body.status);
       if(staff&&data.status!=="ACTIVE")throw fail("Colaborador protegido: gerencie o acesso pela área de colaboradores.",403);
     }
+    if(data.status==="ACTIVE")data.statusReason=null;
+    else if(Object.hasOwn(body,"statusReason")){
+      if(!["PENDING","SUSPENDED"].includes(data.status??user.status))throw fail("O motivo só pode ser informado para conta pendente ou suspensa.");
+      data.statusReason=statusReasonValue(body.statusReason,data.status??user.status);
+    }else if(data.status&&data.status!==user.status)data.statusReason=null;
     const item=await tx.student.update({where:{id},data,select:userSelect});
     if((data.status&&data.status!=="ACTIVE")||(data.email&&data.email!==user.email)){
       await tx.studentSession.deleteMany({where:{studentId:id}});

@@ -6,6 +6,7 @@ import Loading from "../../components/ui/Loading";
 import Alert from "../../components/ui/Alert";
 import Logo from "../../components/ui/Logo";
 import { loginStudent } from "../../services/authServices";
+import AccountAccessNotice from "./AccountAccessNotice";
 import { postAuthDestination, checkoutReturnFrom, checkoutAuthPath } from "../../services/checkout";
 
 const inputClass = "mt-2 block min-h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-[15px] font-medium text-slate-900 outline-none transition placeholder:font-normal placeholder:text-slate-400 hover:border-slate-400 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15";
@@ -17,6 +18,7 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [alertData, setAlertData] = useState(location.state?.alert ?? null);
   const [loading, setLoading] = useState(false);
+  const [accountAccess,setAccountAccess]=useState(null);
   const [email, setEmail] = useState(location.state?.email ?? "");
   const [password, setPassword] = useState("");
   usePageTitle("Entrar");
@@ -27,11 +29,15 @@ export default function LoginPage() {
     if (loading) return;
     setLoading(true);
     setAlertData(null);
+    setAccountAccess(null);
     try {
       await loginStudent({ email, password });
       navigate(postAuthDestination(checkoutReturn || location.state?.from), { replace: true });
     } catch (error) {
-      setAlertData({type:"error",title:"Não foi possível entrar",message:error.response?.data?.message ?? "Verifique sua conexão e tente novamente."});
+      const access=error.response?.data?.accountAccess;
+      if(error.response?.status===403&&["PENDING","SUSPENDED"].includes(access?.status)&&typeof access.supportToken==="string"){
+        setPassword("");setAccountAccess(access);
+      }else setAlertData({type:"error",title:"Não foi possível entrar",message:error.response?.data?.message ?? "Verifique sua conexão e tente novamente."});
     } finally {
       setLoading(false);
     }
@@ -70,6 +76,7 @@ export default function LoginPage() {
           <button type="button" onClick={()=>checkoutReturn?navigate(checkoutReturn):window.history.state?.idx>0?navigate(-1):navigate("/")} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-2 text-sm font-semibold text-slate-500 hover:bg-teal-50 hover:text-teal-800 lg:hidden"><ArrowLeft className="size-4"/> Voltar</button>
         </header>
         <div className="mx-auto flex w-full max-w-[420px] flex-1 flex-col justify-center py-12 sm:py-14">
+          {accountAccess?<AccountAccessNotice key={accountAccess.supportToken} access={accountAccess} onBack={()=>setAccountAccess(null)}/>:<>
           <div>
             <h1 className="text-[36px] font-extrabold leading-tight tracking-[-.045em] text-[#102b3b] sm:text-[42px]">Bem-vindo de volta.</h1>
             <p className="mt-3 text-[15px] leading-6 text-slate-500">Entre na sua conta para continuar seus estudos.</p>
@@ -97,6 +104,7 @@ export default function LoginPage() {
             Entrar com Google
           </button>
           <p className="mt-7 text-center text-sm text-slate-500">Ainda não tem conta?{" "}<Link to={checkoutAuthPath("signup", checkoutReturn)} state={{infosLogin:{email},from:checkoutReturn}} className="font-bold text-teal-800 hover:underline">Criar conta</Link></p>
+          </>}
         </div>
         <div className="mx-auto mb-3 w-full max-w-xl text-center text-xs text-slate-500 sm:text-left"><Link to="/staff/login" className="font-semibold text-teal-800 hover:underline">Acesso de colaboradores</Link></div>
         <footer className="mx-auto w-full max-w-xl border-t border-slate-100 pt-4 text-center text-xs text-slate-400 sm:text-left">Vestibule • Sua jornada de estudos.</footer>

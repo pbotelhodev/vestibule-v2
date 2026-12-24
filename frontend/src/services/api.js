@@ -15,7 +15,7 @@ api.interceptors.request.use(config => {
   return config;
 });
 api.interceptors.response.use(response => response, error => {
-  if (error.response?.status === 401 && !["/auth/login", "/auth/register"].includes(error.config?.url)) {
+  if (error.response?.status === 401 && !["/auth/login", "/auth/register", "/auth/account-support"].includes(error.config?.url)) {
     clearSessionToken();
     window.dispatchEvent(new Event("vestibule:session-expired"));
   }

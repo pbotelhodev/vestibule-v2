@@ -1,3 +1,4 @@
+import { accountStatusReasons } from "../../services/accountStatusReasons";
 import { createElement, useEffect, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import {
@@ -175,12 +176,12 @@ function Overview({staff,onTab}){
 }
 function UserEditor({user,staffRole,onClose,onSaved}){
   const create=!user,admin=staffRole==="ADMIN";
-  const [name,setName]=useState(user?.name||""),[nickname,setNickname]=useState(user?.nickname||""),[email,setEmail]=useState(user?.email||""),[phone,setPhone]=useState(user?.phone||""),[password,setPassword]=useState(""),[status,setStatus]=useState(user?.status||"ACTIVE"),[plan,setPlan]=useState(user?.planActive||"FREE"),[expiry,setExpiry]=useState(user?.planExpiresAt?String(user.planExpiresAt).slice(0,10):""),[busy,setBusy]=useState(false),[error,setError]=useState("");
+  const [name,setName]=useState(user?.name||""),[nickname,setNickname]=useState(user?.nickname||""),[email,setEmail]=useState(user?.email||""),[phone,setPhone]=useState(user?.phone||""),[password,setPassword]=useState(""),[status,setStatus]=useState(user?.status||"ACTIVE"),[statusReason,setStatusReason]=useState(user?.statusReason||""),[plan,setPlan]=useState(user?.planActive||"FREE"),[expiry,setExpiry]=useState(user?.planExpiresAt?String(user.planExpiresAt).slice(0,10):""),[busy,setBusy]=useState(false),[error,setError]=useState("");
   async function save(e){
     e.preventDefault();if(busy)return;setBusy(true);setError("");
     try{
       const iso=expiry?(expiry===String(user?.planExpiresAt||"").slice(0,10)?user.planExpiresAt:new Date(expiry+"T23:59:59-03:00").toISOString()):null;
-      const data={name:clean(name),nickname:clean(nickname)||null,phone:clean(phone)||null,...(create||admin?{email:clean(email)}:{}),...(admin?{status,planActive:plan,planExpiresAt:iso}:{})};
+      const data={name:clean(name),nickname:clean(nickname)||null,phone:clean(phone)||null,...(create||admin?{email:clean(email)}:{}),...(admin?{status,statusReason:status==="ACTIVE"?null:clean(statusReason)||null,planActive:plan,planExpiresAt:iso}:{})};
       if(create)await api.post("/staff/users",{...data,password});
       else await api.patch("/staff/users/"+encodeURIComponent(user.id),data);
       setPassword("");onSaved(create?"Usuário cadastrado.":"Conta atualizada.");
@@ -193,7 +194,8 @@ function UserEditor({user,staffRole,onClose,onSaved}){
       <Label label="Apelido"><input className={field} value={nickname} onChange={e=>setNickname(e.target.value)} maxLength={60} placeholder="Como prefere ser chamado"/></Label>
       <Label label="Telefone"><input type="tel" className={field} value={phone} onChange={e=>setPhone(e.target.value)} placeholder="(00) 00000-0000"/></Label>
       {create&&<Label label="Senha inicial"><input required type="password" minLength={8} maxLength={72} autoComplete="new-password" className={field} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Mínimo de 8 caracteres"/></Label>}
-      <Label label="Status"><select disabled={!admin} className={field} value={status} onChange={e=>setStatus(e.target.value)}>{["ACTIVE","PENDING","SUSPENDED"].map(s=><option key={s} value={s}>{statuses[s]}</option>)}</select></Label>
+      <Label label="Status"><select disabled={!admin} className={field} value={status} onChange={e=>{setStatus(e.target.value);setStatusReason("");}}>{["ACTIVE","PENDING","SUSPENDED"].map(s=><option key={s} value={s}>{statuses[s]}</option>)}</select></Label>
+      {admin&&status!=="ACTIVE"&&<Label label="Motivo exibido ao aluno" span><select required className={field} value={statusReason} onChange={e=>setStatusReason(e.target.value)}><option value="">Selecione o motivo</option>{accountStatusReasons[status]?.map(([code,label])=><option key={code} value={code}>{label}</option>)}</select><span className="mt-1 block text-xs font-normal text-slate-500">O motivo selecionado será mostrado após o aluno confirmar e-mail e senha.</span></Label>}
       <Label label="Plano"><select disabled={!admin} className={field} value={plan} onChange={e=>{setPlan(e.target.value);if(e.target.value==="FREE")setExpiry("");}}>{Object.keys(plans).map(p=><option key={p} value={p}>{plans[p]}</option>)}</select></Label>
       <Label label="Validade do plano"><input className={field} type="date" disabled={!admin||plan==="FREE"} value={expiry} onChange={e=>setExpiry(e.target.value)}/></Label>
     </div><p className="mt-4 text-xs leading-relaxed text-slate-500">{admin?"O plano definido aqui é uma concessão administrativa. Não gera cobrança ou comissão.":create?"Novos estudantes cadastrados pelo comercial começam com o plano Free ativo.":"O comercial pode atualizar nome, apelido e telefone. Alterações de e-mail, plano e status exigem administração."}</p>{error&&<Notice>{error}</Notice>}<FormActions onClose={onClose} busy={busy} create={create} createLabel="Cadastrar usuário"/>

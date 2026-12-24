@@ -8,6 +8,7 @@ const authLimit = rateLimit({
 });
 router.post("/register", authLimit, auth.register);
 router.post("/login", authLimit, auth.login);
+router.post("/account-support", authLimit, auth.openAccessTicket);
 router.get("/me", identity, auth.me);
 router.patch("/me", identity, auth.update);
 router.post("/institution", authLimit, identity, auth.joinInstitution);
