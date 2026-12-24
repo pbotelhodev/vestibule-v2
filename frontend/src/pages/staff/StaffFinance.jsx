@@ -5,11 +5,11 @@ import {
   ChevronRight,
   RefreshCw,
   Search,
-  X,
 } from "lucide-react";
 import { staffApi as api } from "../../services/staffAuth";
 import { Link } from "react-router-dom";
 import FinanceMovement from "./FinanceMovement";
+import CommissionWallet from "./CommissionWallet";
 
 const money = (value) =>
   (Number(value ?? 0) / 100).toLocaleString("pt-BR", {
@@ -168,11 +168,11 @@ function FinanceOverview({ totals: t, asOf, view, onSelect }) {
           <FinanceTile label="A receber" value={t.pending.amountCents} count={t.pending.count} detail="cobranças não vencidas" tone="text-[#17332f]" selected={view === "pending"} onClick={() => onSelect("pending")} />
           <FinanceTile label="Inadimplência" value={t.overdue.amountCents} count={t.overdue.count} detail="cobranças vencidas" tone="text-amber-700" selected={view === "overdue"} onClick={() => onSelect("overdue")} />
           <FinanceTile label="Reembolsos" value={t.refunds.amountCents} count={t.refunds.count} detail="pagamentos estornados" tone="text-rose-700" selected={view === "refunds"} onClick={() => onSelect("refunds")} />
-          <FinanceTile label="Comissões a pagar" value={t.commissionDue.amountCents} count={t.commissionDue.count} detail="registros pendentes" tone="text-teal-800" selected={view === "commissions"} onClick={() => onSelect("commissions")} />
+          <FinanceTile label="Comissões abertas (bruto)" value={t.commissionDue.amountCents} count={t.commissionDue.count} detail="registros antes do fechamento" tone="text-teal-800" selected={view === "commissions"} onClick={() => onSelect("commissions")} />
         </div>
         <div className={panel + " mt-3 flex flex-wrap items-center justify-between gap-4 px-5 py-4"}>
           <div className="min-w-0">
-            <p className="text-xs font-medium text-slate-500">Comissões já conciliadas</p>
+            <p className="text-xs font-medium text-slate-500">Comissões já conciliadas (bruto)</p>
             <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <strong className="break-words text-lg font-semibold tracking-tight text-[#17332f] tabular-nums">{money(t.commissionSettled.amountCents)}</strong>
               <span className="text-xs text-slate-500">{number(t.commissionSettled.count)} registros</span>
@@ -184,7 +184,7 @@ function FinanceOverview({ totals: t, asOf, view, onSelect }) {
           {t.commissionRecovered?.amountCents > 0 && <button type="button" onClick={() => onSelect("recovered")} className={btn}>Devoluções conciliadas · {money(t.commissionRecovered.amountCents)}</button>}
           {t.commissionReversed.amountCents > 0 && (
             <p className="w-full rounded-xl border border-amber-100 bg-amber-50 px-3.5 py-3 text-sm text-amber-900">
-              <strong>Conciliação a revisar:</strong> {money(t.commissionReversed.amountCents)} em comissões já pagas sobre estornos. <button type="button" onClick={() => onSelect("reversed")} className="ml-2 cursor-pointer font-semibold underline">Ver e registrar devolução</button>
+              <strong>Descontos para o próximo repasse:</strong> {money(t.commissionReversed.amountCents)} em comissões já pagas sobre estornos. <button type="button" onClick={() => onSelect("reversed")} className="ml-2 cursor-pointer font-semibold underline">Ver estornos</button>
             </p>
           )}
         </div>
@@ -213,61 +213,7 @@ function Skeleton({ overview = false }) {
   );
 }
 
-function Settlement({ item, onClose, onSaved }) {
-  const [reference, setReference] = useState("");
-  const [verified, setVerified] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  async function save(e) {
-    e.preventDefault();
-    if (!verified || !reference.trim() || busy) return;
-    setBusy(true);
-    setError("");
-    try {
-      await api.post("/staff/finance/commissions/" + encodeURIComponent(item.id) + "/settle", { reference: reference.trim() });
-      onSaved();
-    } catch (e) {
-      setError(e.response?.data?.message || "Não foi possível registrar.");
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <div onKeyDown={e => { if (e.key === "Escape" && !busy) onClose(); }} className="fixed inset-0 z-50 grid place-items-center bg-slate-950/50 p-4 backdrop-blur-[2px]">
-      <section role="dialog" aria-modal="true" aria-labelledby="settle-title" className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-xl sm:p-6">
-        <header className="flex items-start justify-between gap-4">
-          <div className="min-w-0">
-            <h2 id="settle-title" className="text-xl font-semibold tracking-tight text-[#17332f]">Registrar comissão paga</h2>
-            <p className="mt-1 text-sm text-slate-500">{item.seller?.student?.name || item.seller?.username}</p>
-          </div>
-          <button aria-label="Fechar" type="button" onClick={onClose} disabled={busy} className={btn}><X className="size-4"/></button>
-        </header>
-        <div className="mt-4 rounded-xl border border-teal-100 bg-teal-50/70 p-4">
-          <p className="text-xs font-medium text-teal-800">Valor da comissão</p>
-          <p className="mt-1 break-words text-2xl font-bold tracking-tight text-[#17332f] tabular-nums">{money(item.commissionCents)}</p>
-        </div>
-        <form onSubmit={save} className="mt-5 space-y-4">
-          <p className="text-sm leading-6 text-slate-600">Registre um pagamento já realizado fora do Vestibule. Nenhum dinheiro será transferido daqui.</p>
-          <label className="block text-sm font-semibold text-slate-700">
-            Referência ou comprovante da transferência
-            <input autoFocus value={reference} onChange={e => setReference(e.target.value)} maxLength={160} required placeholder="Identificação do pagamento" className={field + " mt-2"} />
-          </label>
-          <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-slate-200 px-3.5 py-3 text-sm leading-5 text-slate-700">
-            <input className="mt-0.5 size-4 shrink-0 accent-teal-700" type="checkbox" checked={verified} onChange={e => setVerified(e.target.checked)} />
-            Confirmo que o valor já foi efetivamente pago.
-          </label>
-          {error && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm font-medium text-rose-700">{error}</p>}
-          <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-4">
-            <button type="button" disabled={busy} onClick={onClose} className={btn}>Cancelar</button>
-            <button disabled={busy || !verified || !reference.trim()} className={primary}>{busy ? "Registrando…" : "Registrar pagamento"}</button>
-          </div>
-        </form>
-      </section>
-    </div>
-  );
-}
-
-function MovementTable({ data, commission, onEdit, onManage }) {
+function MovementTable({ data, commission, onManage }) {
   return (
     <div className="w-full overflow-x-auto rounded-xl border border-slate-100">
       <table className="w-full min-w-[650px] border-collapse text-left text-sm">
@@ -288,8 +234,8 @@ function MovementTable({ data, commission, onEdit, onManage }) {
                   <td className={td}><code className="whitespace-nowrap rounded-md bg-teal-50 px-2 py-1 text-xs font-semibold text-teal-800">{row.promoCode || "—"}</code></td>
                   <td className={td + " whitespace-nowrap font-semibold tabular-nums text-teal-800"}>{money(row.commissionCents)}</td>
                   <td className={td + " whitespace-nowrap text-xs"}>{date(row.createdAt)}</td>
-                  <td className={td}>{row.recoveredAt ? <><p className="font-semibold text-teal-800">Devolvida</p><p className="text-xs text-slate-500">{date(row.recoveredAt)}</p></> : row.status === "REFUNDED" ? <span className="font-semibold text-amber-700">A recuperar</span> : row.settledAt ? <><p className="whitespace-nowrap font-medium text-teal-800">{date(row.settledAt)}</p><p className="mt-1 max-w-40 truncate text-xs text-slate-500" title={row.settlementRef}>{row.settlementRef}</p></> : <button type="button" className={btn + " whitespace-nowrap !text-xs"} onClick={() => onEdit(row)}>Registrar pago</button>}</td>
-                  <td className={td}><button type="button" className={btn + " whitespace-nowrap !text-xs"} onClick={() => onManage(row, true)}>{row.status === "REFUNDED" && !row.recoveredAt ? "Registrar devolução" : "Detalhes"}</button></td>
+                  <td className={td}>{row.recoveredAt ? <><p className="font-semibold text-teal-800">Devolvida</p><p className="text-xs text-slate-500">{date(row.recoveredAt)}</p></> : row.status === "REFUNDED" ? <span className="font-semibold text-amber-700">A recuperar</span> : row.settledAt ? <><p className="whitespace-nowrap font-medium text-teal-800">{date(row.settledAt)}</p><p className="mt-1 max-w-40 truncate text-xs text-slate-500" title={row.settlementRef}>{row.settlementRef}</p></> : <span className="text-xs font-medium text-slate-600">Fechamento mensal</span>}</td>
+                  <td className={td}><button type="button" className={btn + " whitespace-nowrap !text-xs"} onClick={() => onManage(row, true)}>Detalhes</button></td>
                 </> : <>
                   <td className={td}><p className="font-semibold text-[#17332f]">{row.account?.name || "—"}</p><p className="mt-1 max-w-56 break-all text-xs text-slate-500">{row.account?.email || "—"}</p></td>
                   <td className={td}><p className="font-medium">{row.description}</p><p className="mt-1 text-xs text-slate-500">{methods[row.paymentMethod] || "Forma não registrada"}</p></td>
@@ -327,7 +273,7 @@ export default function StaffFinance() {
   const [search, setSearch] = useState("");
   const [version, setVersion] = useState(0);
   const [result, setResult] = useState(null);
-  const [editing, setEditing] = useState(null);
+  const [monthly, setMonthly] = useState(false);
   const [movement, setMovement] = useState(null);
   const [notice, setNotice] = useState("");
   const key = JSON.stringify([view, page, search, version]);
@@ -374,12 +320,14 @@ export default function StaffFinance() {
         </div>
         <div className="flex flex-wrap items-center gap-3">
           {snapshot?.asOf && <span className="text-xs text-slate-500">Consulta: {date(snapshot.asOf)} às {time(snapshot.asOf)}</span>}
-          <button type="button" className={btn + " !min-h-11"} onClick={refresh} disabled={loading}>
+          <button type="button" className={monthly?primary:btn+" !min-h-11"} onClick={()=>{setMonthly(v=>!v); if(monthly)refresh();}}>{monthly?"Voltar a movimentações":"Repasses mensais"}</button>
+          {!monthly&&<button type="button" className={btn + " !min-h-11"} onClick={refresh} disabled={loading}>
             <RefreshCw className={"size-4 " + (loading ? "animate-spin" : "")}/>Atualizar
-          </button>
+          </button>}
         </div>
       </header>
 
+      {monthly?<CommissionWallet isAdmin/>:<>
       {error && !snapshot?.totals && <div role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">{error} <button type="button" className="font-bold underline" onClick={refresh}>Tentar novamente</button></div>}
       {!snapshot?.totals && loading ? <Skeleton overview/> : snapshot?.totals && (
         <>
@@ -409,7 +357,7 @@ export default function StaffFinance() {
             {loading ? <Skeleton/> : error ? (
               <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">{error} <button type="button" className="font-bold underline" onClick={refresh}>Tentar novamente</button></div>
             ) : data?.items?.length ? (
-              <MovementTable data={data} commission={commission} onEdit={setEditing} onManage={(item, isCommission) => setMovement({ item, isCommission })}/>
+              <MovementTable data={data} commission={commission} onManage={(item, isCommission) => setMovement({ item, isCommission })}/>
             ) : (
               <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-5 py-8 text-center">
                 <p className="text-sm font-semibold text-slate-700">Nenhuma movimentação registrada</p>
@@ -429,8 +377,9 @@ export default function StaffFinance() {
           <p className="mt-3 text-xs leading-5 text-slate-500">Receitas consideram somente valores confirmados, não descontam comissões, tarifas ou tributos. Planos vigentes e valores contratados não representam receitas por si só.</p>
         </>
       )}
+      </>}
       {movement && <FinanceMovement {...movement} onClose={() => setMovement(null)} onSaved={() => { setMovement(null); setPage(1); setNotice("Operação registrada e auditada. Os indicadores foram atualizados."); refresh(); }}/>}
-      {editing && <Settlement item={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); setNotice("Comissão conciliada e registrada na auditoria."); refresh(); }}/>}
+
     </>
   );
 }

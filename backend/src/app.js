@@ -36,8 +36,11 @@ app.use(
   }),
 );
 
+// Authenticate before the larger, route-specific evidence JSON parser.
+app.post("/api/staff/support/:id/refund/submit",require("./middlewares/staffIdentity").staffIdentity,require("./middlewares/staffIdentity").requireStaffRole("SALES"),express.json({limit:"4mb"}));
 app.use(express.json());
 app.use("/api/auth", require("./routes/AuthRoute"));
+app.use("/api/student/support",require("./routes/StudentSupportRoute"));
 app.use("/api/enterprise", require("./routes/EnterpriseRoute"));
 app.use("/api/checkout", require("./routes/CheckoutQuoteRoute"));
 // Staff permissions are fetched afresh on every request, never trusted from JWT claims.

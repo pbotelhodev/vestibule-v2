@@ -1,5 +1,6 @@
 const router=require("express").Router();
 const service=require("../services/StaffSupportService");
+const refund=require("../services/StudentSupportService");
 const {hasStaffRole,operationRole}=require("../services/staffRoles");
 const db=()=>require("../db/prisma");
 const commercial=(req,res,next)=>{
@@ -15,4 +16,7 @@ router.get("/support",commercial,handle(async(req,res)=>res.json(await service.l
 router.post("/support",commercial,handle(async(req,res)=>res.status(201).json({item:await service.createSupport(db(),req.user.id,req.body,operationRole(req.staff))})));
 router.post("/support/:id/claim",commercial,handle(async(req,res)=>res.json({item:await service.claimSupport(db(),req.user.id,req.params.id,operationRole(req.staff))})));
 router.patch("/support/:id",commercial,handle(async(req,res)=>res.json({item:await service.updateSupport(db(),req.user.id,req.params.id,req.body,operationRole(req.staff))})));
+router.get("/support/:id/refund",commercial,handle(async(req,res)=>res.json({item:await refund.refundDetail(db(),req.staff,req.params.id)})));
+router.post("/support/:id/refund/submit",commercial,handle(async(req,res)=>res.json({item:await refund.submitRefund(db(),req.staff,req.params.id,req.body)})));
+router.post("/support/:id/refund/decision",commercial,handle(async(req,res)=>res.json({item:await refund.decideRefund(db(),req.staff,req.params.id,req.body)})));
 module.exports=router;

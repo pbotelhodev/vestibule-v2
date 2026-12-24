@@ -12,12 +12,12 @@ const actionLabels = {
  refund: ["Registrar estorno integral","Realize primeiro o estorno no banco ou adquirente. Aqui é registrada a devolução integral e a comissão associada é estornada. A assinatura deve ser analisada separadamente em Usuários ou Instituições.","Confirmo que o valor integral já foi devolvido."],
  cancel: ["Registrar cancelamento","Cancele primeiro a cobrança no meio de pagamento, caso exista. O registro ficará no histórico e deixará de contar como valor a receber.","Confirmo que esta cobrança não será mais cobrada."],
  reschedule: ["Reprogramar vencimento","Registre a nova data já acordada com o cliente. Isto não altera automaticamente a cobrança no banco ou adquirente.","Confirmo que o novo vencimento foi acordado."],
- recover: ["Registrar devolução da comissão","Registre apenas a devolução efetivamente recebida do divulgador. Nenhum desconto ou transferência será iniciado automaticamente.","Confirmo que recebi a devolução integral da comissão."],
+ recover: ["Registrar devolução da comissão","Por padrão, o valor será descontado automaticamente do próximo repasse. Use este registro somente se a devolução integral já foi efetivamente recebida por fora.","Confirmo que recebi a devolução integral da comissão."],
 };
 const historyLabels = {INVOICE_RECEIVE:"Recebimento registrado",INVOICE_REFUND:"Estorno registrado",INVOICE_CANCEL:"Cancelamento registrado",INVOICE_RESCHEDULE:"Vencimento reprogramado",COMMISSION_SETTLED:"Comissão paga",COMMISSION_RECOVERED:"Comissão devolvida"};
 
 export default function FinanceMovement({item,isCommission,onClose,onSaved}) {
- const choices=isCommission?(item.status==="REFUNDED"&&item.settledAt&&!item.recoveredAt?["recover"]:[]):item.status==="CONFIRMED"?["refund"]:item.status==="PENDING"?["receive","reschedule","cancel"]:[];
+ const options=isCommission?(item.status==="REFUNDED"&&item.settledAt&&!item.recoveredAt?["recover"]:[]):item.status==="CONFIRMED"?["refund"]:item.status==="PENDING"?["receive","reschedule","cancel"]:[];
  const [action,setAction]=useState("");
  const [reference,setReference]=useState("");
  const [reason,setReason]=useState("");
@@ -26,6 +26,7 @@ export default function FinanceMovement({item,isCommission,onClose,onSaved}) {
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState("");
  const [details,setDetails]=useState(null);
+ const choices=options.filter(c=>c!=="refund"||(details&&(!details.refundRequest||details.refundRequest.status==="APPROVED")));
  const type=isCommission?"commission":"invoice";
  useEffect(()=>{
    let active=true;
@@ -61,6 +62,7 @@ export default function FinanceMovement({item,isCommission,onClose,onSaved}) {
     {isCommission&&<><div><dt className="text-xs text-slate-500">Pagamento da comissão</dt><dd className="font-medium">{date(item.settledAt)}</dd></div><div><dt className="text-xs text-slate-500">Devolução</dt><dd className="font-medium">{date(item.recoveredAt)}</dd></div>{item.settlementRef&&<div><dt className="text-xs text-slate-500">Referência do repasse</dt><dd className="break-all">{item.settlementRef}</dd></div>}{item.recoveryRef&&<div><dt className="text-xs text-slate-500">Referência da devolução</dt><dd className="break-all">{item.recoveryRef}</dd></div>}</>}
   </dl>
   {!isCommission&&<Link to={item.account?.role==="INSTITUTION"?"/staff?view=institutions":"/staff?view=users"} className="mt-3 inline-block cursor-pointer text-xs font-semibold text-teal-700 hover:underline">Consultar cadastro e assinatura ↗</Link>}
+  {details?.refundRequest&&<p className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">Solicitação de estorno: {details.refundRequest.status==="APPROVED"?"Aprovada. Registre a devolução efetiva abaixo.":details.refundRequest.status==="REJECTED"?"Rejeitada.":"Aguardando análise ou aprovação. Acesse Chamados."}</p>}
   {choices.length>0&&<div className="mt-5 border-t border-slate-100 pt-4"><h3 className="mb-3 text-sm font-semibold text-[#17332f]">Ações disponíveis</h3><div className="flex flex-wrap gap-2">{choices.map(c=><button key={c} type="button" disabled={busy} onClick={()=>choose(c)} aria-pressed={action===c} className={button+" "+(action===c?"border-teal-500 bg-teal-50 text-teal-800":c==="refund"||c==="cancel"?"text-rose-700":"")}>{actionLabels[c][0]}</button>)}</div></div>}
   {action&&<form className="mt-4 space-y-4 rounded-xl border border-slate-200 p-4" onSubmit={save}>
     <p className="text-sm leading-relaxed text-slate-600">{actionLabels[action][1]}</p>

@@ -12,7 +12,7 @@ function fakeDb(){
     couponRedemption:{
       findUnique:async({where})=>where.id===coupon.id?{...coupon}:null,
       updateMany:async({where,data})=>{if(where.id&&where.id!==coupon.id||where.paymentRef&&where.paymentRef!==coupon.paymentRef||where.status!==coupon.status||Object.hasOwn(where,"settledAt")&&where.settledAt!==coupon.settledAt)return {count:0};Object.assign(coupon,data);return {count:1}}
-    },staffAudit:{create:async({data})=>{audit.push(data);return data}},$transaction:async(fn)=>fn(db),invoices,coupon,audit
+    },refundRequest:{findUnique:async()=>null},staffAudit:{create:async({data})=>{audit.push(data);return data}},$transaction:async(fn)=>fn(db),invoices,coupon,audit
   };
   return db;
 }
@@ -90,6 +90,9 @@ test("manual finance reconciliation validates evidence, status and stale version
   assert.equal(+row.paidAt,+now);
   await assert.rejects(reconcileInvoice(db,admin,row.id,{...payload,action:"cancel",expectedUpdatedAt:row.updatedAt.toISOString()},now),{status:409});
   await assert.rejects(reconcileInvoice(db,admin,row.id,{...payload,action:"refund",occurredAt:new Date(+now-1).toISOString(),expectedUpdatedAt:row.updatedAt.toISOString()},now),{status:400});
+  db.refundRequest.findUnique=async()=>({status:"PENDING_APPROVAL"});
+  await assert.rejects(reconcileInvoice(db,admin,row.id,{...payload,action:"refund",expectedUpdatedAt:row.updatedAt.toISOString()},now),{status:409});
+  db.refundRequest.findUnique=async()=>({status:"APPROVED"});
   await reconcileInvoice(db,admin,row.id,{...payload,action:"refund",expectedUpdatedAt:row.updatedAt.toISOString()},now);
   assert.equal(row.status,"REFUNDED");assert.equal(db.coupon.status,"REFUNDED");assert.equal(row.amountCents,initial.amountCents);
   assert.deepEqual(db.audit.map(x=>x.action),["INVOICE_RESCHEDULE","INVOICE_RECEIVE","INVOICE_REFUND"]);

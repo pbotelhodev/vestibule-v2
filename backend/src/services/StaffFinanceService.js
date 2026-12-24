@@ -27,7 +27,7 @@ async function recordVerifiedInvoice(db,input){
   for(let n=0;n<4;n++){
     try{return await db.$transaction(async tx=>{
       const invoice=await writeVerifiedInvoice(tx,input);
-      if(invoice.status==="REFUNDED")await tx.couponRedemption.updateMany({where:{paymentRef:invoice.paymentRef,status:"CONFIRMED"},data:{status:"REFUNDED"}});
+      if(invoice.status==="REFUNDED")await tx.couponRedemption.updateMany({where:{paymentRef:invoice.paymentRef,status:"CONFIRMED"},data:{status:"REFUNDED",refundRecordedAt:new Date(),refundSeenAt:null}});
       return invoice;
     },{isolationLevel:"Serializable"});}
     catch(e){if(!["P2034","P2002"].includes(e.code)||n===3)throw e;}
@@ -75,13 +75,14 @@ async function reconcileInvoice(db,staff,id,input,now=new Date()){
     if(+row.updatedAt!==+expected)throw fail("Cobrança atualizada. Recarregue antes de registrar.",409);
     if(action==="refund"?row.status!=="CONFIRMED":row.status!=="PENDING")throw fail("Operação incompatível com a situação da cobrança.",409);
     if(action==="refund"&&(!row.paidAt||+operationAt<+row.paidAt))throw fail("Estorno não pode anteceder o pagamento.");
+    if(action==="refund"){const request=await tx.refundRequest.findUnique({where:{invoiceId:id},select:{status:true}});if(request&&request.status!=="APPROVED")throw fail("Existe uma solicitação de estorno que precisa de aprovação administrativa antes da conciliação.",409);}
     const data={status:manualActions[action]};
     if(action==="receive")data.paidAt=operationAt;
     if(action==="refund")data.refundedAt=operationAt;
     if(action==="reschedule")data.dueAt=operationAt;
     const result=await tx.billingInvoice.updateMany({where:{id,status:row.status,updatedAt:expected},data});
     if(result.count!==1)throw fail("Cobrança atualizada. Recarregue antes de registrar.",409);
-    if(action==="refund")await tx.couponRedemption.updateMany({where:{paymentRef:row.paymentRef,status:"CONFIRMED"},data:{status:"REFUNDED"}});
+    if(action==="refund")await tx.couponRedemption.updateMany({where:{paymentRef:row.paymentRef,status:"CONFIRMED"},data:{status:"REFUNDED",refundRecordedAt:now,refundSeenAt:null}});
     await tx.staffAudit.create({data:{actorStudentId:staff.studentId,action:"INVOICE_"+action.toUpperCase(),targetType:"BillingInvoice",targetId:id,details:{reference,reason,amountCents:row.amountCents,previousStatus:row.status,status:data.status,operationAt:operationAt.toISOString(),previousDueAt:row.dueAt?.toISOString()??null}}});
     return {id,status:data.status};
   });
@@ -108,7 +109,8 @@ async function movementDetails(db,staff,type,id){
   const row=await (invoice?db.billingInvoice:db.couponRedemption).findUnique({where:{id},select:{id:true,paymentRef:true}});
   if(!row)throw fail("Movimentação não encontrada.",404);
   const history=await db.staffAudit.findMany({where:{targetType:invoice?"BillingInvoice":"CouponRedemption",targetId:id},select:{action:true,details:true,createdAt:true},orderBy:{createdAt:"desc"},take:30});
-  return {paymentRef:row.paymentRef,history};
+  const request=invoice?await db.refundRequest.findUnique({where:{invoiceId:id},select:{status:true,ticketId:true}}):null;
+  return {paymentRef:row.paymentRef,history,refundRequest:request};
 }
 const amount=(r,key)=>r._sum?.[key]??0;
 const summary=(r,key)=>({count:r._count._all,amountCents:amount(r,key)});

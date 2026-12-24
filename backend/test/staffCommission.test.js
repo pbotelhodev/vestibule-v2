@@ -104,12 +104,12 @@ test("empty confirmed report never invents revenue; affiliate search excludes hi
   assert.deepEqual(report.totals,{confirmedCount:0,paidCents:0,commissionCents:0});
   assert.deepEqual(report.items,[]);
 });
-test("commission routes are read-only and enforce actual role middleware for every role",async()=>{
+test("commission and payout routes enforce actual role middleware for every role",async()=>{
   const router=require("../src/routes/StaffCommissionRoute");
-  assert.equal(router.stack.filter(l=>l.route).length,2);
+  assert.equal(router.stack.filter(l=>l.route).length,8);
   for(const layer of router.stack.filter(l=>l.route)){
-    assert.equal(layer.route.methods.get,true);
-    const allowed=layer.route.path==="/commissions/me"?["AFFILIATE"]:["ADMIN"];
+    const allowed=layer.route.path.startsWith("/commissions/me")?["AFFILIATE"]:["ADMIN"];
+    assert.ok(layer.route.methods.get||layer.route.methods.post);
     const gate=layer.route.stack[0].handle;
     for(const role of ["ADMIN","SALES","AFFILIATE","CONTENT",null]){
       for(const active of [true,false]){

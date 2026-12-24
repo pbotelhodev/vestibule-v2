@@ -1,0 +1,11 @@
+const router=require("express").Router();
+const {rateLimit}=require("express-rate-limit");
+const identity=require("../middlewares/attemptIdentity");
+const svc=require("../services/StudentSupportService");
+const db=()=>require("../db/prisma");
+const limit=rateLimit({windowMs:15*60*1000,limit:12,standardHeaders:"draft-7",legacyHeaders:false,keyGenerator:req=>req.user.id,message:{message:"Muitas solicitações. Aguarde alguns minutos."}});
+const run=fn=>async(req,res,next)=>{res.set("Cache-Control","no-store");try{await fn(req,res)}catch(e){if(e.status)return res.status(e.status).json({message:e.message});next(e)}};
+router.get("/",identity,run(async(req,res)=>res.json(await svc.listOwnSupport(db(),req.user.id))));
+router.post("/",identity,limit,run(async(req,res)=>res.status(201).json({item:await svc.createOwnTicket(db(),req.user.id,req.body)})));
+router.post("/refund",identity,limit,run(async(req,res)=>res.status(201).json({item:await svc.createOwnRefund(db(),req.user.id,req.body)})));
+module.exports=router;

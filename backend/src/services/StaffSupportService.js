@@ -1,11 +1,12 @@
 const {pagination,actualStudentWhere}=require("./StaffManagementService");
 const {hasStaffRole}=require("./staffRoles");
+const {refundSummary}=require("./StudentSupportService");
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
 const statuses=["OPEN","IN_PROGRESS","RESOLVED"];
 const priorities=["LOW","NORMAL","HIGH"];
 const subjects={OR:[actualStudentWhere,{role:"INSTITUTION"}]};
 const select={
-  id:true,subjectId:true,title:true,description:true,status:true,priority:true,
+  id:true,subjectId:true,title:true,description:true,status:true,priority:true,source:true,studentResponse:true,refundRequest:{select:refundSummary},
   createdBy:true,updatedBy:true,createdAt:true,updatedAt:true,assigneeId:true,assignedAt:true,assigneeNameSnapshot:true,reopenedAt:true,reopenedReason:true,
   assignee:{select:{studentId:true,username:true,student:{select:{name:true}}}},
   subject:{select:{id:true,name:true,email:true,role:true}}
@@ -39,7 +40,7 @@ const transact=async(db,fn)=>{
     throw error;
   }
 };
-const present=(item,actor)=>({...item,canEdit:item.status==="IN_PROGRESS"&&!!actor&&item.assigneeId===actor});
+const present=(item,actor,role)=>({...item,canEdit:!item.refundRequest&&item.status==="IN_PROGRESS"&&!!actor&&item.assigneeId===actor,...(item.refundRequest?{canViewRefundDetail:role==="ADMIN"||item.assigneeId===actor,canClaimRefund:role==="SALES"&&item.status==="OPEN"&&item.refundRequest.status==="REQUESTED",canSubmitRefund:role==="SALES"&&item.assigneeId===actor&&item.status==="IN_PROGRESS"&&item.refundRequest.status==="REQUESTED",canReviewRefund:role==="ADMIN"&&item.refundRequest.status==="PENDING_APPROVAL"}:{})});
 async function activeAgent(tx,actor){
   const staff=await tx.staffAccess.findUnique({where:{studentId:actor},select:{active:true,removedAt:true,role:true,roles:true,student:{select:{status:true,name:true}}}});
   if(!staff?.active||staff.removedAt||staff.student?.status!=="ACTIVE"||!hasStaffRole(staff,"ADMIN","SALES"))throw fail("Acesso não autorizado.",403);
@@ -50,6 +51,7 @@ async function listSupport(db,query={},role="ADMIN",actor=null){
   const p=pagination(query);
   const where={subject:{is:subjects}};
   if(query.status!=null&&query.status!=="")where.status=enumValue(query.status,statuses,"Status");
+  if(query.refundStatus!=null&&query.refundStatus!==""){if(role!=="ADMIN")throw fail("Fila de aprovação exclusiva da administração.",403);where.refundRequest={is:{status:enumValue(query.refundStatus,["REQUESTED","PENDING_APPROVAL","APPROVED","REJECTED"],"Status do estorno")}};}
   if(query.subjectId!=null&&query.subjectId!=="")where.subjectId=idValue(query.subjectId);
   if(p.search){
     const contains={contains:p.search,mode:"insensitive"};
@@ -59,7 +61,7 @@ async function listSupport(db,query={},role="ADMIN",actor=null){
     db.supportTicket.findMany({where,select,skip:p.skip,take:p.take,orderBy:[{updatedAt:"desc"},{id:"asc"}]}),
     db.supportTicket.count({where})
   ]);
-  return {items:items.map(item=>present(item,actor)),total,page:p.page,pageSize:p.pageSize};
+  return {items:items.map(item=>present(item,actor,role)),total,page:p.page,pageSize:p.pageSize,canReviewRefunds:role==="ADMIN"};
 }
 async function createSupport(db,actor,input,role="ADMIN"){
   access(role);
@@ -80,35 +82,42 @@ async function claimSupport(db,actor,id,role="ADMIN"){
   access(role);idValue(id);
   return transact(db,async tx=>{
     const agent=await activeAgent(tx,actor);
-    const current=await tx.supportTicket.findFirst({where:{id,subject:{is:subjects}},select:{id:true,subjectId:true,status:true,assigneeId:true}});
+    const current=await tx.supportTicket.findFirst({where:{id,subject:{is:subjects}},select:{id:true,subjectId:true,status:true,assigneeId:true,refundRequest:{select:{status:true}}}});
     if(!current)throw fail("Chamado não encontrado.",404);
+    if(current.refundRequest&&(role!=="SALES"||current.refundRequest.status!=="REQUESTED"))throw fail("Somente o comercial pode assumir uma solicitação de estorno ainda não encaminhada.",403);
     if(current.status!=="OPEN"||current.assigneeId)throw fail("Este chamado já foi assumido ou concluído. Atualize a fila.",409);
     const result=await tx.supportTicket.updateMany({where:{id,status:"OPEN",assigneeId:null},data:{status:"IN_PROGRESS",assigneeId:actor,assignedAt:new Date(),assigneeNameSnapshot:agent.student?.name||null,updatedBy:actor}});
     if(result.count!==1)throw fail("Outro colaborador assumiu este chamado. Atualize a fila.",409);
     const item=await tx.supportTicket.findUnique({where:{id},select});
     await audit(tx,actor,"CLAIM_SUPPORT_TICKET",id,{subjectId:current.subjectId,assigneeId:actor});
-    return present(item,actor);
+    return present(item,actor,role);
   });
 }
 async function updateSupport(db,actor,id,input,role="ADMIN"){
   access(role);
   idValue(id);
-  const body=bodyFields(input,["title","description","status","priority"]);
+  const body=bodyFields(input,["title","description","status","priority","studentResponse"]);
   if(!Object.keys(body).length)throw fail("Nenhuma alteração informada.");
   const data={updatedBy:actor};
   if(Object.hasOwn(body,"title"))data.title=textField(body.title,"Título",3,160);
   if(Object.hasOwn(body,"description"))data.description=textField(body.description,"Descrição",3,5000);
   if(Object.hasOwn(body,"status"))data.status=enumValue(body.status,statuses,"Status");
   if(Object.hasOwn(body,"priority"))data.priority=enumValue(body.priority,priorities,"Prioridade");
+  if(Object.hasOwn(body,"studentResponse"))data.studentResponse=textField(body.studentResponse,"Resposta ao cliente",3,4000);
   return transact(db,async tx=>{
-    const current=await tx.supportTicket.findFirst({where:{id,subject:{is:subjects}},select:{id:true,subjectId:true,status:true,priority:true,assigneeId:true}});
+    const current=await tx.supportTicket.findFirst({where:{id,subject:{is:subjects}},select:{id:true,subjectId:true,status:true,priority:true,assigneeId:true,source:true,studentResponse:true,refundRequest:{select:{status:true}}}});
     if(!current)throw fail("Chamado não encontrado.",404);
+    if(current.refundRequest)throw fail("Use o fluxo específico de análise de estorno.",409);
+    const studentCreated=["STUDENT","ACCOUNT_ACCESS"].includes(current.source);
+    if(studentCreated&&(Object.hasOwn(body,"title")||Object.hasOwn(body,"description")))throw fail("A mensagem original do aluno é protegida. Use o campo de resposta.",409);
+    if(!studentCreated&&Object.hasOwn(body,"studentResponse"))throw fail("Este atendimento não foi aberto pelo aluno.",409);
+    if(studentCreated&&data.status==="RESOLVED"&&!data.studentResponse&&!current.studentResponse)throw fail("Informe o retorno ao aluno antes de concluir.",409);
     if(current.status!=="IN_PROGRESS"||current.assigneeId!==actor)throw fail("Somente o responsável pode editar um chamado pendente.",403);
     await activeAgent(tx,actor);
     if(data.status==="OPEN"){data.assigneeId=null;data.assignedAt=null;data.assigneeNameSnapshot=null;}
     const item=await tx.supportTicket.update({where:{id},data,select});
     await audit(tx,actor,"UPDATE_SUPPORT_TICKET",id,{subjectId:current.subjectId,fields:Object.keys(body),before:{status:current.status,priority:current.priority},after:{status:item.status,priority:item.priority}});
-    return present(item,actor);
+    return present(item,actor,role);
   });
 }
 module.exports={listSupport,createSupport,claimSupport,updateSupport};

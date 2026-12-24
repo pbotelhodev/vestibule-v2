@@ -63,7 +63,7 @@ async function recordConfirmedRedemption(db,confirmedPayment){
     const row=await tx.couponRedemption.create({data:{...data,commissionBps,commissionCents,status:"CONFIRMED"}});
     const invoice=await writeVerifiedInvoice(tx,{paymentRef:data.paymentRef,accountId:data.buyerId,description:"Vestibule "+data.plan,amountCents:data.paidCents,paymentMethod:data.paymentMethod,billing:data.billing,status:"CONFIRMED",paidAt:row.createdAt});
     if(invoice.status==="CANCELED")throw fail("Cobrança cancelada.",409);
-    if(invoice.status==="REFUNDED")return tx.couponRedemption.update({where:{paymentRef:data.paymentRef},data:{status:"REFUNDED"}});
+    if(invoice.status==="REFUNDED")return tx.couponRedemption.update({where:{paymentRef:data.paymentRef},data:{status:"REFUNDED",refundRecordedAt:new Date(),refundSeenAt:null}});
     return row;
   };
   // Idempotent on duplicate provider notification, including concurrent delivery.
@@ -86,7 +86,7 @@ async function recordConfirmedRedemption(db,confirmedPayment){
 async function markRefundedRedemption(db,paymentRef){
   if(!cleanId(paymentRef,240))throw fail("Referência de pagamento inválida.");
   return db.$transaction(async tx=>{
-    const result=await tx.couponRedemption.updateMany({where:{paymentRef,status:"CONFIRMED"},data:{status:"REFUNDED"}});
+    const result=await tx.couponRedemption.updateMany({where:{paymentRef,status:"CONFIRMED"},data:{status:"REFUNDED",refundRecordedAt:new Date(),refundSeenAt:null}});
     if(result.count>0){
       const invoice=await tx.billingInvoice.findUnique({where:{paymentRef}});
       if(!invoice)throw fail("Cobrança original não encontrada.",409);

@@ -1,0 +1,124 @@
+const {hasStaffRole}=require("./staffRoles");
+const fail=(message,status=400)=>Object.assign(new Error(message),{status});
+const publicInvoice={id:true,description:true,billing:true,amountCents:true,paidAt:true,status:true,refundedAt:true};
+const refundSummary={id:true,status:true,createdAt:true,submittedAt:true,reviewedAt:true,invoice:{select:publicInvoice}};
+const publicRefund={...refundSummary,decisionReason:true};
+const studentTicket={id:true,title:true,description:true,studentResponse:true,source:true,status:true,priority:true,createdAt:true,updatedAt:true,refundRequest:{select:publicRefund}};
+const scope={status:"ACTIVE",role:"STUDENT",deletedAt:null,NOT:{email:{endsWith:"@staff.vestibule.invalid"}}};
+const dateParts=d=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit"}).formatToParts(d);
+const monthKey=d=>dateParts(d).filter(x=>["year","month"].includes(x.type)).map(x=>x.value).join("-");
+function eligibleInvoice(invoice,now=new Date()){
+ if(!invoice||invoice.status!=="CONFIRMED"||!invoice.paidAt||invoice.refundedAt||!["monthly","annual"].includes(invoice.billing)||!(invoice.amountCents>0))return false;
+ const paid=new Date(invoice.paidAt);
+ if(!Number.isFinite(+paid)||paid>now)return false;
+ return invoice.billing==="monthly"?monthKey(paid)===monthKey(now):now-paid<=7*86400000;
+}
+const tx=async(db,fn)=>{try{return await db.$transaction(fn,{isolationLevel:"Serializable"});}catch(e){if(e.code==="P2002")throw fail("Já existe uma solicitação para este pagamento.",409);if(e.code==="P2034")throw fail("Alteração concorrente. Atualize e tente novamente.",409);throw e;}};
+function fields(input,allowed){if(!input||typeof input!=="object"||Array.isArray(input)||Object.keys(input).some(k=>!allowed.includes(k)))throw fail("Dados inválidos.");return input;}
+function text(v,label,min,max){const s=typeof v==="string"?v.trim().replace(/\r\n?/g,"\n"):"";if(s.length<min||s.length>max||/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(s))throw fail(label+" deve ter entre "+min+" e "+max+" caracteres.");return s;}
+function id(v){if(typeof v!=="string"||!/^[A-Za-z0-9_-]{1,128}$/.test(v))throw fail("Identificador inválido.");return v;}
+async function assertStudent(db,actor){if(!actor)throw fail("Sessão inválida.",401);const student=await db.student.findFirst({where:{id:actor,...scope},select:{id:true}});if(!student)throw fail("Acesso indisponível.",403);}
+async function assertStaff(db,staff,role){if(!staff?.active||staff.removedAt||!staff.studentId||!hasStaffRole(staff,role))throw fail("Acesso não autorizado.",403);const row=await db.staffAccess.findUnique({where:{studentId:staff.studentId},select:{active:true,removedAt:true,roles:true,role:true,student:{select:{status:true}}}});if(!row?.active||row.removedAt||row.student?.status!=="ACTIVE"||!hasStaffRole(row,role))throw fail("Acesso não autorizado.",403);}
+const audit=(db,actor,action,targetId,details)=>db.staffAudit.create({data:{actorStudentId:actor,action,targetType:"SUPPORT_TICKET",targetId,details}});
+const invoiceWhere=actor=>({accountId:actor,status:"CONFIRMED",billing:{in:["monthly","annual"]},paidAt:{not:null},refundRequest:{is:null}});
+async function listOwnSupport(db,actor,now=new Date()){
+ await assertStudent(db,actor);
+ const [items,invoices]=await Promise.all([
+  db.supportTicket.findMany({where:{subjectId:actor,createdBy:actor,source:{in:["STUDENT","REFUND","ACCOUNT_ACCESS"]}},select:studentTicket,take:50,orderBy:[{updatedAt:"desc"},{id:"asc"}]}),
+  db.billingInvoice.findMany({where:{...invoiceWhere(actor),paidAt:{gte:new Date(+now-32*86400000),lte:now}},select:publicInvoice,orderBy:{paidAt:"desc"},take:100})
+ ]);
+ return {items,eligibleInvoices:invoices.filter(x=>eligibleInvoice(x,now))};
+}
+async function createOwnTicket(db,actor,input){
+ const body=fields(input,["title","description"]);
+ const title=text(body.title,"Título",3,160),description=text(body.description,"Descrição",3,2000);
+ return tx(db,async transaction=>{
+  await assertStudent(transaction,actor);
+  const count=await transaction.supportTicket.count({where:{subjectId:actor,status:{in:["OPEN","IN_PROGRESS"]},source:"STUDENT"}});
+  if(count>=5)throw fail("Você já possui cinco chamados em aberto. Aguarde o atendimento.",409);
+  const item=await transaction.supportTicket.create({data:{subjectId:actor,title,description,source:"STUDENT",createdBy:actor,updatedBy:actor},select:studentTicket});
+  await audit(transaction,actor,"STUDENT_CREATE_SUPPORT_TICKET",item.id,{subjectId:actor});
+  return item;
+ });
+}
+async function createOwnRefund(db,actor,input,now=new Date()){
+ const body=fields(input,["invoiceId","reason"]),invoiceId=id(body.invoiceId),reason=text(body.reason,"Motivo",3,2000);
+ return tx(db,async transaction=>{
+  await assertStudent(transaction,actor);
+  const invoice=await transaction.billingInvoice.findFirst({where:{id:invoiceId,accountId:actor},select:{...publicInvoice,refundRequest:{select:{id:true}}}});
+  if(!invoice)throw fail("Pagamento não encontrado.",404);
+  if(invoice.refundRequest)throw fail("Já existe uma solicitação para este pagamento.",409);
+  if(!eligibleInvoice(invoice,now))throw fail("Pagamento fora do período de solicitação. Abra um chamado comum para análise.",409);
+  const ticket=await transaction.supportTicket.create({data:{subjectId:actor,title:invoice.billing==="annual"?"Cancelamento do plano anual":"Estorno da mensalidade",description:reason,source:"REFUND",createdBy:actor,updatedBy:actor,priority:"HIGH"},select:{id:true}});
+  await transaction.refundRequest.create({data:{ticketId:ticket.id,invoiceId},select:{id:true}});
+  await audit(transaction,actor,"STUDENT_REQUEST_REFUND",ticket.id,{subjectId:actor,invoiceId,amountCents:invoice.amountCents,billing:invoice.billing});
+  return transaction.supportTicket.findUnique({where:{id:ticket.id},select:studentTicket});
+ });
+}
+const maxBytes=800*1024;
+const magic=(type,b)=>{
+ if(type==="image/png")return b.length>=24&&b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))&&b.subarray(12,16).toString()==="IHDR";
+ if(type==="image/jpeg")return b.length>=8&&b[0]===255&&b[1]===216&&b[2]===255&&b[b.length-2]===255&&b[b.length-1]===217;
+ if(type==="image/webp")return b.length>=20&&b.subarray(0,4).toString()==="RIFF"&&b.subarray(8,12).toString()==="WEBP"&&b.readUInt32LE(4)+8===b.length;
+ return false;
+};
+function normalizeEvidence(v){
+ if(!Array.isArray(v)||v.length>3)throw fail("Anexe até três imagens.");
+ return v.map(item=>{
+  fields(item,["name","mime","data"]);
+  const name=text(item.name,"Nome da imagem",1,120);
+  if(!["image/png","image/jpeg","image/webp"].includes(item.mime)||typeof item.data!=="string"||item.data.length>Math.ceil(maxBytes/3)*4||!/^[A-Za-z0-9+/]+={0,2}$/.test(item.data))throw fail("Use imagens PNG, JPEG ou WebP com até 800 KB.");
+  const bytes=Buffer.from(item.data,"base64");
+  if(bytes.length>maxBytes||bytes.toString("base64")!==item.data||!magic(item.mime,bytes))throw fail("Imagem inválida ou acima de 800 KB.");
+  return {name,mime:item.mime,data:item.data};
+ });
+}
+const detailSelect={...publicRefund,commercialNote:true,customerRequest:true,evidence:true,noEvidenceReason:true,submittedBy:true,reviewedBy:true,ticket:{select:{id:true,status:true,assigneeId:true,subjectId:true,title:true,description:true}}};
+async function refundDetail(db,staff,ticketId){
+ id(ticketId);
+ const admin=hasStaffRole(staff,"ADMIN");
+ await assertStaff(db,staff,admin?"ADMIN":"SALES");
+ const row=await db.refundRequest.findUnique({where:{ticketId},select:detailSelect});
+ if(!row)throw fail("Solicitação não encontrada.",404);
+ if(!admin&&row.ticket.assigneeId!==staff.studentId)throw fail("Acesso restrito ao responsável pelo atendimento.",403);
+ return row;
+}
+async function submitRefund(db,staff,ticketId,input){
+ id(ticketId);
+ const body=fields(input,["commercialNote","customerRequest","evidence","noEvidenceReason"]);
+ const commercialNote=text(body.commercialNote,"Motivo e análise comercial",10,4000),customerRequest=text(body.customerRequest,"Pedido do cliente",3,4000),evidence=normalizeEvidence(body.evidence??[]);
+ const noEvidenceReason=evidence.length?null:text(body.noEvidenceReason,"Justificativa para ausência de imagem",10,1500);
+ return tx(db,async transaction=>{
+  await assertStaff(transaction,staff,"SALES");
+  const row=await transaction.refundRequest.findUnique({where:{ticketId},select:{id:true,status:true,invoice:{select:{id:true,status:true,accountId:true}},ticket:{select:{status:true,assigneeId:true,subjectId:true}}}});
+  if(!row)throw fail("Solicitação não encontrada.",404);
+  if(row.ticket.assigneeId!==staff.studentId||row.ticket.status!=="IN_PROGRESS")throw fail("Assuma este chamado antes de encaminhar.",403);
+  if(row.status!=="REQUESTED")throw fail("Solicitação já encaminhada ou analisada.",409);
+  if(row.invoice.accountId!==row.ticket.subjectId||row.invoice.status!=="CONFIRMED")throw fail("Pagamento não está mais disponível para estorno.",409);
+  const result=await transaction.refundRequest.updateMany({where:{id:row.id,status:"REQUESTED"},data:{status:"PENDING_APPROVAL",commercialNote,customerRequest,evidence,noEvidenceReason,submittedBy:staff.studentId,submittedAt:new Date()}});
+  if(result.count!==1)throw fail("Solicitação já encaminhada. Atualize a página.",409);
+  await transaction.supportTicket.update({where:{id:ticketId},data:{updatedBy:staff.studentId}});
+  await audit(transaction,staff.studentId,"SUBMIT_REFUND_APPROVAL",ticketId,{refundId:row.id,invoiceId:row.invoice.id,evidenceCount:evidence.length});
+  return transaction.refundRequest.findUnique({where:{id:row.id},select:refundSummary});
+ });
+}
+async function decideRefund(db,staff,ticketId,input){
+ id(ticketId);
+ const body=fields(input,["decision","reason"]);
+ if(!["APPROVED","REJECTED"].includes(body.decision))throw fail("Decisão inválida.");
+ const decisionReason=text(body.reason,"Motivo da decisão",3,2000);
+ return tx(db,async transaction=>{
+  await assertStaff(transaction,staff,"ADMIN");
+  const row=await transaction.refundRequest.findUnique({where:{ticketId},select:{id:true,status:true,submittedBy:true,invoice:{select:{id:true,status:true,accountId:true}},ticket:{select:{subjectId:true}}}});
+  if(!row)throw fail("Solicitação não encontrada.",404);
+  if(row.status!=="PENDING_APPROVAL"||!row.submittedBy)throw fail("Aguarde o encaminhamento pelo comercial.",409);
+  if(body.decision==="APPROVED"&&(row.invoice.status!=="CONFIRMED"||row.invoice.accountId!==row.ticket.subjectId))throw fail("Pagamento não está mais disponível para estorno.",409);
+  const result=await transaction.refundRequest.updateMany({where:{id:row.id,status:"PENDING_APPROVAL"},data:{status:body.decision,decisionReason,reviewedBy:staff.studentId,reviewedAt:new Date()}});
+  if(result.count!==1)throw fail("Solicitação já analisada.",409);
+  await transaction.supportTicket.update({where:{id:ticketId},data:{status:"RESOLVED",updatedBy:staff.studentId}});
+  await audit(transaction,staff.studentId,"DECIDE_REFUND_APPROVAL",ticketId,{refundId:row.id,invoiceId:row.invoice.id,decision:body.decision});
+  // Approval is not financial execution; reconciliation remains separate.
+  return transaction.refundRequest.findUnique({where:{id:row.id},select:publicRefund});
+ });
+}
+module.exports={listOwnSupport,createOwnTicket,createOwnRefund,refundDetail,submitRefund,decideRefund,refundSummary,eligibleInvoice,normalizeEvidence};

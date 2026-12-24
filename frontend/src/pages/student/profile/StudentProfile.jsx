@@ -8,6 +8,7 @@ import { getStudentResults } from "../../../services/dashboard/callDashboard";
 import { userPlansData } from "../../../services/userPlans";
 
 import { getPlanExpiry } from "../../../services/planExpiry";
+import StudentSupportPanel from "./StudentSupportPanel";
 
 const themes = {
   free: { color:"text-violet-700", soft:"bg-violet-50 border-violet-100 text-violet-700", button:"bg-violet-600 hover:bg-violet-700", avatar:"bg-violet-600", focus:"focus:border-violet-400 focus:ring-violet-100", bar:"bg-violet-600" },
@@ -140,6 +141,7 @@ export default function StudentProfile(){
           <button type="submit" disabled={busy} className={`justify-self-start rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:opacity-60 ${theme.button}`}>Atualizar senha</button>
         </form>}
       </section>
+      <StudentSupportPanel theme={theme} cardClass={cardClass}/>
     </section>
   );
 }
