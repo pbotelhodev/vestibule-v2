@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, Clock3, Eye, FilePlus2, Pencil, Plus, Search, Send, ShieldCheck, Trash2, X } from "lucide-react";
+import { ArrowLeft, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, Clock3, Eye, FilePlus2, Pencil, Plus, RefreshCw, Search, Send, ShieldCheck, Trash2, X } from "lucide-react";
 import { staffApi as api } from "../../services/staffAuth";
 
 const subjects = { GERAL: "Geral", MATEMATICA: "Matemática", PORTUGUES: "Português", FISICA: "Física", QUIMICA: "Química", BIOLOGIA: "Biologia", FILOSOFIA: "Filosofia", SOCIOLOGIA: "Sociologia", TECNOLOGIA: "Tecnologia", INGLES: "Inglês", ESPANHOL: "Espanhol", HISTORIA: "História", GEOGRAFIA: "Geografia" };
 const plans = { FREE: "Free", PRO: "Pro", PREMIUM: "Premium" };
 const inputClass = "mt-1.5 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-900 outline-none transition placeholder:font-normal placeholder:text-slate-400 hover:border-slate-300 focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15 disabled:bg-slate-50 disabled:text-slate-500";
-const primary = "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50";
-const secondary = "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800 disabled:cursor-not-allowed disabled:opacity-50";
+const primary = "inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#087E76] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50";
+const secondary = "inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800 disabled:cursor-not-allowed disabled:opacity-50";
 const planColor = {FREE:"border-violet-100 bg-violet-50 text-violet-700",PRO:"border-blue-100 bg-blue-50 text-blue-700",PREMIUM:"border-teal-100 bg-teal-50 text-teal-800"};
 const errorText = error => error?.response?.data?.message || error?.response?.data?.error || "Não foi possível concluir a operação. Tente novamente.";
 const uid = () => globalThis.crypto?.randomUUID?.() ?? Date.now()+"-"+Math.random();
@@ -97,7 +97,7 @@ function QuestionEditor({question,index,disabled,onChange,onRemove,onMove,total}
  </article>;
 }
 
-export default function StaffSimulations({staff,role}){
+export default function StaffSimulations({staff,role,navigation}){
  const roleSet=Array.isArray(staff?.roles)?staff.roles:([staff?.role??role].filter(Boolean));
  const isAdmin=roleSet.length===1&&roleSet[0]==="ADMIN", isContent=roleSet.includes("CONTENT"), mayManage=isAdmin||isContent;
  const [query,setQuery]=useState(""),[search,setSearch]=useState(""),[reviewFilter,setReviewFilter]=useState("ALL"),[page,setPage]=useState(1),[revision,setRevision]=useState(0);
@@ -240,16 +240,44 @@ export default function StaffSimulations({staff,role}){
     </div>
   </>}
  </section>;
- return <section className="mx-auto max-w-7xl space-y-5 pb-8">
-  <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-semibold text-teal-700">Gerenciamento de conteúdo</p><h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">Simulados</h1><p className="mt-2 max-w-xl text-sm leading-6 text-slate-500">{isAdmin?"Organize o acervo, analise as solicitações e publique simulados para os alunos do Vestibule.":"Crie provas, organize questões e envie os simulados para aprovação antes da publicação."}</p></div>{mayManage&&<button type="button" onClick={startNew} className={primary}><FilePlus2 className="size-4"/> Novo simulado</button>}</header>
-  {noticeBanner}
-  <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-   <div className="border-b border-slate-100 p-4 sm:p-5"><div className="mb-4 flex flex-wrap gap-2" aria-label="Filtrar por situação de revisão">{[["ALL","Todos"],["PENDING",isAdmin?"Pendentes para aprovação":"Aguardando aprovação"],["DRAFT","Rascunhos"],["APPROVED","Aprovados"],["REJECTED","Rejeitados"]].map(([key,label])=><button type="button" key={key} aria-pressed={reviewFilter===key} onClick={()=>filterReview(key)} className={"min-h-9 rounded-lg border px-3 py-1.5 text-xs font-semibold transition "+(reviewFilter===key?"border-teal-200 bg-teal-50 text-teal-800":"border-slate-200 bg-white text-slate-600 hover:bg-slate-50")}>{label}{key!=="ALL"&&Number.isInteger(catalog.stats?.[key])&&!loading&&<span className="ml-2 inline-flex rounded-md bg-slate-100 px-1.5 py-0.5 tabular-nums text-slate-600">{catalog.stats[key]}</span>}</button>)}</div><div className="flex flex-wrap items-center justify-between gap-3"><form onSubmit={submitSearch} className="flex w-full max-w-md gap-2"><div className="relative min-w-0 flex-1"><Search className="absolute left-3 top-3 size-4 text-slate-400"/><input aria-label="Buscar simulados" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Nome ou identificação do simulado" className="h-10 w-full rounded-lg border border-slate-200 pl-9 pr-3 text-sm outline-none placeholder:text-slate-400 focus:border-teal-500 focus:ring-2 focus:ring-teal-600/15"/></div><button type="submit" className={secondary}>Buscar</button></form><p className="text-xs font-medium text-slate-500">{catalog.total} {catalog.total===1?"simulado encontrado":"simulados encontrados"}</p></div></div>
-   {listError?<div role="alert" className="p-8 text-center"><CircleAlert className="mx-auto size-6 text-rose-600"/><p className="mt-3 text-sm text-slate-600">{listError}</p><button type="button" className={secondary+" mt-3"} onClick={retryList}>Tentar novamente</button></div>:loading?<div aria-busy="true" className="space-y-3 p-5 motion-safe:animate-pulse">{[1,2,3,4].map(i=><div key={i} className="h-14 rounded-lg bg-slate-100"/>)}</div>:catalog.items.length===0?<div className="p-10 text-center"><BookOpen className="mx-auto size-8 text-slate-400"/><p className="mt-3 font-semibold text-slate-800">{reviewFilter==="PENDING"?"Nenhuma solicitação pendente":"Nenhum simulado encontrado"}</p><p className="mt-1 text-sm text-slate-500">Experimente outra busca ou altere a situação selecionada.</p>{mayManage&&reviewFilter!=="PENDING"&&<button type="button" onClick={startNew} className={primary+" mt-4"}><Plus className="size-4"/> Criar simulado</button>}</div>:<div className="divide-y divide-slate-100">
-    <div className="hidden grid-cols-[minmax(0,2fr)_1fr_.7fr_1.15fr_auto] gap-4 bg-slate-50 px-5 py-3 text-xs font-bold text-slate-500 lg:grid"><span>Simulado</span><span>Matéria</span><span>Plano</span><span>Situação</span><span>Ações</span></div>
-    {catalog.items.map(item=>{const itemReview=reviewOf(item), canEditItem=mayManage&&editable(item,isAdmin), reviewing=isAdmin&&itemReview==="PENDING";return <article key={item.id} className="grid min-w-0 gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center lg:grid-cols-[minmax(0,2fr)_1fr_.7fr_1.15fr_auto] lg:gap-4 lg:px-5"><div className="min-w-0"><p className="break-words text-sm font-bold text-slate-900">{item.title}</p><div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500"><span>{item._count?.questions??0} questões</span><span>{item._count?.attempts??0} tentativas</span><span className="inline-flex gap-1"><Clock3 className="size-3.5"/>{Math.round((item.timePerQuestionsSecond??0)*(item._count?.questions??0)/60)} min</span></div>{item.reviewStatus==="PENDING"&&item.submittedAt&&<p className="mt-1 text-xs text-amber-700">Enviado em {dateText(item.submittedAt)}</p>}{itemReview==="REJECTED"&&item.rejectionReason&&<p className="mt-1 truncate text-xs text-rose-700" title={item.rejectionReason}>Motivo: {item.rejectionReason}</p>}</div><p className="text-sm text-slate-600">{subjects[item.subject]??item.subject}</p><span className={"w-fit rounded-full border px-2.5 py-1 text-xs font-semibold "+(planColor[item.requiredPlan]??"border-slate-200 bg-slate-50")}>{plans[item.requiredPlan]??item.requiredPlan}</span><Status simulation={item}/><button type="button" onClick={()=>open(item)} className={(reviewing?primary:secondary)+" justify-self-start sm:justify-self-end"}>{reviewing?<ShieldCheck className="size-3.5"/>:canEditItem?<Pencil className="size-3.5"/>:<Eye className="size-3.5"/>} {reviewing?"Revisar":canEditItem?"Editar":"Visualizar"}</button></article>})}
-   </div>}
-   <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 p-4 sm:p-5"><p className="text-xs text-slate-500">Página {page} de {pages}</p><div className="flex gap-2"><button type="button" disabled={page<=1||loading} onClick={()=>goPage(page-1)} className={secondary}><ChevronLeft className="size-4"/> Anterior</button><button type="button" disabled={page>=pages||loading} onClick={()=>goPage(page+1)} className={secondary}>Próxima <ChevronRight className="size-4"/></button></div></footer>
-  </section>
- </section>;
+ return <>
+    <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+      <div className="min-w-0"><h1 className="text-[clamp(1.65rem,3vw,2.25rem)] font-semibold leading-tight tracking-[-.04em] text-[#17332f]">Simulados</h1><p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-500">{isAdmin?"Gerencie o acervo, aprove publicações e acompanhe as tentativas dos alunos.":"Crie provas, organize questões e envie simulados para aprovação."}</p></div>
+      {mayManage&&<button type="button" onClick={startNew} className={primary}><FilePlus2 className="size-4"/>Novo simulado</button>}
+    </header>
+    {navigation}
+    <section className="min-w-0 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm shadow-slate-900/[.035] sm:p-6">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
+        <div className="min-w-0 flex-1"><h2 className="font-semibold text-[#17332f]">Acervo de simulados</h2><p className="mt-1 text-xs text-slate-500">{loading?"—":catalog.total} simulado(s)</p></div>
+        <div className="flex w-full min-w-0 flex-wrap items-center gap-2 lg:w-auto">
+          <select aria-label="Filtrar por situação de revisão" value={reviewFilter} onChange={e=>filterReview(e.target.value)} className="min-h-11 w-auto max-w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition hover:border-slate-300 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15">
+            {[["ALL","Todos"],["PENDING",isAdmin?"Pendentes para aprovação":"Aguardando aprovação"],["DRAFT","Rascunhos"],["APPROVED","Aprovados"],["REJECTED","Rejeitados"]].map(([id,label])=><option key={id} value={id}>{label}{id!=="ALL"&&Number.isInteger(catalog.stats?.[id])?" ("+catalog.stats[id]+")":""}</option>)}
+          </select>
+          <form onSubmit={submitSearch} className="flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:flex-nowrap">
+            <label className="relative min-w-40 flex-1"><span className="sr-only">Buscar simulados</span><Search className="pointer-events-none absolute left-3.5 top-3.5 size-4 text-slate-400"/><input aria-label="Buscar simulados" type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Nome ou identificação" className="min-h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"/></label>
+            <button type="submit" className={primary}>Buscar</button>
+            {(query||search)&&<button type="button" className={secondary} onClick={()=>{setQuery("");setSearch("");setPage(1);refreshCatalog();}}>Limpar</button>}
+          </form>
+          <button type="button" className={secondary+" !min-h-11"} aria-label="Atualizar simulados" title="Atualizar" disabled={loading} onClick={retryList}><RefreshCw className={"size-4 "+(loading?"animate-spin":"")}/></button>
+        </div>
+      </div>
+      {noticeBanner&&<div className="mb-4">{noticeBanner}</div>}
+      {listError?<div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{listError} <button type="button" className="font-bold underline" onClick={retryList}>Tentar novamente</button></div>:
+        loading?<div aria-busy="true" className="space-y-3 motion-safe:animate-pulse">{[1,2,3,4].map(i=><div key={i} className="h-14 rounded-xl bg-slate-100"/>)}</div>:
+        !catalog.items.length?<div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-5 py-8 text-center"><p className="text-sm leading-relaxed text-slate-500">{reviewFilter==="PENDING"?"Nenhuma solicitação pendente.":"Nenhum simulado encontrado."}</p></div>:
+        <div className="w-full overflow-x-auto rounded-xl border border-slate-100"><table className="w-full min-w-155 border-collapse text-left text-sm"><thead className="bg-[#f5f9f8]"><tr className="border-b border-slate-100 text-[11px] font-semibold uppercase tracking-[.09em] text-slate-500">{["Simulado","Matéria","Plano","Status","Ações"].map(label=><th key={label} scope="col" className="whitespace-nowrap px-4 py-3.5">{label}</th>)}</tr></thead><tbody>
+          {catalog.items.map(item=>{
+            const itemReview=reviewOf(item),canEditItem=mayManage&&editable(item,isAdmin),reviewing=isAdmin&&itemReview==="PENDING";
+            return <tr key={item.id} className="border-b border-slate-100 align-middle last:border-0 hover:bg-slate-50/60">
+              <td className="min-w-44 px-4 py-4"><p className="font-semibold text-[#17332f]">{item.title}</p><div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500"><span>{item._count?.questions??0} questões</span><span>{item._count?.attempts??0} tentativas</span><span>{Math.round(((item.timePerQuestionsSecond??0)*(item._count?.questions??0))/60)} min</span></div>{item.reviewStatus==="PENDING"&&item.submittedAt&&<p className="mt-1 text-xs text-amber-700">Enviado em {dateText(item.submittedAt)}</p>}{itemReview==="REJECTED"&&item.rejectionReason&&<p className="mt-1 max-w-64 truncate text-xs text-rose-700" title={item.rejectionReason}>Motivo: {item.rejectionReason}</p>}</td>
+              <td className="px-4 py-4 text-slate-700">{subjects[item.subject]??item.subject}</td>
+              <td className="px-4 py-4"><span className={"whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold "+(planColor[item.requiredPlan]??"border-slate-200 bg-slate-50")}>{plans[item.requiredPlan]??item.requiredPlan}</span></td>
+              <td className="px-4 py-4"><Status simulation={item}/></td>
+              <td className="px-4 py-4"><button type="button" onClick={()=>open(item)} className={reviewing?primary:secondary}>{reviewing?<ShieldCheck className="size-3.5"/>:canEditItem?<Pencil className="size-3.5"/>:<Eye className="size-3.5"/>}{reviewing?"Revisar":canEditItem?"Editar":"Visualizar"}</button></td>
+            </tr>;
+          })}
+        </tbody></table></div>}
+      {!loading&&!listError&&<footer className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4"><span className="text-xs font-medium text-slate-500">{catalog.total??0} registro(s) · página {page} de {pages}</span><div className="flex gap-2"><button type="button" disabled={page<=1} onClick={()=>goPage(page-1)} aria-label="Página anterior" className={secondary}><ChevronLeft className="size-4"/></button><button type="button" disabled={page>=pages} onClick={()=>goPage(page+1)} aria-label="Próxima página" className={secondary}><ChevronRight className="size-4"/></button></div></footer>}
+    </section>
+  </>;
 }

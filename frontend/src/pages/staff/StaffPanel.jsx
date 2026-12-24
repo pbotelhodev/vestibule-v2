@@ -38,7 +38,7 @@ const groups = [
     {id:"institutions",label:"Instituições",Icon:Building2,roles:["ADMIN","SALES"]},
     {id:"support",label:"Chamados",Icon:CircleHelp,roles:["ADMIN","SALES"]},
     {id:"simulations",label:"Simulados",Icon:ClipboardList,roles:["ADMIN","CONTENT"]},
-    {id:"attempts",label:"Tentativas",Icon:Activity,roles:["ADMIN"]},
+
   ]},
   { label:"Equipe", tabs:[
     {id:"collaborators",label:"Colaboradores",Icon:Users,roles:["ADMIN"]},
@@ -1033,9 +1033,12 @@ function Institutions({ staffRole, onOpen, initialSection="institutions" }) {
     </>
   );
 }
-function Attempts(){
+function Attempts({navigation}) {
   const list=useList("/staff/attempts");
-  return <><Header title="Tentativas" subtitle="Acompanhe registros de conclusão e resultados reais dos simulados."/><section className={panel}><div className="mb-5"><SearchBar list={list} placeholder="Pesquisar estudante ou simulado"/></div><ListState list={list}><Table columns={["Estudante","Simulado","Plano","Finalização","Resultado"]} items={list.data?.items} render={a=><><td className={td}><Person value={a.student||{name:a.studentName,email:a.studentEmail}}/></td><td className={td}><p className="font-semibold">{a.simulation?.title||a.simulationTitle||"—"}</p><p className="mt-1 text-xs text-slate-500">{a.simulation?.publicId||a.simulationId||""}</p></td><td className={td}><Badge value={a.planAtAttempt}/></td><td className={td+" text-xs whitespace-nowrap"}>{fmtDate(a.finishedAt||a.registeredAt)}<p className="mt-1 text-xs text-slate-500">{a.finishedReason||""}</p></td><td className={td}>{a.accuracy!=null?<><strong className="text-lg font-semibold text-teal-800">{Number(a.accuracy).toLocaleString("pt-BR",{maximumFractionDigits:1})}%</strong><p className="mt-1 whitespace-nowrap text-xs text-slate-500">{a.totalCorrect??"—"}/{a.totalQuestions??"—"} acertos</p></>:"—"}</td></>}/><Pager list={list}/></ListState></section></>;
+  return <><Header title="Simulados" subtitle="Gerencie o acervo, aprove publicações e acompanhe as tentativas dos alunos."/>{navigation}
+      <section className={panel}>
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-4"><div className="min-w-0 flex-1"><h2 className="font-semibold text-[#17332f]">Tentativas dos alunos</h2><p className="mt-1 text-xs text-slate-500">{list.data?.total??"—"} registro(s)</p></div><div className="w-full min-w-0 sm:max-w-md"><SearchBar list={list} placeholder="Pesquisar estudante ou simulado"/></div></div>
+        <ListState list={list}><Table columns={["Estudante","Simulado","Plano","Finalização","Resultado"]} items={list.data?.items} render={a=><><td className={td}><Person value={a.student||{name:a.studentName,email:a.studentEmail}}/></td><td className={td}><p className="font-semibold">{a.simulation?.title||a.simulationTitle||"—"}</p><p className="mt-1 text-xs text-slate-500">{a.simulation?.publicId||a.simulationId||""}</p></td><td className={td}><Badge value={a.planAtAttempt}/></td><td className={td+" text-xs whitespace-nowrap"}>{fmtDate(a.finishedAt||a.registeredAt)}<p className="mt-1 text-xs text-slate-500">{a.finishedReason||""}</p></td><td className={td}>{a.accuracy!=null?<><strong className="text-lg font-semibold text-teal-800">{Number(a.accuracy).toLocaleString("pt-BR",{maximumFractionDigits:1})}%</strong><p className="mt-1 whitespace-nowrap text-xs text-slate-500">{a.totalCorrect??"—"}/{a.totalQuestions??"—"} acertos</p></>:"—"}</td></>}/><Pager list={list}/></ListState></section></>;
 }
 function Audit(){
   const list=useList("/staff/audit");
@@ -1054,7 +1057,7 @@ function Commissions({isAdmin}){
 export default function StaffPanel(){
   const [staff,setStaff]=useState(null),[status,setStatus]=useState(()=>getStaffSessionToken()?"loading":"login"),[retry,setRetry]=useState(0),[mobileMenu,setMobileMenu]=useState(false),[loggingOut,setLoggingOut]=useState(false);
   const [params,setParams]=useSearchParams();
-  const requested=params.get("view")==="institution-approvals"?"institutions":params.get("view"),institutionId=requested==="institutions"?params.get("institution"):null;
+  const requested=params.get("view")==="institution-approvals"?"institutions":params.get("view")==="attempts"?"simulations":params.get("view"),institutionId=requested==="institutions"?params.get("institution"):null;
   useEffect(()=>{
     let alive=true;
     const expire=()=>{if(alive)setStatus("login");};
@@ -1073,14 +1076,17 @@ export default function StaffPanel(){
     if(name)document.title=name+" | Vestibule";
     window.scrollTo(0,0);
   },[tab,institutionId]); // eslint-disable-line react-hooks/exhaustive-deps
-  const onTab=id=>{if(id==="institution-approvals"&&available.some(t=>t.id==="institutions")){setParams({view:"institutions",section:"approvals"});setMobileMenu(false);return;}if(available.some(t=>t.id===id)){setParams({view:id});setMobileMenu(false);}};
+  const onTab=id=>{
+    if(id==="attempts"&&membership.includes("ADMIN")){setParams({view:"simulations",section:"attempts"});setMobileMenu(false);return;}if(id==="institution-approvals"&&available.some(t=>t.id==="institutions")){setParams({view:"institutions",section:"approvals"});setMobileMenu(false);return;}if(available.some(t=>t.id===id)){setParams({view:id});setMobileMenu(false);}};
   async function logout(){if(loggingOut)return;setLoggingOut(true);try{await staffLogout();}finally{setStatus("login");setLoggingOut(false);}}
   if(status==="login")return <Navigate to="/staff/login" replace/>;
   if(status!=="ready")return <main className="grid min-h-dvh place-items-center bg-[#f7faf9] p-5"><div className={panel+" w-full max-w-md text-center"}><img src={VestibuleLogo} className="mx-auto h-12 w-auto max-w-full object-contain" alt="Vestibule"/>{status==="loading"?<div className="mt-5"><Busy/></div>:<><h1 className="mt-5 text-xl font-semibold text-[#17332f]">{status==="denied"?"Acesso não autorizado":"Não foi possível verificar seu acesso"}</h1><p className="mt-2 text-sm leading-relaxed text-slate-500">{status==="denied"?"Esta área é exclusiva para colaboradores autorizados.":"Verifique sua conexão e tente novamente."}</p><div className="mt-5 flex flex-wrap justify-center gap-2"><button className={secondary} type="button" onClick={logout}>Trocar usuário</button>{status==="error"&&<button type="button" onClick={()=>setRetry(n=>n+1)} className={primary}>Tentar novamente</button>}</div></>}</div></main>;
+  const simulationSection=membership.includes("ADMIN")&&(params.get("section")==="attempts"||params.get("view")==="attempts")?"attempts":"simulations";
+  const simulationNavigation=membership.includes("ADMIN")?<nav aria-label="Seções de simulados" className="mb-5 flex w-fit max-w-full flex-wrap gap-1 rounded-xl bg-slate-100 p-1">{[["simulations","Simulados"],["attempts","Tentativas"]].map(([id,label])=><button key={id} type="button" aria-pressed={id===simulationSection} onClick={()=>setParams({view:"simulations",section:id})} className={"cursor-pointer rounded-lg px-4 py-2.5 text-sm font-semibold transition "+(id===simulationSection?"bg-white text-teal-800 shadow-sm":"text-slate-600 hover:text-teal-800")}>{label}</button>)}</nav>:null;
   const contents={
-    overview:<Overview staff={staff} onTab={onTab}/>,users:<UsersView staffRole={effectiveRole}/>,institutions:<><div className={institutionId?"hidden":""}><Institutions staffRole={effectiveRole} initialSection={params.get("section")==="approvals"||params.get("view")==="institution-approvals"?"approvals":"institutions"} onOpen={id=>setParams({view:"institutions",institution:id})}/></div>{institutionId&&<InstitutionDetail key={institutionId} institutionId={institutionId} staffRole={effectiveRole} onBack={()=>setParams({view:"institutions"})}/>}</>,support:<SupportPage/>,attempts:<Attempts/>,
+    overview:<Overview staff={staff} onTab={onTab}/>,users:<UsersView staffRole={effectiveRole}/>,institutions:<><div className={institutionId?"hidden":""}><Institutions staffRole={effectiveRole} initialSection={params.get("section")==="approvals"||params.get("view")==="institution-approvals"?"approvals":"institutions"} onOpen={id=>setParams({view:"institutions",institution:id})}/></div>{institutionId&&<InstitutionDetail key={institutionId} institutionId={institutionId} staffRole={effectiveRole} onBack={()=>setParams({view:"institutions"})}/>}</>,support:<SupportPage/>,
     collaborators:<StaffCollaborators key="all"/>,commercial:<StaffCollaborators key="SALES" area="SALES" onManage={()=>onTab("collaborators")}/>,affiliates:<StaffCollaborators key="AFFILIATE" area="AFFILIATE" onManage={()=>onTab("collaborators")}/>,content:<StaffCollaborators key="CONTENT" area="CONTENT" onManage={()=>onTab("collaborators")}/>,
-    simulations:<StaffSimulations staff={staff} role={staff.role}/>,finance:<StaffFinance/>,commissions:<Commissions isAdmin/>,"my-sales":<Commissions isAdmin={false}/>,audit:<Audit/>
+    simulations:simulationSection==="attempts"?<Attempts navigation={simulationNavigation}/>:<StaffSimulations staff={staff} role={staff.role} navigation={simulationNavigation}/>,finance:<StaffFinance/>,commissions:<Commissions isAdmin/>,"my-sales":<Commissions isAdmin={false}/>,audit:<Audit/>
   };
   const fullName=staff.student?.name||staff.username||"Colaborador",tabLabel=available.find(t=>t.id===tab)?.label||"Gestão";
   return <main className="min-h-dvh bg-[#f7faf9] text-slate-900">
