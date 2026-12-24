@@ -1,0 +1,1 @@
+ALTER TABLE "Simulation" ADD COLUMN "references" JSONB NOT NULL DEFAULT '[]';

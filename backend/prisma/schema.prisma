@@ -119,6 +119,7 @@ model Simulation {
   publicId               String   @unique 
   title                  String
   description            String?
+  references             Json @default("[]")
   published              Boolean  @default(false)
   deletedAt              DateTime?
   reviewStatus SimulationReviewStatus @default(DRAFT)

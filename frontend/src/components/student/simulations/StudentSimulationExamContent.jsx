@@ -1,5 +1,6 @@
 /* eslint-disable no-unused-vars */
 import { useState, useEffect, useRef } from "react";
+import SimulationReference,{applicableReferences} from "../../ui/SimulationReference";
 import {
   ArrowLeft,
   ArrowRight,
@@ -708,6 +709,7 @@ const StudentSimulationContent = ({ simulation, student }) => {
                     key={question?.id}
                     className="min-w-0 px-4 py-6 sm:px-6 sm:py-8 md:px-8 lg:px-10 lg:py-9 2xl:px-12 2xl:py-10 min-[1920px]:px-14 min-[1920px]:py-12"
                   >
+                    {applicableReferences(simulation?.references,question.order).length>0&&<div className="mb-5 space-y-2">{applicableReferences(simulation.references,question.order).map((note,i)=><SimulationReference key={i} note={note} collapsed={note.from!==question.order}/>)}</div>}
                     {/* Cabeçalho da questão */}
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
                       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">

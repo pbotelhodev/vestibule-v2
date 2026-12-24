@@ -1,5 +1,6 @@
 /* eslint-disable no-unused-vars */
 import StudentAttemptRemoval from "./StudentAttemptRemoval";
+import SimulationReference,{applicableReferences} from "../../ui/SimulationReference";
 import {
   ArrowLeft,
   BookOpenCheck,
@@ -706,7 +707,8 @@ const StudentSimulationResultContent = ({
                     )}
                   </div>
 
-                  {/* Enunciado */}
+                  {applicableReferences(simulation?.references,question.order).length>0&&<div className="mt-3 space-y-2">{applicableReferences(simulation.references,question.order).map((note,i)=><SimulationReference key={i} note={note} collapsed/>)}</div>}
+                    {/* Enunciado */}
                   <p className="mt-4 whitespace-pre-wrap wrap-break-word text-sm font-medium leading-7 text-slate-700 2xl:mt-5 2xl:text-base">
                     {question.statement}
                   </p>

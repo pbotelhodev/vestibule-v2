@@ -43,6 +43,7 @@ const findSimulationExam = async (publicId, student, database = db) => {
       subject: true,
       timePerQuestionsSecond: true,
       requiredPlan: true,
+      references: true,
       questions: {
         orderBy: {
           order: "asc",

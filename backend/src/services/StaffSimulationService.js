@@ -1,10 +1,11 @@
 const { randomUUID } = require("node:crypto");
 const { isIP } = require("node:net");
 const { hasStaffRole } = require("./staffRoles");
+const {normalizeReferences}=require("./simulationReferences");
 
 const SUBJECTS = new Set(["GERAL","MATEMATICA","PORTUGUES","FISICA","QUIMICA","BIOLOGIA","FILOSOFIA","SOCIOLOGIA","TECNOLOGIA","INGLES","ESPANHOL","HISTORIA","GEOGRAFIA"]);
 const PLANS = new Set(["FREE","PRO","PREMIUM"]);
-const keys = new Set(["title","description","subject","requiredPlan","published","timePerQuestionsSecond","questions"]);
+const keys = new Set(["title","description","subject","requiredPlan","published","timePerQuestionsSecond","questions","references"]);
 const own = (v,k) => Object.hasOwn(v,k);
 const bad = (message, status=400) => Object.assign(new Error(message), {statusCode:status});
 const object = (value,label) => {if (!value || typeof value!=="object" || Array.isArray(value)) throw bad(label+" inválido.");};
@@ -64,6 +65,8 @@ function normalizeSimulation(input,partial=false) {
   else if(!partial)data.published=false;
   if(own(input,"questions"))data.questions=normalizeQuestions(input.questions);
   else if(!partial)data.questions=[];
+  if(own(input,"references"))data.references=normalizeReferences(input.references,data.questions?.length,image);
+  else if(!partial)data.references=[];
   if(!Object.keys(data).length)throw bad("Informe ao menos um campo.");
   if(data.published===true&&data.questions?.length===0)throw bad("Não é possível publicar sem questões válidas.");
   return data;
@@ -154,11 +157,15 @@ async function updateSimulation(db,id,input,staff) {
   return withLockedSimulation(db,id,async(tx,previous,previousStatus)=>{
     if(!admin&&(!["DRAFT","REJECTED"].includes(previousStatus)||previous.published))throw bad("Um simulado em análise ou já aprovado não pode ser alterado pelo colaborador.",403);
     if(previousStatus==="PENDING")throw bad("Este simulado está em análise. Aprove ou rejeite antes de alterar.",409);
-    const substantiveKeys=["subject","requiredPlan","timePerQuestionsSecond","questions"];
+    const substantiveKeys=["subject","requiredPlan","timePerQuestionsSecond","questions","references"];
     const substantive=substantiveKeys.some(key=>own(input,key));
     if(previous._count.attempts>0&&substantive)throw bad("O simulado já possui tentativas. Edite somente título, descrição ou publicação.",409);
     if(previous.published&&substantive&&data.published===undefined)throw bad("Confirme a publicação das alterações ou despublique o simulado antes de editar o conteúdo.",409);
 
+    if(questions!==undefined||own(data,"references")){
+      const notes=normalizeReferences(data.references??previous.references??[],(questions??previous.questions).length,image);
+      if(own(data,"references"))data.references=notes;
+    }
     const directApproval=data.published===true;
     const unpublish=data.published===false&&(previous.published||previousStatus==="APPROVED");
     if(directApproval)validateComplete(questions??previous.questions,"publicar");
@@ -182,6 +189,7 @@ async function submitSimulation(db,id,staff) {
   return withLockedSimulation(db,id,async(tx,previous,previousStatus)=>{
     if(!["DRAFT","REJECTED"].includes(previousStatus)||previous.published)throw bad("Apenas rascunhos ou simulados devolvidos podem ser enviados para aprovação.",409);
     validateComplete(previous.questions,"enviar para aprovação");
+    normalizeReferences(previous.references??[],previous.questions.length,image);
     const simulation=await tx.simulation.update({where:{id},data:{reviewStatus:"PENDING",published:false,submittedAt:new Date(),submittedBy:actorStudentId,reviewedAt:null,reviewedBy:null,rejectionReason:null},include:detailInclude});
     await audit(tx,actorStudentId,"SIMULATION_SUBMIT",id,{previousReviewStatus:previousStatus,reviewStatus:"PENDING",questionCount:simulation._count.questions});
     return {simulation};
@@ -192,6 +200,7 @@ async function approveSimulation(db,id,staff) {
   return withLockedSimulation(db,id,async(tx,previous,previousStatus)=>{
     if(previousStatus!=="PENDING"||previous.published)throw bad("Apenas simulados aguardando análise podem ser aprovados.",409);
     validateComplete(previous.questions,"aprovar");
+    normalizeReferences(previous.references??[],previous.questions.length,image);
     const simulation=await tx.simulation.update({where:{id},data:{reviewStatus:"APPROVED",published:true,reviewedAt:new Date(),reviewedBy:actorStudentId,rejectionReason:null},include:detailInclude});
     await audit(tx,actorStudentId,"SIMULATION_APPROVE",id,{previousReviewStatus:previousStatus,reviewStatus:"APPROVED",submittedBy:previous.submittedBy,questionCount:simulation._count.questions,directPublication:false});
     return {simulation};

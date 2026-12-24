@@ -924,7 +924,7 @@ function Institutions({ staffRole, onOpen, initialSection="institutions" }) {
                     <td className={td + " whitespace-nowrap text-xs"}>
                       {fmtDate(i.createdAt)}
                     </td>
-                    <td className={td}>
+                    <td className={td+" !w-px whitespace-nowrap"}><div className="flex flex-nowrap items-center gap-2">
                       <button
                         className={secondary}
                         type="button"
@@ -936,7 +936,7 @@ function Institutions({ staffRole, onOpen, initialSection="institutions" }) {
                         <Pencil className="size-3.5" />
                         Editar
                       </button>
-                      <span className="ml-2 inline-flex"><InstitutionRemovalAction institution={i} staffRole={staffRole} onChanged={msg=>{setMessage(msg);list.reload();}}/></span>
+                      <InstitutionRemovalAction institution={i} staffRole={staffRole} onChanged={msg=>{setMessage(msg);list.reload();}}/></div>
                     </td>
                   </>
                 )}

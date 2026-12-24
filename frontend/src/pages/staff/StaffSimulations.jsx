@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { Fragment,useEffect, useState } from "react";
+import SimulationReferencesEditor,{normalizeEditorNotes,serializeReferenceNotes,validateNotes} from "./SimulationReferencesEditor";
+import SimulationReference,{applicableReferences} from "../../components/ui/SimulationReference";
 import { ArrowLeft, BookOpen, Check, ChevronLeft, ChevronRight, CircleAlert, Clock3, Eye, FilePlus2, Pencil, Plus, RefreshCw, Search, Send, ShieldCheck, Trash2, X } from "lucide-react";
 import { staffApi as api } from "../../services/staffAuth";
 
@@ -12,14 +14,15 @@ const errorText = error => error?.response?.data?.message || error?.response?.da
 const uid = () => globalThis.crypto?.randomUUID?.() ?? Date.now()+"-"+Math.random();
 const alternative = (letter, correct=false) => ({key:uid(),letter,text:"",imageUrl:"",imageCaption:"",isCorrect:correct});
 const newQuestion = (subject) => ({key:uid(),statement:"",subject,topic:"",imageUrl:"",imageCaption:"",imageAlt:"",statementAfterImage:"",alternatives:"ABCDE".split("").map((letter,i)=>alternative(letter,i===0))});
-const newForm = () => ({title:"",description:"",subject:"GERAL",requiredPlan:"FREE",timePerQuestionsSecond:120,published:false,reviewStatus:"DRAFT",questions:[]});
-const toEditor = simulation => ({...simulation,description:simulation.description??"",questions:[...(simulation.questions??[])].sort((a,b)=>a.order-b.order).map(q=>({...q,key:q.id??uid(),alternatives:[...(q.alternatives??[])].sort((a,b)=>a.letter.localeCompare(b.letter)).map(a=>({...a,key:a.id??uid()}))}))});
+const newForm = () => ({title:"",description:"",subject:"GERAL",requiredPlan:"FREE",timePerQuestionsSecond:120,published:false,reviewStatus:"DRAFT",questions:[],references:[]});
+const toEditor = simulation => ({...simulation,description:simulation.description??"",references:normalizeEditorNotes(simulation.references),questions:[...(simulation.questions??[])].sort((a,b)=>a.order-b.order).map(q=>({...q,key:q.id??uid(),alternatives:[...(q.alternatives??[])].sort((a,b)=>a.letter.localeCompare(b.letter)).map(a=>({...a,key:a.id??uid()}))}))});
 const clean = value => String(value??"").trim();
 const optional = value => clean(value)||null;
 function payload(form,published) {
   return {
     title:clean(form.title),description:optional(form.description),subject:form.subject,requiredPlan:form.requiredPlan,
     timePerQuestionsSecond:Number(form.timePerQuestionsSecond),...(typeof published==="boolean"?{published}:{}),
+    references:serializeReferenceNotes(form.references||[]),
     questions:form.questions.map((q,i)=>({order:i+1,statement:clean(q.statement),subject:q.subject,topic:clean(q.topic),imageUrl:optional(q.imageUrl),imageCaption:optional(q.imageCaption),imageAlt:optional(q.imageAlt),statementAfterImage:optional(q.statementAfterImage),alternatives:q.alternatives.map((a,n)=>({letter:String.fromCharCode(65+n),text:clean(a.text),imageUrl:optional(a.imageUrl),imageCaption:optional(a.imageCaption),isCorrect:!!a.isCorrect}))})),
   };
 }
@@ -29,6 +32,8 @@ function validate(form,published){
   if(!Number.isInteger(time)||time<1||time>3600)return "Informe um tempo inteiro entre 1 e 3.600 segundos por questão.";
   if(form.questions.length>180)return "O simulado pode ter até 180 questões.";
   if(published&&!form.questions.length)return "Adicione pelo menos uma questão antes de enviar ou publicar.";
+  const noteError=validateNotes(form.references||[],form.questions.length);
+  if(noteError)return noteError;
   for(const [index,q] of form.questions.entries()){
     if(!clean(q.statement)||!clean(q.topic))return "Questão "+(index+1)+": informe enunciado e assunto.";
     if(q.alternatives.length<2||q.alternatives.length>8)return "Questão "+(index+1)+": informe de duas a oito alternativas.";
@@ -260,7 +265,9 @@ const noticeBanner=notice&&<div role="status" className="flex items-center justi
       </fieldset>
     </section>}
     <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-bold text-slate-950">Questões <span className="text-sm font-semibold text-slate-500">({form.questions.length})</span></h2><p className="mt-1 text-sm text-slate-500">{showPreview?"Prévia do enunciado, alternativas e gabarito.":"Organize enunciados e gabaritos antes de enviar para aprovação."}</p></div>{!showPreview&&!locked&&<button type="button" disabled={saving||form.questions.length>=180} onClick={()=>update("questions",[...form.questions,newQuestion(form.subject)])} className={primary}><Plus className="size-4"/> Adicionar questão</button>}</div>
-    {form.questions.length===0?<div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center"><BookOpen className="mx-auto size-7 text-slate-400"/><p className="mt-3 font-semibold text-slate-800">Nenhuma questão cadastrada</p><p className="mt-1 text-sm text-slate-500">{canEdit?"Você pode salvar o rascunho e completar as questões depois.":"Não há questões disponíveis para revisão."}</p></div>:<div className="space-y-3">{form.questions.map((q,i)=>showPreview?<QuestionPreview key={q.key} question={q} index={i}/>:<QuestionEditor key={q.key} question={q} index={i} total={form.questions.length} disabled={locked||saving} onChange={next=>changeQuestion(i,next)} onRemove={()=>{if(window.confirm("Remover a questão "+(i+1)+" deste simulado?"))update("questions",form.questions.filter((_,n)=>n!==i))}} onMove={delta=>moveQuestion(i,delta)}/>)}</div>}
+    <SimulationReferencesEditor notes={form.references||[]} count={form.questions.length} preview={showPreview||locked} disabled={saving||locked} onChange={notes=>update("references",notes)}/>
+    {locked&&!showPreview&&form.references?.length>0&&<div className="space-y-2">{form.references.map((note,i)=><SimulationReference key={i} note={note} collapsed/>)}</div>}
+    {form.questions.length===0?<div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center"><BookOpen className="mx-auto size-7 text-slate-400"/><p className="mt-3 font-semibold text-slate-800">Nenhuma questão cadastrada</p><p className="mt-1 text-sm text-slate-500">{canEdit?"Você pode salvar o rascunho e completar as questões depois.":"Não há questões disponíveis para revisão."}</p></div>:<div className="space-y-3">{form.questions.map((q,i)=>showPreview?<Fragment key={q.key}>{applicableReferences(form.references,i+1).filter(note=>note.from===i+1).map((note,n)=><SimulationReference key={n} note={note}/>)}<QuestionPreview question={q} index={i}/></Fragment>:<QuestionEditor key={q.key} question={q} index={i} total={form.questions.length} disabled={locked||saving} onChange={next=>changeQuestion(i,next)} onRemove={()=>{if(window.confirm("Remover a questão "+(i+1)+" deste simulado?"))update("questions",form.questions.filter((_,n)=>n!==i))}} onMove={delta=>moveQuestion(i,delta)}/>)}</div>}
     {canReview&&rejecting&&<form onSubmit={e=>{e.preventDefault();perform("reject")}} className="rounded-xl border border-rose-200 bg-rose-50 p-4 sm:p-5"><h3 className="text-base font-bold text-rose-900">Solicitar ajustes</h3><p className="mt-1 text-sm text-rose-800">Descreva o que precisa ser corrigido pela equipe de conteúdo.</p><Field label="Motivo da rejeição"><textarea required value={rejectionReason} maxLength={500} rows={3} disabled={saving} onChange={e=>setRejectionReason(e.target.value)} className={inputClass+" resize-y"} placeholder="Ex.: Questão 4 está com o gabarito incorreto."/></Field><div className="mt-3 flex flex-wrap justify-end gap-2"><button type="button" onClick={resetReviewForm} disabled={saving} className={secondary}>Cancelar</button><button type="submit" disabled={saving||!clean(rejectionReason)} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-rose-700 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-800 disabled:cursor-not-allowed disabled:opacity-50">{operation==="reject"?"Rejeitando...":"Confirmar rejeição"}</button></div></form>}
     <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-md sm:p-4">
       {error&&<p role="alert" className="w-full text-sm font-medium text-rose-700">{error}</p>}

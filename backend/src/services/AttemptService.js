@@ -395,6 +395,7 @@ const getAttemptResult = async (
           subject: true,
           requiredPlan: true,
           published: true,
+          references: true,
           questions: {
             orderBy: {
               order: "asc",
@@ -541,6 +542,7 @@ const getAttemptResult = async (
       publicId: attempt.simulation.publicId,
       title: attempt.simulation.title,
       subject: attempt.simulation.subject,
+      references: attempt.simulation.references??[],
     },
 
     plan: access.plan,

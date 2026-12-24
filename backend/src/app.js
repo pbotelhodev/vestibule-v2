@@ -38,6 +38,9 @@ app.use(
 
 // Authenticate before the larger, route-specific evidence JSON parser.
 app.post("/api/staff/support/:id/refund/submit",require("./middlewares/staffIdentity").staffIdentity,require("./middlewares/staffIdentity").requireStaffRole("ADMIN","SALES"),express.json({limit:"4mb"}));
+// Reference images are tightly bounded and require staff authorization before larger parsing.
+app.post("/api/staff/simulations",require("./middlewares/staffIdentity").staffIdentity,require("./middlewares/staffIdentity").requireStaffRole("ADMIN","CONTENT"),express.json({limit:"6mb"}));
+app.patch("/api/staff/simulations/:id",require("./middlewares/staffIdentity").staffIdentity,require("./middlewares/staffIdentity").requireStaffRole("ADMIN","CONTENT"),express.json({limit:"6mb"}));
 app.use(express.json());
 app.use("/api/auth", require("./routes/AuthRoute"));
 app.use("/api/student/email-change",require("./routes/EmailChangeRoute").student);
