@@ -1,7 +1,14 @@
 const router = require("express").Router();
+const {rateLimit}=require("express-rate-limit");
+const {updateProfile,updateSecurity}=require("../services/StaffProfileService");
 const { requireStaffRole } = require("../middlewares/staffIdentity");
 
 router.get("/me", (req, res) => res.json({staff:req.staff}));
+const settingsLimit=rateLimit({windowMs:15*60*1000,limit:15,standardHeaders:"draft-7",legacyHeaders:false,keyGenerator:req=>req.staff.studentId,message:{message:"Muitas tentativas. Aguarde alguns minutos."}});
+const ownSettings=fn=>async(req,res,next)=>{res.set("Cache-Control","no-store");try{res.json({staff:await fn(require("../db/prisma"),req)});}catch(e){if(e.status)return res.status(e.status).json({message:e.message});next(e);}};
+router.patch("/me/profile",requireStaffRole("ADMIN"),ownSettings((db,req)=>updateProfile(db,req.staff,req.body)));
+router.patch("/me/security",requireStaffRole("ADMIN"),settingsLimit,ownSettings((db,req)=>updateSecurity(db,req.staff,req.staffSessionId,req.body)));
+
 
 router.get("/audit", requireStaffRole("ADMIN"), async (req,res,next) => {
   try {
