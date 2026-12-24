@@ -15,6 +15,7 @@ import StaffSimulations from "./StaffSimulations";
 import StaffFinance from "./StaffFinance";
 import StaffCollaborators from "./StaffCollaborators";
 import PermanentDeleteButton from "./PermanentDeleteButton";
+import StudentUnlinkButton from "./StudentUnlinkButton";
 import SupportPage from "./SupportPage";
 import InstitutionDetail from "./InstitutionDetail";
 import InstitutionApprovals from "./InstitutionApprovals";
@@ -430,7 +431,7 @@ function UsersView({ staffRole }) {
         {message && <Notice kind="success">{message}</Notice>}
         <ListState list={list}>
           <Table
-            columns={["Usuário", "Status", "Plano", "Cadastro", "Ações"]}
+            columns={["Usuário","Status","Plano","Instituição","Cadastro","Ações"]}
             items={list.data?.items}
             render={(u) => (
               <>
@@ -448,6 +449,7 @@ function UsersView({ staffRole }) {
                       : "Sem validade informada"}
                   </p>
                 </td>
+                <td className={td}>{u.institutionCode?<code title="Código institucional" className="rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">{u.institutionCode}</code>:<span className="text-xs text-slate-500">Individual</span>}</td>
                 <td className={td + " whitespace-nowrap text-xs"}>
                   {fmtDate(u.createdAt)}
                 </td>
@@ -463,7 +465,7 @@ function UsersView({ staffRole }) {
                     <Pencil className="size-3.5" />
                     Editar
                   </button>
-                  <span className="ml-2 inline-flex"><StudentRemovalAction student={u} staffRole={staffRole} onChanged={msg=>{setMessage(msg);list.reload();}}/></span>
+                  <span className="ml-2 inline-flex"><StudentRemovalAction student={u} staffRole={staffRole} onChanged={msg=>{setMessage(msg);list.reload();}}/></span><span className="ml-2 inline-flex"><StudentUnlinkButton student={u} staffRole={staffRole} onUnlinked={msg=>{setMessage(msg);list.reload();}}/></span>
                 </td>
               </>
             )}

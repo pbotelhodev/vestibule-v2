@@ -15,6 +15,7 @@ const institutionChange=(action,details,direct)=>handle(async(req,res)=>{
   const {queueInstitutionChange}=require("../services/StaffInstitutionApprovalService");
   return res.status(202).json(await queueInstitutionChange(db(),req.staff,action,{institutionId:req.params.id,...details(req)}));
 });
+router.post("/students/:studentId/unlink-institution",requireStaffRole("ADMIN"),handle(async(req,res)=>res.json(await membership.unlinkStudent(db(),req.staff,req.params.studentId,req.body))));
 const base="/institutions/:id";
 router.get(base+"/detail",staffOnly,handle(async(req,res)=>res.json(await service.getDetail(db(),req.staff,req.params.id))));
 router.get(base+"/membership-requests",staffOnly,handle(async(req,res)=>res.json(await membership.listMembershipRequests(db(),req.staff,req.params.id,req.query))));
