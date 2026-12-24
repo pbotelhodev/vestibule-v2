@@ -27,27 +27,27 @@ const SectionTitle = ({ title, subtitle }) => <div className="mb-5"><h2 classNam
 function MonthlySection({ monthly, theme }) {
   const current = monthly?.current;
   const previous = monthly?.previous;
-  if (!current || !previous) return <section className={card}><SectionTitle title="Leitura mensal" subtitle="Comparação do mês atual com o anterior." /><EmptyState theme={theme} title="Sem comparação disponível" icon={CalendarDays}>Conclua simulados para acompanhar a evolução ao longo dos meses.</EmptyState></section>;
+  if (!current || !previous) return <section className={card+" flex min-w-0 flex-col"}><SectionTitle title="Leitura mensal" subtitle="Comparação do mês atual com o anterior." /><EmptyState theme={theme} title="Sem comparação disponível" icon={CalendarDays}>Conclua simulados para acompanhar a evolução ao longo dos meses.</EmptyState></section>;
   const fields = [
     { label:"Simulados concluídos", key:"attempts", format: (n) => n ?? 0, change:(n) => String(n ?? 0) },
     { label:"Taxa de acerto", key:"averageHitRate", format:formatPercent, change:(n) => `${Math.abs(n).toLocaleString("pt-BR", { maximumFractionDigits:1 })} p.p.` },
     { label:"Tempo registrado", key:"durationSeconds", format:formatDuration, change:(n) => formatDuration(Math.abs(n)) },
   ];
   const completeComparison = current.attempts > 0 && previous.attempts > 0;
-  return <section className={card}>
+  return <section className={card+" flex min-w-0 flex-col"}>
     <SectionTitle title="Leitura mensal" subtitle="Seu progresso neste mês em relação ao mês anterior, conforme resultados registrados." />
-    <div className="grid gap-3">
+    <div className="grid flex-1 gap-3 xl:grid-rows-3">
       {fields.map(({ label,key,format,change }) => {
         const delta = monthly.delta?.[key];
         const canCompare = key !== "averageHitRate" || completeComparison;
         const valid = canCompare && delta != null && Number.isFinite(Number(delta));
         const up = Number(delta) > 0;
         const down = Number(delta) < 0;
-        return <div key={key} className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4">
+        return <div key={key} className="flex min-w-0 flex-col justify-center rounded-2xl border border-slate-200 bg-slate-50/50 p-4">
           <p className="text-sm font-semibold text-slate-700">{label}</p>
           <p className="mt-3 text-2xl font-bold text-slate-900">{format(current[key])}</p>
           <p className="mt-1 text-xs text-slate-500">Anterior: {format(previous[key])}</p>
-          <span className="mt-3 inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold" style={{ color: valid && up ? "#047857" : valid && down ? "#B45309" : "#64748B" }}>
+          <span className="mt-3 inline-flex w-fit items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold" style={{ color: valid && up ? "#047857" : valid && down ? "#B45309" : "#64748B" }}>
             {valid ? <>{up ? <ArrowUpRight className="size-3.5" /> : down ? <ArrowDownRight className="size-3.5" /> : null}{up ? "+" : down ? "−" : ""}{change(Math.abs(delta))}</> : "Sem base comparável"}
           </span>
         </div>;
@@ -172,7 +172,7 @@ export default function StudentPerformance() {
     <header className="student-editorial-header flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-5 sm:p-6"><div><p className="text-xs font-semibold student-editorial-accent">Análise de estudos · {theme.name}</p><h1 className="mt-2 text-3xl font-extrabold student-editorial-title">Seu desempenho</h1><p className="mt-1 text-sm student-editorial-copy">Cada questão respondida mostra um pouco mais da sua evolução.</p></div><Link to={simulationsPath} className={`inline-flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-bold text-white ${theme.button}`}>Explorar simulados <ArrowRight className="size-4" /></Link></header>
     {error ? <div className={card}><h2 className={heading}>Não conseguimos carregar os resultados.</h2><p className="mt-1 text-sm text-slate-600">Tente novamente em instantes.</p><button className="mt-4 flex items-center gap-2 text-sm font-bold" style={{color:theme.dark}} onClick={() => {setError(false);setRevision(n=>n+1);}}><RefreshCw className="size-4" /> Tentar novamente</button></div> : !data ? <CardSkeleton layout="performance" /> : <>
       <section className={sideGrid.replace("items-start", "items-stretch")}><SubjectsSection subjects={subjects} data={data} theme={theme} paid={rank >= planRank.pro}/><Summary subjects={subjects} data={data} theme={theme} paid={rank >= planRank.pro}/></section>
-      <section className={rank >= planRank.pro ? sideGrid : ""}><History history={history} theme={theme} paid={rank >= planRank.pro}/>{rank >= planRank.pro && <MonthlySection monthly={data.monthly} theme={theme}/>}</section>
+      <section className={rank >= planRank.pro ? sideGrid.replace("items-start", "items-stretch") : ""}><History history={history} theme={theme} paid={rank >= planRank.pro}/>{rank >= planRank.pro && <MonthlySection monthly={data.monthly} theme={theme}/>}</section>
       {rank === planRank.premium && <Recommendations recommendations={recommendations} theme={theme}/>}
       {rank === planRank.free && <Upgrade to="pro" />}
       {rank === planRank.pro && <Upgrade to="premium" />}
