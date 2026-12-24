@@ -15,7 +15,7 @@ const SimulationStateCard = ({
   const theme = color[student?.planActive?.toLowerCase()] ?? color.free;
   return (
   <section className="mx-auto grid w-full max-w-2xl place-items-start px-2 py-4 sm:px-4">
-    <div className="relative w-full overflow-hidden rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm sm:p-7">
+    <div className="student-focus-header relative w-full overflow-hidden rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm sm:p-7">
       <div className={`absolute inset-x-0 top-0 h-1 ${theme.bar}`} />
       <div className={`mx-auto grid size-14 place-items-center rounded-2xl border ${theme.icon}`}>
         <Icon className="size-7" strokeWidth={1.6} aria-hidden="true" />

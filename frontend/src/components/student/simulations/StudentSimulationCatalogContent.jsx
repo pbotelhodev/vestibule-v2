@@ -1,3 +1,4 @@
+import BrandMotionLines from "../../ui/BrandMotionLines";
 import FreeAttemptOptions from "../dashboard/FreeAttemptOptions";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -44,24 +45,25 @@ const StudentSimulationCatalogContent = ({ student, simulations = [], quota }) =
   return (
     <div className="mx-auto w-full max-w-450 space-y-5 pb-8 md:space-y-6">
       {/* Header */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 xl:p-7 2xl:p-8">
+      <section className="student-editorial-header rounded-2xl border p-5 shadow-sm sm:p-6 xl:p-7 2xl:p-8">
+        <BrandMotionLines dark className="-z-10"/>
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center">
           <div className="min-w-0">
-            <h1 className="max-w-3xl text-3xl font-bold leading-tight tracking-tight text-blue-950 sm:text-4xl 2xl:text-[42px]">
+            <h1 className="max-w-3xl text-3xl font-bold leading-tight student-editorial-title sm:text-4xl 2xl:text-[42px]">
               Sua próxima conquista
-              <span className={["block", theme.heading].join(" ")}>
+              <span className="block student-editorial-accent">
                 começa aqui.
               </span>
             </h1>
 
-            <p className="mt-3 max-w-xl text-sm leading-7 text-slate-500 sm:text-base">
+            <p className="mt-3 max-w-xl text-sm leading-7 student-editorial-copy sm:text-base">
               Explore os simulados, coloque seus conhecimentos à prova e avance
               na sua preparação.
             </p>
           </div>
 
           <div className={`grid gap-2 sm:gap-3 xl:w-96 ${currentPlan === "premium" ? "grid-cols-2" : "grid-cols-3"}`}>
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:p-4">
+            <div className="rounded-xl border border-white/20 bg-white p-3 sm:p-4">
               <ClipboardList className={["size-5", theme.icon].join(" ")} />
 
               <strong className="mt-4 block text-2xl font-bold text-blue-950">
@@ -73,7 +75,7 @@ const StudentSimulationCatalogContent = ({ student, simulations = [], quota }) =
               </p>
             </div>
 
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:p-4">
+            <div className="rounded-xl border border-white/20 bg-white p-3 sm:p-4">
               <CheckCircle2 className="size-5 text-emerald-600" />
 
               <strong className="mt-4 block text-2xl font-bold text-blue-950">
@@ -85,7 +87,7 @@ const StudentSimulationCatalogContent = ({ student, simulations = [], quota }) =
               </p>
             </div>
 
-            {currentPlan !== "premium" && (<div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:p-4">
+            {currentPlan !== "premium" && (<div className="rounded-xl border border-white/20 bg-white p-3 sm:p-4">
               <LockKeyhole className="size-5 text-slate-400" />
 
               <strong className="mt-4 block text-2xl font-bold text-blue-950">

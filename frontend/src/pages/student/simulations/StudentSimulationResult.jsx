@@ -112,15 +112,15 @@ const StudentSimulationResult = () => {
     const canRetry = attempts.length > 0 && attemptAccess?.plan === "premium" && attemptAccess?.canStart?.[simulationId] === true;
     return (
       <section className="mx-auto w-full max-w-5xl space-y-4 px-2 py-3 sm:px-3">
-        <header className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        <header className="student-editorial-header flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4 shadow-sm sm:p-5">
           <div className="flex min-w-0 items-center gap-3">
-            <Link to="/student/simulados" aria-label="Voltar aos simulados" className="grid size-10 shrink-0 place-items-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-slate-50 hover:text-blue-950">
+            <Link to="/student/simulados" aria-label="Voltar aos simulados" className="grid size-10 shrink-0 place-items-center rounded-lg border border-white/25 text-white transition hover:bg-white/10">
               <ArrowLeft className="size-5" strokeWidth={1.8} />
             </Link>
             <div className="min-w-0">
-              <span className={`text-xs font-semibold ${theme.text}`}>Histórico de desempenho</span>
-              <h1 className="mt-0.5 text-xl font-bold tracking-tight text-blue-950 sm:text-2xl">Suas tentativas</h1>
-              <p className="mt-1 text-sm text-slate-500">Selecione uma tentativa para conferir a correção e o desempenho.</p>
+              <span className="text-xs font-semibold student-editorial-accent">Histórico de desempenho</span>
+              <h1 className="mt-0.5 text-xl font-bold student-editorial-title sm:text-2xl">Suas tentativas</h1>
+              <p className="mt-1 text-sm student-editorial-copy">Selecione uma tentativa para conferir a correção e o desempenho.</p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">

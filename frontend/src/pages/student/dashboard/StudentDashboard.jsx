@@ -1,3 +1,4 @@
+import BrandMotionLines from "../../../components/ui/BrandMotionLines";
 import FreeAttemptOptions from "../../../components/student/dashboard/FreeAttemptOptions";
 import { useEffect, useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
@@ -680,7 +681,7 @@ function Goal({ student, data, theme }) {
       ? null
       : Math.round(clamp(data.averageHitRate) * 10);
   return (
-    <section className="min-w-0 rounded-2xl border border-teal-200 bg-linear-to-br from-teal-950 via-teal-900 to-cyan-800 p-4 text-white shadow-sm sm:p-5">
+    <section className="student-editorial-header min-w-0 rounded-2xl border p-4 text-white shadow-sm sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-xs font-bold uppercase tracking-widest text-teal-200">
@@ -920,24 +921,13 @@ export default function StudentDashboard() {
   ];
   return (
     <section className="mx-auto w-full max-w-450 space-y-4 pb-8 md:space-y-5">
-      <header
-        className={
-          "relative overflow-hidden rounded-2xl border bg-linear-to-br p-4 shadow-sm sm:p-6 " +
-          theme.hero
-        }
-      >
-        <div
-          className={
-            "pointer-events-none absolute -right-20 -top-24 size-72 rounded-full opacity-35 blur-2xl " +
-            theme.dot
-          }
-        />
-        <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,#e2e8f0_1px,transparent_1px),linear-gradient(to_bottom,#e2e8f0_1px,transparent_1px)] bg-size-[56px_56px] opacity-25" />
+      <header className="student-editorial-header rounded-2xl border p-4 shadow-sm sm:p-6">
+        <BrandMotionLines dark className="-z-10"/>
         <div className="relative grid gap-4 lg:grid-cols-[minmax(0,1fr)_17rem] lg:items-center 2xl:grid-cols-[minmax(0,1fr)_20rem]">
           <div>
             <p
               className={
-                "text-xs font-bold uppercase tracking-[.18em] " + theme.color
+                "text-xs font-semibold student-editorial-accent"
               }
             >
               {plan === "premium"
@@ -946,17 +936,17 @@ export default function StudentDashboard() {
                   ? "Seu espaço Pro"
                   : "Seu espaço de estudos"}
             </p>
-            <h1 className="mt-3 max-w-3xl text-3xl font-bold leading-tight tracking-tight text-blue-950 sm:text-4xl">
+            <h1 className="mt-3 max-w-3xl text-3xl font-bold leading-tight student-editorial-title sm:text-4xl">
               Olá,{" "}
               {student.nickname?.trim() ||
                 student.name?.split(" ")[0] ||
                 "estudante"}
               .
-              <span className={"mt-1 block " + theme.color}>
+              <span className="mt-1 block student-editorial-accent">
                 {theme.headline}
               </span>
             </h1>
-            <p className="mt-4 max-w-2xl text-sm leading-6 text-slate-600 sm:text-base">
+            <p className="mt-4 max-w-2xl text-sm leading-6 student-editorial-copy sm:text-base">
               {theme.tagline}
             </p>
             <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:flex-wrap">

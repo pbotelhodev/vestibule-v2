@@ -43,10 +43,10 @@ export default function StudentRanking() {
   const rank = typeof data?.myRank === "object" ? data?.myRank?.rank : data?.myRank;
 
   return <div className="mx-auto w-full max-w-450 space-y-4 pb-10 md:space-y-5">
-    <header className="relative flex min-w-0 flex-col gap-5 overflow-hidden rounded-2xl border p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-6 lg:p-8" style={{borderColor:theme.border,backgroundImage:`linear-gradient(115deg, ${theme.tint}, #ffffff 70%)`}}>
+    <header className="student-editorial-header flex min-w-0 flex-col gap-5 rounded-2xl border p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-6 lg:p-8">
       <div className="min-w-0">
-        <h1 className="text-3xl font-bold leading-tight tracking-tight text-blue-950 sm:text-4xl">Ranking de estudantes</h1>
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600 sm:text-base">Acompanhe sua classificação e compare sua média de acertos com a comunidade.</p>
+        <h1 className="text-3xl font-bold leading-tight student-editorial-title sm:text-4xl">Ranking de estudantes</h1>
+        <p className="mt-3 max-w-2xl text-sm leading-6 student-editorial-copy sm:text-base">Acompanhe sua classificação e compare sua média de acertos com a comunidade.</p>
       </div>
       <Link to="/student/simulados" className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-bold text-white shadow-sm sm:self-center ${theme.button}`}>Explorar simulados <ArrowRight className="size-4" /></Link>
     </header>

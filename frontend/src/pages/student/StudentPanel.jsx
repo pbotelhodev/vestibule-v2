@@ -5,6 +5,7 @@ import { getSessionToken, clearSessionToken } from "../../services/authSession";
 import CardSkeleton from "../../components/ui/CardSkeleton";
 
 import PanelAside from "../../components/student/panelAside/StudentPanelAside";
+import BrandMotionLines from "../../components/ui/BrandMotionLines";
 
 const StudentPanel = () => {
   const location = useLocation();
@@ -72,26 +73,11 @@ const StudentPanel = () => {
   if (!student) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
 
   return (
-    <main className="relative min-h-dvh bg-white text-blue-950">
-      {/* Fundo fixo */}
-      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-white">
-        {/* Fundo quadriculado suave */}
-        <div className="absolute inset-0 student-grid-bg bg-size-[56px_56px] opacity-45" />
-
-        {/* Pontinhos sutis */}
-        <div className="absolute inset-0 student-dot-bg bg-size-[28px_28px] opacity-10" />
-
-        {/* Bolas sólidas grandes */}
-        <div className="absolute -top-28 right-10 size-72 rounded-full bg-(--student-orb-a) md:size-88 2xl:size-104 animate-[floatSoft_9s_ease-in-out_infinite]" />
-        <div className="absolute top-1/3 -left-36 size-72 rounded-full bg-(--student-orb-b) md:size-88 2xl:size-100 animate-[floatReverse_11s_ease-in-out_infinite]" />
-        <div className="absolute right-87 bottom-12 size-60 rounded-full bg-(--student-orb-c) md:size-76 2xl:size-88 animate-[floatSoft_10s_ease-in-out_infinite]" />
-
-        {/* Bolinhas pequenas */}
-        <div className="absolute top-24 left-28 hidden size-3 rounded-full bg-(--student-dot-a) md:block animate-[dotFloat_6s_ease-in-out_infinite]" />
-        <div className="absolute top-40 right-44 hidden size-2.5 rounded-full bg-(--student-dot-b) lg:block animate-[dotFloat_7s_ease-in-out_infinite]" />
-        <div className="absolute top-[46%] left-[34%] hidden size-2 rounded-full bg-(--student-dot-c) md:block animate-[dotFloat_8s_ease-in-out_infinite]" />
+    <main data-student-shell className="relative min-h-dvh bg-[#f7faf9] text-[#102b3b]">
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#f7faf9]">
+        <BrandMotionLines className="opacity-45"/>
+        <div className="absolute inset-0 student-grid-bg bg-size-[56px_56px] opacity-20" />
       </div>
-
       <PanelAside student={student} />
 
       {/* Conteúdo rolável */}

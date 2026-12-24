@@ -448,7 +448,7 @@ const StudentSimulationContent = ({ simulation, student }) => {
     <section className="mx-auto flex w-full max-w-450 flex-col gap-4 px-3 py-3 sm:gap-5 sm:px-5 sm:py-4 md:px-6 lg:px-6 lg:py-5 xl:gap-6 2xl:px-8 2xl:py-6 min-[1920px]:max-w-480 min-[1920px]:px-10">
       {/* Cabeçalho */}
 
-      <header className="sticky top-0 z-50 rounded-xl border border-slate-200 bg-white px-3 py-3 shadow-sm sm:px-5 sm:py-4 lg:px-6 2xl:px-7 2xl:py-5">
+      <header className="student-focus-header sticky top-0 z-50 rounded-xl border border-slate-200 bg-white px-3 py-3 shadow-sm sm:px-5 sm:py-4 lg:px-6 2xl:px-7 2xl:py-5">
         <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between xl:gap-6 2xl:gap-8">
           {/* Identificação e cronômetro mobile/tablet */}
           <div className="flex min-w-0 items-center gap-2.5 sm:gap-4">

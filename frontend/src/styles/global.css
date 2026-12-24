@@ -52,8 +52,8 @@ h6 {
 
 /* Plan identity tokens are scoped to the signed-in student shell. */
 :root {
-  --vestibule-scroll-thumb: #7c3aed;
-  --vestibule-scroll-hover: #6d28d9;
+  --vestibule-scroll-thumb: #087e76;
+  --vestibule-scroll-hover: #076961;
   --student-grid: #ede9fe;
   --student-dot-a: #8b5cf699;
   --student-dot-b: #a78bfa80;
@@ -146,3 +146,51 @@ label:has(input:is([type="checkbox"], [type="radio"]):disabled) {
 button:disabled[class~="disabled:cursor-wait"] {
   cursor: wait;
 }
+
+/* Editorial brand layer for the signed-in workspace. Keep plan colors for
+   actions, selection and data; brand teal supplies the common architecture. */
+html[data-student-plan="free"] {
+  /* Muted violet: keep Free identifiable without competing with brand teal. */
+  --color-violet-50: #f7f3fc;
+  --color-violet-100: #eee7f9;
+  --color-violet-200: #ddcff1;
+  --color-violet-300: #c4b0e4;
+  --color-violet-400: #a58bce;
+  --color-violet-500: #8b6ac1;
+  --color-violet-600: #7750b5;
+  --color-violet-700: #65439d;
+  --color-violet-800: #553587;
+  --color-violet-900: #422a6d;
+  --color-violet-950: #2f1b4e;
+  --vestibule-scroll-thumb: #7750b5;
+  --vestibule-scroll-hover: #65439d;
+  --student-grid: #eee7f9;
+  --student-on-dark-accent: #d8c9f0;
+  --student-plan-line: #7750b5;
+}
+html[data-student-plan="pro"] {
+  --student-on-dark-accent: #bcd8ff;
+  --student-plan-line: #2563eb;
+}
+html[data-student-plan="premium"] {
+  --student-on-dark-accent: #9debdd;
+  --student-plan-line: #14b8a6;
+}
+.student-editorial-header {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: white;
+  background-color: #073d3b;
+  background-image: radial-gradient(ellipse at 100% -10%, #115853 0%, transparent 65%);
+  border-color: #115853;
+}
+.student-editorial-header .student-editorial-accent { color: var(--student-on-dark-accent, #9debdd); }
+.student-editorial-header .student-editorial-copy { color: #e0f4f1; }
+.student-editorial-header .student-editorial-muted { color: #b6d7d2; }
+.student-editorial-header .student-editorial-title { color: white; letter-spacing: -.035em; }
+.student-editorial-header .student-editorial-badge { background-color: rgba(255,255,255,.12); color: var(--student-on-dark-accent, #9debdd); border-color: rgba(255,255,255,.22); }
+.student-focus-header {
+  border-top: 3px solid var(--student-plan-line, #14b8a6);
+}
+[data-student-shell] h1 { letter-spacing: -.035em; }

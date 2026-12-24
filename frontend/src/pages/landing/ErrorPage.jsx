@@ -5,7 +5,8 @@ import { ArrowRight, BookOpen, Compass, Home, LayoutDashboard, MapPin, MoveUpRig
 import { usePageTitle } from "../../components/hooks/usePageTitle";
 import { getMe } from "../../services/authServices";
 import { getSessionToken } from "../../services/authSession";
-import logo from "../../assets/vestibule-logo.png";
+import logo from "../../assets/vestibule-logo-green.png";
+import BrandMotionLines from "../../components/ui/BrandMotionLines";
 
 const accents = {
   free: {
@@ -33,7 +34,7 @@ const ErrorPage = ({ inPanel = false }) => {
   const [account, setAccount] = useState(null);
   const student = inPanel ? outlet?.student : account;
   const hasSession = Boolean(student?.id && getSessionToken());
-  const theme = accents[student?.planActive?.toLowerCase()] ?? accents.free;
+  const theme = accents[student?.planActive?.toLowerCase()] ?? (inPanel ? accents.free : accents.premium);
   const Content = inPanel ? "div" : "main";
   usePageTitle("Página não encontrada");
 
@@ -66,9 +67,9 @@ const ErrorPage = ({ inPanel = false }) => {
       <Content className={inPanel ? "mx-auto grid max-w-6xl place-items-start px-1" : "mx-auto flex w-full max-w-7xl flex-1 items-center px-4 py-8 sm:px-8 sm:py-14 lg:px-12"}>
         <section aria-labelledby="error-heading" className="grid w-full overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl shadow-slate-900/5 lg:grid-cols-[1fr_0.92fr]">
           {/* Compact illustration on mobile; immersive map on larger screens. */}
-          <div className={"relative grid min-h-57 place-items-center overflow-hidden bg-linear-to-br sm:min-h-66 lg:order-2 lg:min-h-96 " + theme.illustration}>
+          <div className={"relative isolate grid min-h-57 place-items-center overflow-hidden bg-linear-to-br sm:min-h-66 lg:order-2 lg:min-h-96 " + theme.illustration}>
             <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(circle_at_1px_1px,#94a3b8_1px,transparent_0)] bg-size-[22px_22px] opacity-15" />
-            <div aria-hidden="true" className={"absolute -right-24 -top-24 size-65 rounded-full opacity-15 blur-3xl " + theme.dot} />
+            <BrandMotionLines className="-z-10 opacity-65"/>
             <div aria-hidden="true" className="relative grid aspect-square w-full max-w-64 place-items-center lg:max-w-90">
               <div className={"absolute inset-5 rounded-full border border-dashed " + theme.border} />
               <div className={"absolute inset-12 rounded-full border " + theme.border} />

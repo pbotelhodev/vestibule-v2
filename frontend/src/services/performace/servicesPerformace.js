@@ -4,7 +4,7 @@ export const planRank = { free: 1, pro: 2, premium: 3 };
 
 export const planThemes = {
   free: {
-    name: "Free", color: "#7C3AED", dark: "#6D28D9", tint: "#F5F3FF", border: "#DDD6FE",
+    name: "Free", color: "#7750B5", dark: "#65439D", tint: "#F7F3FC", border: "#DDCFF1",
     text: "text-violet-700", button: "bg-violet-600 hover:bg-violet-700", progress: "bg-violet-600",
   },
   pro: {

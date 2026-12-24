@@ -32,7 +32,7 @@ const ReviewQueue = ({studentId,onCountChange}) => {
   };
 
   return <section className="min-w-0 space-y-4 pb-8" aria-label="Minha fila de revisão">
-    <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-teal-100 bg-linear-to-br from-teal-50 via-white to-cyan-50 p-5 shadow-sm sm:p-6">
+    <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border student-focus-header border-teal-100 bg-[#f7faf9] p-5 shadow-sm sm:p-6">
       <div className="min-w-0"><div><h2 className="text-xl font-bold tracking-tight text-blue-950 sm:text-2xl">Questões marcadas para revisão</h2><p className="mt-1.5 text-sm leading-6 text-slate-600">Reveja as questões que você sinalizou durante os simulados e conclua uma de cada vez.</p></div></div>
       {!loading && (!error || rows.length > 0) && <span aria-live="polite" className="rounded-full border border-teal-200 bg-white px-3 py-2 text-xs font-bold tabular-nums text-teal-800">{rows.length} {rows.length===1?"pendente":"pendentes"}</span>}
     </header>

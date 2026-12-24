@@ -193,13 +193,13 @@ const StudentSimulationResultContent = ({
   };
 
   return (
-    <section style={{ "--result-scroll-thumb": plan === "premium" ? "#a7dcd4" : plan === "pro" ? "#bfdbfe" : "#ddd6fe", "--result-scroll-hover": plan === "premium" ? "#5eaaa0" : plan === "pro" ? "#93c5fd" : "#a78bfa" }} className="mx-auto flex w-full min-w-0 max-w-450 flex-col gap-4 px-2 py-2 sm:px-3 sm:py-3 lg:py-4 2xl:gap-5 2xl:px-5 min-[1920px]:max-w-480 min-[1920px]:px-10">
+    <section style={{ "--result-scroll-thumb": plan === "premium" ? "#a7dcd4" : plan === "pro" ? "#bfdbfe" : "#ddcff1", "--result-scroll-hover": plan === "premium" ? "#5eaaa0" : plan === "pro" ? "#93c5fd" : "#a58bce" }} className="mx-auto flex w-full min-w-0 max-w-450 flex-col gap-4 px-2 py-2 sm:px-3 sm:py-3 lg:py-4 2xl:gap-5 2xl:px-5 min-[1920px]:max-w-480 min-[1920px]:px-10">
       {/* ======================================================
           CABEÇALHO
       ====================================================== */}
 
       <header
-        className={`overflow-hidden rounded-xl border px-4 py-3 sm:px-5 sm:py-4 2xl:px-6 ${theme.header}`}
+        className="student-editorial-header rounded-xl border px-4 py-3 sm:px-5 sm:py-4 2xl:px-6"
       >
         <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between 2xl:gap-8">
           {/* Identificação */}
@@ -215,12 +215,12 @@ const StudentSimulationResultContent = ({
 
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="wrap-break-word text-lg font-bold tracking-tight text-blue-950 sm:text-xl 2xl:text-2xl">
+                <h1 className="wrap-break-word text-lg font-bold student-editorial-title sm:text-xl 2xl:text-2xl">
                   Resultado · {simulation?.title ?? "Simulado"}
                 </h1>
               </div>
 
-              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-slate-500 sm:text-sm">
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs student-editorial-copy sm:text-sm">
                 <span className="capitalize">
                   {simulation?.subject?.toLowerCase() ?? "—"}
                 </span>

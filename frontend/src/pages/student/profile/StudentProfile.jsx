@@ -9,7 +9,7 @@ import { userPlansData } from "../../../services/userPlans";
 import CardSkeleton from "../../../components/ui/CardSkeleton";
 
 const themes = {
-  free: { color:"text-violet-700", soft:"bg-violet-50 border-violet-100 text-violet-700", button:"bg-[#7C3AED] hover:bg-violet-700", avatar:"bg-[#7C3AED]", focus:"focus:border-violet-400 focus:ring-violet-100", bar:"bg-[#7C3AED]" },
+  free: { color:"text-violet-700", soft:"bg-violet-50 border-violet-100 text-violet-700", button:"bg-violet-600 hover:bg-violet-700", avatar:"bg-violet-600", focus:"focus:border-violet-400 focus:ring-violet-100", bar:"bg-violet-600" },
   pro: { color:"text-blue-700", soft:"bg-blue-50 border-blue-100 text-blue-700", button:"bg-[#2563EB] hover:bg-blue-700", avatar:"bg-[#2563EB]", focus:"focus:border-blue-400 focus:ring-blue-100", bar:"bg-[#2563EB]" },
   premium: { color:"text-teal-700", soft:"bg-teal-50 border-teal-100 text-teal-700", button:"bg-linear-to-r from-[#087E76] to-[#087985] hover:brightness-95", avatar:"bg-teal-700", focus:"focus:border-teal-400 focus:ring-teal-100", bar:"bg-[#14B8A6]" },
 };
@@ -70,10 +70,10 @@ export default function StudentProfile(){
   if (resultsStatus === "loading") return <CardSkeleton layout="profile" student={student}/>;
   return (
     <section className="mx-auto w-full max-w-450 space-y-3 pb-5">
-      <header className={cardClass}>
+      <header className="student-editorial-header min-w-0 rounded-2xl border p-4 shadow-sm sm:p-5">
         <div className="flex flex-wrap items-center gap-4">
           <div className={`grid size-16 shrink-0 place-items-center rounded-2xl text-xl font-bold text-white ${theme.avatar}`}>{initials}</div>
-          <div className="min-w-0 flex-1"><span className={`text-xs font-bold uppercase tracking-wider ${theme.color}`}>Minha conta</span><h1 className="mt-1 wrap-break-word text-2xl font-bold text-blue-950">{displayName}</h1>{student.nickname && student.nickname !== student.name && <p className="mt-1 text-sm text-slate-600">{student.name}</p>}<p className="mt-1 break-all text-sm text-slate-500">{student.email}</p></div>
+          <div className="min-w-0 flex-1"><span className="text-xs font-semibold student-editorial-accent">Minha conta</span><h1 className="mt-1 wrap-break-word text-2xl font-bold student-editorial-title">{displayName}</h1>{student.nickname && student.nickname !== student.name && <p className="mt-1 text-sm student-editorial-copy">{student.name}</p>}<p className="mt-1 break-all text-sm student-editorial-muted">{student.email}</p></div>
           <span className={`rounded-lg border px-3 py-2 text-xs font-semibold capitalize ${theme.soft}`}>Plano {student.planActive}</span>
         </div>
       </header>
