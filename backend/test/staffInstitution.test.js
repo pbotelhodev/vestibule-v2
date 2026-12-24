@@ -94,14 +94,14 @@ test("assignment requires published catalog entry and unassignment never deletes
 });
 test("all dossier routes enforce staff role guard and reject other roles",async()=>{
  const router=require("../src/routes/StaffInstitutionRoute");
- assert.equal(router.stack.filter(l=>l.route).length,12);
+ assert.equal(router.stack.filter(l=>l.route).length,13);
  for(const layer of router.stack.filter(l=>l.route)){
    const gate=layer.route.stack[0].handle;
    for(const role of ["ADMIN","SALES","AFFILIATE","CONTENT",null]){
      for(const active of [true,false]){
        let passed=false,status;
        await gate({staff:role?{role,active}:null},{status(n){status=n;return this;},json(){return this;}},()=>{passed=true;});
-       const allowed=layer.route.path.endsWith("/membership-requests/:requestId")?["ADMIN"]:["ADMIN","SALES"];
+       const allowed=(layer.route.path.endsWith("/membership-requests/:requestId")||layer.route.path.endsWith("/unlink-institution"))?["ADMIN"]:["ADMIN","SALES"];
        assert.equal(passed,active&&allowed.includes(role),layer.route.path);
        if(!passed)assert.equal(status,403);
      }
