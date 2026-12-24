@@ -338,13 +338,13 @@ const RegisterPage = () => {
                 </button>
 
                 <button
-                  type="button" disabled title="Cadastro com Google ainda não configurado"
+                  type="button" disabled title="Cadastro com Google indisponível"
                   className="flex cursor-not-allowed opacity-60 items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3 text-sm font-extrabold text-slate-700 shadow-sm transition hover:-translate-y-0.5 hover:border-violet-200 hover:bg-slate-50 hover:text-violet-600 hover:shadow-md sm:col-span-2 2xl:py-3.5"
                 >
                   <span className="grid size-5 place-items-center rounded-full border border-slate-200 text-xs font-extrabold text-blue-600">
                     G
                   </span>
-                  Cadastrar com Google (em breve)
+                  Cadastrar com Google
                 </button>
               </form>
 

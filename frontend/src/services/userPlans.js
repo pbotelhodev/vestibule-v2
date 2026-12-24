@@ -1,10 +1,11 @@
+import { planPrice } from "./pricing";
 import { Crown, Rocket, ShieldCheck } from "lucide-react";
 
 export const userPlansData = [
   {
     name: "Free",
     badge: "Essencial",
-    price: "R$0",
+    price: planPrice("free"),
     period: "/mês",
     description: "Para testar a plataforma e organizar os primeiros estudos.",
     Icon: Rocket,
@@ -25,14 +26,14 @@ export const userPlansData = [
   {
     name: "Pro",
     badge: "Mais escolhido",
-    price: "R$29",
+    price: planPrice("pro"),
     period: "/mês",
     description: "Para quem quer acompanhar evolução e estudar com direção.",
     Icon: Crown,
     iconClass: "bg-blue-600 text-white",
     badgeClass: "bg-blue-50 text-blue-700",
     priceClass: "text-blue-700",
-    buttonLabel: "Assinatura em breve",
+    buttonLabel: "Assinar Pro",
     buttonTo: null,
     buttonClass:
       "bg-blue-600 text-white shadow-sm shadow-blue-950/10 hover:-translate-y-0.5 hover:bg-blue-600 hover:shadow-xl",
@@ -46,7 +47,7 @@ export const userPlansData = [
   {
     name: "Premium",
     badge: "Mais completo",
-    price: "R$49",
+    price: planPrice("premium"),
     period: "/mês",
     description:
       "Para estudar sem limites, revisar os erros e evoluir com recomendações inteligentes.",
@@ -55,7 +56,7 @@ export const userPlansData = [
       "bg-teal-100 text-teal-700 ring-1 ring-teal-200 shadow-sm shadow-teal-500/10",
     badgeClass: "bg-teal-50 text-teal-700 ring-1 ring-teal-200",
     priceClass: "text-teal-700",
-    buttonLabel: "Assinatura em breve",
+    buttonLabel: "Assinar Premium",
     buttonTo: null,
     buttonClass:
       "bg-teal-700 text-white shadow-sm shadow-teal-950/10 hover:-translate-y-0.5 hover:bg-teal-600 hover:shadow-xl hover:shadow-teal-950/15",
@@ -64,7 +65,7 @@ export const userPlansData = [
       "Refazer simulados sem limite",
       "Relatórios avançados de evolução",
       "Recomendações inteligentes de estudo",
-      "Correção de redação com IA (em desenvolvimento)",
+      "Correção de redação com IA",
     ],
   },
 ];

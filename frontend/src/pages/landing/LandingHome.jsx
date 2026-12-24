@@ -13,6 +13,7 @@ import { ChevronRight, Building2, GraduationCap, School, ChevronDown, ArrowRight
 /* Services */
 import { recursos } from "../../services/recursos";
 import IndividualPlanCards from "../../components/ui/IndividualPlanCards";
+import { enterpriseBase, money } from "../../services/pricing";
 import { faqs } from "../../services/faqs";
 import { Link, useNavigate } from "react-router-dom";
 
@@ -176,11 +177,12 @@ const LandingPage = () => {
 
           <div className="mx-auto mt-8 w-full xl:mt-9 2xl:mt-10">
             <IndividualPlanCards landing />
-            <p className="mt-5 text-center text-sm text-slate-500">Assinaturas pagas em breve. Você já pode começar gratuitamente.</p>
+            <p className="mt-5 text-center text-sm text-slate-500">Todos os valores dos planos individuais são mensais.</p>
             <article className="mt-5 flex flex-col justify-between gap-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:p-6">
               <div className="min-w-0">
                 <div className="flex items-center gap-3"><Building2 className="size-6 text-teal-800" aria-hidden="true" /><h3 className="text-lg font-bold text-[#102b3b]">Institucional</h3></div>
                 <p className="mt-2 text-sm leading-6 text-slate-600">Uma solução personalizada para escolas e cursinhos, com gestão de turmas, simulados próprios e relatórios institucionais.</p>
+                <p className="mt-2 text-sm font-bold text-teal-800">A partir de {money(enterpriseBase)} por aluno/mês</p>
               </div>
               <Link to="/planos?view=enterprise" state={{ view: "enterprise" }} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 text-sm font-bold text-white transition hover:bg-teal-800">Solicitar proposta <ArrowRight className="size-4" /></Link>
             </article>

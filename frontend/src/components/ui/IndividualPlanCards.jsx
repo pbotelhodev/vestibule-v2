@@ -43,7 +43,7 @@ export default function IndividualPlanCards({ landing = false }) {
                   {buttonTo ? buttonLabel : "Conhecer " + name}<ArrowRight className="size-4" />
                 </Link>
               ) : (
-                <button type="button" disabled className="min-h-12 w-full rounded-xl border border-slate-200 bg-slate-100 px-4 text-sm font-semibold text-slate-500">{buttonLabel}</button>
+                <button type="button" disabled title="Contratação indisponível" className="min-h-12 w-full rounded-xl border border-slate-200 bg-slate-100 px-4 text-sm font-semibold text-slate-500">{buttonLabel}</button>
               )}
             </div>
           </article>

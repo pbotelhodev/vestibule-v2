@@ -226,7 +226,7 @@ const StudentSimulationCatalogContent = ({ student, simulations = [], quota }) =
 
                 <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-500">
                   {currentPlan === "pro"
-                    ? "Descubra os recursos avançados previstos do plano Premium."
+                    ? "Descubra os recursos avançados do plano Premium."
                     : "Conheça os planos Pro e Premium e descubra novas possibilidades para sua preparação."}
                 </p>
               </div>

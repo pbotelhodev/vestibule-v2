@@ -501,7 +501,7 @@ const StudentSimulationResultContent = ({
             <div className="mt-4">
               <LockedFeature
                 title="Foco de revisão avançado"
-                description="A análise detalhada de prioridades de estudo é um recurso planejado para o Premium."
+                description="A análise detalhada de prioridades de estudo é exclusiva do Premium."
               />
             </div>
           )}
@@ -535,7 +535,7 @@ const StudentSimulationResultContent = ({
           {!isPro ? (
             <LockedFeature
               title="Desempenho por assunto"
-              description="A análise individual por conteúdo é um recurso planejado para os planos Pro e Premium."
+              description="A análise individual por conteúdo é um recurso dos planos Pro e Premium."
               requiredPlan="Pro"
             />
           ) : subjectPerformance.length === 0 ? (
@@ -774,7 +774,7 @@ const StudentSimulationResultContent = ({
           {!isPremium ? (
             <LockedFeature
               title="Recomendações inteligentes"
-              description="As recomendações personalizadas são um recurso planejado exclusivamente para estudantes Premium."
+              description="As recomendações personalizadas são exclusivas de estudantes Premium."
             />
           ) : recommendations.length === 0 ? (
             <div className="rounded-lg border border-dashed border-teal-200 bg-teal-50/30 px-5 py-8 text-center 2xl:py-10">

@@ -97,7 +97,7 @@ const PremiumDashboard = () => (
               </span>
 
               <strong className="text-xs font-semibold text-teal-700">
-                Prevista
+                Premium
               </strong>
             </div>
           </div>

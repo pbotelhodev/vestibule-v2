@@ -1,8 +1,9 @@
+import { planPrice } from "./pricing";
 export const planos = [
   {
     name: "Free",
     description: "Para começar a treinar e conhecer a plataforma.",
-    price: "R$ 0",
+    price: planPrice("free"),
     period: "",
     caption: "Acesso gratuito.",
     button: "Começar grátis",
@@ -20,7 +21,7 @@ export const planos = [
   {
     name: "Pro",
     description: "Para estudar com mais constância e direção.",
-    price: "R$ 29",
+    price: planPrice("pro"),
     period: "/mês",
     caption: "Ideal para rotina individual.",
     button: "Conhecer Pro",
@@ -39,7 +40,7 @@ export const planos = [
   {
     name: "Premium",
     description: "Para uma preparação mais completa e inteligente.",
-    price: "R$ 49",
+    price: planPrice("premium"),
     period: "/mês",
     caption: "Mais análise e mais precisão.",
     button: "Conhecer Premium",
@@ -51,7 +52,7 @@ export const planos = [
       "Refazer simulados sem limite",
       "Análises avançadas",
       "Recomendações inteligentes",
-      "Correção de redação com IA (em desenvolvimento)",
+      "Correção de redação com IA",
     ],
     view: "premium",
     url: "/planos",

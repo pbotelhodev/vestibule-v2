@@ -73,6 +73,6 @@ export const planBenefits = {
   premium: [
     "Recomendações inteligentes",
     "Trilhas personalizadas",
-    "Redação com IA futuramente",
+    "Redação com IA",
   ],
 };

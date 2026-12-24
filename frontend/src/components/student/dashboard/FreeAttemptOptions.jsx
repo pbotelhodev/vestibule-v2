@@ -1,6 +1,7 @@
 import { Link, useLocation } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, CirclePlay, CreditCard } from "lucide-react";
+import { planPrice } from "../../../services/pricing";
 
 function DashboardAd() {
   const videoUrl = import.meta.env.VITE_DASHBOARD_AD_VIDEO_URL?.trim();
@@ -31,7 +32,7 @@ function DashboardAd() {
             <div className="relative flex flex-col items-start gap-1.5 @sm:gap-3">
               <span className="text-[10px] font-semibold tracking-wide text-indigo-200 sm:text-xs">Vestibule Pro</span>
               <h2 className="max-w-[80%] text-base font-bold leading-tight tracking-tight @xs:text-xl @md:text-2xl">Mais simulados.<br />Mais preparação.</h2>
-              <p className="text-xs text-indigo-100 @md:text-sm">Simulados distintos ilimitados · R$ 29/mês</p>
+              <p className="text-xs text-indigo-100 @md:text-sm">Simulados distintos ilimitados · {planPrice("pro")}/mês</p>
               <span className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-indigo-950">Conhecer o Pro <ArrowRight className="size-3.5" /></span>
             </div>
           </Link>
@@ -61,19 +62,19 @@ export default function FreeAttemptOptions({ showAd = false, quota }) {
       </div>
       <div className="mt-4 grid gap-2 sm:grid-cols-2">
         <div className="rounded-xl border border-violet-100 bg-violet-50/55 p-3">
-          <div className="flex items-start justify-between gap-1.5"><CirclePlay className="size-5 shrink-0 text-violet-700"/><span className="rounded-full bg-violet-100 px-2 py-1 text-[10px] font-bold text-violet-800">Em breve</span></div>
+          <div className="flex items-start justify-between gap-1.5"><CirclePlay className="size-5 shrink-0 text-violet-700"/></div>
           <h3 className="mt-2 text-sm font-bold text-blue-950">Ver anúncio de 1 min</h3>
           <p className="mt-1 text-xs font-medium text-violet-800">+1 tentativa de simulado</p>
-          <button type="button" disabled aria-label="Ver anúncio de um minuto, integração pendente" className="mt-3 w-full cursor-not-allowed rounded-lg border border-violet-100 bg-white px-3 py-2 text-xs font-semibold text-slate-500">Indisponível no momento</button>
+          <button type="button" disabled aria-label="Ver anúncio de um minuto" title="Anúncio indisponível" className="mt-3 w-full cursor-not-allowed rounded-lg border border-violet-100 bg-white px-3 py-2 text-xs font-semibold text-slate-500">Assistir anúncio</button>
         </div>
         <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-          <div className="flex items-start justify-between gap-1.5"><CreditCard className="size-5 shrink-0 text-violet-700"/><span className="rounded-full bg-slate-200 px-2 py-1 text-[10px] font-bold text-slate-700">Em breve</span></div>
+          <div className="flex items-start justify-between gap-1.5"><CreditCard className="size-5 shrink-0 text-violet-700"/></div>
           <h3 className="mt-2 text-sm font-bold text-blue-950">Comprar tentativa</h3>
           <p className="mt-1 text-xs font-medium text-violet-800">R$ 5 por tentativa</p>
-          <button type="button" disabled aria-label="Comprar tentativa por cinco reais, pagamentos em breve" className="mt-3 w-full cursor-not-allowed rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-500">Pagamento em breve</button>
+          <button type="button" disabled aria-label="Comprar tentativa por cinco reais" title="Compra indisponível" className="mt-3 w-full cursor-not-allowed rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-500">Comprar tentativa</button>
         </div>
       </div>
-      <p className="mt-3 text-xs leading-5 text-slate-500">No Pro, faça simulados distintos sem limite mensal de tentativas. As opções avulsas ainda não concedem créditos nem efetuam cobranças.</p>
+      <p className="mt-3 text-xs leading-5 text-slate-500">No Pro, faça simulados distintos sem limite mensal de tentativas.</p>
     </article>
   </section>;
 }

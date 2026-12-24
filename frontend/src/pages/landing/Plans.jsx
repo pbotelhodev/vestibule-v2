@@ -4,13 +4,8 @@ import { ArrowLeft, ArrowRight, Building2, UserRound, Calculator, Copy } from "l
 import Logo from "../../components/ui/Logo.jsx";
 import IndividualPlanCards from "../../components/ui/IndividualPlanCards";
 
-const serviceOptions = [
-  { id: "simulados", label: "Simulados online", price: 4, initial: true },
-  { id: "relatorios", label: "Relatórios por turma", price: 3, initial: true },
-  { id: "questoes", label: "Banco de questões", price: 5 },
-  { id: "redacao", label: "Redação com IA", price: 7 },
-];
-const money = value => value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+import { enterpriseBase, enterpriseServices as serviceOptions, enterpriseRate, annualEnterpriseRate, money } from "../../services/pricing";
+
 const fieldClass = "mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none placeholder:text-slate-400 focus:border-teal-500 focus:ring-2 focus:ring-teal-100";
 
 export default function PlansPage() {
@@ -53,28 +48,28 @@ function UserPlans() {
   return <section className="mx-auto max-w-7xl px-4 py-10 sm:px-8 sm:py-14">
     <div className="mb-6 flex flex-wrap items-end justify-between gap-2"><div><h2 className="text-2xl font-bold tracking-tight text-[#102b3b]">Para seu ritmo de estudo</h2><p className="mt-1 text-sm text-slate-500">Todos os valores são mensais.</p></div></div>
     <IndividualPlanCards />
-    <p className="mt-7 text-center text-sm text-slate-500">A contratação dos planos pagos estará disponível em breve. Você já pode criar sua conta gratuita.</p>
+
   </section>;
 }
 function EnterprisePlans() {
   const [data,setData]=useState({instituicao:"",cnpj:"",cidade:"",alunos:"",nome:"",cargo:"",email:"",whatsapp:""});
-  const [selected,setSelected]=useState(()=>serviceOptions.filter(o=>o.initial).map(o=>o.id));
+  const [selected,setSelected]=useState([]);
   const [summary,setSummary]=useState("");
   const [copyStatus,setCopyStatus]=useState("");
-  const price=9+serviceOptions.filter(o=>selected.includes(o.id)).reduce((total,o)=>total+o.price,0);
-  const annualRate=price*0.9;
+  const price=enterpriseRate(selected);
+  const annualRate=annualEnterpriseRate(price);
   const quantity=Math.max(0,Math.floor(Number(data.alunos)||0));
   const change = (key,value) => {setData(prev=>({...prev,[key]:value}));setSummary("");setCopyStatus("")};
   const toggle=id=>{setSelected(prev=>prev.includes(id)?prev.filter(v=>v!==id):[...prev,id]);setSummary("");setCopyStatus("")};
   const quote=e=>{
     e.preventDefault();setCopyStatus("");
-    const lines=["Estimativa institucional - Vestibule","Instituição: "+data.instituicao,"CNPJ: "+(data.cnpj||"Não informado"),"Cidade: "+(data.cidade||"Não informada"),"Alunos: "+quantity,"Representante: "+data.nome,"Cargo: "+(data.cargo||"Não informado"),"E-mail: "+data.email,"WhatsApp: "+(data.whatsapp||"Não informado"),"Serviços: Base da plataforma, Acesso para professores, Implantação guiada"+(selected.length?", "+serviceOptions.filter(o=>selected.includes(o.id)).map(o=>o.label).join(", "):""),"Mensal: "+money(price)+" por aluno; total "+money(price*quantity)+"/mês","Anual: "+money(annualRate)+" por aluno/mês; total "+money(annualRate*quantity*12)+"/ano","Estimativa local, sem envio ou compromisso comercial."];
+    const lines=["Estimativa institucional - Vestibule","Instituição: "+data.instituicao,"CNPJ: "+(data.cnpj||"Não informado"),"Cidade: "+(data.cidade||"Não informada"),"Alunos: "+quantity,"Representante: "+data.nome,"Cargo: "+(data.cargo||"Não informado"),"E-mail: "+data.email,"WhatsApp: "+(data.whatsapp||"Não informado"),"Serviços: Cadastro de alunos, professores e turmas, acompanhamento básico, ambiente exclusivo e implantação guiada"+(selected.length?", "+serviceOptions.filter(o=>selected.includes(o.id)).map(o=>o.label).join(", "):""),"Mensal: "+money(price)+" por aluno; total "+money(price*quantity)+"/mês","Anual: "+money(annualRate)+" por aluno/mês; total "+money(annualRate*quantity*12)+"/ano","Estimativa local, sem envio ou compromisso comercial."];
     setSummary(lines.join("\n"));
   };
   const copy=async()=>{try{await navigator.clipboard.writeText(summary);setCopyStatus("Resumo copiado.")}catch{setCopyStatus("Selecione e copie o texto abaixo.")}};
   const field=(key,label,placeholder,type="text",required=false)=> <label className="block min-w-0 text-sm font-semibold text-slate-700">{label}<input value={data[key]} onChange={e=>change(key,e.target.value)} placeholder={placeholder} className={fieldClass} type={type} required={required} {...(type==="number"?{min:1,step:1}:{})}/></label>;
   return <section className="mx-auto max-w-7xl px-4 py-10 sm:px-8 sm:py-14">
-    <div className="mb-6"><h2 className="text-2xl font-bold tracking-tight text-[#102b3b]">Configure sua solução institucional</h2><p className="mt-1 text-sm text-slate-500">Selecione os recursos e simule o investimento por aluno ativo.</p></div>
+    <div className="mb-6"><h2 className="text-2xl font-bold tracking-tight text-[#102b3b]">Configure sua solução institucional</h2><p className="mt-1 text-sm text-slate-500">Comece com R$ 5 por aluno ativo/mês e adicione apenas os recursos de que sua instituição precisa.</p></div>
     <form onSubmit={quote} className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
       <div className="space-y-5">
         <article className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-7">
@@ -83,11 +78,11 @@ function EnterprisePlans() {
         <article className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-7">
           <h3 className="flex items-center gap-2 text-lg font-bold text-[#102b3b]"><UserRound className="size-5 text-teal-800"/> Representante</h3><div className="mt-5 grid gap-4 sm:grid-cols-2">{field("nome","Nome","Seu nome","text",true)}{field("cargo","Cargo","Coordenação")}{field("email","E-mail","nome@instituicao.com","email",true)}{field("whatsapp","WhatsApp","(00) 00000-0000","tel")}</div>
         </article>
-        <article className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-7"><h3 className="text-lg font-bold text-[#102b3b]">Recursos desejados</h3><div className="mt-5 grid gap-3 sm:grid-cols-2">{serviceOptions.map(option=><label key={option.id} className={"flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-4 transition "+(selected.includes(option.id)?"border-teal-300 bg-teal-50":"border-slate-200 bg-white hover:border-teal-200")}><span className="flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" checked={selected.includes(option.id)} onChange={()=>toggle(option.id)} className="size-4 accent-teal-700"/>{option.label}</span><span className="shrink-0 text-xs font-bold text-teal-800">+{money(option.price)}</span></label>)}</div><p className="mt-4 text-xs leading-5 text-slate-500">Acesso para professores e implantação guiada inclusos.</p></article>
+        <article className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-7"><h3 className="text-lg font-bold text-[#102b3b]">Recursos desejados</h3><div className="mt-5 grid gap-3 sm:grid-cols-2">{serviceOptions.map(option=><label key={option.id} className={"flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-4 transition "+(selected.includes(option.id)?"border-teal-300 bg-teal-50":"border-slate-200 bg-white hover:border-teal-200")}><span className="flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" checked={selected.includes(option.id)} onChange={()=>toggle(option.id)} className="size-4 accent-teal-700"/>{option.label}</span><span className="shrink-0 text-xs font-bold text-teal-800">+{money(option.price)}</span></label>)}</div><p className="mt-4 text-xs leading-5 text-slate-500">Base inclusa: cadastro de alunos, professores e turmas, acompanhamento básico, ambiente exclusivo e implantação guiada.</p></article>
       </div>
       <aside className="rounded-3xl bg-[#102b3b] p-6 text-white shadow-xl shadow-teal-950/10 lg:sticky lg:top-24 sm:p-7">
         <h3 className="flex items-center gap-2 text-xl font-bold"><Calculator className="size-5 text-teal-300"/> Estimativa</h3><p className="mt-2 text-sm text-slate-300">Valores por aluno ativo, sem compromisso.</p>
-        <dl className="mt-6 space-y-3 text-sm"><div className="flex justify-between gap-2"><dt className="text-slate-300">Base da plataforma</dt><dd>{money(9)}</dd></div>{serviceOptions.filter(o=>selected.includes(o.id)).map(o=><div className="flex justify-between gap-2" key={o.id}><dt className="text-slate-300">{o.label}</dt><dd>{money(o.price)}</dd></div>)}<div className="flex justify-between gap-2"><dt className="text-slate-300">Professores e implantação</dt><dd>Inclusos</dd></div></dl>
+        <dl className="mt-6 space-y-3 text-sm"><div className="flex justify-between gap-2"><dt className="text-slate-300">Base institucional</dt><dd>{money(enterpriseBase)}</dd></div>{serviceOptions.filter(o=>selected.includes(o.id)).map(o=><div className="flex justify-between gap-2" key={o.id}><dt className="text-slate-300">{o.label}</dt><dd>{money(o.price)}</dd></div>)}<div className="flex justify-between gap-2"><dt className="text-slate-300">Professores e implantação</dt><dd>Inclusos</dd></div></dl>
         <div className="my-5 h-px bg-white/15"/>
         <div className="space-y-3"><div className="rounded-2xl bg-white/10 p-4"><p className="text-xs font-semibold text-slate-300">Mensal</p><p className="mt-2 text-3xl font-extrabold">{money(price)} <span className="text-xs font-medium text-slate-300">/ aluno</span></p>{quantity>0&&<p className="mt-2 text-xs text-slate-300">Total: {money(price*quantity)} / mês</p>}</div><div className="rounded-2xl border border-teal-300/40 bg-teal-900/50 p-4"><p className="text-xs font-semibold text-teal-200">Anual • 10% de desconto</p><p className="mt-2 text-3xl font-extrabold">{money(annualRate)} <span className="text-xs font-medium text-teal-100">/ aluno/mês</span></p>{quantity>0&&<p className="mt-2 text-xs text-teal-100">Total: {money(annualRate*quantity*12)} / ano</p>}</div></div>
         <button type="submit" className="mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#14B8A6] px-4 text-sm font-bold text-slate-950 hover:bg-teal-300">Gerar resumo da proposta<ArrowRight className="size-4"/></button><p className="mt-3 text-xs leading-5 text-slate-300">O resumo é gerado aqui mesmo, sem enviar seus dados.</p>

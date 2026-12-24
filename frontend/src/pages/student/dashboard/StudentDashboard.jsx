@@ -665,7 +665,7 @@ function Priorities({ recommendations, theme }) {
         <Empty
           theme={theme}
           Icon={Sparkles}
-          title="Recomendações em construção"
+          title="Suas recomendações"
           description="Conclua simulados para que sua estratégia de revisão seja baseada em evidências, não em estimativas."
         />
       )}
@@ -754,13 +754,12 @@ function EssayCard({ theme }) {
         <div>
           <h2 className="font-bold text-blue-950">Redação</h2>
           <p className="mt-1 text-xs font-semibold text-teal-800">
-            Correção por IA em breve
+            Correção por IA
           </p>
         </div>
       </div>
       <p className="mt-4 text-sm leading-6 text-slate-600">
-        A área de envio e correção personalizada de redações está em
-        desenvolvimento. Conheça o espaço dedicado à sua escrita.
+        Prepare sua escrita com foco nas competências avaliadas no ENEM.
       </p>
       <div className="mt-4">
         <Button to="/student/redação" theme={theme} secondary>
