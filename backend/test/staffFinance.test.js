@@ -1,0 +1,66 @@
+const {test}=require("node:test");
+const assert=require("node:assert/strict");
+const {writeVerifiedInvoice,recordVerifiedInvoice,financeReport,settleCommission,monthStart}=require("../src/services/StaffFinanceService");
+const admin={studentId:"admin",active:true,roles:["ADMIN"]};
+const now=new Date("2026-12-24T12:00:00Z");
+const input={paymentRef:"provider:invoice",accountId:"buyer",description:"Vestibule PRO",amountCents:2365,paymentMethod:"pix_automatic",billing:"monthly",dueAt:now,status:"PENDING"};
+function fakeDb(){
+  const invoices=new Map(),coupon={id:"coupon",sellerId:"seller",paymentRef:input.paymentRef,commissionCents:237,status:"CONFIRMED",settledAt:null,settlementRef:null};
+  const audit=[];
+  const db={
+    billingInvoice:{findUnique:async({where})=>invoices.get(where.paymentRef)||null,create:async({data})=>{invoices.set(data.paymentRef,data);return data},update:async({where,data})=>{const row={...invoices.get(where.paymentRef),...data};invoices.set(where.paymentRef,row);return row}},
+    couponRedemption:{
+      findUnique:async({where})=>where.id===coupon.id?{...coupon}:null,
+      updateMany:async({where,data})=>{if(where.id&&where.id!==coupon.id||where.paymentRef&&where.paymentRef!==coupon.paymentRef||where.status!==coupon.status||Object.hasOwn(where,"settledAt")&&where.settledAt!==coupon.settledAt)return {count:0};Object.assign(coupon,data);return {count:1}}
+    },staffAudit:{create:async({data})=>{audit.push(data);return data}},$transaction:async(fn)=>fn(db),invoices,coupon,audit
+  };
+  return db;
+}
+test("verified invoice is idempotent, protects account and amount, preserves refund across late events",async()=>{
+  const db=fakeDb();
+  assert.equal((await recordVerifiedInvoice(db,input)).status,"PENDING");
+  assert.equal((await recordVerifiedInvoice(db,{...input,status:"CONFIRMED",paidAt:now})).status,"CONFIRMED");
+  assert.equal((await recordVerifiedInvoice(db,input)).status,"CONFIRMED");
+  await assert.rejects(recordVerifiedInvoice(db,{...input,amountCents:1}),{status:409});
+  await assert.rejects(recordVerifiedInvoice(db,{...input,accountId:"other"}),{status:409});
+  assert.equal((await recordVerifiedInvoice(db,{...input,status:"REFUNDED",paidAt:now,refundedAt:now})).status,"REFUNDED");
+  assert.equal(db.coupon.status,"REFUNDED");
+  assert.equal((await recordVerifiedInvoice(db,{...input,status:"CONFIRMED",paidAt:now})).status,"REFUNDED");
+  assert.equal(db.invoices.size,1);
+  assert.equal(monthStart(now).toISOString(),"2026-12-01T03:00:00.000Z");
+  await assert.rejects(writeVerifiedInvoice(db,{...input,status:"CONFIRMED"}),{status:400});
+});
+test("settlement is admin-only, explicit reference, audited, idempotent and no duplicate transfer",async()=>{
+  const db=fakeDb();
+  for(const role of ["SALES","AFFILIATE","CONTENT"])await assert.rejects(settleCommission(db,{...admin,roles:[role]},"coupon","ABC"),{status:403});
+  await assert.rejects(settleCommission(db,admin,"coupon",""),{status:400});
+  const row=await settleCommission(db,admin,"coupon","ABC");
+  assert.equal(row.settlementRef,"ABC");assert.ok(row.settledAt);
+  assert.equal(db.audit.length,1);assert.equal(db.audit[0].action,"COMMISSION_SETTLED");
+  await settleCommission(db,admin,"coupon","ABC");assert.equal(db.audit.length,1);
+  await assert.rejects(settleCommission(db,admin,"coupon","OTHER"),{status:409});
+  db.coupon.settledAt=null;db.coupon.status="REFUNDED";
+  await assert.rejects(settleCommission(db,admin,"coupon","ABC"),{status:409});
+});
+test("finance reporting gates permissions and uses confirmed amounts, overdue invoice due dates, and actual plan expiry",async()=>{
+  const calls=[];
+  const sum=(kind,q)=>{calls.push([kind,q]);return Promise.resolve({_count:{_all:0},_sum:{}})};
+  const get=(kind,q)=>{calls.push([kind,q]);return Promise.resolve([])};
+  const count=(kind,q)=>{calls.push([kind,q]);return Promise.resolve(0)};
+  const db={billingInvoice:{aggregate:q=>sum("invoice",q),findMany:q=>get("invoiceList",q),count:q=>count("invoiceCount",q)},couponRedemption:{aggregate:q=>sum("commission",q),findMany:q=>get("commissionList",q),count:q=>count("commissionCount",q)},student:{count:q=>count("student",q)},institutionProfile:{count:q=>count("institution",q)},$transaction:(ops)=>Promise.all(ops)};
+  const report=await financeReport(db,admin,{view:"overdue"},now);
+  assert.equal(report.totals.received.amountCents,0);
+  assert.equal(report.totals.overdue.count,0);
+  assert.deepEqual(calls.find(c=>c[0]==="invoiceList")[1].where,{status:"PENDING",dueAt:{lt:now}});
+  assert.ok(calls.some(([type,q])=>type==="student"&&q.where.planActive==="PRO"&&+q.where.planExpiresAt.gt===+now));
+  assert.ok(calls.some(([type,q])=>type==="commission"&&q.where.settledAt===null&&q.where.status==="CONFIRMED"));
+  await assert.rejects(financeReport(db,{...admin,roles:["SALES"]}),{status:403});
+  await assert.rejects(financeReport(db,admin,{view:"unknown"}),{status:400});
+});
+test("every finance endpoint checks administrator role",()=>{
+  const router=require("../src/routes/StaffFinanceRoute");
+  for(const layer of router.stack.filter(l=>l.route)){
+    const gate=layer.route.stack[0].handle;
+    for(const role of ["ADMIN","SALES","AFFILIATE","CONTENT"]){let called=false,code;gate({staff:{...admin,roles:[role]}},{status(n){code=n;return this},json(){return this}},()=>{called=true});assert.equal(called,role==="ADMIN");if(!called)assert.equal(code,403);}
+  }
+});

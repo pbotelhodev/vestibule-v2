@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { staffApi as api, getStaffSessionToken, staffLogout } from "../../services/staffAuth";
 import StaffSimulations from "./StaffSimulations";
+import StaffFinance from "./StaffFinance";
 import StaffCollaborators from "./StaffCollaborators";
 import SupportPage from "./SupportPage";
 import InstitutionDetail from "./InstitutionDetail";
@@ -44,6 +45,7 @@ const groups = [
     {id:"content",label:"Equipe de conteúdo",Icon:BookOpenCheck,roles:["ADMIN"]},
   ]},
   { label:"Financeiro", tabs:[
+    {id:"finance",label:"Visão financeira",Icon:Wallet,roles:["ADMIN"]},
     {id:"commissions",label:"Cupons e comissões",Icon:Wallet,roles:["ADMIN"]},
     {id:"my-sales",label:"Meu cupom e ganhos",Icon:TicketPercent,roles:["AFFILIATE"]},
   ]},
@@ -290,7 +292,7 @@ export default function StaffPanel(){
   const contents={
     overview:<Overview staff={staff} onTab={onTab}/>,users:<UsersView staffRole={effectiveRole}/>,institutions:<><div className={institutionId?"hidden":""}><Institutions staffRole={effectiveRole} onOpen={id=>setParams({view:"institutions",institution:id})}/></div>{institutionId&&<InstitutionDetail key={institutionId} institutionId={institutionId} staffRole={effectiveRole} onBack={()=>setParams({view:"institutions"})}/>}</>,support:<SupportPage/>,"institution-approvals":<InstitutionApprovals staffRole={effectiveRole}/>,attempts:<Attempts/>,
     collaborators:<StaffCollaborators key="all"/>,commercial:<StaffCollaborators key="SALES" area="SALES" onManage={()=>onTab("collaborators")}/>,affiliates:<StaffCollaborators key="AFFILIATE" area="AFFILIATE" onManage={()=>onTab("collaborators")}/>,content:<StaffCollaborators key="CONTENT" area="CONTENT" onManage={()=>onTab("collaborators")}/>,
-    simulations:<StaffSimulations staff={staff} role={staff.role}/>,commissions:<Commissions isAdmin/>,"my-sales":<Commissions isAdmin={false}/>,audit:<Audit/>
+    simulations:<StaffSimulations staff={staff} role={staff.role}/>,finance:<StaffFinance/>,commissions:<Commissions isAdmin/>,"my-sales":<Commissions isAdmin={false}/>,audit:<Audit/>
   };
   const fullName=staff.student?.name||staff.username||"Colaborador",tabLabel=available.find(t=>t.id===tab)?.label||"Gestão";
   return <main className="min-h-dvh bg-[#f7faf9] text-slate-900">

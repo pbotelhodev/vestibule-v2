@@ -85,6 +85,7 @@ model Student {
   sessions          StudentSession[]
   staffAccess       StaffAccess?
   couponRedemptions CouponRedemption[]
+  billingInvoices BillingInvoice[]
   institutionProfile InstitutionProfile?
   institutionTeam InstitutionTeamMember[]
   institutionSimulations InstitutionSimulation[]
@@ -303,6 +304,8 @@ model CouponRedemption {
   paidCents Int
   commissionBps Int
   commissionCents Int
+  settledAt DateTime?
+  settlementRef String?
   status CouponRedemptionStatus @default(CONFIRMED)
   createdAt DateTime @default(now())
   seller StaffAccess @relation(fields: [sellerId], references: [studentId])
@@ -437,4 +440,30 @@ model InstitutionChangeRequest {
   @@index([status, createdAt])
   @@index([requestedBy, createdAt])
   @@index([institutionId])
+}
+enum BillingInvoiceStatus {
+  PENDING
+  CONFIRMED
+  REFUNDED
+  CANCELED
+}
+
+model BillingInvoice {
+  id String @id @default(uuid())
+  paymentRef String @unique
+  accountId String
+  account Student @relation(fields: [accountId], references: [id])
+  description String
+  amountCents Int
+  paymentMethod String?
+  billing String?
+  status BillingInvoiceStatus @default(PENDING)
+  dueAt DateTime?
+  paidAt DateTime?
+  refundedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([status, dueAt])
+  @@index([accountId, createdAt])
+  @@index([paidAt])
 }

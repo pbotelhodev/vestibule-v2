@@ -49,6 +49,7 @@ app.use("/api/staff",
   require("./routes/StaffInstitutionRoute"),
   require("./routes/StaffInstitutionApprovalRoute"),
   require("./routes/StaffCommissionRoute"),
+  require("./routes/StaffFinanceRoute"),
   require("./routes/StaffSimulationRoute")
 );
 app.get("/api/student/results", require("./middlewares/attemptIdentity"), async (req,res,next) => {

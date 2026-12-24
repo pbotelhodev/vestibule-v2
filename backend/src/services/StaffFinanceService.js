@@ -1,0 +1,92 @@
+const {hasStaffRole}=require("./staffRoles");
+const fail=(message,status=400)=>Object.assign(new Error(message),{status});
+const validId=(v,n=240)=>typeof v==="string"&&v.trim()===v&&v.length>0&&v.length<=n&&!/[\p{Cc}\p{Cf}]/u.test(v);
+const statuses=["PENDING","CONFIRMED","REFUNDED","CANCELED"];
+const methods=["card","pix","pix_automatic"];
+function date(v){if(v==null)return null;const d=new Date(v);if(!Number.isFinite(+d))throw fail("Data inválida.");return d;}
+function admin(staff){if(!staff?.active||staff.removedAt||!staff.studentId||!hasStaffRole(staff,"ADMIN"))throw fail("Acesso não autorizado.",403);}
+function monthStart(now){
+  const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit"}).formatToParts(now);
+  return new Date(parts.find(x=>x.type==="year").value+"-"+parts.find(x=>x.type==="month").value+"-01T03:00:00.000Z");
+}
+// Server-only input from a verified provider event; never exposed to a browser.
+// The caller owns provider signature verification, status and amount checks.
+async function writeVerifiedInvoice(tx,input){
+  const {paymentRef,accountId,description,amountCents,status,paymentMethod=null,billing=null}=input||{};
+  if(!validId(paymentRef)||!validId(accountId)||!validId(description,180)||!Number.isSafeInteger(amountCents)||amountCents<=0||amountCents>2147483647||!statuses.includes(status)||(paymentMethod!==null&&!methods.includes(paymentMethod))||(billing!==null&&!["monthly","annual","one_time"].includes(billing)))throw fail("Dados da cobrança inválidos.");
+  const dueAt=date(input.dueAt),paidAt=date(input.paidAt),refundedAt=date(input.refundedAt);
+  if((["CONFIRMED","REFUNDED"].includes(status))!==Boolean(paidAt)|| (status==="REFUNDED"&&!refundedAt)|| (status!=="REFUNDED"&&refundedAt)|| (refundedAt&&+refundedAt<+paidAt))throw fail("Datas da cobrança inconsistentes.");
+  const prior=await tx.billingInvoice.findUnique({where:{paymentRef}});
+  if(!prior)return tx.billingInvoice.create({data:{paymentRef,accountId,description,amountCents,status,paymentMethod,billing,dueAt,paidAt,refundedAt}});
+  if(prior.accountId!==accountId||prior.amountCents!==amountCents)throw fail("Referência já associada a outra cobrança.",409);
+  if(prior.status===status)return prior;
+  if(prior.status==="REFUNDED"||prior.status==="CANCELED"||(prior.status==="CONFIRMED"&&status!=="REFUNDED"))return prior; // late duplicate/out-of-order event
+  return tx.billingInvoice.update({where:{paymentRef},data:{status,paidAt:prior.paidAt??paidAt,refundedAt,dueAt:prior.dueAt??dueAt,paymentMethod:prior.paymentMethod??paymentMethod}});
+}
+async function recordVerifiedInvoice(db,input){
+  for(let n=0;n<4;n++){
+    try{return await db.$transaction(async tx=>{
+      const invoice=await writeVerifiedInvoice(tx,input);
+      if(invoice.status==="REFUNDED")await tx.couponRedemption.updateMany({where:{paymentRef:invoice.paymentRef,status:"CONFIRMED"},data:{status:"REFUNDED"}});
+      return invoice;
+    },{isolationLevel:"Serializable"});}
+    catch(e){if(!["P2034","P2002"].includes(e.code)||n===3)throw e;}
+  }
+}
+// The admin can record reconciliation of an already completed external transfer.
+// This does not initiate a transfer or access any banking details.
+async function settleCommission(db,staff,id,reference){
+  admin(staff);
+  const ref=typeof reference==="string"?reference.trim():"";
+  if(!validId(id)||!validId(ref,160))throw fail("Informe a referência do pagamento já realizado.");
+  return db.$transaction(async tx=>{
+    const row=await tx.couponRedemption.findUnique({where:{id},select:{id:true,status:true,commissionCents:true,settledAt:true,settlementRef:true,sellerId:true}});
+    if(!row)throw fail("Comissão não encontrada.",404);
+    if(row.settledAt){if(row.settlementRef===ref)return row;throw fail("Comissão já conciliada.",409);}
+    if(row.status!=="CONFIRMED"||row.commissionCents<=0)throw fail("Não há comissão a pagar neste registro.",409);
+    const settledAt=new Date();
+    const result=await tx.couponRedemption.updateMany({where:{id,status:"CONFIRMED",settledAt:null,commissionCents:{gt:0}},data:{settledAt,settlementRef:ref}});
+    if(result.count!==1)throw fail("Comissão alterada. Atualize a página.",409);
+    await tx.staffAudit.create({data:{actorStudentId:staff.studentId,action:"COMMISSION_SETTLED",targetType:"CouponRedemption",targetId:id,details:{amountCents:row.commissionCents,sellerId:row.sellerId,reference:ref}}});
+    return {...row,settledAt,settlementRef:ref};
+  });
+}
+const amount=(r,key)=>r._sum?.[key]??0;
+const summary=(r,key)=>({count:r._count._all,amountCents:amount(r,key)});
+const paging=(query)=>{
+  const number=(v,def,max)=>v==null?def:/^\d+$/.test(String(v))&&Number(v)>=1&&Number(v)<=max?Number(v):null;
+  const page=number(query.page,1,100000),pageSize=number(query.pageSize,20,100),view=query.view??"all";
+  if(!page||!pageSize||!["all","received","pending","overdue","refunds","commissions","settled"].includes(view)|| (query.search!=null&&typeof query.search!=="string"))throw fail("Filtros inválidos.");
+  return {page,pageSize,view,search:(query.search||"").trim().slice(0,100),skip:(page-1)*pageSize};
+};
+async function financeReport(db,staff,query={},now=new Date()){
+  admin(staff);
+  const p=paging(query);
+  const received={status:"CONFIRMED"},pending={status:"PENDING",OR:[{dueAt:null},{dueAt:{gte:now}}]},overdue={status:"PENDING",dueAt:{lt:now}},refunds={status:"REFUNDED"};
+  const owed={status:"CONFIRMED",commissionCents:{gt:0},settledAt:null},settled={status:"CONFIRMED",commissionCents:{gt:0},settledAt:{not:null}},reversed={status:"REFUNDED",commissionCents:{gt:0},settledAt:{not:null}};
+  const active={role:"STUDENT",status:"ACTIVE",staffAccess:{is:null},planActive:{in:["PRO","PREMIUM"]}};
+  const paymentFilters={all:{},received,pending,overdue,refunds};
+  const isCommission=["commissions","settled"].includes(p.view);
+  const contains={contains:p.search,mode:"insensitive"};
+  const where={...(isCommission?(p.view==="settled"?settled:owed):paymentFilters[p.view])};
+  if(p.search)where.AND=[{OR:isCommission?[{promoCode:contains},{seller:{is:{username:contains}}},{buyer:{is:{name:contains}}}]:[{description:contains},{account:{is:{name:contains}}},{account:{is:{email:contains}}}]}];
+  const gross=db.billingInvoice.aggregate({where:{status:{in:["CONFIRMED","REFUNDED"]}},_sum:{amountCents:true},_count:{_all:true}});
+  const agg=where=>db.billingInvoice.aggregate({where,_sum:{amountCents:true},_count:{_all:true}});
+  const comm=where=>db.couponRedemption.aggregate({where,_sum:{commissionCents:true},_count:{_all:true}});
+  const selectInvoice={id:true,description:true,amountCents:true,status:true,paymentMethod:true,billing:true,dueAt:true,paidAt:true,refundedAt:true,createdAt:true,account:{select:{name:true,email:true,role:true}}};
+  const selectCommission={id:true,promoCode:true,paidCents:true,commissionCents:true,billing:true,paymentMethod:true,createdAt:true,settledAt:true,settlementRef:true,seller:{select:{username:true,student:{select:{name:true}}}},buyer:{select:{name:true}}};
+  const table=isCommission?db.couponRedemption:db.billingInvoice;
+  const [g,net,month,pend,late,ref,unpaid,paid,claw,pro,premium,unknown,expired,institutions,items,total]=await db.$transaction([
+    gross,agg(received),agg({...received,paidAt:{gte:monthStart(now)}}),agg(pending),agg(overdue),agg(refunds),
+    comm(owed),comm(settled),comm(reversed),
+    db.student.count({where:{...active,planActive:"PRO",planExpiresAt:{gt:now}}}),
+    db.student.count({where:{...active,planActive:"PREMIUM",planExpiresAt:{gt:now}}}),
+    db.student.count({where:{...active,planExpiresAt:null}}),
+    db.student.count({where:{...active,planExpiresAt:{lte:now}}}),
+    db.institutionProfile.count({where:{planStatus:"ACTIVE",institution:{is:{status:"ACTIVE"}},OR:[{planEndsAt:null},{planEndsAt:{gt:now}}]}}),
+    table.findMany({where,select:isCommission?selectCommission:selectInvoice,skip:p.skip,take:p.pageSize,orderBy:[{createdAt:"desc"},{id:"desc"}]}),
+    table.count({where})
+  ],{isolationLevel:"RepeatableRead"});
+  return {asOf:now,totals:{gross:summary(g,"amountCents"),received:summary(net,"amountCents"),month:summary(month,"amountCents"),pending:summary(pend,"amountCents"),overdue:summary(late,"amountCents"),refunds:summary(ref,"amountCents"),commissionDue:summary(unpaid,"commissionCents"),commissionSettled:summary(paid,"commissionCents"),commissionReversed:summary(claw,"commissionCents"),subscriptions:{pro,premium,unknown,expired,institutions}},items,total,page:p.page,pageSize:p.pageSize,view:p.view};
+}
+module.exports={writeVerifiedInvoice,recordVerifiedInvoice,financeReport,settleCommission,monthStart};

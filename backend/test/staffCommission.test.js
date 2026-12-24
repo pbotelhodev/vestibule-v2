@@ -12,7 +12,7 @@ test("calculates commission from actual paid cents using integer basis points",(
 });
 
 function mockLedger(){
-  const rows=new Map();
+  const rows=new Map(), invoices=new Map();
   let commissionBps=1000, creates=0;
   const tx={
     couponRedemption:{
@@ -21,6 +21,7 @@ function mockLedger(){
       create:async({data})=>{creates++;const row={...data,id:"record",createdAt:new Date()};rows.set(data.paymentRef,row);return row;},
       updateMany:async({where,data})=>{const row=rows.get(where.paymentRef);if(!row||row.status!==where.status)return {count:0};rows.set(row.paymentRef,{...row,...data});return {count:1};}
     },
+    billingInvoice:{findUnique:async({where})=>invoices.get(where.paymentRef)||null,create:async({data})=>{invoices.set(data.paymentRef,data);return data},update:async({where,data})=>{const row={...invoices.get(where.paymentRef),...data};invoices.set(where.paymentRef,row);return row}},
     staffAccess:{findUnique:async({where})=>where.studentId==="seller"?{studentId:"seller",commissionBps}:null},
     student:{findUnique:async({where})=>where.id==="buyer"?{id:"buyer",role:"STUDENT"}:null}
   };

@@ -1,5 +1,6 @@
 const { normalizePromoCode, findMonthlyCoupon }=require("./CheckoutQuoteService");
 const {hasStaffRole}=require("./staffRoles");
+const {writeVerifiedInvoice}=require("./StaffFinanceService");
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
 const maxCents=2147483647; // Prisma Int limits.
 const cleanId=(v,max=120)=>typeof v==="string"&&v.length>0&&v.length<=max&&v.trim()===v&&!/[\p{Cc}\p{Cf}]/u.test(v);
@@ -59,7 +60,11 @@ async function recordConfirmedRedemption(db,confirmedPayment){
     const suppressCommission=recurring&&Boolean(previousPix|| (original&&data.paymentMethod==="pix_automatic"));
     const commissionBps=suppressCommission?0:seller.commissionBps;
     const commissionCents=calculateCommissionCents(data.paidCents,commissionBps);
-    return tx.couponRedemption.create({data:{...data,commissionBps,commissionCents,status:"CONFIRMED"}});
+    const row=await tx.couponRedemption.create({data:{...data,commissionBps,commissionCents,status:"CONFIRMED"}});
+    const invoice=await writeVerifiedInvoice(tx,{paymentRef:data.paymentRef,accountId:data.buyerId,description:"Vestibule "+data.plan,amountCents:data.paidCents,paymentMethod:data.paymentMethod,billing:data.billing,status:"CONFIRMED",paidAt:row.createdAt});
+    if(invoice.status==="CANCELED")throw fail("Cobrança cancelada.",409);
+    if(invoice.status==="REFUNDED")return tx.couponRedemption.update({where:{paymentRef:data.paymentRef},data:{status:"REFUNDED"}});
+    return row;
   };
   // Idempotent on duplicate provider notification, including concurrent delivery.
   for(let attempt=0;attempt<4;attempt++){
@@ -80,8 +85,15 @@ async function recordConfirmedRedemption(db,confirmedPayment){
 // Refunds remain in the ledger but are excluded from confirmed sales and earnings.
 async function markRefundedRedemption(db,paymentRef){
   if(!cleanId(paymentRef,240))throw fail("Referência de pagamento inválida.");
-  const result=await db.couponRedemption.updateMany({where:{paymentRef,status:"CONFIRMED"},data:{status:"REFUNDED"}});
-  return {refunded:result.count>0};
+  return db.$transaction(async tx=>{
+    const result=await tx.couponRedemption.updateMany({where:{paymentRef,status:"CONFIRMED"},data:{status:"REFUNDED"}});
+    if(result.count>0){
+      const invoice=await tx.billingInvoice.findUnique({where:{paymentRef}});
+      if(!invoice)throw fail("Cobrança original não encontrada.",409);
+      await writeVerifiedInvoice(tx,{...invoice,status:"REFUNDED",refundedAt:new Date()});
+    }
+    return {refunded:result.count>0};
+  },{isolationLevel:"Serializable"});
 }
 
 function commissionPagination(query={}){
