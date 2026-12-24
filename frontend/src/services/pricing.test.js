@@ -22,10 +22,12 @@ test("annual individual subscriptions apply the discount to the full year in cen
   assert.deepEqual(individualBilling("premium","annual"), {annual:true,total:449,savings:89.8,monthlyEquivalent:449/12});
   assert.equal(individualBilling("premium","monthly").total, 44.9);
 });
-test("upgrade quote subtracts actual credit and preserves any excess, estimates clearly without a payment record", () => {
-  assert.deepEqual(premiumUpgradeQuote({planActive:"pro",planUpgradeCreditCents:1245},44.90),{confirmed:true,credit:12.45,discount:12.45,totalDue:32.45,remainingCredit:0,reference:null});
-  assert.equal(premiumUpgradeQuote({planActive:"pro",planUpgradeCreditCents:5000},44.90).remainingCredit,5.10);
-  assert.equal(premiumUpgradeQuote({planActive:"pro",planDaysRemaining:15},44.90).confirmed,false);
-  assert.equal(premiumUpgradeQuote({planActive:"pro",planDaysRemaining:15},44.90).totalDue,32.45);
-  assert.equal(premiumUpgradeQuote({planActive:"pro"},44.90),null);
+test("upgrade quote subtracts actual credit only for annual Premium, preserving any excess", () => {
+  assert.deepEqual(premiumUpgradeQuote({planActive:"pro",planUpgradeCreditCents:1245},449,"annual"),{confirmed:true,credit:12.45,discount:12.45,totalDue:436.55,remainingCredit:0,reference:null});
+  assert.equal(premiumUpgradeQuote({planActive:"pro",planUpgradeCreditCents:50000},449,"annual").remainingCredit,51);
+  assert.equal(premiumUpgradeQuote({planActive:"pro",planDaysRemaining:15},449,"annual").confirmed,false);
+  assert.equal(premiumUpgradeQuote({planActive:"pro",planDaysRemaining:15},449,"annual").totalDue,436.55);
+  assert.equal(premiumUpgradeQuote({planActive:"pro"},449,"annual"),null);
+  assert.equal(premiumUpgradeQuote({planActive:"pro",planUpgradeCreditCents:1245},44.90,"monthly"),null);
+  assert.equal(premiumUpgradeQuote({planActive:"pro",planDaysRemaining:15},44.90,"monthly"),null);
 });

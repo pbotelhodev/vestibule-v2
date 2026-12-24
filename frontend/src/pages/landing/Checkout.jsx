@@ -33,6 +33,8 @@ function PaymentModal({ open, onClose, plan, method, pricing, mode, upgradeQuote
     else if (!open && element.open) element.close();
   }, [open]);
   const pix = method === "pix";
+  const annualUpgrade = mode === "upgrade" && pricing.annual;
+  const originalPrice = pricing.total + (pricing.couponDiscount || 0);
   const field = "mt-1.5 block w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm text-slate-500";
   return (
     <dialog ref={dialog} onClose={onClose} aria-labelledby="payment-modal-title" className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-auto rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/55">
@@ -40,13 +42,13 @@ function PaymentModal({ open, onClose, plan, method, pricing, mode, upgradeQuote
         <div>
           <p className="text-xs font-semibold text-[#9DEBDD]">Vestibule {plan} · {pricing.annual ? "Anual" : "Mensal"}</p>
           <h2 id="payment-modal-title" className="mt-2 text-xl font-bold">{pix ? "Pagar com Pix" : "Pagar com cartão"}</h2>
-          <p className="mt-2 text-3xl font-extrabold tracking-tight">{mode === "upgrade" ? (upgradeQuote ? money(upgradeQuote.totalDue) : "Total a confirmar") : money(pricing.total)} {mode !== "upgrade" && <span className="text-sm font-normal text-teal-100/75">{pricing.annual ? "/ano" : "/mês"}</span>}</p>
+          <div className="mt-3">{annualUpgrade && upgradeQuote && upgradeQuote.totalDue < originalPrice && <p className="text-sm text-teal-100/75">Preço anual <del className="ml-1 decoration-2">{money(originalPrice)}</del></p>}<p className={"mt-1 text-3xl font-extrabold tracking-tight "+(annualUpgrade&&upgradeQuote?"text-[#9DEBDD]":"text-white")}>{annualUpgrade ? (upgradeQuote ? money(upgradeQuote.totalDue) : "Total a confirmar") : money(pricing.total)} {!annualUpgrade && <span className="text-sm font-normal text-teal-100/75">{pricing.annual ? "/ano" : "/mês"}</span>}</p>{annualUpgrade&&upgradeQuote&&!upgradeQuote.confirmed&&<p className="mt-1 text-xs font-medium text-teal-100/80">Estimativa de upgrade anual</p>}</div>
         </div>
         <button type="button" aria-label="Fechar pagamento" onClick={onClose} className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-white hover:bg-white/10"><X className="size-5"/></button>
       </div>
       <div className="space-y-4 p-5 sm:p-6">
         {pricing.couponDiscount>0 && <p className="rounded-xl border border-teal-100 bg-teal-50 p-3 text-sm text-teal-900">Cupom {pricing.couponCode}: desconto de {money(pricing.couponDiscount)} incluído no valor.</p>}
-        {mode === "upgrade" && <p className="rounded-xl border border-teal-100 bg-teal-50 p-3 text-sm leading-6 text-teal-900">Valor do Premium antes do crédito: {money(pricing.total)}. {upgradeQuote ? "Crédito "+(upgradeQuote.confirmed ? "calculado pelo período pago" : "simulado com base em "+upgradeQuote.reference)+": "+money(upgradeQuote.credit)+". " : "Valor do crédito depende do histórico de pagamentos. "}Nenhuma cobrança será iniciada sem um valor final confirmado.</p>}
+        {annualUpgrade && <p className="rounded-xl border border-teal-100 bg-teal-50 p-3 text-sm leading-6 text-teal-900">Valor do Premium antes do crédito: {money(pricing.total)}. {upgradeQuote ? "Crédito "+(upgradeQuote.confirmed ? "calculado pelo período pago" : "simulado com base em "+upgradeQuote.reference)+": "+money(upgradeQuote.credit)+". " : "Valor do crédito depende do histórico de pagamentos. "}Nenhuma cobrança será iniciada sem um valor final confirmado.</p>}
         {mode === "downgrade" && <p className="rounded-xl border border-teal-100 bg-teal-50 p-3 text-sm leading-6 text-teal-900">A contratação do Pro só será registrada após a confirmação do pagamento. O novo período começará após o fim do Premium já pago, preservando os benefícios em vigor.</p>}
         {mode === "renew" && <p className="rounded-xl border border-teal-100 bg-teal-50 p-3 text-sm leading-6 text-teal-900">A renovação acrescentará 12 meses ao fim do período vigente, sem substituir os dias já pagos.</p>}
         {pix ? <>
@@ -64,7 +66,7 @@ function PaymentModal({ open, onClose, plan, method, pricing, mode, upgradeQuote
               <label className="text-xs font-semibold text-slate-600">Validade<input className={field} placeholder="MM/AA" autoComplete="off"/></label>
               <label className="text-xs font-semibold text-slate-600">Código de segurança<input className={field} placeholder="CVV" autoComplete="off"/></label>
             </div>
-            <button type="button" disabled className="min-h-11 w-full cursor-not-allowed rounded-xl bg-teal-100 px-4 text-sm font-semibold text-teal-800/60">{mode === "upgrade" ? "Confirmar após calcular o crédito" : "Confirmar " + money(pricing.total)}</button>
+            <button type="button" disabled className="min-h-11 w-full cursor-not-allowed rounded-xl bg-teal-100 px-4 text-sm font-semibold text-teal-800/60">{annualUpgrade ? (upgradeQuote?.confirmed ? "Confirmar " + money(upgradeQuote.totalDue) : "Confirmar após calcular o crédito") : "Confirmar " + money(pricing.total)}</button>
           </fieldset>
         </>}
         <p role="status" className="flex items-start gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-5 text-slate-600"><LockKeyhole className="mt-0.5 size-4 shrink-0 text-teal-700"/>Pagamento indisponível no momento. Nenhum dado de cartão foi coletado e nenhuma cobrança foi efetuada.</p>
@@ -100,7 +102,8 @@ export default function Checkout() {
   const couponCurrent = status==="ready" && requestedCoupon && couponResult?.key===couponKey ? couponResult : null;
   const couponPending = status==="ready" && Boolean(requestedCoupon) && !couponCurrent;
   const pricing = applyCheckoutCoupon(basePricing,couponCurrent?.quote,plan,billing);
-  const upgradeQuote = upgrading ? premiumUpgradeQuote(student, pricing.total) : null;
+  const annualUpgrade = upgrading && billing === "annual";
+  const upgradeQuote = annualUpgrade ? premiumUpgradeQuote(student, pricing.total, billing) : null;
   const path = checkoutPath(plan, billing, method);
   const changeSelection = (nextBilling, nextMethod) => {
     setSearch({ billing: renewing ? "annual" : nextBilling, method: nextMethod }, { replace: true });
@@ -224,7 +227,7 @@ export default function Checkout() {
                 </Link>
                 <Link to={checkoutPath("premium", billing, method)} onClick={()=>setPaymentNotice(false)} aria-current={upgrading ? "page" : undefined} className={"rounded-xl border p-3.5 transition "+(upgrading ? theme.active : "border-slate-200 bg-white hover:border-teal-400")}>
                   <p className="font-bold text-blue-950">Evoluir para Premium</p>
-                  <p className="mt-1 text-xs leading-5 text-slate-600">Aproveite o saldo do período Pro já pago.</p>
+                  <p className="mt-1 text-xs leading-5 text-slate-600">No Premium anual, aproveite o saldo do período Pro já pago.</p>
                   <p className="mt-3 text-sm font-bold text-teal-800">Ver condições <ArrowRight className="inline size-4"/></p>
                 </Link>
               </div>
@@ -296,14 +299,20 @@ export default function Checkout() {
                 {requestedCoupon&&status==="guest"&&<Link to={checkoutAuthPath("login",path)} state={{from:path}} className="mt-2 inline-block text-xs font-semibold text-[#9DEBDD] underline">Entrar e validar cupom</Link>}
               </div>
               {pricing.couponDiscount>0 && <div className="mt-3 flex items-center justify-between gap-3 text-sm font-semibold text-[#9DEBDD]"><span>Cupom {pricing.couponCode} (5%)</span><span>− {money(pricing.couponDiscount)}</span></div>}
-              <div className="mt-4">
-                <p className="text-xs font-semibold text-teal-50/75">{upgrading ? "Valor antes do crédito" : renewing ? "Total da renovação anual" : "Total " + (pricing.annual ? "por ano" : "por mês")}</p>
-                <p className="mt-1 text-4xl font-extrabold tracking-[-.04em] text-white sm:text-5xl">{money(pricing.total)}<span className="ml-1 text-sm font-medium text-teal-50/70">{pricing.annual ? "/ano" : "/mês"}</span></p>
-                {pricing.annual && <p className="mt-2 text-xs text-teal-50/75">Equivale a {money(pricing.monthlyEquivalent)} por mês, com cobrança anual.</p>}
+              <div className="mt-4" aria-live="polite">
+                {annualUpgrade && upgradeQuote ? <>
+                  <p className="text-xs font-semibold text-teal-50/75">Premium anual</p>
+                  {upgradeQuote.totalDue < basePricing.total && <p className="mt-2 text-lg font-semibold tracking-tight text-teal-50/65"><span className="text-xs font-medium">Preço anual sem cupom ou saldo </span><del className="decoration-2">{money(basePricing.total)}</del></p>}
+                  <p className="mt-2 text-sm font-semibold text-[#9DEBDD]">{upgradeQuote.confirmed ? (upgradeQuote.totalDue < basePricing.total ? "Valor do upgrade com desconto" : "Valor do upgrade anual") : "Valor estimado do upgrade anual"}</p>
+                  <p className="mt-1 text-4xl font-extrabold tracking-[-.04em] text-[#9DEBDD] sm:text-5xl">{money(upgradeQuote.totalDue)}<span className="ml-1 text-sm font-medium text-teal-50/70">/ano</span></p>
+                </> : <>
+                  <p className="text-xs font-semibold text-teal-50/75">{annualUpgrade ? "Valor antes da confirmação do saldo" : renewing ? "Total da renovação anual" : "Total " + (pricing.annual ? "por ano" : "por mês")}</p>
+                  <p className="mt-1 text-4xl font-extrabold tracking-[-.04em] text-white sm:text-5xl">{money(pricing.total)}<span className="ml-1 text-sm font-medium text-teal-50/70">{pricing.annual ? "/ano" : "/mês"}</span></p>
+                  {pricing.annual && !annualUpgrade && <p className="mt-2 text-xs text-teal-50/75">Equivale a {money(pricing.monthlyEquivalent)} por mês, com cobrança anual.</p>}
+                </>}
               </div>
-              {upgrading && <div className="mt-4 rounded-xl border border-white/15 bg-white/10 p-3.5 text-sm leading-6 text-teal-50">
-                <div className="flex justify-between gap-3 font-semibold"><span>Saldo proporcional do Pro</span><span>{upgradeQuote ? money(upgradeQuote.credit) : "A conferir"}</span></div>
-                <div className="mt-2 flex justify-between gap-3 border-t border-white/15 pt-2 font-bold text-[#9DEBDD]"><span>{upgradeQuote?.confirmed ? "Total do upgrade" : "Total estimado"}</span><span>{upgradeQuote ? money(upgradeQuote.totalDue) : "A calcular"}</span></div>
+              {annualUpgrade && <div className="mt-4 rounded-xl border border-white/15 bg-white/10 p-3.5 text-sm leading-6 text-teal-50">
+                <div className="flex justify-between gap-3 font-semibold"><span>Saldo proporcional do Pro utilizado</span><span className="text-[#9DEBDD]">{upgradeQuote ? "− "+money(upgradeQuote.discount) : "A conferir"}</span></div>
                 {upgradeQuote?.remainingCredit > 0 && <p className="mt-2 text-xs text-teal-50/85">Saldo excedente: {money(upgradeQuote.remainingCredit)}, a preservar como crédito.</p>}
                 <p className="mt-2 text-xs text-teal-50/75">{upgradeQuote?.confirmed ? "Crédito calculado sobre o valor e os dias do período pago." : upgradeQuote ? "Simulação pela tarifa padrão ("+upgradeQuote.reference+"). O valor definitivo depende do histórico de pagamento confirmado." : "O valor pago pelo período restante será descontado do novo plano após confirmar o histórico financeiro."}</p>
               </div>}

@@ -10,7 +10,9 @@ export function individualBilling(plan, billing = "monthly") {
   const totalCents = annual ? monthlyCents * individualAnnualPaidMonths : regularCents;
   return { annual, total: totalCents / 100, savings: (regularCents - totalCents) / 100, monthlyEquivalent: totalCents / (annual ? 1200 : 100) };
 }
-export function premiumUpgradeQuote(student, total) {
+export function premiumUpgradeQuote(student, total, billing) {
+  // Proportional credit is offered only for the annual Premium upgrade.
+  if (billing !== "annual") return null;
   if (String(student?.planActive || "").toLowerCase() !== "pro") return null;
   const priceCents = Math.round(total * 100);
   const confirmed = Number.isSafeInteger(student?.planUpgradeCreditCents) && student.planUpgradeCreditCents >= 0;

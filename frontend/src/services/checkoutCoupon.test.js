@@ -9,7 +9,7 @@ test("annual list total and discount render, then credit applies to discounted t
   assert.equal(discounted.total,426.55);
   assert.equal(discounted.couponDiscount,22.45);
   assert.equal(discounted.monthlyEquivalent,42655/1200);
-  assert.equal(premiumUpgradeQuote({planActive:"pro",planUpgradeCreditCents:50000},discounted.total).remainingCredit,73.45);
+  assert.equal(premiumUpgradeQuote({planActive:"pro",planUpgradeCreditCents:50000},discounted.total,"annual").remainingCredit,73.45);
 });
 test("mismatched, missing, or malformed quotes never change price",()=>{
   const base=individualBilling("premium","annual");
