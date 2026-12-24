@@ -160,8 +160,8 @@ const Header = () => {
           type="button"
           onClick={() => setMenuOpen((prev) => !prev)}
           className="
-            flex size-11 shrink-0 items-center justify-center rounded-2xl border border-slate-200
-            bg-white text-slate-700 shadow-sm transition hover:bg-teal-50 hover:text-teal-700 xl:hidden
+            flex size-11 shrink-0 items-center justify-center rounded-2xl border border-teal-200
+            bg-white text-[#087E76] shadow-sm transition hover:bg-teal-50 hover:text-[#076961] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 xl:hidden
           "
           aria-label={menuOpen ? "Fechar menu" : "Abrir menu"}
           aria-expanded={menuOpen}
@@ -187,9 +187,9 @@ const Header = () => {
                   onClick={closeMenu}
                   className="
                     group relative overflow-hidden rounded-2xl px-4 py-3
-                    text-sm font-bold text-slate-500 transition-all duration-300
+                    text-sm font-bold text-[#102b3b] transition-all duration-300
                     hover:bg-linear-to-r hover:from-teal-50 hover:via-teal-100 hover:to-cyan-50
-                    hover:text-teal-800
+                    hover:text-teal-800 focus-visible:outline-2 focus-visible:outline-teal-600
                     lg:px-3 lg:py-2.5 lg:text-center
                   "
                 >
@@ -210,8 +210,8 @@ const Header = () => {
                 type="button"
                 onClick={handlePortalClick}
                 className="
-                  group relative overflow-hidden rounded-2xl bg-teal-50 px-4 py-3
-                  text-center text-sm font-bold text-teal-700 shadow-sm transition-all duration-300
+                  group relative overflow-hidden rounded-2xl border border-teal-200 bg-teal-50 px-4 py-3
+                  text-center text-sm font-bold text-[#087E76] shadow-sm transition-all duration-300
                   hover:bg-linear-to-r hover:from-teal-50 hover:via-teal-100 hover:to-cyan-50
                   hover:text-teal-800
                   lg:py-2.5
@@ -233,9 +233,9 @@ const Header = () => {
                 type="button"
                 onClick={handleCreateAccountClick}
                 className="
-                  group relative overflow-hidden rounded-2xl bg-blue-950 px-4 py-3
+                  group relative overflow-hidden rounded-2xl bg-[#087E76] px-4 py-3
                   text-center text-sm font-bold text-white shadow-sm transition-all duration-300
-                  hover:bg-linear-to-r hover:from-teal-800 hover:via-teal-700 hover:to-cyan-800
+                  hover:bg-[#076961] active:bg-[#06574f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600
                   hover:shadow-lg
                   lg:py-2.5
                 "
