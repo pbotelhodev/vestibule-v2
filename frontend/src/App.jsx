@@ -9,6 +9,7 @@ import SigUpPage from "./pages/landing/SignUp";
 import ForgetPass from "./pages/landing/ForgetPass";
 import Enterprise from "./pages/landing/Enterprise";
 import Plans from "./pages/landing/Plans";
+import Checkout from "./pages/landing/Checkout";
 /* Sobre */
 /* Contato */
 /* Termos e Privacidade */
@@ -47,6 +48,7 @@ export default function App() {
       <Route path="/credenciais/recuperar" element={<ForgetPass />} />
       <Route path="/signup" element={<SigUpPage />} />
       <Route path="/planos" element={<Plans />} />
+      <Route path="/checkout/:plan" element={<Checkout />} />
       <Route path="/enterprise" element={<Enterprise />} />
       <Route path="/portal" element={<Navigate to="/student/dashboard" replace />} />
       <Route path="/faq" element={<Navigate to="/#perguntas" replace />} />

@@ -10,9 +10,11 @@ import Alert from "../../components/ui/Alert";
 
 /* import assets */
 import Logo from "../../components/ui/Logo";
+import dashboardPreview from "../../assets/dashboard-desktop.png";
 
 /* Imports services */
 import { loginStudent } from "../../services/authServices";
+import { postAuthDestination, shouldPreserveCheckout } from "../../services/checkout";
 
 const LoginPage = () => {
   /* Navigate */
@@ -35,7 +37,7 @@ const LoginPage = () => {
     try {
       await loginStudent({ email, password });
       const from = location.state?.from;
-      navigate(typeof from === "string" && /^\/student(?:\/|$)/.test(from) ? from : "/student/dashboard", { replace: true });
+      navigate(postAuthDestination(from), { replace: true });
     } catch (error) {
       setAlertData({ type: "error", title: "Não foi possível entrar", message: error.response?.data?.message ?? "Verifique sua conexão e tente novamente." });
     } finally { setLoading(false); }
@@ -75,120 +77,29 @@ const LoginPage = () => {
         <section className="relative z-10 grid min-h-[calc(100dvh-32px)] place-items-center xl:h-[calc(100dvh-32px)] xl:min-h-0">
           <div className="mx-auto grid w-full max-w-6xl items-center gap-8 xl:grid-cols-[0.95fr_1.05fr] 2xl:max-w-360 2xl:grid-cols-[1fr_1.05fr] 2xl:gap-12">
             {/* Esquerda */}
-            <div className="hidden  w-full flex-col items-start justify-center xl:flex">
+            <div className="hidden min-w-0 w-full flex-col items-start justify-center xl:flex">
               <button
                 type="button"
-                onClick={() => navigate(-1)}
-                className="mb-6 cursor-pointer inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-500 shadow-sm transition hover:-translate-x-0.5 hover:border-violet-200 hover:bg-violet-50 hover:text-violet-600 hover:shadow-md 2xl:mb-8"
+                onClick={() => window.history.state?.idx > 0 ? navigate(-1) : navigate("/")}
+                className="mb-7 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 transition hover:border-violet-200 hover:text-violet-700"
               >
                 <ArrowLeft className="size-4" />
                 Voltar
               </button>
-
-              <div className="max-w-xl 2xl:max-w-2xl">
-                <h1 className="text-4xl leading-[1.05] font-extrabold tracking-tight text-slate-950 2xl:text-6xl">
-                  Entre e continue sua preparação com clareza.
+              <div className="max-w-xl">
+                <h1 className="text-4xl font-extrabold leading-[1.12] tracking-tight text-slate-950 2xl:text-5xl">
+                  Continue de onde <span className="text-violet-700">você parou.</span>
                 </h1>
-
-                <p className="mt-3 max-w-lg text-sm leading-6 font-light text-slate-500 2xl:mt-4 2xl:max-w-xl 2xl:text-base 2xl:leading-7">
-                  Acesse simulados, acompanhe sua evolução e visualize os
-                  próximos passos da sua rotina de estudo em um só lugar.
+                <p className="mt-4 max-w-lg text-base leading-7 text-slate-600">
+                  Acompanhe seus resultados, encontre seu próximo simulado e estude com mais direção.
                 </p>
               </div>
-
-              {/* Mockup compacto */}
-              <div className="mt-6 w-full max-w-xl overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl shadow-violet-950/10 2xl:mt-8 2xl:max-w-2xl">
-                <div className="flex items-center gap-3 bg-slate-950 px-4 py-2.5 2xl:px-5 2xl:py-3">
-                  <div className="flex shrink-0 items-center gap-2">
-                    <span className="block size-3 rounded-full bg-red-400" />
-                    <span className="block size-3 rounded-full bg-amber-400" />
-                    <span className="block size-3 rounded-full bg-emerald-400" />
-                  </div>
-
-                  <a
-                    href="https://www.vestibule.com.br"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="min-w-0 truncate rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-white/60 transition hover:bg-white/15 hover:text-white"
-                  >
-                    app.vestibule.com.br
-                  </a>
+              <figure className="mt-7 w-full max-w-xl 2xl:max-w-2xl">
+                <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white p-2 shadow-xl shadow-violet-950/10">
+                  <img src={dashboardPreview} alt="Painel do Vestibule com desempenho, metas e simulados" className="block aspect-video w-full rounded-xl border border-slate-100 object-cover" />
                 </div>
-
-                <div className="bg-white p-4 2xl:p-5">
-                  <div className="grid gap-3 sm:grid-cols-[1.1fr_0.9fr] 2xl:gap-4">
-                    <div className="rounded-3xl bg-blue-700 p-4 text-white shadow-sm 2xl:p-5">
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <p className="text-xs font-bold text-white/70">
-                            Meta estimada
-                          </p>
-
-                          <h3 className="mt-2 text-3xl font-extrabold tracking-tight 2xl:text-4xl">
-                            760 pts
-                          </h3>
-
-                          <p className="mt-0.5 text-xs font-medium text-white/70">
-                            faltam 60 pontos
-                          </p>
-                        </div>
-
-                        <span className="rounded-full bg-white/15 px-3 py-1.5 text-xs font-extrabold text-white">
-                          85%
-                        </span>
-                      </div>
-
-                      <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/20">
-                        <div className="h-full w-[85%] rounded-full bg-amber-400" />
-                      </div>
-                    </div>
-
-                    <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm 2xl:p-5">
-                      <p className="text-xs font-bold text-slate-500">
-                        Acerto geral
-                      </p>
-
-                      <div className="mt-2 flex items-end justify-between gap-3">
-                        <h3 className="text-3xl font-extrabold tracking-tight text-slate-950 2xl:text-4xl">
-                          76%
-                        </h3>
-
-                        <span className="rounded-full bg-violet-50 px-2.5 py-1 text-xs font-extrabold text-violet-600">
-                          +2%
-                        </span>
-                      </div>
-
-                      <p className="mt-2 text-xs font-semibold text-slate-400">
-                        evolução no mês
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="mt-3 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm 2xl:mt-4 2xl:p-5">
-                    <div className="flex items-start justify-between gap-4">
-                      <div>
-                        <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-violet-600">
-                          Próximo simulado
-                        </p>
-
-                        <h3 className="mt-2 text-lg font-extrabold tracking-tight text-slate-950 2xl:text-xl">
-                          Diagnóstico ENEM
-                        </h3>
-                      </div>
-
-                      <span className="rounded-full bg-amber-50 px-3 py-1.5 text-xs font-extrabold text-amber-600">
-                        Hoje
-                      </span>
-                    </div>
-
-                    <div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-100">
-                      <div className="h-full w-[62%] rounded-full bg-linear-to-r from-blue-600 via-violet-500 to-amber-400" />
-                    </div>
-                  </div>
-                </div>
-              </div>
+              </figure>
             </div>
-
             {/* Direita */}
             <div className="mx-auto flex w-full max-w-md flex-col justify-center rounded-3xl border border-slate-200 bg-white/90 p-5 shadow-2xl shadow-violet-950/10 backdrop-blur-xl sm:p-6 lg:max-w-xl lg:p-7 xl:max-w-xl xl:p-6 2xl:max-w-2xl 2xl:p-9">
               {/* Topo mobile/tablet */}
@@ -314,7 +225,7 @@ const LoginPage = () => {
                 Ainda não tem conta?{" "}
                 <Link
                   to="/signup"
-                  state={{ infosLogin: { email } }}
+                  state={{ infosLogin: { email }, from: shouldPreserveCheckout(location.state?.from) ? location.state.from : undefined }}
                   className="font-extrabold text-violet-600 transition hover:text-violet-700"
                 >
                   Criar conta

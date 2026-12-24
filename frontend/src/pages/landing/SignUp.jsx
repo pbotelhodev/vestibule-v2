@@ -11,6 +11,7 @@ import Alert from "../../components/ui/Alert";
 
 /* import services */
 import { registerStudent } from "../../services/authServices";
+import { shouldPreserveCheckout } from "../../services/checkout";
 import { usePageTitle } from "../../components/hooks/usePageTitle";
 
 const RegisterPage = () => {
@@ -46,7 +47,7 @@ const RegisterPage = () => {
     try {
       const response = await registerStudent(dataUser);
       const firstName = response.student?.nickname || response.student?.name?.split(" ")[0] || "estudante";
-      navigate("/login", { replace: true, state: { email: dataUser.email, alert: { type: "success", title: `Seja bem-vindo, ${firstName}!`, message: "Cadastro realizado. Entre com sua conta." } } });
+      navigate("/login", { replace: true, state: { email: dataUser.email, from: shouldPreserveCheckout(location.state?.from) ? location.state.from : undefined, alert: { type: "success", title: `Seja bem-vindo, ${firstName}!`, message: "Cadastro realizado. Entre com sua conta." } } });
     } catch (error) {
       setAlertData({ type: "error", title: "Não foi possível criar a conta", message: error.response?.data?.message ?? "Verifique a conexão e tente novamente." });
     } finally { setLoading(false); }
@@ -352,6 +353,7 @@ const RegisterPage = () => {
                 Já tem conta?{" "}
                 <Link
                   to="/login"
+                  state={{ from: shouldPreserveCheckout(location.state?.from) ? location.state.from : undefined }}
                   className="font-extrabold text-violet-600 transition hover:text-violet-700"
                 >
                   Entrar
