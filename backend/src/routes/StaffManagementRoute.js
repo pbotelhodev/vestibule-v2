@@ -1,0 +1,25 @@
+const router=require("express").Router();
+const service=require("../services/StaffManagementService");
+const db=()=>require("../db/prisma");
+const guard=(...roles)=>(req,res,next)=>{
+  if(!req.staff?.active || !req.user?.id || !roles.includes(req.staff.role))return res.status(403).json({error:"Acesso não autorizado."});
+  return next();
+};
+const admin=guard("ADMIN");
+const handle=fn=>async(req,res,next)=>{
+  res.set("Cache-Control","no-store");
+  try{await fn(req,res);}
+  catch(error){if(error.status)return res.status(error.status).json({error:error.message,message:error.message});next(error);}
+};
+router.get("/overview",guard("ADMIN","SALES","CONTENT"),handle(async(req,res)=>res.json(await service.overview(db(),req.staff))));
+router.get("/users",admin,handle(async(req,res)=>res.json(await service.users(db(),req.query))));
+router.patch("/users/:id",admin,handle(async(req,res)=>res.json({item:await service.updateUser(db(),req.user.id,req.params.id,req.body)})));
+router.get("/institutions",admin,handle(async(req,res)=>res.json(await service.institutions(db(),req.query))));
+router.post("/institutions",admin,handle(async(req,res)=>res.status(201).json({item:await service.createInstitution(db(),req.user.id,req.body)})));
+router.patch("/leads/:id",admin,handle(async(req,res)=>res.json({item:await service.updateLead(db(),req.user.id,req.params.id,req.body)})));
+router.get("/attempts",admin,handle(async(req,res)=>res.json(await service.attempts(db(),req.query))));
+router.get("/collaborators",admin,handle(async(req,res)=>res.json(await service.collaborators(db(),req.query))));
+router.post("/collaborators",admin,handle(async(req,res)=>res.status(201).json({item:await service.grantCollaborator(db(),req.user.id,req.body)})));
+router.patch("/collaborators/:studentId",admin,handle(async(req,res)=>res.json({item:await service.updateCollaborator(db(),req.user.id,req.params.studentId,req.body)})));
+router.get("/sales",guard("SALES"),handle(async(req,res)=>res.json(service.sales(req.staff))));
+module.exports=router;

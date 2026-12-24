@@ -11,6 +11,7 @@ import ForgetPass from "./pages/landing/ForgetPass";
 import Enterprise from "./pages/landing/Enterprise";
 import Plans from "./pages/landing/Plans";
 import Checkout from "./pages/landing/Checkout";
+import StaffPanel from "./pages/staff/StaffPanel";
 /* Sobre */
 /* Contato */
 /* Termos e Privacidade */
@@ -90,6 +91,9 @@ export default function App() {
         <Route path="redação" element={<StudentEssays />} />
         <Route path="*" element={<ErrorPage inPanel />} />
       </Route>
+
+      <Route path="/staff" element={<StaffPanel />} />
+      <Route path="/admin" element={<Navigate to="/staff" replace />} />
 
       {/* ============= Teacher ============= */}
 

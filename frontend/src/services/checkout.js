@@ -26,7 +26,7 @@ export function checkoutAuthPath(page, from) {
 // Accept only known local checkout routes and existing student panel routes.
 export function postAuthDestination(from) {
   if (typeof from !== "string" || /[\\\u0000-\u001f\u007f]/.test(from)) return "/student/dashboard";
-  if (shouldPreserveCheckout(from)) return from;
+  if (shouldPreserveCheckout(from) || from === "/staff") return from;
   if (/^\/student(?:\/|$)/.test(from)) return from;
   return "/student/dashboard";
 }

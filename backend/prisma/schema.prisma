@@ -83,6 +83,7 @@ model Student {
   targetCourse      String?
   targetScore       Int?
   sessions          StudentSession[]
+  staffAccess       StaffAccess?
   @@index([planExpiresAt])
 }
 
@@ -224,4 +225,32 @@ model EnterpriseLead {
   updatedAt                  DateTime             @updatedAt
 
   @@index([status, createdAt])
+}
+enum StaffRole {
+  ADMIN
+  SALES
+  CONTENT
+}
+
+model StaffAccess {
+  studentId String @id
+  role StaffRole
+  active Boolean @default(true)
+  promoCode String? @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  @@index([role, active])
+}
+
+model StaffAudit {
+  id String @id @default(uuid())
+  actorStudentId String
+  action String
+  targetType String
+  targetId String
+  details Json?
+  createdAt DateTime @default(now())
+  @@index([actorStudentId, createdAt])
+  @@index([targetType, targetId, createdAt])
 }

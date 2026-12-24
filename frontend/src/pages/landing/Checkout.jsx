@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { createElement, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, CreditCard, LockKeyhole, QrCode, X } from "lucide-react";
 import Logo from "../../components/ui/Logo";
@@ -10,6 +10,7 @@ import { getSessionToken } from "../../services/authSession";
 import { formatPhone, digitsOnly } from "../../services/formatters";
 import { individualBilling, money, premiumUpgradeQuote } from "../../services/pricing";
 import { getPlanExpiry } from "../../services/planExpiry";
+import { normalizePromoCode, requestCheckoutCoupon, applyCheckoutCoupon } from "../../services/checkoutCoupon";
 
 const tealTheme = {
   accent: "text-teal-800",
@@ -19,6 +20,9 @@ const tealTheme = {
 };
 const themes = { pro: tealTheme, premium: tealTheme };
 const card = "min-w-0 bg-white";
+const pendingCouponKey = "vestibule:pending-coupon";
+const readPendingCoupon = () => {try{return sessionStorage.getItem(pendingCouponKey)||""}catch{return ""}};
+const persistCoupon = code => {try{if(code)sessionStorage.setItem(pendingCouponKey,code);else sessionStorage.removeItem(pendingCouponKey)}catch{/* storage not available */}};
 const summaryAction = "mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#9DEBDD] px-4 text-sm font-bold text-[#073D3B] transition hover:bg-[#BCF5EB] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-200 disabled:opacity-50 disabled:hover:bg-[#9DEBDD]";
 function PaymentModal({ open, onClose, plan, method, pricing, mode, upgradeQuote }) {
   const dialog = useRef(null);
@@ -41,6 +45,7 @@ function PaymentModal({ open, onClose, plan, method, pricing, mode, upgradeQuote
         <button type="button" aria-label="Fechar pagamento" onClick={onClose} className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-white hover:bg-white/10"><X className="size-5"/></button>
       </div>
       <div className="space-y-4 p-5 sm:p-6">
+        {pricing.couponDiscount>0 && <p className="rounded-xl border border-teal-100 bg-teal-50 p-3 text-sm text-teal-900">Cupom {pricing.couponCode}: desconto de {money(pricing.couponDiscount)} incluído no valor.</p>}
         {mode === "upgrade" && <p className="rounded-xl border border-teal-100 bg-teal-50 p-3 text-sm leading-6 text-teal-900">Valor do Premium antes do crédito: {money(pricing.total)}. {upgradeQuote ? "Crédito "+(upgradeQuote.confirmed ? "calculado pelo período pago" : "simulado com base em "+upgradeQuote.reference)+": "+money(upgradeQuote.credit)+". " : "Valor do crédito depende do histórico de pagamentos. "}Nenhuma cobrança será iniciada sem um valor final confirmado.</p>}
         {mode === "downgrade" && <p className="rounded-xl border border-teal-100 bg-teal-50 p-3 text-sm leading-6 text-teal-900">A contratação do Pro só será registrada após a confirmação do pagamento. O novo período começará após o fim do Premium já pago, preservando os benefícios em vigor.</p>}
         {mode === "renew" && <p className="rounded-xl border border-teal-100 bg-teal-50 p-3 text-sm leading-6 text-teal-900">A renovação acrescentará 12 meses ao fim do período vigente, sem substituir os dias já pagos.</p>}
@@ -78,6 +83,10 @@ export default function Checkout() {
   const [status, setStatus] = useState(() => getSessionToken() ? "loading" : "guest");
   const [retry, setRetry] = useState(0);
   const [paymentNotice, setPaymentNotice] = useState(false);
+  const [couponInput,setCouponInput] = useState(readPendingCoupon);
+  const [requestedCoupon,setRequestedCoupon] = useState(readPendingCoupon);
+  const [couponResult,setCouponResult] = useState(null);
+  const [couponAttempt,setCouponAttempt] = useState(0);
   const activePlan = status === "ready" ? String(student?.planActive || "").toLowerCase() : "";
   const mode = subscriptionMode(activePlan, plan);
   const renewing = mode === "renew";
@@ -86,7 +95,11 @@ export default function Checkout() {
   const expiry = getPlanExpiry(student);
   const billing = renewing || search.get("billing") === "annual" ? "annual" : "monthly";
   const method = search.get("method") === "card" ? "card" : "pix";
-  const pricing = individualBilling(plan, billing);
+  const basePricing = individualBilling(plan, billing);
+  const couponKey = JSON.stringify([student?.id,plan,billing,requestedCoupon,couponAttempt]);
+  const couponCurrent = status==="ready" && requestedCoupon && couponResult?.key===couponKey ? couponResult : null;
+  const couponPending = status==="ready" && Boolean(requestedCoupon) && !couponCurrent;
+  const pricing = applyCheckoutCoupon(basePricing,couponCurrent?.quote,plan,billing);
   const upgradeQuote = upgrading ? premiumUpgradeQuote(student, pricing.total) : null;
   const path = checkoutPath(plan, billing, method);
   const changeSelection = (nextBilling, nextMethod) => {
@@ -116,6 +129,15 @@ export default function Checkout() {
     return () => { active = false; window.removeEventListener("vestibule:session-expired", onExpired); window.removeEventListener("focus", verifyExpiry); };
   }, [retry]);
   useEffect(() => { setPaymentNotice(false); }, [plan]);
+
+  useEffect(()=>{
+    if(status!=="ready" || !requestedCoupon || !["pro","premium"].includes(plan)) return;
+    let active=true;
+    requestCheckoutCoupon(plan,billing,requestedCoupon).then(quote=>{if(active)setCouponResult({key:couponKey,quote})}).catch(error=>{if(active)setCouponResult({key:couponKey,error:error.response?.data?.message || "Não foi possível conferir o cupom. Tente novamente."})});
+    return ()=>{active=false};
+  },[status,plan,billing,requestedCoupon,couponKey]);
+  const applyCoupon = () => {const code=normalizePromoCode(couponInput);if(!code)return;setPaymentNotice(false);setRequestedCoupon(code);setCouponInput(code);persistCoupon(code);setCouponAttempt(n=>n+1)};
+  const removeCoupon = () => {setPaymentNotice(false);setRequestedCoupon("");setCouponInput("");setCouponResult(null);persistCoupon("")};
 
   if (!theme || !selectedPlan || !path) return <Navigate to="/planos?view=user" replace />;
 
@@ -234,7 +256,7 @@ export default function Checkout() {
               <div className="mt-4 grid gap-3">
                 {[{id:"pix",label:"Pix",description:"Pagamento por código Pix",Icon:QrCode},{id:"card",label:"Cartão de crédito",description:pricing.annual ? "Pagamento anual no cartão" : "Assinatura mensal no cartão",Icon:CreditCard}].map(({id,label,description,Icon: MethodIcon})=>(
                   <label key={id} className={"flex cursor-pointer items-center gap-3 rounded-xl border p-4 transition "+(method===id ? theme.active : "border-slate-200 bg-white hover:bg-slate-50")}>
-                    <MethodIcon className={"size-6 shrink-0 "+theme.accent} aria-hidden="true"/>
+                    {createElement(MethodIcon,{className:"size-6 shrink-0 "+theme.accent,"aria-hidden":true})}
                     <span className="min-w-0 flex-1"><span className="block text-sm font-bold text-blue-950">{label}</span><span className="mt-0.5 block text-xs text-slate-500">{description}</span></span>
                     <input type="radio" name="paymentMethod" value={id} checked={method===id} onChange={()=>changeSelection(billing,id)} className="size-4 accent-teal-700" />
                   </label>
@@ -264,6 +286,16 @@ export default function Checkout() {
             <div className="mt-auto border-t border-white/15 pt-6">
               <div className="flex items-baseline justify-between gap-3 text-sm text-teal-50/75"><span>Assinatura {pricing.annual ? "anual" : "mensal"}</span><span>{selectedPlan.price}/mês</span></div>
               {pricing.annual && <div className="mt-3 flex items-center justify-between gap-3 text-sm font-semibold text-[#9DEBDD]"><span>Desconto de 2 mensalidades</span><span>− {money(pricing.savings)}</span></div>}
+              <div className="mt-5 border-t border-white/15 pt-4">
+                <label htmlFor="checkout-coupon" className="text-sm font-semibold text-teal-50">Cupom de desconto</label>
+                <div className="mt-2 flex gap-2">
+                  <input id="checkout-coupon" value={couponInput} onChange={e=>setCouponInput(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();applyCoupon()}}} maxLength={64} autoComplete="off" placeholder="Código do vendedor" className="min-w-0 flex-1 rounded-xl border border-white/25 bg-white/10 px-3 py-2.5 text-sm uppercase text-white outline-none placeholder:normal-case placeholder:text-teal-50/65 focus:border-teal-200"/>
+                  <button type="button" onClick={applyCoupon} disabled={!normalizePromoCode(couponInput)||couponPending} className="shrink-0 rounded-xl bg-white/15 px-4 text-sm font-semibold text-white hover:bg-white/25 disabled:opacity-50">Aplicar</button>
+                </div>
+                {requestedCoupon && <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs"><p role="status" className={couponCurrent?.error?"text-rose-200":"text-[#9DEBDD]"}>{couponPending?"Conferindo cupom…":couponCurrent?.error|| (couponCurrent?.quote&&!pricing.couponCode?"Cupom não aplicado: confira o valor do plano.":pricing.couponCode?"Cupom aplicado: 5% de desconto.":status==="guest"?"Entre na sua conta para validar o cupom.":"Cupom aguardando validação.")}</p><button type="button" onClick={removeCoupon} className="font-semibold text-teal-50/90 underline">Remover</button></div>}
+                {requestedCoupon&&status==="guest"&&<Link to={checkoutAuthPath("login",path)} state={{from:path}} className="mt-2 inline-block text-xs font-semibold text-[#9DEBDD] underline">Entrar e validar cupom</Link>}
+              </div>
+              {pricing.couponDiscount>0 && <div className="mt-3 flex items-center justify-between gap-3 text-sm font-semibold text-[#9DEBDD]"><span>Cupom {pricing.couponCode} (5%)</span><span>− {money(pricing.couponDiscount)}</span></div>}
               <div className="mt-4">
                 <p className="text-xs font-semibold text-teal-50/75">{upgrading ? "Valor antes do crédito" : renewing ? "Total da renovação anual" : "Total " + (pricing.annual ? "por ano" : "por mês")}</p>
                 <p className="mt-1 text-4xl font-extrabold tracking-[-.04em] text-white sm:text-5xl">{money(pricing.total)}<span className="ml-1 text-sm font-medium text-teal-50/70">{pricing.annual ? "/ano" : "/mês"}</span></p>
@@ -277,14 +309,14 @@ export default function Checkout() {
               </div>}
               {status === "guest" ? <Link to={checkoutAuthPath("login", path)} state={{from:path}} className={summaryAction}>Entrar para continuar <ArrowRight className="size-4"/></Link> :
 
-              <button type="button" disabled={!accountComplete || savingContact} onClick={()=>setPaymentNotice(true)} className={summaryAction}>{status === "ready" && !accountComplete ? "Complete seus dados" : actionLabel}<ArrowRight className="size-4"/></button>}
+              <button type="button" disabled={!accountComplete || savingContact || couponPending} onClick={()=>setPaymentNotice(true)} className={summaryAction}>{status === "ready" && !accountComplete ? "Complete seus dados" : actionLabel}<ArrowRight className="size-4"/></button>}
 
               <p className="mt-3 text-center text-xs leading-5 text-teal-50/70">{renewing ? "A extensão só será registrada após confirmar o pagamento e o período vigente." : premiumToPro ? "A nova assinatura depende da confirmação do pagamento e começa ao fim do Premium vigente." : "Seu plano só será ativado após a confirmação do pagamento."}</p>
             </div>
           </aside>
         </div>
       </div>
-      <PaymentModal open={paymentNotice && accountComplete} onClose={()=>setPaymentNotice(false)} plan={selectedPlan.name} method={method} pricing={pricing} mode={mode} upgradeQuote={upgradeQuote}/>
+      <PaymentModal open={paymentNotice && accountComplete && !couponPending} onClose={()=>setPaymentNotice(false)} plan={selectedPlan.name} method={method} pricing={pricing} mode={mode} upgradeQuote={upgradeQuote}/>
     </main>
   );
 }

@@ -19,9 +19,9 @@ const serializeStudent = async student => {
   const now = new Date();
   const period = subscriptionPeriod(student, now);
   const planActive = period.planActive;
-  const quota = await getQuota(db, { studentId: student.id, plan: planActive });
+  const [quota, staff] = await Promise.all([getQuota(db, { studentId: student.id, plan: planActive }), db.staffAccess.findUnique({where:{studentId:student.id},select:{role:true,active:true}})]);
   const publicStudent = Object.fromEntries(Object.keys(publicSelect).map(key => [key, student[key]]));
-  return { ...publicStudent, ...period, planUpgradeCreditCents: planUpgradeCreditCents(student, now), planQuoteAsOf: now, credits: quota.remaining, quota };
+  return { ...publicStudent, ...period, planUpgradeCreditCents: planUpgradeCreditCents(student, now), planQuoteAsOf: now, staffRole: staff?.active ? staff.role : null, credits: quota.remaining, quota };
 };
 
 const normalizeNickname = value => {

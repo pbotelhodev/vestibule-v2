@@ -1,0 +1,22 @@
+const router = require("express").Router();
+const { requireStaffRole } = require("../middlewares/staffIdentity");
+
+router.get("/me", (req, res) => res.json({staff:req.staff}));
+
+router.get("/audit", requireStaffRole("ADMIN"), async (req,res,next) => {
+  try {
+    const db = require("../db/prisma");
+    const rawQuery = req.query.search ?? req.query.query;
+    const query = typeof rawQuery==="string" ? rawQuery.trim().slice(0,120) : "";
+    const pageSize = Math.min(50,Math.max(1, Number.parseInt(req.query.pageSize,10)||20));
+    const page = Math.min(10000,Math.max(1,Number.parseInt(req.query.page,10)||1));
+    const where = query ? { OR:[{action:{contains:query,mode:"insensitive"}},{targetType:{contains:query,mode:"insensitive"}},{targetId:{equals:query}}] }: {};
+    const [items,total]=await Promise.all([db.staffAudit.findMany({where, orderBy:{createdAt:"desc"},skip:(page-1)*pageSize,take:pageSize}),db.staffAudit.count({where})]);
+    const actorIds=[...new Set(items.map(item=>item.actorStudentId))];
+    const actors=await db.student.findMany({where:{id:{in:actorIds}},select:{id:true,name:true}});
+    const names=new Map(actors.map(actor=>[actor.id,actor.name]));
+    return res.json({items:items.map(item=>({...item,actorName:names.get(item.actorStudentId)||null})),total,page,pageSize});
+  } catch(error) {next(error);}
+});
+
+module.exports = router;
