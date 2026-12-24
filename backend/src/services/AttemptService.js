@@ -19,13 +19,13 @@ const createError = (message, statusCode = 400) => {
    studentId precisa vir da autenticação do backend.
 ====================================================== */
 
-const getStudentAccess = async (authenticatedStudent) => {
+const getStudentAccess = async (authenticatedStudent, database = db) => {
   const studentId = authenticatedStudent?.id;
   if (!studentId) {
     throw createError("Usuário não autenticado.", 401);
   }
 
-  const student = await db.student.findUnique({
+  const student = await database.student.findUnique({
     where: { id: studentId },
     select: { id: true, planActive: true, planExpiresAt: true, role: true, status: true },
   });
@@ -571,23 +571,23 @@ const getAttemptResult = async (
    LISTAR TENTATIVAS DO ESTUDANTE
 ====================================================== */
 
-const getSimulationAttempts = async (publicId, authenticatedStudent) => {
+const getSimulationAttempts = async (publicId, authenticatedStudent, database = db) => {
   if (!publicId) {
     throw createError("Simulado não informado.");
   }
 
-  const access = await getStudentAccess(authenticatedStudent);
+  const access = await getStudentAccess(authenticatedStudent,database);
 
-  const simulation = await db.simulation.findUnique({
+  const simulation = await database.simulation.findUnique({
     where: { publicId },
-    select: { id: true },
+    select: { id: true, _count: { select: { questions:true } } },
   });
 
   if (!simulation) {
     throw createError("Simulado não encontrado.", 404);
   }
 
-  return db.attempt.findMany({
+  const attempts = await database.attempt.findMany({
     where: {
       simulationId: simulation.id,
       studentId: access.studentId,
@@ -601,7 +601,14 @@ const getSimulationAttempts = async (publicId, authenticatedStudent) => {
       startedAt: true,
       finishedAt: true,
       finishedReason: true,
+      answers: { select: { alternative: { select: { isCorrect:true } } } },
     },
+  });
+  return attempts.map(({answers,...attempt})=>{
+    const totalQuestions=simulation._count.questions;
+    const correctAnswers=answers.filter(answer=>answer.alternative?.isCorrect===true).length;
+    const percentage=totalQuestions>0?Number((correctAnswers/totalQuestions*100).toFixed(2)):0;
+    return {...attempt,totalQuestions,correctAnswers,percentage};
   });
 };
 

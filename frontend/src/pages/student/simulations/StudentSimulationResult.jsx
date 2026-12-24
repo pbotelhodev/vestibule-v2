@@ -15,6 +15,7 @@ import {
 import StudentSimulationResultContent from "../../../components/student/simulations/StudentSimulationResultContent";
 import SimulationStateCard from "../../../components/student/simulations/SimulationStateCard";
 import CardSkeleton from "../../../components/ui/CardSkeleton";
+import TicketProtocol from "../../../components/ui/TicketProtocol";
 import {
   getAttemptResult,
   getSimulationAttempts,
@@ -138,16 +139,20 @@ const StudentSimulationResult = () => {
         ) : (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {attempts.map((attempt, index) => (
+              <article key={attempt.id} className="flex min-w-0 flex-col rounded-xl border border-slate-200 bg-white shadow-sm">
               <Link
-                key={attempt.id}
                 to={`/student/simulados/${simulationId}/${attempt.id}`}
-                className={`group flex min-w-0 flex-col rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 sm:p-5 ${theme.hover}`}
+                className={`group flex min-w-0 flex-1 flex-col rounded-xl p-4 transition hover:bg-slate-50/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 sm:p-5 ${theme.hover}`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className={`grid size-10 place-items-center rounded-lg border ${theme.soft}`}><BookOpenCheck className="size-5" strokeWidth={1.7} /></div>
                   {index === 0 && <span className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${theme.soft}`}>Mais recente</span>}
                 </div>
                 <h2 className="mt-4 text-base font-bold text-blue-950">Tentativa {attempts.length - index}</h2>
+                <div className={"mt-3 flex flex-wrap items-end justify-between gap-2 rounded-lg border px-3 py-3 "+theme.soft}>
+                  <div><p className="text-xs font-semibold">Resultado</p><strong className="mt-1 block text-2xl font-bold tabular-nums">{Number.isFinite(attempt.percentage)?attempt.percentage.toLocaleString("pt-BR",{maximumFractionDigits:2})+"%":"—"}</strong></div>
+                  <p className="text-xs font-semibold">{Number.isInteger(attempt.correctAnswers)?attempt.correctAnswers+" de "+attempt.totalQuestions+" acertos":"Resultado indisponível"}</p>
+                </div>
                 <div className="mt-3 space-y-2.5 text-xs text-slate-600">
                   <p className="flex items-center gap-2"><CalendarDays className="size-4 shrink-0 text-slate-400" /> {new Date(attempt.finishedAt).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" })} · {new Date(attempt.finishedAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</p>
                   <p className="flex items-center gap-2"><Clock3 className="size-4 shrink-0 text-slate-400" /> {formatDuration(attempt.startedAt, attempt.finishedAt)}</p>
@@ -155,6 +160,8 @@ const StudentSimulationResult = () => {
                 </div>
                 <div className={`mt-4 flex items-center justify-between gap-2 border-t border-slate-100 pt-3 text-sm font-semibold ${theme.text}`}>Ver resultado <ArrowUpRight className="size-4 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5" /></div>
               </Link>
+              <div className="border-t border-slate-100 px-4 py-2.5 sm:px-5"><TicketProtocol id={attempt.id} label="ID da tentativa"/></div>
+              </article>
             ))}
           </div>
         )}

@@ -342,7 +342,7 @@ async function attempts(db,query){
   let where={deletedAt:trash?{not:null}:null};
   if(p.search){
     const matching=await db.student.findMany({where:searchWhere(p.search,["name","email"]),select:{id:true},take:1000});
-    where={...where,OR:[{studentId:{in:matching.map(s=>s.id)}},{id:{contains:p.search,mode:"insensitive"}},{simulation:{title:{contains:p.search,mode:"insensitive"}}}]};
+    where={...where,OR:[{studentId:{in:matching.map(s=>s.id)}},{id:{contains:p.search.replace(/^#\s*/,""),mode:"insensitive"}},{simulation:{title:{contains:p.search,mode:"insensitive"}}}]};
   }
   const [rows,total]=await Promise.all([db.attempt.findMany({where,skip:p.skip,take:p.take,orderBy:{registeredAt:"desc"},select:{id:true,studentId:true,startedAt:true,finishedAt:true,registeredAt:true,deletedAt:true,finishedReason:true,planAtAttempt:true,simulation:{select:{title:true,publicId:true}},answers:{select:{alternative:{select:{isCorrect:true}}}}}}),db.attempt.count({where})]);
   const studentIds=[...new Set(rows.map(a=>a.studentId))];

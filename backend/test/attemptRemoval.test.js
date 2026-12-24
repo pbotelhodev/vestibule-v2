@@ -7,7 +7,7 @@ function dbMock(){
  const audit=[];
  const tx={
   $queryRawUnsafe:async()=>[],
-  attempt:{findUnique:async()=>a,update:async({data})=>{a={...a,...data};return a},delete:async()=>{a=null;}},
+  attempt:{findMany:async q=>{assert.equal(q.where.id.startsWith,"12345678-abcd");return [{id:"a"}]},findUnique:async()=>a,update:async({data})=>{a={...a,...data};return a},delete:async()=>{a=null;}},
   attemptAnswer:{deleteMany:async()=>{answersDeleted=true}},
   attemptRemovalRequest:{
    findFirst:async()=>req&&["REQUESTED","PENDING_APPROVAL"].includes(req.status)?req:null,
@@ -52,3 +52,4 @@ test("student list is own and does not select internal forwarding metadata; comm
  await s.staffRequests(db,sales,{});assert.deepEqual(staffQuery.where.OR,[{status:"REQUESTED"},{forwardedBy:"sales"}]);
  await s.staffRequests(db,admin,{});assert.deepEqual(staffQuery.where,{});
 });
+test("commercial can locate the same short ID displayed to students",async()=>{const db=dbMock();await s.staffRequest(db,sales,"#12345678-ABCD",{reason:"Pedido confirmado"});assert.equal(db.req.attemptId,"a");});

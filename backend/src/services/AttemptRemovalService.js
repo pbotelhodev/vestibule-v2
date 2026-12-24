@@ -64,9 +64,17 @@ async function forwardRequest(db,staff,id,input){
   return {ok:true};
  });
 }
+async function resolveStaffAttemptId(tx,reference){
+ const id=String(reference).trim().replace(/^#\s*/,"" ).toLowerCase();
+ if(!/^[a-f0-9]{8}-[a-f0-9]{4}$/.test(id))return id;
+ const matches=await tx.attempt.findMany({where:{id:{startsWith:id,mode:"insensitive"}},select:{id:true},take:2});
+ if(matches.length!==1)throw fail(matches.length?"ID abreviado ambíguo. Use o ID completo da tentativa.":"Tentativa não encontrada.",matches.length?409:404);
+ return matches[0].id;
+}
 async function staffRequest(db,staff,id,input){
  guard(staff);body(input,["reason"]);const explanation=reason(input.reason);
  return transaction(db,async tx=>{
+  id=await resolveStaffAttemptId(tx,id);
   const a=await lockAttempt(tx,id);
   if(a.deletedAt)throw fail("Tentativa já excluída.",409);
   if(await pending(tx,id))throw fail("Já existe uma solicitação em análise.",409);
