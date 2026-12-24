@@ -37,7 +37,7 @@ app.use(
 );
 
 // Authenticate before the larger, route-specific evidence JSON parser.
-app.post("/api/staff/support/:id/refund/submit",require("./middlewares/staffIdentity").staffIdentity,require("./middlewares/staffIdentity").requireStaffRole("SALES"),express.json({limit:"4mb"}));
+app.post("/api/staff/support/:id/refund/submit",require("./middlewares/staffIdentity").staffIdentity,require("./middlewares/staffIdentity").requireStaffRole("ADMIN","SALES"),express.json({limit:"4mb"}));
 app.use(express.json());
 app.use("/api/auth", require("./routes/AuthRoute"));
 app.use("/api/student/support",require("./routes/StudentSupportRoute"));

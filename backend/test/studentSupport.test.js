@@ -43,7 +43,7 @@ test("commercial must claim; required evidence or justification, only admin deci
  await assert.rejects(svc.decideRefund(db,admin,"ticket",{decision:"APPROVED",reason:"Approved"}),{status:409});
  const valid={commercialNote:"Conferi solicitação.",customerRequest:"Pediu estorno",evidence:[],noEvidenceReason:"Cliente não possui imagens."};
  await assert.rejects(svc.submitRefund(db,sales,"ticket",valid),{status:403});
- await assert.rejects(support.claimSupport(db,"admin","ticket","ADMIN"),{status:403});
+ await assert.rejects(support.claimSupport(db,"other","ticket","CONTENT"),{status:403});
  await support.claimSupport(db,"sales","ticket","SALES");
  await assert.rejects(support.updateSupport(db,"sales","ticket",{status:"RESOLVED"},"SALES"),{status:409});
  await assert.rejects(svc.submitRefund(db,sales,"ticket",{...valid,noEvidenceReason:""}),{status:400});
@@ -63,4 +63,25 @@ test("evidence rejects malformed, oversized, unsupported and spoofed images; val
  const png="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aP9sAAAAASUVORK5CYII=";
  assert.equal(svc.normalizeEvidence([{mime:"image/png",name:"evidence.png",data:png}])[0].data,png);
  for(const evidence of [[{mime:"image/svg+xml",name:"x.svg",data:png}],[{mime:"image/jpeg",name:"x.jpg",data:png}],[{mime:"image/png",name:"x.png",data:"AAAA"}],[{mime:"image/png",name:"x.png",data:"A".repeat(1200000)}],Array(4).fill({mime:"image/png",name:"x.png",data:png})])assert.throws(()=>svc.normalizeEvidence(evidence),{status:400});
+});
+
+test("admin can claim, document and decide their own refund review without skipping approval or changing the invoice",async()=>{
+ const {db,state}=fixture();
+ await svc.createOwnRefund(db,"student",{invoiceId:"invoice",reason:"Refund requested"},now);
+ const valid={commercialNote:"Conferi solicitação.",customerRequest:"Pediu estorno",evidence:[],noEvidenceReason:"Cliente não possui imagens."};
+ await assert.rejects(svc.submitRefund(db,admin,"ticket",valid),{status:403});
+ const claimed=await support.claimSupport(db,"admin","ticket","ADMIN");
+ assert.equal(claimed.canSubmitRefund,true);
+ await assert.rejects(support.claimSupport(db,"sales","ticket","SALES"),{status:409});
+ await assert.rejects(svc.submitRefund(db,sales,"ticket",valid),{status:403});
+ await assert.rejects(svc.submitRefund(db,admin,"ticket",{...valid,commercialNote:""}),{status:400});
+ await svc.submitRefund(db,admin,"ticket",valid);
+ assert.equal(state.row.status,"PENDING_APPROVAL");
+ assert.equal(state.row.submittedBy,"admin");
+ assert.equal(bill.status,"CONFIRMED");
+ await svc.decideRefund(db,admin,"ticket",{decision:"REJECTED",reason:"Pedido não elegível"});
+ assert.equal(state.row.status,"REJECTED");
+ assert.equal(state.row.reviewedBy,"admin");
+ assert.equal(state.ticket.status,"RESOLVED");
+ assert.equal(bill.status,"CONFIRMED");
 });

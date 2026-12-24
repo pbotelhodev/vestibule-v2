@@ -89,7 +89,7 @@ async function submitRefund(db,staff,ticketId,input){
  const commercialNote=text(body.commercialNote,"Motivo e análise comercial",10,4000),customerRequest=text(body.customerRequest,"Pedido do cliente",3,4000),evidence=normalizeEvidence(body.evidence??[]);
  const noEvidenceReason=evidence.length?null:text(body.noEvidenceReason,"Justificativa para ausência de imagem",10,1500);
  return tx(db,async transaction=>{
-  await assertStaff(transaction,staff,"SALES");
+  await assertStaff(transaction,staff,hasStaffRole(staff,"ADMIN")?"ADMIN":"SALES");
   const row=await transaction.refundRequest.findUnique({where:{ticketId},select:{id:true,status:true,invoice:{select:{id:true,status:true,accountId:true}},ticket:{select:{status:true,assigneeId:true,subjectId:true}}}});
   if(!row)throw fail("Solicitação não encontrada.",404);
   if(row.ticket.assigneeId!==staff.studentId||row.ticket.status!=="IN_PROGRESS")throw fail("Assuma este chamado antes de encaminhar.",403);
@@ -111,7 +111,7 @@ async function decideRefund(db,staff,ticketId,input){
   await assertStaff(transaction,staff,"ADMIN");
   const row=await transaction.refundRequest.findUnique({where:{ticketId},select:{id:true,status:true,submittedBy:true,invoice:{select:{id:true,status:true,accountId:true}},ticket:{select:{subjectId:true}}}});
   if(!row)throw fail("Solicitação não encontrada.",404);
-  if(row.status!=="PENDING_APPROVAL"||!row.submittedBy)throw fail("Aguarde o encaminhamento pelo comercial.",409);
+  if(row.status!=="PENDING_APPROVAL"||!row.submittedBy)throw fail("Aguarde o encaminhamento da análise.",409);
   if(body.decision==="APPROVED"&&(row.invoice.status!=="CONFIRMED"||row.invoice.accountId!==row.ticket.subjectId))throw fail("Pagamento não está mais disponível para estorno.",409);
   const result=await transaction.refundRequest.updateMany({where:{id:row.id,status:"PENDING_APPROVAL"},data:{status:body.decision,decisionReason,reviewedBy:staff.studentId,reviewedAt:new Date()}});
   if(result.count!==1)throw fail("Solicitação já analisada.",409);

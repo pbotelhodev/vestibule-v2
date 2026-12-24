@@ -3,7 +3,7 @@ import {ChevronDown,LifeBuoy,LoaderCircle,Plus,ReceiptText,RefreshCw} from "luci
 import api from "../../../services/api";
 
 const statuses={OPEN:"Aberto",IN_PROGRESS:"Em atendimento",RESOLVED:"Concluído"};
-const refundStatuses={REQUESTED:"Em análise comercial",PENDING_APPROVAL:"Aguardando aprovação",APPROVED:"Estorno autorizado",REJECTED:"Solicitação não aprovada"};
+const refundStatuses={REQUESTED:"Aguardando análise",PENDING_APPROVAL:"Aguardando aprovação",APPROVED:"Estorno autorizado",REJECTED:"Solicitação não aprovada"};
 const money=new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"});
 const date=v=>v?new Date(v).toLocaleDateString("pt-BR",{timeZone:"America/Sao_Paulo"}):"—";
 const errorText=e=>e?.response?.data?.message||"Não foi possível concluir a solicitação. Tente novamente.";

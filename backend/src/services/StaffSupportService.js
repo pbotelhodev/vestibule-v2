@@ -40,7 +40,7 @@ const transact=async(db,fn)=>{
     throw error;
   }
 };
-const present=(item,actor,role)=>({...item,canEdit:!item.refundRequest&&item.status==="IN_PROGRESS"&&!!actor&&item.assigneeId===actor,...(item.refundRequest?{canViewRefundDetail:role==="ADMIN"||item.assigneeId===actor,canClaimRefund:role==="SALES"&&item.status==="OPEN"&&item.refundRequest.status==="REQUESTED",canSubmitRefund:role==="SALES"&&item.assigneeId===actor&&item.status==="IN_PROGRESS"&&item.refundRequest.status==="REQUESTED",canReviewRefund:role==="ADMIN"&&item.refundRequest.status==="PENDING_APPROVAL"}:{})});
+const present=(item,actor,role)=>({...item,canEdit:!item.refundRequest&&item.status==="IN_PROGRESS"&&!!actor&&item.assigneeId===actor,...(item.refundRequest?{canViewRefundDetail:role==="ADMIN"||item.assigneeId===actor,canClaimRefund:["ADMIN","SALES"].includes(role)&&item.status==="OPEN"&&item.refundRequest.status==="REQUESTED",canSubmitRefund:["ADMIN","SALES"].includes(role)&&item.assigneeId===actor&&item.status==="IN_PROGRESS"&&item.refundRequest.status==="REQUESTED",canReviewRefund:role==="ADMIN"&&item.refundRequest.status==="PENDING_APPROVAL"}:{})});
 async function activeAgent(tx,actor){
   const staff=await tx.staffAccess.findUnique({where:{studentId:actor},select:{active:true,removedAt:true,role:true,roles:true,student:{select:{status:true,name:true}}}});
   if(!staff?.active||staff.removedAt||staff.student?.status!=="ACTIVE"||!hasStaffRole(staff,"ADMIN","SALES"))throw fail("Acesso não autorizado.",403);
@@ -84,7 +84,7 @@ async function claimSupport(db,actor,id,role="ADMIN"){
     const agent=await activeAgent(tx,actor);
     const current=await tx.supportTicket.findFirst({where:{id,subject:{is:subjects}},select:{id:true,subjectId:true,status:true,assigneeId:true,refundRequest:{select:{status:true}}}});
     if(!current)throw fail("Chamado não encontrado.",404);
-    if(current.refundRequest&&(role!=="SALES"||current.refundRequest.status!=="REQUESTED"))throw fail("Somente o comercial pode assumir uma solicitação de estorno ainda não encaminhada.",403);
+    if(current.refundRequest&&current.refundRequest.status!=="REQUESTED")throw fail("Somente solicitações ainda não encaminhadas podem ser assumidas.",403);
     if(current.status!=="OPEN"||current.assigneeId)throw fail("Este chamado já foi assumido ou concluído. Atualize a fila.",409);
     const result=await tx.supportTicket.updateMany({where:{id,status:"OPEN",assigneeId:null},data:{status:"IN_PROGRESS",assigneeId:actor,assignedAt:new Date(),assigneeNameSnapshot:agent.student?.name||null,updatedBy:actor}});
     if(result.count!==1)throw fail("Outro colaborador assumiu este chamado. Atualize a fila.",409);
