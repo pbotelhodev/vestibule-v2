@@ -4,6 +4,8 @@ const db = require(`../db/prisma`);
 const findSimulationCatalog = async (database = db) => {
   const foundSimulationCatalog = await database.simulation.findMany({
     where: { published: true, reviewStatus: "APPROVED" },
+    // New approvals first; legacy published records preserve their creation order.
+    orderBy: [{ reviewedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }, { id: "asc" }],
     select: {
       id: true, publicId: true, title: true, description: true, published: true,
       createdAt: true, updatedAt: true, timePerQuestionsSecond: true, requiredPlan: true, subject: true,

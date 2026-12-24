@@ -187,6 +187,7 @@ test("student-visible catalog and exam queries do not expose private review meta
  const {findSimulationCatalog,findSimulationExam}=require("../src/services/SimulationService");
  const database={simulation:{findMany:async q=>{
   assert.deepEqual(q.where,{published:true,reviewStatus:"APPROVED"});
+  assert.deepEqual(q.orderBy,[{reviewedAt:{sort:"desc",nulls:"last"}},{createdAt:"desc"},{id:"asc"}]);
   assert.equal(q.include,undefined);
   for(const key of ["submittedBy","submittedAt","reviewedBy","reviewedAt","rejectionReason"])assert.equal(q.select[key],undefined);
   return [];
