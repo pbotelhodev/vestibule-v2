@@ -744,6 +744,33 @@ function Goal({ student, data, theme }) {
   );
 }
 
+function PremiumEssayUpgrade() {
+  return (
+    <section className="relative isolate overflow-hidden rounded-2xl border border-teal-100 bg-linear-to-br from-white via-teal-50/70 to-teal-100/50 p-4 shadow-sm shadow-teal-950/5 sm:p-5">
+      <BrandMotionLines className="-z-10 opacity-35" />
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <p className="flex items-center gap-2 text-xs font-bold text-teal-700">
+            <FilePenLine aria-hidden="true" className="size-4" />
+            Exclusivo Premium
+          </p>
+          <h2 className="mt-2 text-lg font-bold tracking-tight text-teal-950 sm:text-xl">
+            Sua próxima redação, com correção por IA.
+          </h2>
+          <p className="mt-1 max-w-xl text-sm leading-6 text-slate-600">
+            Evolua na escrita com análise das competências do ENEM e orientações para melhorar sua nota.
+          </p>
+        </div>
+        <Link
+          to="/checkout/premium"
+          className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#087e76] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#08645e] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+        >
+          Conhecer Premium <ArrowRight aria-hidden="true" className="size-4" />
+        </Link>
+      </div>
+    </section>
+  );
+}
 function EssayCard({ theme }) {
   return (
     <section className="min-w-0 rounded-2xl border border-teal-100 bg-linear-to-br from-white to-teal-50 p-4 shadow-sm sm:p-5">
@@ -1118,6 +1145,7 @@ export default function StudentDashboard() {
                 </div>
               )}
               <MonthComparison monthly={data?.monthly} theme={theme} />
+              {plan === "pro" && <PremiumEssayUpgrade />}
               <Subjects subjects={data?.subjectsPerformance} theme={theme} />
               <Simulations
                 simulations={simulations}
