@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, Clock3, FilePlus2, Pencil, Plus, Search, Trash2, X } from "lucide-react";
-import api from "../../services/api";
+import { staffApi as api } from "../../services/staffAuth";
 
 const subjects = { GERAL: "Geral", MATEMATICA: "Matemática", PORTUGUES: "Português", FISICA: "Física", QUIMICA: "Química", BIOLOGIA: "Biologia", FILOSOFIA: "Filosofia", SOCIOLOGIA: "Sociologia", TECNOLOGIA: "Tecnologia", INGLES: "Inglês", ESPANHOL: "Espanhol", HISTORIA: "História", GEOGRAFIA: "Geografia" };
 const plans = { FREE: "Free", PRO: "Pro", PREMIUM: "Premium" };

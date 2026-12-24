@@ -98,6 +98,7 @@ export default function LoginPage() {
           </button>
           <p className="mt-7 text-center text-sm text-slate-500">Ainda não tem conta?{" "}<Link to={checkoutAuthPath("signup", checkoutReturn)} state={{infosLogin:{email},from:checkoutReturn}} className="font-bold text-teal-800 hover:underline">Criar conta</Link></p>
         </div>
+        <div className="mx-auto mb-3 w-full max-w-xl text-center text-xs text-slate-500 sm:text-left"><Link to="/staff/login" className="font-semibold text-teal-800 hover:underline">Acesso de colaboradores</Link></div>
         <footer className="mx-auto w-full max-w-xl border-t border-slate-100 pt-4 text-center text-xs text-slate-400 sm:text-left">Vestibule • Sua jornada de estudos.</footer>
       </section>
     </main>

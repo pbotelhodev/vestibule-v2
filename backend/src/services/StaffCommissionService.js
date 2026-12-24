@@ -1,0 +1,134 @@
+const { normalizePromoCode }=require("./CheckoutQuoteService");
+const SALES_ROLES=["SALES","AFFILIATE"];
+const fail=(message,status=400)=>Object.assign(new Error(message),{status});
+const maxCents=2147483647; // Prisma Int limits.
+const cleanId=(v,max=120)=>typeof v==="string"&&v.length>0&&v.length<=max&&v.trim()===v&&!/[\p{Cc}\p{Cf}]/u.test(v);
+const intIn=(value,min,max)=>Number.isSafeInteger(value)&&value>=min&&value<=max;
+
+function calculateCommissionCents(paidCents,commissionBps){
+  if(!intIn(paidCents,1,maxCents)||!intIn(commissionBps,0,10000))throw fail("Valor ou comissão inválidos.");
+  return Math.round(paidCents*commissionBps/10000);
+}
+
+function readConfirmedPayment(input){
+  if(!input||typeof input!=="object"||Array.isArray(input))throw fail("Pagamento inválido.");
+  const {paymentRef,buyerId,sellerId,paidCents,billing}=input;
+  // These fields must come from trusted server-side payment intent data, never from browser payloads.
+  const promoCode=normalizePromoCode(input.promoCode);
+  const plan=typeof input.plan==="string"?input.plan.toUpperCase():null;
+  if(!cleanId(paymentRef,240)||!cleanId(buyerId)||!cleanId(sellerId)||buyerId===sellerId||
+    !promoCode||!["PRO","PREMIUM"].includes(plan)||!["monthly","annual"].includes(billing)||
+    !intIn(paidCents,1,maxCents))throw fail("Dados de pagamento confirmado inválidos.");
+  return {paymentRef,buyerId,sellerId,promoCode,plan,billing,paidCents};
+}
+
+function samePayment(previous,data){
+  for(const key of ["paymentRef","buyerId","sellerId","promoCode","plan","billing","paidCents"]){
+    if(previous[key]!==data[key])throw fail("A referência já está vinculada a outro pagamento.",409);
+  }
+  return previous;
+}
+
+/**
+ * INTERNAL integration point for a later, authenticated and verified payment webhook.
+ * Caller must verify payment status, amount and the server-owned original attribution,
+ * using resolveCouponSeller at payment creation. paymentRef must be unique across providers.
+ * It is deliberately not exposed as a route. Checkout quotes never call this function.
+ * The current commission rate is snapshotted on the first confirmed payment, not on retries.
+ * We retain the originally attributed seller ID/code even if the code is later renamed,
+ * transferred, or disabled; otherwise admin changes could rewrite who earned commission.
+ */
+async function recordConfirmedRedemption(db,confirmedPayment){
+  const data=readConfirmedPayment(confirmedPayment);
+  const record=async tx=>{
+    const previous=await tx.couponRedemption.findUnique({where:{paymentRef:data.paymentRef}});
+    if(previous)return samePayment(previous,data);
+    const seller=await tx.staffAccess.findUnique({where:{studentId:data.sellerId},select:{studentId:true,commissionBps:true}});
+    const buyer=await tx.student.findUnique({where:{id:data.buyerId},select:{id:true,role:true}});
+    if(!seller||!buyer||buyer.role!=="STUDENT")throw fail("Atribuição do pagamento não encontrada.",404);
+    const commissionBps=seller.commissionBps;
+    const commissionCents=calculateCommissionCents(data.paidCents,commissionBps);
+    return tx.couponRedemption.create({data:{...data,commissionBps,commissionCents,status:"CONFIRMED"}});
+  };
+  // Idempotent on duplicate provider notification, including concurrent delivery.
+  for(let attempt=0;attempt<2;attempt++){
+    try{return await db.$transaction(record,{isolationLevel:"Serializable"});}
+    catch(error){
+      if(error.code==="P2002"||error.code==="P2034"){
+        const previous=await db.couponRedemption.findUnique({where:{paymentRef:data.paymentRef}});
+        if(previous)return samePayment(previous,data);
+        if(error.code==="P2034"&&attempt===0)continue;
+        throw fail("Conflito ao registrar pagamento confirmado. Tente novamente.",409);
+      }
+      throw error;
+    }
+  }
+}
+
+// Another server-only integration point, for a verified full refund notification.
+// Refunds remain in the ledger but are excluded from confirmed sales and earnings.
+async function markRefundedRedemption(db,paymentRef){
+  if(!cleanId(paymentRef,240))throw fail("Referência de pagamento inválida.");
+  const result=await db.couponRedemption.updateMany({where:{paymentRef,status:"CONFIRMED"},data:{status:"REFUNDED"}});
+  return {refunded:result.count>0};
+}
+
+function commissionPagination(query={}){
+  if(!query||typeof query!=="object"||Array.isArray(query))throw fail("Filtros inválidos.");
+  const integer=(v,defaultValue,max)=>v==null||v===""?defaultValue:typeof v!=="string"&&typeof v!=="number"?null:/^\d+$/.test(String(v))&&Number(v)>=1&&Number(v)<=max?Number(v):null;
+  const page=integer(query.page,1,1000000),pageSize=integer(query.pageSize,20,100);
+  if(!page||!pageSize|| (query.search!=null&&typeof query.search!=="string") || (query.sellerId!=null&&query.sellerId!==""&&!cleanId(query.sellerId)))throw fail("Filtros inválidos.");
+  return {page,pageSize,skip:(page-1)*pageSize,take:pageSize,search:(query.search||"").trim().slice(0,100),sellerId:query.sellerId||null};
+}
+
+const selectEntry={
+  id:true,promoCode:true,plan:true,billing:true,paidCents:true,commissionBps:true,commissionCents:true,createdAt:true,
+  buyer:{select:{name:true,email:true}},
+  seller:{select:{studentId:true,username:true,student:{select:{name:true}}}}
+};
+
+function maskBuyerEmail(email){
+  if(typeof email!=="string")return null;
+  const at=email.lastIndexOf("@");
+  if(at<1)return "•••";
+  const [local,domain]=[email.slice(0,at),email.slice(at+1)];
+  const dot=domain.lastIndexOf(".");
+  const suffix=dot>0?domain.slice(dot):"";
+  return local.slice(0,1)+"•••@"+domain.slice(0,1)+"•••"+suffix;
+}
+
+const contains=search=>({contains:search,mode:"insensitive"});
+async function listCommissions(db,staff,query={},own=false){
+  const id=staff?.studentId;
+  if(!id||!staff.active||(!own&&staff.role!=="ADMIN")||(own&&!SALES_ROLES.includes(staff.role)))throw fail("Acesso não autorizado.",403);
+  const p=commissionPagination(query);
+  // Never let query parameters widen affiliate scope, even accidentally.
+  if(own&&p.sellerId&&p.sellerId!==id)throw fail("Acesso não autorizado.",403);
+  const where={status:"CONFIRMED"};
+  if(own||p.sellerId)where.sellerId=own?id:p.sellerId;
+  if(p.search){
+    where.OR=[{promoCode:contains(p.search)},{buyer:{is:{name:contains(p.search)}}}];
+    if(!own)where.OR.push({buyer:{is:{email:contains(p.search)}}},{seller:{is:{username:contains(p.search)}}},{seller:{is:{student:{is:{name:contains(p.search)}}}}});
+  }
+  let coupon=null;
+  if(own){
+    const current=await db.staffAccess.findUnique({where:{studentId:id},select:{active:true,role:true,promoCode:true,commissionBps:true,student:{select:{status:true}}}});
+    if(!current?.active||!SALES_ROLES.includes(current.role)||current.student?.status!=="ACTIVE")throw fail("Acesso não autorizado.",403);
+    coupon={code:current.promoCode??null,commissionBps:current.commissionBps,active:current.active&&Boolean(current.promoCode)};
+  }
+
+  const [rows,aggregate]=await db.$transaction([
+    db.couponRedemption.findMany({where,select:selectEntry,skip:p.skip,take:p.take,orderBy:[{createdAt:"desc"},{id:"desc"}]}),
+    db.couponRedemption.aggregate({where,_count:{_all:true},_sum:{paidCents:true,commissionCents:true}})
+  ],{isolationLevel:"RepeatableRead"});
+  // Construct exact output explicitly. No raw payment reference, credentials or student metadata.
+  const items=rows.map(row=>({
+    id:row.id,promoCode:row.promoCode,plan:row.plan,billing:row.billing,paidCents:row.paidCents,
+    commissionBps:row.commissionBps,commissionCents:row.commissionCents,createdAt:row.createdAt,
+    buyer:{name:row.buyer?.name??null,email:own?maskBuyerEmail(row.buyer?.email):row.buyer?.email??null},
+    seller:{studentId:row.seller?.studentId??null,username:row.seller?.username??null,name:row.seller?.student?.name??null}
+  }));
+  const total=aggregate._count._all;
+  return {items,total,page:p.page,pageSize:p.pageSize,totals:{confirmedCount:total,paidCents:aggregate._sum.paidCents??0,commissionCents:aggregate._sum.commissionCents??0},coupon};
+}
+module.exports={recordConfirmedRedemption,markRefundedRedemption,calculateCommissionCents,listCommissions,commissionPagination};

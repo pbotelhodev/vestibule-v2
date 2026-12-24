@@ -12,6 +12,7 @@ import Enterprise from "./pages/landing/Enterprise";
 import Plans from "./pages/landing/Plans";
 import Checkout from "./pages/landing/Checkout";
 import StaffPanel from "./pages/staff/StaffPanel";
+import StaffLogin from "./pages/staff/StaffLogin";
 /* Sobre */
 /* Contato */
 /* Termos e Privacidade */
@@ -92,6 +93,7 @@ export default function App() {
         <Route path="*" element={<ErrorPage inPanel />} />
       </Route>
 
+      <Route path="/staff/login" element={<StaffLogin />} />
       <Route path="/staff" element={<StaffPanel />} />
       <Route path="/admin" element={<Navigate to="/staff" replace />} />
 

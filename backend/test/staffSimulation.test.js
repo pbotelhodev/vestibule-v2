@@ -65,23 +65,32 @@ test("pagination rejects arbitrary query shapes and returns only required list f
 test("staff simulations are guarded by real ADMIN/CONTENT middleware and reject SALES",async()=>{
  const {createStaffSimulationRouter}=require("../src/routes/StaffSimulationRoute");
  const {createStaffIdentity,requireStaffRole}=require("../src/middlewares/staffIdentity");
- const db={staffAccess:{findUnique:async({where})=>["ADMIN","CONTENT","SALES"].includes(where.studentId)?{studentId:where.studentId,role:where.studentId,active:true,student:{role:"STUDENT",status:"ACTIVE"}}:null}};
+ const {issueStaffToken}=require("../src/services/staffJwt");
+ const {createHash}=require("node:crypto");
+ process.env.JWT_SECRET ||= "test-only-staff-key-never-for-production-1234567";
+ const sessions=new Map();
+ const db={staffSession:{findUnique:async({where})=>sessions.get(where.tokenHash)||null}};
  const router=createStaffSimulationRouter(db,requireStaffRole);
- // Express registers the gate before every simulation endpoint, including detail and writes.
  const gate=router.stack[0];
  assert.ok(gate.match("/simulations"));assert.ok(gate.match("/simulations/id"));
  assert.equal(router.stack.slice(1).length,4);
  const identity=createStaffIdentity(db);
  async function run(id){
-   const req=id?{user:{id,role:"STUDENT",status:"ACTIVE"}}:{};
+   let req={get:()=>""};
+   if(id){
+     const {token,expiresAt}=issueStaffToken(id);
+     if(["ADMIN","CONTENT","SALES","AFFILIATE"].includes(id)) sessions.set(createHash("sha256").update(token).digest("hex"),{id:"session-"+id,studentId:id,expiresAt,staff:{studentId:id,username:"username-"+id,role:id,active:true,student:{id,role:"STUDENT",status:"ACTIVE"}}});
+     req={get:()=> "Bearer "+token};
+   }
    let status=200,passed=false;
    const res={set(){return this;},status(n){status=n;return this;},json(){return this;}};
-   await identity(req,res,()=>gate.handle(req,res,()=>{passed=true;}));
+   await identity(req,res,error=>{if(error)throw error;return gate.handle(req,res,()=>{passed=true;});});
    return {status,passed};
  }
  assert.deepEqual(await run(null),{status:401,passed:false});
- assert.deepEqual(await run("OTHER"),{status:403,passed:false});
+ assert.deepEqual(await run("OTHER"),{status:401,passed:false});
  assert.deepEqual(await run("SALES"),{status:403,passed:false});
+ assert.deepEqual(await run("AFFILIATE"),{status:403,passed:false});
  assert.deepEqual(await run("ADMIN"),{status:200,passed:true});
  assert.deepEqual(await run("CONTENT"),{status:200,passed:true});
 });

@@ -84,6 +84,7 @@ model Student {
   targetScore       Int?
   sessions          StudentSession[]
   staffAccess       StaffAccess?
+  couponRedemptions CouponRedemption[]
   @@index([planExpiresAt])
 }
 
@@ -229,6 +230,7 @@ model EnterpriseLead {
 enum StaffRole {
   ADMIN
   SALES
+  AFFILIATE
   CONTENT
 }
 
@@ -237,6 +239,11 @@ model StaffAccess {
   role StaffRole
   active Boolean @default(true)
   promoCode String? @unique
+  username String? @unique
+  passwordHash String?
+  commissionBps Int @default(0)
+  sessions StaffSession[]
+  couponRedemptions CouponRedemption[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
@@ -253,4 +260,38 @@ model StaffAudit {
   createdAt DateTime @default(now())
   @@index([actorStudentId, createdAt])
   @@index([targetType, targetId, createdAt])
+}
+model StaffSession {
+  id String @id @default(uuid())
+  tokenHash String @unique
+  studentId String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  staff StaffAccess @relation(fields: [studentId], references: [studentId], onDelete: Cascade)
+  @@index([studentId])
+  @@index([expiresAt])
+}
+
+enum CouponRedemptionStatus {
+  CONFIRMED
+  REFUNDED
+}
+
+model CouponRedemption {
+  id String @id @default(uuid())
+  sellerId String
+  buyerId String
+  paymentRef String @unique
+  promoCode String
+  plan Plan
+  billing String
+  paidCents Int
+  commissionBps Int
+  commissionCents Int
+  status CouponRedemptionStatus @default(CONFIRMED)
+  createdAt DateTime @default(now())
+  seller StaffAccess @relation(fields: [sellerId], references: [studentId])
+  buyer Student @relation(fields: [buyerId], references: [id])
+  @@index([sellerId, createdAt])
+  @@index([buyerId])
 }

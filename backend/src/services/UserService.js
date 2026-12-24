@@ -19,11 +19,12 @@ const serializeStudent = async student => {
   const now = new Date();
   const period = subscriptionPeriod(student, now);
   const planActive = period.planActive;
-  const [quota, staff] = await Promise.all([getQuota(db, { studentId: student.id, plan: planActive }), db.staffAccess.findUnique({where:{studentId:student.id},select:{role:true,active:true}})]);
+  const quota = await getQuota(db, { studentId: student.id, plan: planActive });
   const publicStudent = Object.fromEntries(Object.keys(publicSelect).map(key => [key, student[key]]));
-  return { ...publicStudent, ...period, planUpgradeCreditCents: planUpgradeCreditCents(student, now), planQuoteAsOf: now, staffRole: staff?.active ? staff.role : null, credits: quota.remaining, quota };
+  return { ...publicStudent, ...period, planUpgradeCreditCents: planUpgradeCreditCents(student, now), planQuoteAsOf: now, credits: quota.remaining, quota };
 };
 
+const isInternalEmail = value => typeof value === "string" && value.trim().toLowerCase().endsWith("@staff.vestibule.invalid");
 const normalizeNickname = value => {
   if (value == null || value === "") return null;
   if (typeof value !== "string" || value.length > 60 || /[@\p{Cc}\p{Cf}]/u.test(value)) throw error("Informe um apelido válido, sem e-mail e com até 60 caracteres.");
@@ -37,7 +38,7 @@ const registerStudent = async (data = {}) => {
   const email = typeof data.email === "string" ? data.email.trim().toLowerCase() : "";
   const password = data.password;
   if (name.length < 2 || name.length > 120) throw error("Informe um nome válido.");
-  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw error("Informe um e-mail válido.");
+  if (isInternalEmail(email) || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw error("Informe um e-mail válido.");
   if (typeof password !== "string" || password.length < 8 || Buffer.byteLength(password, "utf8") > 72) throw error("A senha precisa ter pelo menos 8 caracteres e no máximo 72 bytes.");
   if (password !== data.confirmePass) throw error("As senhas não coincidem.");
   // Never accept role, plan, status or user identifiers from a signup payload.
@@ -56,6 +57,7 @@ const loginStudent = async (data = {}) => {
   const email = typeof data.email === "string" ? data.email.trim().toLowerCase() : "";
   const password = data.password;
   if (!email || typeof password !== "string" || !password || Buffer.byteLength(password,"utf8") > 72) throw error("Informe e-mail e senha.");
+  if (isInternalEmail(email)) throw error("E-mail ou senha inválidos.", 401);
   const student = await db.student.findUnique({ where: { email } });
   // Uniform failure message; no privileged fields are returned.
   if (!student?.passwordHash || !(await bcrypt.compare(password, student.passwordHash)) || student.status !== "ACTIVE" || student.role !== "STUDENT") {
@@ -83,6 +85,7 @@ const logoutStudent = async sessionId => db.studentSession.deleteMany({ where: {
 const updateStudent = async (studentId, data = {}) => {
   if (!data || typeof data !== "object" || Array.isArray(data)) throw error("Dados inválidos.");
   const updates = {};
+  if (Object.hasOwn(data, "email") && isInternalEmail(data.email)) throw error("Informe um e-mail válido.");
   if (Object.hasOwn(data, "name")) {
     if (typeof data.name !== "string" || data.name.trim().length < 2 || data.name.trim().length > 120) throw error("Informe um nome válido.");
     updates.name = data.name.trim().replace(/\s+/g, " ");

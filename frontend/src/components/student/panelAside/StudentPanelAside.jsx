@@ -13,7 +13,6 @@ import {
   Notebook,
   Trophy,
   UserRound,
-  ShieldCheck,
   X,
 } from "lucide-react";
 
@@ -115,7 +114,6 @@ const PanelAside = ({ student }) => {
   const isPremium = currentPlan === "premium";
 
   const visibleNavItems = navItems.filter((item) => theme.rank >= item.minPlan);
-  if (["ADMIN","SALES","CONTENT"].includes(student?.staffRole)) visibleNavItems.push({label:"Gestão",path:"/staff",Icon:ShieldCheck,minPlan:1});
 
   const openAside = () => setIsOpen(true);
   const closeAside = () => setIsOpen(false);
