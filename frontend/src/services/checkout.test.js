@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { checkoutPath, checkoutAuthPath, checkoutReturnFrom, postAuthDestination, shouldPreserveCheckout, checkoutAccountGaps, isCheckoutPhoneValid } from "./checkout.js";
+import { checkoutPath, subscriptionMode, checkoutAuthPath, checkoutReturnFrom, postAuthDestination, shouldPreserveCheckout, checkoutAccountGaps, isCheckoutPhoneValid } from "./checkout.js";
 
 test("paid plans have distinct valid checkout routes", () => {
   assert.equal(checkoutPath("pro"), "/checkout/pro");
@@ -37,4 +37,12 @@ test("checkout preserves selected annual billing and payment method through logi
   assert.equal(checkoutReturnFrom({search:"?returnTo=https://bad.test"}), undefined);
   assert.equal(checkoutReturnFrom({search:"?returnTo="+encodeURIComponent("/checkout/pro?billing=annual&method=card&redirect=https://bad.test")}), undefined);
   assert.equal(checkoutAuthPath("login","//bad.test"), "/login");
+});
+test("checkout distinguishes renewal, upgrade, downgrade and a new subscription", () => {
+  assert.equal(subscriptionMode("PRO","pro"), "renew");
+  assert.equal(subscriptionMode("premium","premium"), "renew");
+  assert.equal(subscriptionMode("pro","premium"), "upgrade");
+  assert.equal(subscriptionMode("premium","pro"), "downgrade");
+  assert.equal(subscriptionMode("free","premium"), "new");
+  assert.equal(subscriptionMode(undefined,"pro"), "new");
 });

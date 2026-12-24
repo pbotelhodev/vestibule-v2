@@ -33,6 +33,14 @@ export function postAuthDestination(from) {
 
 
 
+export function subscriptionMode(activePlan, selectedPlan) {
+  const active = String(activePlan ?? "").toLowerCase();
+  const target = String(selectedPlan ?? "").toLowerCase();
+  if (["pro", "premium"].includes(active) && active === target) return "renew";
+  if (active === "pro" && target === "premium") return "upgrade";
+  if (active === "premium" && target === "pro") return "downgrade";
+  return "new";
+}
 export const isCheckoutPhoneValid = value => /^[1-9]\d{9,14}$/.test(digitsOnly(value));
 
 export function checkoutAccountGaps(student) {
