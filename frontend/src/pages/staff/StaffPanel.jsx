@@ -861,11 +861,19 @@ function Institutions({ staffRole, onOpen, initialSection="institutions" }) {
           Cadastrar instituição
         </button>}
       </Header>
-      <nav aria-label="Seções de instituições" className="mb-5 inline-flex max-w-full flex-wrap gap-1 rounded-xl bg-slate-100 p-1">{[["institutions","Instituições"],["leads","Solicitações comerciais"],["approvals","Aprovações"],...(staffRole==="ADMIN"?[["trash","Lixeira"]]:[])].map(([id,label])=><button key={id} type="button" aria-pressed={id===view||(id==="leads"&&leadView)} onClick={()=>switchView(id)} className={"cursor-pointer rounded-lg px-4 py-2.5 text-sm font-semibold transition "+((id===view||(id==="leads"&&leadView))?"bg-white text-teal-800 shadow-sm":"text-slate-600 hover:text-teal-800")}>{label}</button>)}</nav>
-      {view==="approvals"?<><div className="mb-4 inline-flex max-w-full flex-wrap gap-1 rounded-xl border border-slate-200 bg-white p-1">{[["changes","Alterações institucionais"],["removals","Solicitações de exclusão"]].map(([id,label])=><button key={id} type="button" aria-pressed={approvalView===id} onClick={()=>setApprovalView(id)} className={"cursor-pointer rounded-lg px-3 py-2 text-xs font-semibold "+(approvalView===id?"bg-teal-50 text-teal-800":"text-slate-500 hover:text-teal-800")}>{label}</button>)}</div>{approvalView==="changes"?<InstitutionApprovals staffRole={staffRole}/>:<InstitutionRemovalRequests staffRole={staffRole}/>}</>:view==="trash"&&staffRole==="ADMIN"?<InstitutionTrash/>:<>
+      <nav aria-label="Seções de instituições" className="mb-5 flex w-fit max-w-full flex-wrap gap-1 rounded-xl bg-slate-100 p-1">{[["institutions","Instituições"],["leads","Solicitações comerciais"],["approvals","Aprovações"],...(staffRole==="ADMIN"?[["trash","Lixeira"]]:[])].map(([id,label])=><button key={id} type="button" aria-pressed={id===view||(id==="leads"&&leadView)} onClick={()=>switchView(id)} className={"cursor-pointer rounded-lg px-4 py-2.5 text-sm font-semibold transition "+((id===view||(id==="leads"&&leadView))?"bg-white text-teal-800 shadow-sm":"text-slate-600 hover:text-teal-800")}>{label}</button>)}</nav>
+      {(view==="approvals"||leadView)&&(
+        <nav aria-label={view==="approvals"?"Tipos de aprovação":"Tipos de solicitações comerciais"} className="mb-5 flex w-full min-w-0 flex-wrap gap-x-5 gap-y-1 border-b border-slate-200">
+          {(view==="approvals"?[["changes","Alterações institucionais"],["removals","Solicitações de exclusão"]]:[["leads","Solicitações"],["archived-leads","Excluídas"]]).map(([id,label])=>{
+            const selected=view==="approvals"?approvalView===id:view===id;
+            return <button key={id} type="button" aria-pressed={selected} onClick={()=>view==="approvals"?setApprovalView(id):switchView(id)} className={"-mb-px cursor-pointer border-b-2 px-1 pb-3 pt-1 text-sm font-semibold transition-colors "+(selected?"border-teal-600 text-teal-800":"border-transparent text-slate-500 hover:text-teal-800")}>{label}</button>;
+          })}
+        </nav>
+      )}
+      {view==="approvals"?(approvalView==="changes"?<InstitutionApprovals staffRole={staffRole}/>:<InstitutionRemovalRequests staffRole={staffRole}/>):view==="trash"&&staffRole==="ADMIN"?<InstitutionTrash/>:<>
       <section className={panel}>
         <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
-          {leadView?<div className="inline-flex max-w-full gap-1 rounded-xl bg-slate-100 p-1">{[["leads","Solicitações"],["archived-leads","Excluídas"]].map(([id,label])=><button key={id} type="button" onClick={()=>switchView(id)} aria-pressed={view===id} className={"cursor-pointer rounded-lg px-3 py-2 text-xs font-semibold "+(view===id?"bg-white text-teal-800 shadow-sm":"text-slate-600")}>{label}</button>)}</div>:<div><h2 className="font-semibold text-[#17332f]">Instituições cadastradas</h2><p className="mt-1 text-xs text-slate-500">{list.data?.total??"—"} instituição(ões)</p></div>}
+          {leadView?<div><h2 className="font-semibold text-[#17332f]">{view==="archived-leads"?"Solicitações excluídas":"Solicitações comerciais"}</h2></div>:<div><h2 className="font-semibold text-[#17332f]">Instituições cadastradas</h2><p className="mt-1 text-xs text-slate-500">{list.data?.total??"—"} instituição(ões)</p></div>}
           <div className="w-full min-w-0 sm:max-w-md">
             <SearchBar list={list} placeholder="Nome, e-mail ou instituição" />
           </div>
