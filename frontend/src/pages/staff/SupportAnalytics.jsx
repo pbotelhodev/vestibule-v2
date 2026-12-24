@@ -1,59 +1,71 @@
 import {useEffect,useState} from "react";
-import {ArrowDownRight,ArrowUpRight,Minus,RefreshCw} from "lucide-react";
+import {RefreshCw, ArrowUpRight} from "lucide-react";
 import {staffApi as api} from "../../services/staffAuth";
 
 const num=value=>Number(value||0).toLocaleString("pt-BR");
 const monthName=key=>new Date(key+"-15T12:00:00Z").toLocaleDateString("pt-BR",{month:"long",year:"numeric",timeZone:"America/Sao_Paulo"});
 const monthShort=key=>new Date(key+"-15T12:00:00Z").toLocaleDateString("pt-BR",{month:"short",timeZone:"America/Sao_Paulo"}).replace(".","");
-const card="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5";
-function Delta({current,previous}){
- const difference=current-previous;
- const text=previous===0?(current>0?"+"+num(current)+" vs. mês anterior":"Sem variação"):(difference>0?"+":"")+num(Math.round(difference/previous*100))+"% vs. mês anterior";
- const Icon=difference>0?ArrowUpRight:difference<0?ArrowDownRight:Minus;
- return <span className={"inline-flex items-center gap-1 text-xs font-semibold "+(difference>0?"text-teal-700":difference<0?"text-slate-600":"text-slate-500")}><Icon className="size-3.5"/>{text}</span>;
+const card="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm shadow-slate-900/[.035] sm:p-5";
+function Legend({items}){
+ return <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium text-slate-500">{items.map(([label,tone])=><span key={label} className="inline-flex items-center gap-1.5"><span className={"size-2.5 rounded-sm "+tone}/>{label}</span>)}</div>;
 }
-function MonthlyChart({months}){
- const current=months.at(-1),previous=months.at(-2);
- if(!current||!previous)return null;
- const max=Math.max(1,...months.flatMap(m=>[m.received,m.closed]));
- return <article className={card}>
-  <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-lg font-bold tracking-tight text-[#17332f]">Movimentação mensal</h3><p className="mt-1 text-xs text-slate-500">Chamados recebidos e concluídos nos últimos seis meses.</p></div><span className="rounded-lg border border-teal-100 bg-teal-50 px-2.5 py-1 text-xs font-semibold capitalize text-teal-800">{monthName(current.month)}</span></div>
-  <div className="mt-5 grid grid-cols-2 gap-3 rounded-xl bg-[#f3f8f7] p-3.5 sm:p-4">
-   <div className="min-w-0 border-r border-slate-200 pr-3"><p className="text-xs font-semibold text-slate-600">Recebidos no mês</p><p className="mt-1 text-3xl font-bold tracking-tight text-[#17332f] tabular-nums">{num(current.received)}</p><p className="mt-1"><Delta current={current.received} previous={previous.received}/></p><p className="mt-1 text-[11px] text-slate-500">Anterior: {num(previous.received)}</p></div>
-   <div className="min-w-0"><p className="text-xs font-semibold text-slate-600">Concluídos no mês</p><p className="mt-1 text-3xl font-bold tracking-tight text-teal-800 tabular-nums">{num(current.closed)}</p><p className="mt-1"><Delta current={current.closed} previous={previous.closed}/></p><p className="mt-1 text-[11px] text-slate-500">Anterior: {num(previous.closed)}</p></div>
+function MonthlyChart({months,onRefresh}){
+ const current=months.at(-1),first=months[0];
+ if(!current||!first)return null;
+ const rawMax=Math.max(4,...months.flatMap(m=>[m.received,m.closed]));
+ const step=Math.max(1,Math.ceil(rawMax/4));
+ const max=step*4;
+ return <article className={card+" flex h-full flex-col"}>
+  <header className="flex items-start justify-between gap-3">
+   <div className="min-w-0"><p className="text-xs font-semibold text-teal-700">Histórico de atendimento</p><h3 className="mt-1 text-lg font-bold tracking-tight text-[#17332f]">Movimentação mensal</h3><p className="mt-1 text-xs leading-relaxed text-slate-500">{monthShort(first.month)} – {monthName(current.month)}</p></div>
+   <button type="button" onClick={onRefresh} aria-label="Atualizar indicadores" title="Atualizar indicadores" className="inline-flex shrink-0 cursor-pointer rounded-xl border border-slate-200 p-2.5 text-teal-700 hover:bg-teal-50"><RefreshCw className="size-4"/></button>
+  </header>
+  <div className="mt-4"><Legend items={[["Recebidos","bg-[#A4B7BE]"],["Concluídos","bg-[#087E76]"]]}/></div>
+  <div className="relative mt-4 flex min-h-[190px] flex-1 flex-col sm:min-h-[220px]">
+    <div className="flex min-h-[160px] flex-1 gap-2.5">
+      <div className="flex shrink-0 flex-col justify-between pb-0.5 text-right text-[10px] font-medium tabular-nums text-slate-400">{[max,step*3,step*2,step,0].map(value=><span key={value}>{num(value)}</span>)}</div>
+      <div className="relative grid min-w-0 flex-1 grid-cols-6 gap-1.5 sm:gap-2.5">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex flex-col justify-between">{[0,1,2,3,4].map(i=><span key={i} className="border-t border-dashed border-slate-200"/> )}</div>
+        {months.map(m=><div key={m.month} className={"relative isolate flex min-w-0 flex-col justify-end rounded-t-lg px-0.5 sm:px-1 "+(m.month===current.month?"bg-teal-50/55":"")} aria-label={monthName(m.month)+": "+m.received+" recebidos, "+m.closed+" concluídos"}>
+          <div className="flex h-full min-h-0 items-end justify-center gap-1 sm:gap-1.5">
+           {[["Recebidos",m.received,"bg-[#A4B7BE]"],["Concluídos",m.closed,"bg-[#087E76]"]].map(([label,value,tone])=><div key={label} className="relative flex h-full min-w-0 w-[38%] max-w-9 flex-col justify-end" title={label+": "+value}>
+            <div className="relative w-full" style={{height:value?value/max*100+"%":"0px"}}><span className="absolute -top-5 left-1/2 -translate-x-1/2 whitespace-nowrap text-[10px] font-bold tabular-nums text-slate-700">{value||""}</span><div className={"h-full rounded-t-md "+tone}/></div>
+           </div>)}
+          </div>
+        </div>)}
+      </div>
+    </div>
+    <div className="ml-7 mt-2 grid grid-cols-6 gap-1.5 sm:gap-2.5">{months.map(m=><p key={m.month} className={"text-center text-xs "+(m.month===current.month?"font-bold text-teal-800":"font-medium text-slate-500")}>{monthShort(m.month)}</p>)}</div>
   </div>
-  <div className="mt-5 flex flex-wrap items-center gap-4 text-xs font-medium text-slate-500"><span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-slate-300"/>Recebidos</span><span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-[#087E76]"/>Concluídos</span></div>
-  <div className="mt-3 grid grid-cols-6 gap-2 sm:gap-4">
-   {months.map(m=><div key={m.month} className="min-w-0" aria-label={monthName(m.month)+": "+m.received+" recebidos, "+m.closed+" concluídos"}>
-    <div className="relative flex h-36 items-end justify-center gap-1 border-b border-slate-200 bg-[repeating-linear-gradient(to_top,transparent,transparent_34px,#f1f5f9_35px)] px-0.5 sm:h-44">
-     <div title={num(m.received)+" recebidos"} style={{height:m.received?Math.max(3,m.received/max*100)+"%":"2px"}} className="w-[40%] max-w-9 rounded-t-md bg-slate-300"/>
-     <div title={num(m.closed)+" concluídos"} style={{height:m.closed?Math.max(3,m.closed/max*100)+"%":"2px"}} className="w-[40%] max-w-9 rounded-t-md bg-[#087E76]"/>
-    </div><p className={"mt-2 text-center text-xs "+(m.month===current.month?"font-bold text-teal-800":"font-medium text-slate-500")}>{monthShort(m.month)}</p><p className="mt-0.5 text-center text-[10px] font-semibold tabular-nums text-slate-500">{num(m.received)} / <span className="text-teal-800">{num(m.closed)}</span></p>
-   </div>)}
-  </div>
+  <div className="mt-4 flex items-center gap-2 border-t border-slate-100 pt-3 text-xs text-slate-500"><ArrowUpRight className="size-4 shrink-0 text-teal-700"/><span>O mês atual é destacado para facilitar a comparação com o histórico.</span></div>
  </article>;
 }
 function CollaboratorChart({collaborators}){
  const max=Math.max(1,...collaborators.flatMap(a=>[a.closed,a.previousClosed]));
- return <article className={card+" flex flex-col"}>
-  <div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className="text-lg font-bold tracking-tight text-[#17332f]">Desempenho da equipe</h3><p className="mt-1 text-xs text-slate-500">Conclusões por responsável, comparadas ao mês anterior.</p></div><span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">{num(collaborators.filter(a=>a.active).length)} ativos</span></div>
-  <div className="mt-4 flex flex-wrap items-center gap-4 text-xs text-slate-500"><span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-[#087E76]"/>Este mês</span><span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-slate-300"/>Mês anterior</span></div>
-  <div className="mt-3 max-h-[330px] flex-1 divide-y divide-slate-100 overflow-y-auto pr-1">
-   {collaborators.length?collaborators.map(a=><article key={a.id} className="py-3 first:pt-1 last:pb-0"><div className="flex flex-wrap items-center justify-between gap-2"><span className="min-w-0 break-words text-sm font-semibold text-slate-800">{a.name}{a.isMine&&<span className="ml-1 text-xs font-medium text-teal-700">(Você)</span>}{!a.active&&<span className="ml-1 text-xs font-medium text-slate-500">(Inativo)</span>}</span><span className="rounded-md bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-800">{num(a.pending)} pend.</span></div>
-    <div className="mt-2 grid gap-1.5"><div className="flex items-center gap-2"><div className="h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-[#087E76]" style={{width:(a.closed/max*100)+"%"}}/></div><span className="w-8 text-right text-xs font-bold tabular-nums text-teal-800">{num(a.closed)}</span></div><div className="flex items-center gap-2"><div className="h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-slate-300" style={{width:(a.previousClosed/max*100)+"%"}}/></div><span className="w-8 text-right text-xs font-semibold tabular-nums text-slate-500">{num(a.previousClosed)}</span></div></div>
+ const active=collaborators.filter(a=>a.active).length;
+ return <article className={card+" flex h-full flex-col"}>
+  <header className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-semibold text-teal-700">Produtividade</p><h3 className="mt-1 text-lg font-bold tracking-tight text-[#17332f]">Desempenho da equipe</h3><p className="mt-1 text-xs text-slate-500">Conclusões por responsável.</p></div><span className="rounded-full border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600">{num(active)} ativos</span></header>
+  <div className="mt-4"><Legend items={[["Este mês","bg-[#087E76]"],["Mês anterior","bg-[#A4B7BE]"]]}/></div>
+  <div className="mt-3 min-h-0 max-h-[264px] flex-1 divide-y divide-slate-100 overflow-y-auto pr-1">
+   {collaborators.length?collaborators.map((a,index)=><article key={a.id} className="grid grid-cols-[2rem_minmax(0,1fr)] items-start gap-2.5 py-2 first:pt-1 last:pb-1">
+    <div aria-hidden="true" className="mt-0.5 grid size-8 place-items-center rounded-lg bg-[#edf6f4] text-xs font-bold text-teal-800">{String(index+1).padStart(2,"0")}</div>
+    <div className="min-w-0"><div className="flex flex-wrap items-center justify-between gap-1.5"><p className="min-w-0 break-words text-sm font-semibold text-[#17332f]">{a.name}{a.isMine&&<span className="ml-1 text-[11px] font-medium text-teal-700">(Você)</span>}{!a.active&&<span className="ml-1 text-[11px] font-medium text-slate-500">(Inativo)</span>}</p><span className={"rounded-md px-2 py-1 text-[11px] font-semibold "+(a.pending?"bg-amber-50 text-amber-800":"bg-slate-50 text-slate-500")}>{num(a.pending)} {a.pending===1?"pendente":"pendentes"}</span></div>
+    <div className="mt-1.5 grid gap-1">
+     {[["Este mês",a.closed,"bg-[#087E76]","text-teal-800"],["Mês anterior",a.previousClosed,"bg-[#A4B7BE]","text-slate-500"]].map(([label,value,tone,color])=><div key={label} title={label+": "+value} className="flex items-center gap-2"><div className="h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-100"><div className={"h-full rounded-full "+tone} style={{width:value/max*100+"%"}}/></div><span className={"w-7 text-right text-xs font-bold tabular-nums "+color}>{num(value)}</span></div>)}
+    </div></div>
    </article>):<div className="rounded-xl border border-dashed border-slate-200 p-4 text-center text-sm text-slate-500">Sem colaboradores com atendimentos.</div>}
   </div>
-  <p className="mt-3 border-t border-slate-100 pt-3 text-[11px] leading-relaxed text-slate-500">As conclusões são atribuídas ao responsável pelo chamado. Pendências correspondem à fila atual.</p>
+  <div className="mt-auto border-t border-slate-100 pt-3"><p className="text-xs leading-relaxed text-slate-500">Conclusões atribuídas ao responsável. Pendências representam o volume atual de atendimento.</p></div>
  </article>;
 }
 function PersonalMetrics({data}){
  const current=data.months?.at(-1),previous=data.months?.at(-2),own=data.collaborators?.[0];
  if(!current||!previous)return null;
- return <section className={card}><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-base font-bold text-[#17332f]">Meu desempenho no mês</h3><span className="text-xs capitalize text-slate-500">{monthName(current.month)}</span></div><div className="mt-3 grid gap-3 sm:grid-cols-3">{[["Atribuídos",current.received],["Concluídos",current.closed],["Pendentes agora",own?.pending??0]].map(([label,value])=><div key={label} className="rounded-xl bg-slate-50 p-3.5"><p className="text-xs font-semibold text-slate-600">{label}</p><p className="mt-1 text-2xl font-bold tabular-nums text-teal-800">{num(value)}</p></div>)}</div><p className="mt-3 text-xs text-slate-500">Concluídos no mês anterior: {num(previous.closed)}.</p></section>;
+ return <section className={card}><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-base font-bold text-[#17332f]">Meu desempenho no mês</h3><span className="text-xs capitalize text-slate-500">{monthName(current.month)}</span></div><div className="mt-3 grid auto-rows-fr grid-cols-1 gap-2 sm:grid-cols-3">{[["Atribuídos",current.received],["Concluídos",current.closed],["Pendentes agora",own?.pending??0]].map(([label,value])=><div key={label} className="flex min-h-[96px] flex-col justify-between rounded-xl border border-slate-100 bg-slate-50 p-3.5"><p className="text-xs font-semibold text-slate-600">{label}</p><p className="mt-1 text-2xl font-bold tabular-nums text-teal-800">{num(value)}</p></div>)}</div><p className="mt-3 text-xs text-slate-500">Concluídos no mês anterior: {num(previous.closed)}.</p></section>;
 }
 export default function SupportAnalytics({version,isAdmin}){
  const [state,setState]=useState(null),[error,setError]=useState(""),[retry,setRetry]=useState(0);
  useEffect(()=>{let active=true;api.get("/staff/support/dashboard").then(r=>{if(active){setState(r.data);setError("");}}).catch(e=>{if(active)setError(e?.response?.data?.message||"Não foi possível carregar as métricas.");});return()=>{active=false;};},[version,retry]);
- if(!state)return error?<div role="alert" className={card+" text-sm text-rose-700"}>{error} <button type="button" className="cursor-pointer font-semibold underline" onClick={()=>setRetry(v=>v+1)}>Tentar novamente</button></div>:<div aria-label="Carregando métricas" className="grid gap-4 xl:grid-cols-2"><div className="h-80 animate-pulse rounded-2xl bg-slate-200/80"/><div className="h-80 animate-pulse rounded-2xl bg-slate-200/80"/></div>;
- return <div className="space-y-3">{error&&<p role="alert" className="text-sm text-rose-700">{error}</p>}<div className="flex items-center justify-end"><button type="button" className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-teal-700 hover:underline" onClick={()=>setRetry(v=>v+1)}><RefreshCw className="size-3.5"/>Atualizar indicadores</button></div>{isAdmin&&state.isAdmin?<div className="grid items-start gap-4 xl:grid-cols-[1.25fr_1fr]"><MonthlyChart months={state.months||[]}/><CollaboratorChart collaborators={state.collaborators||[]}/></div>:<PersonalMetrics data={state}/>}</div>;
+ if(!state)return error?<div role="alert" className={card+" text-sm text-rose-700"}>{error} <button type="button" className="cursor-pointer font-semibold underline" onClick={()=>setRetry(v=>v+1)}>Tentar novamente</button></div>:<div aria-label="Carregando métricas" className={"grid gap-4 "+(isAdmin?"xl:grid-cols-2":"")}><div className="h-64 animate-pulse rounded-2xl bg-slate-200/80"/>{isAdmin&&<div className="h-64 animate-pulse rounded-2xl bg-slate-200/80"/>}</div>;
+ return <div className="space-y-2">{error&&<p role="alert" className="text-sm text-rose-700">{error}</p>}{isAdmin&&state.isAdmin?<div className="grid items-stretch gap-4 xl:grid-cols-[1.1fr_1fr]"><MonthlyChart months={state.months||[]} onRefresh={()=>setRetry(v=>v+1)}/><CollaboratorChart collaborators={state.collaborators||[]}/></div>:<PersonalMetrics data={state}/>}</div>;
 }
