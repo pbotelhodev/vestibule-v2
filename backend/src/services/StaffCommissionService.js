@@ -45,7 +45,7 @@ async function recordConfirmedRedemption(db,confirmedPayment){
   const record=async tx=>{
     const previous=await tx.couponRedemption.findUnique({where:{paymentRef:data.paymentRef}});
     if(previous)return samePayment(previous,data);
-    const seller=await tx.staffAccess.findUnique({where:{studentId:data.sellerId},select:{studentId:true,commissionBps:true}});
+    const seller=await tx.staffAccess.findUnique({where:{studentId:data.sellerId},select:{studentId:true,linkedStudentId:true,commissionBps:true}});
     const buyer=await tx.student.findUnique({where:{id:data.buyerId},select:{id:true,role:true}});
     if(!seller||!buyer||buyer.role!=="STUDENT")throw fail("Atribuição do pagamento não encontrada.",404);
     const recurring=data.billing==="monthly";
@@ -57,7 +57,7 @@ async function recordConfirmedRedemption(db,confirmedPayment){
       where:{buyerId:data.buyerId,billing:"monthly",paymentMethod:"pix_automatic"},
       select:{id:true}
     }):null;
-    const suppressCommission=recurring&&Boolean(previousPix|| (original&&data.paymentMethod==="pix_automatic"));
+    const suppressCommission=seller.linkedStudentId===data.buyerId||(recurring&&Boolean(previousPix|| (original&&data.paymentMethod==="pix_automatic")));
     const commissionBps=suppressCommission?0:seller.commissionBps;
     const commissionCents=calculateCommissionCents(data.paidCents,commissionBps);
     const row=await tx.couponRedemption.create({data:{...data,commissionBps,commissionCents,status:"CONFIRMED"}});

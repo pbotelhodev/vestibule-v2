@@ -14,10 +14,10 @@ async function resolveCouponSeller(db, code, buyerId) {
   if (!normalized) throw quoteError("Informe um cupom válido.");
   const seller=await db.staffAccess.findFirst({
     where:{promoCode:{equals:normalized,mode:"insensitive"},roles:{has:"AFFILIATE"},active:true,removedAt:null,student:{is:{status:"ACTIVE"}}},
-    select:{studentId:true},
+    select:{studentId:true,linkedStudentId:true},
   });
   if (!seller) throw quoteError("Cupom inválido ou indisponível.");
-  if (seller.studentId===buyerId) throw quoteError("Não é possível utilizar seu próprio cupom.");
+  if (seller.studentId===buyerId||seller.linkedStudentId===buyerId) throw quoteError("Não é possível utilizar seu próprio cupom.");
   return {sellerId:seller.studentId,promoCode:normalized};
 }
 

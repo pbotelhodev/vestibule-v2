@@ -13,7 +13,7 @@ test("calculates commission from actual paid cents using integer basis points",(
 
 function mockLedger(){
   const rows=new Map(), invoices=new Map();
-  let commissionBps=1000, creates=0;
+  let commissionBps=1000, creates=0, linkedStudentId=null;
   const tx={
     couponRedemption:{
       findUnique:async({where})=>rows.get(where.paymentRef)||null,
@@ -22,11 +22,11 @@ function mockLedger(){
       updateMany:async({where,data})=>{const row=rows.get(where.paymentRef);if(!row||row.status!==where.status)return {count:0};rows.set(row.paymentRef,{...row,...data});return {count:1};}
     },
     billingInvoice:{findUnique:async({where})=>invoices.get(where.paymentRef)||null,create:async({data})=>{invoices.set(data.paymentRef,data);return data},update:async({where,data})=>{const row={...invoices.get(where.paymentRef),...data};invoices.set(where.paymentRef,row);return row}},
-    staffAccess:{findUnique:async({where})=>where.studentId==="seller"?{studentId:"seller",commissionBps}:null},
+    staffAccess:{findUnique:async({where})=>where.studentId==="seller"?{studentId:"seller",commissionBps,linkedStudentId}:null},
     student:{findUnique:async({where})=>where.id==="buyer"?{id:"buyer",role:"STUDENT"}:null}
   };
   return {...tx,$transaction:async(fn,options)=>{assert.equal(options.isolationLevel,"Serializable");return fn(tx);},
-    setCommission:v=>{commissionBps=v;},getCreates:()=>creates,rows};
+    setCommission:v=>{commissionBps=v;},setLinkedStudent:v=>{linkedStudentId=v;},getCreates:()=>creates,rows};
 }
 
 test("first confirmed event snapshots rate, later notifications do not duplicate or change it",async()=>{
@@ -156,4 +156,16 @@ test("monthly card earns recurring commission until automatic Pix; subsequent pa
   assert.equal((await service.recordConfirmedRedemption(db,{...purchase,paymentRef:"pix1",paymentMethod:"pix_automatic"})).commissionCents,0);
   assert.equal((await service.recordConfirmedRedemption(db,{...purchase,paymentRef:"card3"})).commissionCents,0);
   for(const paymentMethod of [undefined,"unknown"])await assert.rejects(service.recordConfirmedRedemption(db,{...purchase,paymentRef:"bad",paymentMethod}),{status:400});
+});
+
+test("linking buyer to seller preserves old ledger but grants no new self-commission",async()=>{
+  const db=mockLedger();
+  const historical=await service.recordConfirmedRedemption(db,purchase);
+  db.setLinkedStudent("buyer");
+  const later=await service.recordConfirmedRedemption(db,{...purchase,paymentRef:"sandbox:linked-verified-2"});
+  assert.equal(later.commissionCents,0);
+  assert.equal(later.commissionBps,0);
+  assert.equal(later.status,"CONFIRMED");
+  assert.equal(historical.commissionCents,427);
+  assert.deepEqual(await service.recordConfirmedRedemption(db,purchase),historical);
 });

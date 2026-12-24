@@ -45,3 +45,9 @@ test("monthly coupon retains discount after cancellation, reactivation or paymen
   assert.equal(await checkoutQuote(db,{plan:"premium",billing:"monthly",paymentMethod:"card"},user),null);
   await assert.rejects(checkoutQuote(db,{plan:"premium",billing:"annual",paymentMethod:"pix_automatic",code:"VENDEDOR_1"},user),{statusCode:400});
 });
+
+test("a linked student's account cannot redeem its own affiliate coupon",async()=>{
+  const self={staffAccess:{findFirst:async query=>{assert.equal(query.select.linkedStudentId,true);return {studentId:"seller",linkedStudentId:user.id};}}};
+  await assert.rejects(resolveCouponSeller(self,"VENDEDOR_1",user.id),{statusCode:400});
+  assert.deepEqual(await resolveCouponSeller(self,"VENDEDOR_1","other"),{sellerId:"seller",promoCode:"VENDEDOR_1"});
+});
