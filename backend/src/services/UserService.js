@@ -3,24 +3,25 @@ const bcrypt = require("bcrypt");
 const { createHash } = require("node:crypto");
 const { issueSessionToken, verifySessionToken } = require("./sessionJwt");
 const { getQuota } = require("./attemptQuota");
-const { subscriptionPeriod } = require("./subscriptionPeriod");
+const { subscriptionPeriod, planUpgradeCreditCents } = require("./subscriptionPeriod");
 const { linkStudentInstitution } = require("./institutionLink");
 
 const publicSelect = {
   id: true, name: true, nickname: true, email: true, role: true, status: true,
   authProvider: true, studentType: true, institutionCode: true,
   avatarUrl: true, phone: true, emailVerifiedAt: true, lastLoginAt: true,
-  createdAt: true, updatedAt: true, planActive: true, planExpiresAt: true, targetCourse: true, targetScore: true,
+  createdAt: true, updatedAt: true, planActive: true, planExpiresAt: true, planStartedAt: true, planPaidCents: true, targetCourse: true, targetScore: true,
 };
 const tokenHash = token => createHash("sha256").update(token).digest("hex");
 const error = (message, statusCode = 400) => Object.assign(new Error(message), { statusCode });
 
 const serializeStudent = async student => {
-  const period = subscriptionPeriod(student);
+  const now = new Date();
+  const period = subscriptionPeriod(student, now);
   const planActive = period.planActive;
   const quota = await getQuota(db, { studentId: student.id, plan: planActive });
   const publicStudent = Object.fromEntries(Object.keys(publicSelect).map(key => [key, student[key]]));
-  return { ...publicStudent, ...period, credits: quota.remaining, quota };
+  return { ...publicStudent, ...period, planUpgradeCreditCents: planUpgradeCreditCents(student, now), planQuoteAsOf: now, credits: quota.remaining, quota };
 };
 
 const normalizeNickname = value => {

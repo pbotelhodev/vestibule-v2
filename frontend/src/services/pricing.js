@@ -10,6 +10,25 @@ export function individualBilling(plan, billing = "monthly") {
   const totalCents = annual ? monthlyCents * individualAnnualPaidMonths : regularCents;
   return { annual, total: totalCents / 100, savings: (regularCents - totalCents) / 100, monthlyEquivalent: totalCents / (annual ? 1200 : 100) };
 }
+export function premiumUpgradeQuote(student, total) {
+  if (String(student?.planActive || "").toLowerCase() !== "pro") return null;
+  const priceCents = Math.round(total * 100);
+  const confirmed = Number.isSafeInteger(student?.planUpgradeCreditCents) && student.planUpgradeCreditCents >= 0;
+  const days = student?.planDaysRemaining;
+  if (!confirmed && (!Number.isInteger(days) || days <= 0)) return null;
+  const annualReference = !confirmed && days > 30;
+  const referenceDays = annualReference ? 365 : 30;
+  const reference = annualReference ? individualBilling("pro", "annual").total : individualBilling("pro", "monthly").total;
+  const creditCents = confirmed ? student.planUpgradeCreditCents : Math.round(reference * 100 * Math.min(days, referenceDays) / referenceDays);
+  return {
+    confirmed,
+    credit: creditCents / 100,
+    discount: Math.min(creditCents, priceCents) / 100,
+    totalDue: Math.max(0, priceCents - creditCents) / 100,
+    remainingCredit: Math.max(0, creditCents - priceCents) / 100,
+    reference: confirmed ? null : (annualReference ? "Pro anual, 365 dias" : "Pro mensal, 30 dias"),
+  };
+}
 export const enterpriseBase = 5;
 export const enterpriseServices = [
   { id: "simulados", label: "Simulados do Vestibule", price: 3 },

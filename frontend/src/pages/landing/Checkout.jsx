@@ -8,7 +8,7 @@ import { checkoutPath, checkoutAuthPath, checkoutAccountGaps, isCheckoutPhoneVal
 import { getMe, updateMe } from "../../services/authServices";
 import { getSessionToken } from "../../services/authSession";
 import { formatPhone, digitsOnly } from "../../services/formatters";
-import { individualBilling, money } from "../../services/pricing";
+import { individualBilling, money, premiumUpgradeQuote } from "../../services/pricing";
 import { getPlanExpiry } from "../../services/planExpiry";
 
 const tealTheme = {
@@ -20,7 +20,7 @@ const tealTheme = {
 const themes = { pro: tealTheme, premium: tealTheme };
 const card = "min-w-0 bg-white";
 const summaryAction = "mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#9DEBDD] px-4 text-sm font-bold text-[#073D3B] transition hover:bg-[#BCF5EB] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-200 disabled:opacity-50 disabled:hover:bg-[#9DEBDD]";
-function PaymentModal({ open, onClose, plan, method, pricing, mode }) {
+function PaymentModal({ open, onClose, plan, method, pricing, mode, upgradeQuote }) {
   const dialog = useRef(null);
   useEffect(() => {
     const element = dialog.current;
@@ -36,12 +36,12 @@ function PaymentModal({ open, onClose, plan, method, pricing, mode }) {
         <div>
           <p className="text-xs font-semibold text-[#9DEBDD]">Vestibule {plan} · {pricing.annual ? "Anual" : "Mensal"}</p>
           <h2 id="payment-modal-title" className="mt-2 text-xl font-bold">{pix ? "Pagar com Pix" : "Pagar com cartão"}</h2>
-          <p className="mt-2 text-3xl font-extrabold tracking-tight">{mode === "upgrade" ? "Total a confirmar" : money(pricing.total)} {mode !== "upgrade" && <span className="text-sm font-normal text-teal-100/75">{pricing.annual ? "/ano" : "/mês"}</span>}</p>
+          <p className="mt-2 text-3xl font-extrabold tracking-tight">{mode === "upgrade" ? (upgradeQuote ? money(upgradeQuote.totalDue) : "Total a confirmar") : money(pricing.total)} {mode !== "upgrade" && <span className="text-sm font-normal text-teal-100/75">{pricing.annual ? "/ano" : "/mês"}</span>}</p>
         </div>
         <button type="button" aria-label="Fechar pagamento" onClick={onClose} className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-white hover:bg-white/10"><X className="size-5"/></button>
       </div>
       <div className="space-y-4 p-5 sm:p-6">
-        {mode === "upgrade" && <p className="rounded-xl border border-teal-100 bg-teal-50 p-3 text-sm leading-6 text-teal-900">Valor do Premium antes do crédito: {money(pricing.total)}. O saldo do período Pro pago e ainda não utilizado será abatido após a conferência do histórico de pagamentos. Nenhuma cobrança será iniciada sem um valor final confirmado.</p>}
+        {mode === "upgrade" && <p className="rounded-xl border border-teal-100 bg-teal-50 p-3 text-sm leading-6 text-teal-900">Valor do Premium antes do crédito: {money(pricing.total)}. {upgradeQuote ? "Crédito "+(upgradeQuote.confirmed ? "calculado pelo período pago" : "simulado com base em "+upgradeQuote.reference)+": "+money(upgradeQuote.credit)+". " : "Valor do crédito depende do histórico de pagamentos. "}Nenhuma cobrança será iniciada sem um valor final confirmado.</p>}
         {mode === "downgrade" && <p className="rounded-xl border border-teal-100 bg-teal-50 p-3 text-sm leading-6 text-teal-900">A contratação do Pro só será registrada após a confirmação do pagamento. O novo período começará após o fim do Premium já pago, preservando os benefícios em vigor.</p>}
         {mode === "renew" && <p className="rounded-xl border border-teal-100 bg-teal-50 p-3 text-sm leading-6 text-teal-900">A renovação acrescentará 12 meses ao fim do período vigente, sem substituir os dias já pagos.</p>}
         {pix ? <>
@@ -87,6 +87,7 @@ export default function Checkout() {
   const billing = renewing || search.get("billing") === "annual" ? "annual" : "monthly";
   const method = search.get("method") === "card" ? "card" : "pix";
   const pricing = individualBilling(plan, billing);
+  const upgradeQuote = upgrading ? premiumUpgradeQuote(student, pricing.total) : null;
   const path = checkoutPath(plan, billing, method);
   const changeSelection = (nextBilling, nextMethod) => {
     setSearch({ billing: renewing ? "annual" : nextBilling, method: nextMethod }, { replace: true });
@@ -104,7 +105,7 @@ export default function Checkout() {
     let active = true;
     const onExpired = () => { if(active) {setStudent(null);setStatus("guest");setContactPhone("");setContactName("");setEditingPhone(false);setPaymentNotice(false);} };
     window.addEventListener("vestibule:session-expired", onExpired);
-    const verifyExpiry = () => { if (!getSessionToken()) onExpired(); };
+    const verifyExpiry = () => { if (!getSessionToken()) { onExpired(); return; } getMe().then(account => { if(active) setStudent(account); }).catch(error=>{ if(active && error.response?.status === 401) onExpired(); }); };
     window.addEventListener("focus", verifyExpiry);
     if (getSessionToken()) {
       setStatus("loading");
@@ -192,6 +193,7 @@ export default function Checkout() {
             {activePlan === "pro" && <section className="mt-5 rounded-2xl border border-teal-100 bg-teal-50/50 p-4 sm:p-5">
               <p className="text-xs font-semibold text-teal-800">Seu Pro já está ativo</p>
               <h3 className="mt-1 text-lg font-bold tracking-tight text-blue-950">Continue evoluindo, sem perder seu investimento.</h3>
+              {expiry && <p className="mt-2 text-sm font-semibold text-teal-900">Vigência até {expiry.date}{expiry.days != null && <> · {expiry.days} dias restantes ({(expiry.days/30.4375).toLocaleString("pt-BR",{maximumFractionDigits:1})} meses aprox.)</>}</p>}
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 <Link to={checkoutPath("pro", "annual", method)} onClick={()=>setPaymentNotice(false)} aria-current={renewing ? "page" : undefined} className={"rounded-xl border p-3.5 transition "+(renewing ? theme.active : "border-slate-200 bg-white hover:border-teal-400")}>
                   <p className="font-bold text-blue-950">Renovar Pro</p>
@@ -267,7 +269,12 @@ export default function Checkout() {
                 <p className="mt-1 text-4xl font-extrabold tracking-[-.04em] text-white sm:text-5xl">{money(pricing.total)}<span className="ml-1 text-sm font-medium text-teal-50/70">{pricing.annual ? "/ano" : "/mês"}</span></p>
                 {pricing.annual && <p className="mt-2 text-xs text-teal-50/75">Equivale a {money(pricing.monthlyEquivalent)} por mês, com cobrança anual.</p>}
               </div>
-              {upgrading && <div className="mt-4 rounded-xl border border-white/15 bg-white/10 p-3.5 text-sm leading-6 text-teal-50"><div className="flex justify-between gap-3 font-semibold"><span>Saldo proporcional do Pro</span><span>A conferir</span></div><div className="mt-2 flex justify-between gap-3 border-t border-white/15 pt-2 font-bold text-[#9DEBDD]"><span>Total do upgrade</span><span>A calcular</span></div><p className="mt-2 text-xs text-teal-50/75">O valor pago pelo período restante será descontado do novo plano após confirmar o histórico financeiro.</p></div>}
+              {upgrading && <div className="mt-4 rounded-xl border border-white/15 bg-white/10 p-3.5 text-sm leading-6 text-teal-50">
+                <div className="flex justify-between gap-3 font-semibold"><span>Saldo proporcional do Pro</span><span>{upgradeQuote ? money(upgradeQuote.credit) : "A conferir"}</span></div>
+                <div className="mt-2 flex justify-between gap-3 border-t border-white/15 pt-2 font-bold text-[#9DEBDD]"><span>{upgradeQuote?.confirmed ? "Total do upgrade" : "Total estimado"}</span><span>{upgradeQuote ? money(upgradeQuote.totalDue) : "A calcular"}</span></div>
+                {upgradeQuote?.remainingCredit > 0 && <p className="mt-2 text-xs text-teal-50/85">Saldo excedente: {money(upgradeQuote.remainingCredit)}, a preservar como crédito.</p>}
+                <p className="mt-2 text-xs text-teal-50/75">{upgradeQuote?.confirmed ? "Crédito calculado sobre o valor e os dias do período pago." : upgradeQuote ? "Simulação pela tarifa padrão ("+upgradeQuote.reference+"). O valor definitivo depende do histórico de pagamento confirmado." : "O valor pago pelo período restante será descontado do novo plano após confirmar o histórico financeiro."}</p>
+              </div>}
               {status === "guest" ? <Link to={checkoutAuthPath("login", path)} state={{from:path}} className={summaryAction}>Entrar para continuar <ArrowRight className="size-4"/></Link> :
 
               <button type="button" disabled={!accountComplete || savingContact} onClick={()=>setPaymentNotice(true)} className={summaryAction}>{status === "ready" && !accountComplete ? "Complete seus dados" : actionLabel}<ArrowRight className="size-4"/></button>}
@@ -277,7 +284,7 @@ export default function Checkout() {
           </aside>
         </div>
       </div>
-      <PaymentModal open={paymentNotice && accountComplete} onClose={()=>setPaymentNotice(false)} plan={selectedPlan.name} method={method} pricing={pricing} mode={mode}/>
+      <PaymentModal open={paymentNotice && accountComplete} onClose={()=>setPaymentNotice(false)} plan={selectedPlan.name} method={method} pricing={pricing} mode={mode} upgradeQuote={upgradeQuote}/>
     </main>
   );
 }

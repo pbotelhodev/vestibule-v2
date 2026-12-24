@@ -22,4 +22,16 @@ function subscriptionPeriod(student, now = new Date()) {
 
 const effectivePlan = (student, now) => subscriptionPeriod(student, now).planActive;
 
-module.exports = { subscriptionPeriod, effectivePlan };
+// Credit is computed only from the recorded paid term. No list price or
+// invented start date may be used as a confirmed amount.
+function planUpgradeCreditCents(student, now = new Date()) {
+  if(effectivePlan(student, now) !== "pro" || student?.planStartedAt == null || student?.planExpiresAt == null || student?.planPaidCents == null) return null;
+  const start = new Date(student.planStartedAt).getTime();
+  const end = new Date(student.planExpiresAt).getTime();
+  const time = new Date(now).getTime();
+  const amount = student.planPaidCents;
+  if(!Number.isSafeInteger(amount) || amount < 0 || ![start,end,time].every(Number.isFinite) || end <= start || time < start || time >= end) return null;
+  return Math.min(amount, Math.max(0, Math.round(amount * (end-time) / (end-start))));
+}
+
+module.exports = { subscriptionPeriod, effectivePlan, planUpgradeCreditCents };

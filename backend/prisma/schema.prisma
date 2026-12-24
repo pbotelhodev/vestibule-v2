@@ -78,6 +78,8 @@ model Student {
   updatedAt         DateTime      @updatedAt
   planActive        Plan          @default(FREE)
   planExpiresAt     DateTime?
+  planStartedAt     DateTime?
+  planPaidCents     Int?
   targetCourse      String?
   targetScore       Int?
   sessions          StudentSession[]
