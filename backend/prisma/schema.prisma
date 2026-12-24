@@ -85,6 +85,10 @@ model Student {
   sessions          StudentSession[]
   staffAccess       StaffAccess?
   couponRedemptions CouponRedemption[]
+  institutionProfile InstitutionProfile?
+  institutionTeam InstitutionTeamMember[]
+  institutionSimulations InstitutionSimulation[]
+  supportTickets SupportTicket[]
   @@index([planExpiresAt])
 }
 
@@ -113,6 +117,7 @@ model Simulation {
 
   attempts  Attempt[]
   questions Question[] /* Aqui aviso que tem questoes que pertence a ela na tabela Question */
+  institutions InstitutionSimulation[]
 }
 
 model Question {
@@ -242,6 +247,7 @@ model StaffAccess {
   username String? @unique
   passwordHash String?
   commissionBps Int @default(0)
+  removedAt DateTime?
   sessions StaffSession[]
   couponRedemptions CouponRedemption[]
   createdAt DateTime @default(now())
@@ -294,4 +300,87 @@ model CouponRedemption {
   buyer Student @relation(fields: [buyerId], references: [id])
   @@index([sellerId, createdAt])
   @@index([buyerId])
+}
+enum InstitutionPlanStatus {
+  NOT_CONFIGURED
+  PROPOSED
+  ACTIVE
+  SUSPENDED
+  ENDED
+}
+
+enum InstitutionTeamRole {
+  TEACHER
+  MANAGER
+  ADMIN
+}
+
+model InstitutionProfile {
+  institutionId String @id
+  cnpj String?
+  city String?
+  phone String?
+  responsibleName String?
+  seatLimit Int?
+  moduleIds String[] @default([])
+  billingCycle String?
+  pricePerStudentCents Int?
+  planStatus InstitutionPlanStatus @default(NOT_CONFIGURED)
+  planStartsAt DateTime?
+  planEndsAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  institution Student @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+}
+
+model InstitutionTeamMember {
+  id String @id @default(uuid())
+  institutionId String
+  name String
+  email String?
+  phone String?
+  role InstitutionTeamRole
+  active Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  institution Student @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  @@index([institutionId, role])
+}
+
+model InstitutionSimulation {
+  institutionId String
+  simulationId String
+  createdAt DateTime @default(now())
+  institution Student @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  simulation Simulation @relation(fields: [simulationId], references: [id], onDelete: Restrict)
+  @@id([institutionId, simulationId])
+  @@index([simulationId])
+}
+
+enum SupportTicketStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+}
+
+enum SupportPriority {
+  LOW
+  NORMAL
+  HIGH
+}
+
+model SupportTicket {
+  id String @id @default(uuid())
+  subjectId String
+  title String
+  description String
+  status SupportTicketStatus @default(OPEN)
+  priority SupportPriority @default(NORMAL)
+  createdBy String
+  updatedBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  subject Student @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  @@index([status, createdAt])
+  @@index([subjectId])
 }

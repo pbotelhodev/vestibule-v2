@@ -13,9 +13,9 @@ const handle=fn=>async(req,res,next)=>{
   catch(error){if(error.status)return res.status(error.status).json({error:error.message,message:error.message});next(error);}
 };
 router.get("/overview",guard("ADMIN","SALES","AFFILIATE","CONTENT"),handle(async(req,res)=>res.json(await service.overview(db(),req.staff))));
-router.get("/users",admin,handle(async(req,res)=>res.json(await service.users(db(),req.query))));
-router.post("/users",admin,handle(async(req,res)=>res.status(201).json({item:await service.createUser(db(),req.user.id,req.body)})));
-router.patch("/users/:id",admin,handle(async(req,res)=>res.json({item:await service.updateUser(db(),req.user.id,req.params.id,req.body)})));
+router.get("/users",commercial,handle(async(req,res)=>res.json(await service.users(db(),req.query))));
+router.post("/users",commercial,handle(async(req,res)=>res.status(201).json({item:await service.createUser(db(),req.user.id,req.body,req.staff.role)})));
+router.patch("/users/:id",commercial,handle(async(req,res)=>res.json({item:await service.updateUser(db(),req.user.id,req.params.id,req.body,req.staff.role)})));
 router.get("/institutions",commercial,handle(async(req,res)=>res.json(await service.institutions(db(),req.query))));
 router.post("/institutions",commercial,handle(async(req,res)=>res.status(201).json({item:await service.createInstitution(db(),req.user.id,req.body)})));
 router.patch("/institutions/:id",commercial,handle(async(req,res)=>res.json({item:await service.updateInstitution(db(),req.user.id,req.params.id,req.body)})));
@@ -24,5 +24,6 @@ router.get("/attempts",admin,handle(async(req,res)=>res.json(await service.attem
 router.get("/collaborators",admin,handle(async(req,res)=>res.json(await service.collaborators(db(),req.query))));
 router.post("/collaborators",admin,handle(async(req,res)=>res.status(201).json({item:await service.grantCollaborator(db(),req.user.id,req.body)})));
 router.patch("/collaborators/:studentId",admin,handle(async(req,res)=>res.json({item:await service.updateCollaborator(db(),req.user.id,req.params.studentId,req.body)})));
+router.delete("/collaborators/:studentId",admin,handle(async(req,res)=>res.json({item:await service.removeCollaborator(db(),req.user.id,req.params.studentId)})));
 router.get("/sales",guard("SALES","AFFILIATE"),handle(async(req,res)=>res.json(service.sales(req.staff))));
 module.exports=router;

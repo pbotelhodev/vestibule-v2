@@ -10,7 +10,7 @@ test("role guards enforce distinct administrative and commercial scopes",async()
   for(const layer of router.stack.filter(l=>l.route)){
     const path=layer.route.path;
     const gate=layer.route.stack[0].handle;
-    const allowed=path==="/overview"?["ADMIN","SALES","AFFILIATE","CONTENT"]:path==="/sales"?["SALES","AFFILIATE"]:(path.startsWith("/institutions")||path.startsWith("/leads"))?["ADMIN","SALES"]:["ADMIN"];
+    const allowed=path==="/overview"?["ADMIN","SALES","AFFILIATE","CONTENT"]:path==="/sales"?["SALES","AFFILIATE"]:(path.startsWith("/institutions")||path.startsWith("/leads")||path.startsWith("/users"))?["ADMIN","SALES"]:["ADMIN"];
     for(const role of [null,"ADMIN","SALES","AFFILIATE","CONTENT"]){
       for(const active of [true,false]){
         let status,nextCalled=false;
@@ -30,7 +30,7 @@ test("bound pagination and forbid permanent deletion and sensitive changes",asyn
   await assert.rejects(()=>service.updateUser({},"actor","actor",{status:"SUSPENDED"}),{status:403});
   await assert.rejects(()=>service.updateUser({},"actor","target",{role:"ADMIN"}),{status:400});
   await assert.rejects(()=>service.updateUser({},"actor","target",{password:"notAllowed"}),{status:400});
-  const db=dbTx({student:{findUnique:async()=>student},staffAccess:{findUnique:async()=>({studentId:"target"})}});
+  const db=dbTx({student:{findFirst:async()=>student},staffAccess:{findUnique:async()=>({studentId:"target"})}});
   await assert.rejects(()=>service.updateUser(db,"actor","target",{status:"SUSPENDED"}),{status:403});
   await assert.rejects(()=>service.updateUser(db,"actor","target",{status:"DELETED"}),{status:400});
 });
@@ -53,7 +53,7 @@ test("admin can create student but cannot set privilege or payment credit",async
 test("manual subscription changes are audited and never manufacture paid credit",async()=>{
   let saved,audit;
   const db=dbTx({
-    student:{findUnique:async q=>{secureSelect(q);return student;},update:async q=>{saved=q.data;secureSelect(q);return {...student,...q.data};}},
+    student:{findFirst:async q=>{secureSelect(q);return student;},update:async q=>{saved=q.data;secureSelect(q);return {...student,...q.data};}},
     staffAccess:{findUnique:async()=>null},
     staffAudit:{create:async q=>{audit=q.data;}},
   });
@@ -67,7 +67,7 @@ test("manual subscription changes are audited and never manufacture paid credit"
 });
 test("edit profile resets verification and student sessions after email change",async()=>{
   let saved,audit,revoked;
-  const db=dbTx({student:{findUnique:async()=>student,update:async q=>{secureSelect(q);saved=q.data;return {...student,...q.data};}},staffAccess:{findUnique:async()=>null},studentSession:{deleteMany:async q=>{revoked=q.where;}},staffAudit:{create:async q=>{audit=q.data;}}});
+  const db=dbTx({student:{findFirst:async()=>student,update:async q=>{secureSelect(q);saved=q.data;return {...student,...q.data};}},staffAccess:{findUnique:async()=>null},studentSession:{deleteMany:async q=>{revoked=q.where;}},staffAudit:{create:async q=>{audit=q.data;}}});
   const result=await service.updateUser(db,"actor","target",{name:"New Name",nickname:"New alias",email:"NEW@EXAMPLE.INVALID",phone:"(38) 99999-9999"});
   assert.equal(result.email,"new@example.invalid");
   assert.equal(saved.emailVerifiedAt,null);
@@ -97,7 +97,7 @@ test("staff collaborators cannot promote or revoke admin; affiliate codes and co
 });
 test("staff-only account has no student login and no inherited password",async()=>{
   let backing,grant;
-  const db=dbTx({student:{create:async q=>{backing=q.data;return {id:"staff-only",role:"STUDENT",status:"ACTIVE"};}},staffAccess:{findUnique:async()=>null,create:async q=>{grant=q.data;secureSelect(q);return {role:q.data.role};}},staffAudit:{create:async()=>{}}});
+  const db=dbTx({student:{findUnique:async()=>null,create:async q=>{backing=q.data;return {id:"staff-only",role:"STUDENT",status:"ACTIVE"};}},staffAccess:{findUnique:async()=>null,create:async q=>{grant=q.data;secureSelect(q);return {role:q.data.role};}},staffAudit:{create:async()=>{}}});
   await service.grantCollaborator(db,"actor",{name:"Content person",username:"content_1",password:"secure-password",role:"CONTENT"});
   assert.equal(backing.passwordHash,null);
   assert.equal(backing.email,"content_1@staff.vestibule.invalid");
@@ -154,7 +154,7 @@ test("institution update preserves existing student links and audits changes",as
   assert.equal(updated.name,"Institution name");
 });
 test("role overview exposes only its scoped figures; affiliate sees only own coupon",async()=>{
-  assert.deepEqual(await service.overview({student:{count:async()=>3},enterpriseLead:{count:async()=>5}},{role:"SALES",promoCode:"TEST"}),{role:"SALES",code:"TEST",commissionBps:0,totals:{institutions:3,leads:5}});
+  assert.deepEqual(await service.overview({student:{count:async()=>3},enterpriseLead:{count:async()=>5},supportTicket:{count:async()=>2}},{role:"SALES",promoCode:"TEST"}),{role:"SALES",code:"TEST",commissionBps:0,totals:{institutions:3,leads:5,users:3,openSupport:2}});
   assert.deepEqual(await service.overview({}, {role:"AFFILIATE",promoCode:"TEST",commissionBps:1000}),{role:"AFFILIATE",code:"TEST",commissionBps:1000});
   assert.deepEqual(service.sales({role:"SALES",promoCode:"TEST",active:true}),{code:"TEST",active:true,commissionBps:0});
   assert.deepEqual(await service.overview({simulation:{count:async q=>q?2:5}},{role:"CONTENT"}),{role:"CONTENT",totals:{simulations:5,published:2}});
@@ -163,4 +163,89 @@ test("attempt list calculates genuine scores without exposing raw answers",async
   const db={attempt:{findMany:async()=>[{id:"a",studentId:"target",answers:[{alternative:{isCorrect:true}},{alternative:null}]}],count:async()=>1},student:{findMany:async q=>{assert.deepEqual(q.select,{id:true,name:true,email:true});return [{id:"target",name:"Test",email:"test@example.invalid"}];}}};
   const r=await service.attempts(db,{});
   assert.equal(r.items[0].totalCorrect,1);assert.equal(r.items[0].accuracy,50);assert.equal(r.items[0].answers,undefined);
+});
+
+test("commercial can create only active Free students; cannot mutate account privilege",async()=>{
+  const credentials={name:"Student Sales",email:"sales-student@example.invalid",password:"test-password-123"};
+  let saved;
+  const db=dbTx({student:{create:async q=>{saved=q.data;secureSelect(q);return {id:"new",status:saved.status,planActive:saved.planActive};}},staffAudit:{create:async()=>{}}});
+  for (const invalid of [{status:"SUSPENDED"},{status:"PENDING"},{planActive:"PREMIUM"},{planExpiresAt:"2027-02-01T03:00:00.000Z"},{role:"ADMIN"}]){
+    await assert.rejects(()=>service.createUser(db,"sales",{...credentials,...invalid},"SALES"),e=>[400,403].includes(e.status));
+  }
+  const created=await service.createUser(db,"sales",credentials,"SALES");
+  assert.equal(created.planActive,"FREE");
+  assert.equal(created.status,"ACTIVE");
+  assert.equal(saved.planExpiresAt,null);
+  assert.ok(await bcrypt.compare(credentials.password,saved.passwordHash));
+  await assert.rejects(()=>service.createUser(db,"affiliate",credentials,"AFFILIATE"),{status:403});
+});
+test("commercial student edits are limited to contact/profile; no changes to linked staff",async()=>{
+  let saved,lookups=[];
+  const db=dbTx({student:{findFirst:async q=>{lookups.push(q.where);return student;},update:async q=>{saved=q.data;secureSelect(q);return {...student,...saved};}},staffAccess:{findUnique:async()=>null},staffAudit:{create:async()=>{}}});
+  for (const invalid of [{email:"other@example.invalid"},{password:"new-password"},{planActive:"PRO"},{status:"SUSPENDED"},{role:"ADMIN"},{planExpiresAt:null}]){
+    await assert.rejects(()=>service.updateUser(db,"sales","target",invalid,"SALES"),e=>[400,403].includes(e.status));
+  }
+  const item=await service.updateUser(db,"sales","target",{name:"New name",nickname:"Alias",phone:"38999999999"},"SALES");
+  assert.equal(item.name,"New name");
+  assert.equal(saved.phone,"38999999999");
+  assert.equal(Object.keys(saved).length,3);
+  assert.equal(lookups[0].role,"STUDENT");
+  assert.ok(lookups[0].AND.some(where=>where.OR?.some(field=>field.staffAccess?.is===null)));
+  const linked=dbTx({student:{findFirst:async()=>student},staffAccess:{findUnique:async()=>({studentId:"target"})}});
+  await assert.rejects(()=>service.updateUser(linked,"sales","target",{name:"Not allowed"},"SALES"),{status:403});
+});
+
+test("admin removal preserves identity and commissions while revoking all staff sessions",async()=>{
+  const current={studentId:"affiliate",role:"AFFILIATE",active:true,username:"seller",promoCode:"SALE",commissionBps:1000,removedAt:null};
+  let saved,revoked,audit,updates=0;
+  const db=dbTx({staffAccess:{findUnique:async()=>current,update:async q=>{saved=q.data;updates++;secureSelect(q);Object.assign(current,saved);return {...current};}},staffSession:{deleteMany:async q=>{revoked=q.where;}},staffAudit:{create:async q=>{audit=q.data;}}});
+  const result=await service.removeCollaborator(db,"admin","affiliate");
+  assert.equal(result.active,false);
+  assert.ok(result.removedAt instanceof Date);
+  assert.equal(result.promoCode,"SALE");
+  assert.equal(result.commissionBps,1000);
+  assert.deepEqual(Object.keys(saved).sort(),["active","removedAt"]);
+  assert.deepEqual(revoked,{studentId:"affiliate"});
+  assert.equal(audit.action,"REMOVE_STAFF");
+  assert.equal(audit.targetId,"affiliate");
+  assert.equal(audit.details.passwordHash,undefined);
+  await service.removeCollaborator(db,"admin","affiliate");
+  assert.equal(updates,1,"repeated removal is idempotent");
+  await assert.rejects(()=>service.removeCollaborator({},"owner","owner"),{status:403});
+  await assert.rejects(()=>service.removeCollaborator(dbTx({staffAccess:{findUnique:async()=>({role:"ADMIN"})}}),"actor","owner"),{status:403});
+});
+test("removed staff are excluded by default and can be explicitly listed",async()=>{
+  let where;
+  const db={staffAccess:{findMany:async q=>{where=q.where;secureSelect(q);return [];},count:async()=>0}};
+  await service.collaborators(db,{role:"SALES"});
+  assert.equal(where.removedAt,null);
+  await service.collaborators(db,{removed:"true",role:"AFFILIATE",search:"seller"});
+  assert.deepEqual(where.removedAt,{not:null});
+  assert.equal(where.role,"AFFILIATE");
+  assert.throws(()=>service.collaborators(db,{removed:"yes"}),{status:400});
+});
+test("restoration requires explicit restore flag and defaults to inactive, without removing historical values",async()=>{
+  const former={role:"SALES",active:false,username:"seller",passwordHash:"hash",promoCode:"SALE",commissionBps:1500,removedAt:new Date()};
+  let saved,audit,revoked;
+  const db=dbTx({staffAccess:{findUnique:async()=>former,update:async q=>{saved=q.data;secureSelect(q);return {...former,...saved};}},staffSession:{deleteMany:async q=>{revoked=q.where;}},staffAudit:{create:async q=>{audit=q.data;}}});
+  await assert.rejects(()=>service.updateCollaborator(db,"admin","target",{active:true}),{status:409});
+  const restored=await service.updateCollaborator(db,"admin","target",{restore:true});
+  assert.equal(restored.removedAt,null);
+  assert.equal(restored.active,false);
+  assert.equal(restored.commissionBps,1500);
+  assert.equal(restored.promoCode,"SALE");
+  assert.deepEqual(revoked,{studentId:"target"});
+  assert.equal(audit.action,"RESTORE_STAFF");
+  assert.equal(audit.details.before.passwordHash,undefined);
+  const active=await service.updateCollaborator(db,"admin","target",{restore:true,active:true});
+  assert.equal(active.active,true);
+  const noCredentials=dbTx({staffAccess:{findUnique:async()=>({...former,username:null,passwordHash:null})}});
+  await assert.rejects(()=>service.updateCollaborator(noCredentials,"admin","target",{restore:true,active:true}),{status:400});
+});
+test("grant of a removed username or linked identity instructs restoration",async()=>{
+  const input={username:"seller",password:"test-password-123",role:"AFFILIATE",email:"test@example.invalid"};
+  const duplicate=dbTx({staffAccess:{findUnique:async()=>({studentId:"former",removedAt:new Date()})}});
+  await assert.rejects(()=>service.grantCollaborator(duplicate,"admin",input),e=>e.status===409&&/Restaure/.test(e.message));
+  const backing=dbTx({student:{findUnique:async()=>({id:"former",role:"STUDENT",status:"ACTIVE"})},staffAccess:{findUnique:async q=>q.where.username?null:{removedAt:new Date()}}});
+  await assert.rejects(()=>service.grantCollaborator(backing,"admin",input),e=>e.status===409&&/Restaure/.test(e.message));
 });

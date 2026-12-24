@@ -1,0 +1,109 @@
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const svc=require("../src/services/StaffInstitutionService");
+const admin={active:true,studentId:"admin",role:"ADMIN"},sales={active:true,studentId:"seller",role:"SALES"};
+const institution={id:"school",name:"School",email:"school@example.invalid",institutionCode:"SCHOOL-123",status:"ACTIVE"};
+const scope={role:"STUDENT",studentType:"INSTITUTIONAL",institutionCode:"SCHOOL-123"};
+const empty={institutionId:"school",cnpj:null,city:null,phone:null,responsibleName:null,seatLimit:null,moduleIds:[],billingCycle:null,pricePerStudentCents:null,planStatus:"NOT_CONFIGURED",planStartsAt:null,planEndsAt:null};
+const proposal={seatLimit:100,moduleIds:["relatorios","simulados"],billingCycle:"monthly",pricePerStudentCents:500,planStatus:"PROPOSED",planStartsAt:"2027-01-01",planEndsAt:"2027-12-31"};
+function dbFor(read={}){
+ const tx={
+  student:{findFirst:async q=>{assert.deepEqual(q.where,{id:"school",role:"INSTITUTION"});assert.equal(q.select.passwordHash,undefined);return institution;},
+   findMany:async q=>{if(q.where.role==="INSTITUTION"){assert.deepEqual(q.where.institutionCode,{equals:"SCHOOL-123",mode:"insensitive"});return [{id:"school"}];}
+    assert.equal(q.where.role,"STUDENT");assert.equal(q.where.studentType,scope.studentType);assert.equal(q.where.institutionCode,scope.institutionCode);return [{id:"s1"},{id:"s2"}];},
+   count:async q=>{assert.deepEqual(q.where,{...scope,status:"ACTIVE"});return 1;}},
+  institutionProfile:{findUnique:async q=>{assert.deepEqual(q.where,{institutionId:"school"});return null;}},
+  institutionSimulation:{findMany:async q=>{assert.deepEqual(q.where,{institutionId:"school"});return [{simulationId:"assigned",createdAt:"2027-01-01"},{simulationId:"both",createdAt:"2027-01-01"}];}},
+  institutionTeamMember:{count:async q=>{assert.equal(q.where.institutionId,"school");return q.where.active?2:3;}},
+  attempt:{groupBy:async q=>{assert.deepEqual(q.where,{studentId:{in:["s1","s2"]}});return [{studentId:"s1",simulationId:"attempted",_count:{_all:2}},{studentId:"s1",simulationId:"both",_count:{_all:1}}];}},
+  ...read,
+ };
+ return {...tx,$transaction:async(fn,opts)=>{assert.ok(["RepeatableRead","Serializable"].includes(opts.isolationLevel));return fn(tx);}};
+}
+test("dossier counts only actual linked students, union of assigned and attempted simulations",async()=>{
+ const result=await svc.getDetail(dbFor(),admin,"school");
+ assert.deepEqual(result.profile,empty);
+ assert.deepEqual(result.stats,{totalStudents:2,activeStudents:1,participatingStudents:1,totalAttempts:3,totalSimulations:3,assignedSimulations:2,totalTeamMembers:3,activeTeamMembers:2});
+ assert.equal(result.institution.id,"school");
+});
+test("institution role validated, ambiguous code and content/affiliate denied",async()=>{
+ for(const role of ["CONTENT","AFFILIATE"])await assert.rejects(svc.getDetail({}, {...sales,role},"school"),{status:403});
+ await assert.rejects(svc.getDetail(dbFor({student:{findFirst:async()=>null}}),admin,"school"),{status:404});
+ await assert.rejects(svc.getDetail(dbFor({student:{findFirst:async()=>institution,findMany:async()=>[{id:"school"},{id:"other"}]}}),admin,"school"),{status:409});
+});
+test("student list includes real scoped attempts and masks email for sales",async()=>{
+ const learner={id:"s1",name:"Test Student",email:"test@example.invalid",status:"ACTIVE",planActive:"PREMIUM",planExpiresAt:"2000-01-01"};
+ const db=dbFor({student:{findFirst:async()=>institution,findMany:async q=>{
+   if(q.where.role==="INSTITUTION")return [{id:"school"}];
+   assert.deepEqual(q.where,{...scope,OR:[{name:{contains:"Test",mode:"insensitive"}},{nickname:{contains:"Test",mode:"insensitive"}}]});
+   assert.equal(q.select.passwordHash,undefined);return [learner];
+ },count:async q=>{assert.equal(q.where.institutionCode,"SCHOOL-123");return 1;}},
+ attempt:{groupBy:async q=>{assert.deepEqual(q.where,{studentId:{in:["s1"]}});return [{studentId:"s1",_count:{_all:3}}];}}});
+ const result=await svc.listStudents(db,sales,"school",{search:"Test"});
+ assert.equal(result.total,1);assert.equal(result.items[0].attemptCount,3);assert.notEqual(result.items[0].email,learner.email);assert.equal(result.items[0].planActive,"FREE");
+});
+test("simulation report queries solely assigned or attempted IDs from the institution",async()=>{
+ const db=dbFor({attempt:{groupBy:async q=>{assert.deepEqual(q.where,{studentId:{in:["s1","s2"]}});return [{simulationId:"attempted",_count:{_all:2}},{simulationId:"both",_count:{_all:1}}];}},
+ simulation:{findMany:async q=>{assert.deepEqual(new Set(q.where.id.in),new Set(["assigned","both","attempted"]));return [{id:"both",title:"Both"},{id:"attempted",title:"Attempted"},{id:"assigned",title:"Assigned"}];},
+ count:async q=>{assert.deepEqual(new Set(q.where.id.in),new Set(["assigned","both","attempted"]));return 3;}}});
+ const {items,total}=await svc.listSimulations(db,admin,"school");
+ assert.equal(total,3);
+ assert.deepEqual(items.map(s=>[s.id,s.assigned,s.attemptCount]),[["both",true,1],["attempted",false,2],["assigned",true,0]]);
+});
+test("sales edits contacts/proposals only, admin ACTIVE requires complete valid details",()=>{
+ const normalized=svc.profilePatch(sales,empty,{...proposal,cnpj:"11.222.333/0001-99",phone:"(38) 99999-0000"});
+ assert.equal(normalized.cnpj,"11222333000199");assert.equal(normalized.phone,"38999990000");
+ assert.deepEqual(normalized.moduleIds,["simulados","relatorios"]);
+ assert.throws(()=>svc.profilePatch(sales,empty,{planStatus:"ACTIVE"}),{status:403});
+ const active={...empty,...normalized,planStatus:"ACTIVE"};
+ assert.deepEqual(svc.profilePatch(sales,active,{city:"Montes Claros"}),{city:"Montes Claros"});
+ assert.throws(()=>svc.profilePatch(sales,active,{seatLimit:200}),{status:403});
+ assert.throws(()=>svc.profilePatch(admin,empty,{planStatus:"ACTIVE"}),{status:400});
+ assert.equal(svc.profilePatch(admin,empty,{...proposal,planStatus:"ACTIVE"}).planStatus,"ACTIVE");
+ for(const patch of [{studentType:"INSTITUTIONAL"},{seatLimit:100001},{pricePerStudentCents:1.1},{moduleIds:["unauthorized"]},{moduleIds:["simulados","simulados"]},{billingCycle:"daily"},{planStartsAt:"2027-02-31"},{planEndsAt:"2026-01-01"}])assert.throws(()=>svc.profilePatch(admin,empty,{...proposal,...patch}),{status:400});
+});
+test("profile writes audit, never mutate student entitlement",async()=>{
+ let saved,audit;
+ const db=dbFor({institutionProfile:{findUnique:async()=>null,upsert:async q=>{assert.deepEqual(q.where,{institutionId:"school"});saved=q.create;return {...empty,...q.create};}},
+ staffAudit:{create:async q=>{audit=q.data;}}});
+ const result=await svc.updateProfile(db,sales,"school",proposal);
+ assert.equal(saved.planStatus,"PROPOSED");assert.equal(result.profile.seatLimit,100);
+ assert.equal(audit.actorStudentId,"seller");assert.equal(audit.action,"UPDATE_INSTITUTION_PROFILE");
+});
+test("team contact mutations require exact institution and cannot create login privileges",async()=>{
+ const db=dbFor({institutionTeamMember:{findFirst:async q=>{assert.equal(q.where.institutionId,"school");return null;}}});
+ await assert.rejects(svc.updateTeamMember(db,admin,"school","foreign-contact",{name:"Test contact"}),{status:404});
+ await assert.rejects(svc.createTeamMember(db,admin,"school",{name:"Test contact",role:"ADMIN",password:"not-allowed"}),{status:400});
+ let audit,created;
+ const create=dbFor({institutionTeamMember:{findFirst:async()=>null,create:async q=>{created=q.data;return {id:"t",...q.data};}},staffAudit:{create:async q=>{audit=q.data;}}});
+ const result=await svc.createTeamMember(create,sales,"school",{name:"Manager Test",email:"M@test.invalid",role:"ADMIN"});
+ assert.equal(result.item.email,"m@test.invalid");assert.equal(created.institutionId,"school");
+ assert.equal(created.password,undefined);assert.equal(audit.action,"CREATE_INSTITUTION_TEAM_MEMBER");
+});
+test("assignment requires published catalog entry and unassignment never deletes shared simulations",async()=>{
+ const writes=[];
+ const db=dbFor({simulation:{findFirst:async q=>{assert.deepEqual(q.where,{id:"published",published:true});return {id:"published",published:true,title:"Example"};}},
+ institutionSimulation:{findUnique:async q=>{assert.deepEqual(q.where,{institutionId_simulationId:{institutionId:"school",simulationId:"published"}});return null;},
+ create:async q=>{writes.push(q.data);return {createdAt:"today"};},deleteMany:async q=>{writes.push(q.where);return {count:1};}},staffAudit:{create:async q=>{writes.push(q.data.action);}}});
+ const assigned=await svc.assignSimulation(db,sales,"school",{simulationId:"published"});
+ assert.equal(assigned.item.assigned,true);
+ await svc.unassignSimulation(db,admin,"school","published");
+ assert.deepEqual(writes,[{institutionId:"school",simulationId:"published"},"ASSIGN_INSTITUTION_SIMULATION",{institutionId:"school",simulationId:"published"},"UNASSIGN_INSTITUTION_SIMULATION"]);
+ const unpublished=dbFor({simulation:{findFirst:async()=>null}});
+ await assert.rejects(svc.assignSimulation(unpublished,sales,"school",{simulationId:"unpublished"}),{status:404});
+});
+test("all dossier routes enforce staff role guard and reject other roles",async()=>{
+ const router=require("../src/routes/StaffInstitutionRoute");
+ assert.equal(router.stack.filter(l=>l.route).length,10);
+ for(const layer of router.stack.filter(l=>l.route)){
+   const gate=layer.route.stack[0].handle;
+   for(const role of ["ADMIN","SALES","AFFILIATE","CONTENT",null]){
+     for(const active of [true,false]){
+       let passed=false,status;
+       await gate({staff:role?{role,active}:null},{status(n){status=n;return this;},json(){return this;}},()=>{passed=true;});
+       assert.equal(passed,active&&["ADMIN","SALES"].includes(role),layer.route.path);
+       if(!passed)assert.equal(status,403);
+     }
+   }
+ }
+});

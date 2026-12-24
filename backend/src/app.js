@@ -44,6 +44,8 @@ app.use("/api/staff",
   require("./middlewares/staffIdentity").staffIdentity,
   require("./routes/StaffIdentityRoute"),
   require("./routes/StaffManagementRoute"),
+  require("./routes/StaffSupportRoute"),
+  require("./routes/StaffInstitutionRoute"),
   require("./routes/StaffCommissionRoute"),
   require("./routes/StaffSimulationRoute")
 );

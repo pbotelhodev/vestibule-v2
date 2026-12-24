@@ -5,7 +5,7 @@ const collaboratorsRoles=staffRoles.filter(r=>r!=="ADMIN");
 const earnsCommission=role=>role==="SALES"||role==="AFFILIATE";
 const fail=(msg,status=400)=>Object.assign(new Error(msg),{status});
 const userSelect={id:true,name:true,email:true,nickname:true,phone:true,status:true,role:true,studentType:true,institutionCode:true,planActive:true,planExpiresAt:true,createdAt:true,lastLoginAt:true};
-const collaboratorSelect={studentId:true,role:true,active:true,username:true,promoCode:true,commissionBps:true,createdAt:true,student:{select:{id:true,name:true,email:true,status:true}}};
+const collaboratorSelect={studentId:true,role:true,active:true,username:true,promoCode:true,commissionBps:true,removedAt:true,createdAt:true,student:{select:{id:true,name:true,email:true,status:true}}};
 const pickInput=(body,allowed)=>{
   if(!body || typeof body!=="object" || Array.isArray(body) || Object.keys(body).some(k=>!allowed.includes(k))) throw fail("Dados inválidos.");
   return body;
@@ -96,25 +96,27 @@ const actualStudentWhere={role:"STUDENT",AND:[{NOT:{email:{endsWith:"@staff.vest
 async function overview(db,staff){
   if(staff.role==="AFFILIATE")return {role:staff.role,code:staff.promoCode??null,commissionBps:staff.commissionBps??0};
   if(staff.role==="SALES"){
-    const [institutions,leads]=await Promise.all([db.student.count({where:{role:"INSTITUTION"}}),db.enterpriseLead.count()]);
-    return {role:staff.role,code:staff.promoCode??null,commissionBps:staff.commissionBps??0,totals:{institutions,leads}};
+    const [institutions,leads,users,openSupport]=await Promise.all([db.student.count({where:{role:"INSTITUTION"}}),db.enterpriseLead.count(),db.student.count({where:actualStudentWhere}),db.supportTicket.count({where:{status:{in:["OPEN","IN_PROGRESS"]}}})]);
+    return {role:staff.role,code:staff.promoCode??null,commissionBps:staff.commissionBps??0,totals:{institutions,leads,users,openSupport}};
   }
   if(staff.role==="CONTENT"){
     const [simulations,published]=await Promise.all([db.simulation.count(),db.simulation.count({where:{published:true}})]);
     return {role:"CONTENT",totals:{simulations,published}};
   }
   if(staff.role!=="ADMIN")throw fail("Acesso não autorizado.",403);
-  const [users,institutions,leads,simulations,attempts,collaborators,sales,affiliates,content]=await Promise.all([
+  const [users,institutions,leads,simulations,attempts,collaborators,sales,affiliates,content,openSupport]=await Promise.all([
     db.student.count({where:actualStudentWhere}),db.student.count({where:{role:"INSTITUTION"}}),db.enterpriseLead.count(),db.simulation.count(),db.attempt.count(),
-    db.staffAccess.count(),db.staffAccess.count({where:{role:"SALES"}}),db.staffAccess.count({where:{role:"AFFILIATE"}}),db.staffAccess.count({where:{role:"CONTENT"}})
+    db.staffAccess.count({where:{removedAt:null}}),db.staffAccess.count({where:{role:"SALES",removedAt:null}}),db.staffAccess.count({where:{role:"AFFILIATE",removedAt:null}}),db.staffAccess.count({where:{role:"CONTENT",removedAt:null}}),db.supportTicket.count({where:{status:{in:["OPEN","IN_PROGRESS"]}}})
   ]);
-  return {role:"ADMIN",totals:{users,institutions,leads,simulations,attempts,collaborators,sales,affiliates,content}};
+  return {role:"ADMIN",totals:{users,institutions,leads,simulations,attempts,collaborators,sales,affiliates,content,openSupport}};
 }
 const users=(db,query)=>{const p=pagination(query);return list(db.student,{...actualStudentWhere,...searchWhere(p.search,["name","email","nickname","phone"])},userSelect,p);};
-async function createUser(db,actor,input){
+async function createUser(db,actor,input,actorRole="ADMIN"){
+  if(!["ADMIN","SALES"].includes(actorRole))throw fail("Acesso não autorizado.",403);
   const body=pickInput(input,["name","email","nickname","phone","password","status","planActive","planExpiresAt"]);
+  if(actorRole==="SALES"&&((Object.hasOwn(body,"planActive")&&body.planActive!=="FREE")||(Object.hasOwn(body,"status")&&body.status!=="ACTIVE")||(Object.hasOwn(body,"planExpiresAt")&&body.planExpiresAt!==null)))throw fail("Comercial só pode cadastrar estudantes Free ativos.",403);
   const fields=profileFields(body);
-  const data={...fields,name:nameValue(body.name),email:validEmail(body.email),role:"STUDENT",status:statusValue(body.status??"ACTIVE"),...entitlementFields(body,{planActive:"FREE",planExpiresAt:null})};
+  const data={...fields,name:nameValue(body.name),email:validEmail(body.email),role:"STUDENT",status:statusValue(body.status??"ACTIVE"),...entitlementFields(body,{planActive:"FREE",planExpiresAt:null}),...(actorRole==="SALES"?{status:"ACTIVE",planActive:"FREE",planExpiresAt:null}:{})};
   if(data.email.endsWith("@staff.vestibule.invalid"))throw fail("Domínio reservado para acessos internos.");
   data.passwordHash=await passwordValue(body.password);
   return transact(db,async tx=>{
@@ -123,14 +125,17 @@ async function createUser(db,actor,input){
     return item;
   });
 }
-async function updateUser(db,actor,id,input){
+async function updateUser(db,actor,id,input,actorRole="ADMIN"){
+  if(!["ADMIN","SALES"].includes(actorRole))throw fail("Acesso não autorizado.",403);
   const body=pickInput(input,["name","email","nickname","phone","status","planActive","planExpiresAt"]);
+  if(actorRole==="SALES"&&Object.keys(body).some(k=>!["name","nickname","phone"].includes(k)))throw fail("Comercial só pode alterar nome, apelido e telefone. Para alterar login ou assinatura, acione a administração.",403);
   if(!Object.keys(body).length)throw fail("Nenhuma alteração informada.");
   if(actor===id&&Object.hasOwn(body,"status")&&body.status!=="ACTIVE")throw fail("Não é permitido suspender sua própria conta administrativa.",403);
   return transact(db,async tx=>{
-    const user=await tx.student.findUnique({where:{id},select:userSelect});
+    const user=await tx.student.findFirst({where:{...actualStudentWhere,id},select:userSelect});
     if(!user||user.role!=="STUDENT")throw fail("Estudante não encontrado.",404);
     const staff=await tx.staffAccess.findUnique({where:{studentId:id},select:{studentId:true}});
+    if(actorRole==="SALES"&&staff)throw fail("Conta vinculada a colaborador: somente a administração pode alterar.",403);
     const data={...profileFields(body),...entitlementFields(body,user)};
     if(Object.hasOwn(data,"email")){
       if(data.email.endsWith("@staff.vestibule.invalid"))throw fail("Domínio reservado para acessos internos.");
@@ -211,9 +216,11 @@ async function attempts(db,query){
   const items=rows.map(({answers,...a})=>{const totalQuestions=answers.length,totalCorrect=answers.filter(x=>x.alternative?.isCorrect).length;return {...a,student:map.get(a.studentId)??null,totalQuestions,totalCorrect,accuracy:totalQuestions?Math.round(totalCorrect/totalQuestions*1000)/10:null};});
   return {items,total,page:p.page,pageSize:p.pageSize};
 }
-const collaborators=(db,query)=>{
+const collaborators=(db,query={})=>{
   const p=pagination(query);
-  const where={};
+  if(query.removed!=null&&!["true","false",true,false].includes(query.removed))throw fail("Filtro de exclusão inválido.");
+  const removed=query.removed===true||query.removed==="true";
+  const where={removedAt:removed?{not:null}:null};
   if(query.role!=null&&query.role!==""){
     if(!staffRoles.includes(query.role))throw fail("Função inválida.");
     where.role=query.role;
@@ -237,32 +244,40 @@ async function grantCollaborator(db,actor,input){
   const commissionBps=hasCoupon?commissionValue(body.commissionBps??0):0;
   const passwordHash=await passwordValue(body.password);
   return transact(db,async tx=>{
-    let student=email?await tx.student.findUnique({where:{email},select:{id:true,role:true,status:true}}):null;
+    const duplicate=await tx.staffAccess.findUnique({where:{username},select:{studentId:true,removedAt:true}});
+    if(duplicate)throw fail(duplicate.removedAt?"Este usuário está na lixeira. Restaure o colaborador em vez de criar outro.":"Usuário já utilizado.",409);
+    const backingEmail=email??username+"@staff.vestibule.invalid";
+    let student=await tx.student.findUnique({where:{email:backingEmail},select:{id:true,role:true,status:true}});
     if(student&&(student.role!=="STUDENT"||student.status!=="ACTIVE"))throw fail("Conta vinculada deve ser de estudante ativo.",409);
     if(!student){
       // A staff-only account uses a backing identity but has no student credentials.
       // The reserved address cannot receive mail and is never exposed as a user login.
       student=await tx.student.create({
-        data:{name:nameValue(body.name),email:email??username+"@staff.vestibule.invalid",role:"STUDENT",status:"ACTIVE",passwordHash:null},
+        data:{name:nameValue(body.name),email:backingEmail,role:"STUDENT",status:"ACTIVE",passwordHash:null},
         select:{id:true,role:true,status:true}
       });
     }
-    if(student.id===actor||await tx.staffAccess.findUnique({where:{studentId:student.id}}))throw fail("Conta já possui acesso de colaborador.",409);
+    const existing=await tx.staffAccess.findUnique({where:{studentId:student.id},select:{removedAt:true}});
+    if(existing?.removedAt)throw fail("Este colaborador está na lixeira. Restaure o acesso existente.",409);
+    if(student.id===actor||existing)throw fail("Conta já possui acesso de colaborador.",409);
     const item=await tx.staffAccess.create({data:{studentId:student.id,role:body.role,active:true,username,passwordHash,promoCode,commissionBps},select:collaboratorSelect});
     await audit(tx,actor,"GRANT_STAFF","STAFF",student.id,{role:body.role,username,promoCode,commissionBps});
     return item;
   });
 }
 async function updateCollaborator(db,actor,id,input){
-  const body=pickInput(input,["active","username","password","role","promoCode","commissionBps"]);
+  const body=pickInput(input,["active","username","password","role","promoCode","commissionBps","restore"]);
   if(!Object.keys(body).length)throw fail("Nenhuma alteração informada.");
   if(actor===id)throw fail("Não é permitido alterar seu próprio acesso.",403);
+  if(Object.hasOwn(body,"restore")&&body.restore!==true)throw fail("Restauração inválida.");
   const passwordHash=Object.hasOwn(body,"password")?await passwordValue(body.password):undefined;
   return transact(db,async tx=>{
-    const prev=await tx.staffAccess.findUnique({where:{studentId:id},select:{role:true,active:true,username:true,promoCode:true,commissionBps:true,passwordHash:true}});
+    const prev=await tx.staffAccess.findUnique({where:{studentId:id},select:{role:true,active:true,username:true,promoCode:true,commissionBps:true,passwordHash:true,removedAt:true}});
     if(!prev)throw fail("Colaborador não encontrado.",404);
     if(prev.role==="ADMIN")throw fail("Acesso administrativo protegido.",403);
-    const data={};
+    if(prev.removedAt&&!body.restore)throw fail("Colaborador excluído. Restaure antes de alterar.",409);
+    if(!prev.removedAt&&body.restore)throw fail("Colaborador não está excluído.",409);
+    const data=body.restore?{removedAt:null,active:false}:{};
     const role=Object.hasOwn(body,"role")?body.role:prev.role;
     if(!collaboratorsRoles.includes(role))throw fail("Função inválida.");
     if(Object.hasOwn(body,"role"))data.role=role;
@@ -282,13 +297,26 @@ async function updateCollaborator(db,actor,id,input){
     }
     if((data.active??prev.active)&&(!(data.username??prev.username)||!(data.passwordHash??prev.passwordHash)))throw fail("Defina usuário e senha para habilitar o acesso.");
     const item=await tx.staffAccess.update({where:{studentId:id},data,select:collaboratorSelect});
-    if(data.active===false||Object.hasOwn(data,"passwordHash")||(data.role&&data.role!==prev.role)||(data.username&&data.username!==prev.username)){
+    if(body.restore||data.active===false||Object.hasOwn(data,"passwordHash")||(data.role&&data.role!==prev.role)||(data.username&&data.username!==prev.username)){
       await tx.staffSession.deleteMany({where:{studentId:id}});
     }
-    const snapshot=({role,active,username,promoCode,commissionBps})=>({role,active,username,promoCode,commissionBps});
-    await audit(tx,actor,"UPDATE_STAFF","STAFF",id,{before:snapshot(prev),after:snapshot(item),passwordChanged:passwordHash!==undefined});
+    const snapshot=({role,active,username,promoCode,commissionBps,removedAt})=>({role,active,username,promoCode,commissionBps,removedAt});
+    await audit(tx,actor,body.restore?"RESTORE_STAFF":"UPDATE_STAFF","STAFF",id,{before:snapshot(prev),after:snapshot(item),passwordChanged:passwordHash!==undefined});
+    return item;
+  });
+}
+async function removeCollaborator(db,actor,id){
+  if(actor===id)throw fail("Não é permitido excluir seu próprio acesso.",403);
+  return transact(db,async tx=>{
+    const current=await tx.staffAccess.findUnique({where:{studentId:id},select:collaboratorSelect});
+    if(!current)throw fail("Colaborador não encontrado.",404);
+    if(current.role==="ADMIN")throw fail("Acesso administrativo protegido.",403);
+    if(current.removedAt)return current;
+    const item=await tx.staffAccess.update({where:{studentId:id},data:{active:false,removedAt:new Date()},select:collaboratorSelect});
+    await tx.staffSession.deleteMany({where:{studentId:id}});
+    await audit(tx,actor,"REMOVE_STAFF","STAFF",id,{role:current.role,username:current.username,wasActive:current.active,removedAt:item.removedAt});
     return item;
   });
 }
 const sales=staff=>({code:staff.promoCode??null,active:staff.active,commissionBps:staff.commissionBps??0});
-module.exports={overview,users,createUser,updateUser,institutions,createInstitution,updateInstitution,updateLead,attempts,collaborators,grantCollaborator,updateCollaborator,sales,pagination};
+module.exports={overview,users,createUser,updateUser,institutions,createInstitution,updateInstitution,updateLead,attempts,collaborators,grantCollaborator,updateCollaborator,removeCollaborator,sales,pagination,actualStudentWhere};
