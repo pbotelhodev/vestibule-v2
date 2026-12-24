@@ -14,6 +14,7 @@ import { staffApi as api, getStaffSessionToken, staffLogout } from "../../servic
 import StaffSimulations from "./StaffSimulations";
 import StaffFinance from "./StaffFinance";
 import StaffCollaborators from "./StaffCollaborators";
+import PermanentDeleteButton from "./PermanentDeleteButton";
 import SupportPage from "./SupportPage";
 import InstitutionDetail from "./InstitutionDetail";
 import InstitutionApprovals from "./InstitutionApprovals";
@@ -988,7 +989,7 @@ function Institutions({ staffRole, onOpen, initialSection="institutions" }) {
                       <label className="sr-only" htmlFor={"lead-" + l.id}>
                         Alterar status
                       </label>
-                      {l.archivedAt?<span className="text-xs text-slate-500">Histórico preservado</span>:l.convertedInstitutionId?(l.convertedInstitution?.status==="DELETED"?<span className="text-xs text-slate-500">Instituição na lixeira</span>:<button type="button" className={secondary} onClick={()=>onOpen(l.convertedInstitutionId)}>Ver instituição</button>):<>
+                      {l.archivedAt?(staffRole==="ADMIN"?<PermanentDeleteButton kind="leads" id={l.id} trashedAt={l.archivedAt} name={l.institutionName} onDeleted={msg=>{setMessage(msg);list.reload();}}/>:<span className="text-xs text-slate-500">Histórico preservado</span>):l.convertedInstitutionId?(l.convertedInstitution?.status==="DELETED"?<span className="text-xs text-slate-500">Instituição na lixeira</span>:<button type="button" className={secondary} onClick={()=>onOpen(l.convertedInstitutionId)}>Ver instituição</button>):<>
                       <select
                         className={field + " min-w-40"}
                         id={"lead-" + l.id}

@@ -406,6 +406,7 @@ model SupportTicket {
   updatedBy String?
   assigneeId String?
   assignedAt DateTime?
+  assigneeNameSnapshot String?
   reopenedAt DateTime?
   reopenedReason String?
   assignee StaffAccess? @relation("SupportAssignee", fields: [assigneeId], references: [studentId], onDelete: Restrict)

@@ -6,7 +6,7 @@ const priorities=["LOW","NORMAL","HIGH"];
 const subjects={OR:[actualStudentWhere,{role:"INSTITUTION"}]};
 const select={
   id:true,subjectId:true,title:true,description:true,status:true,priority:true,
-  createdBy:true,updatedBy:true,createdAt:true,updatedAt:true,assigneeId:true,assignedAt:true,reopenedAt:true,reopenedReason:true,
+  createdBy:true,updatedBy:true,createdAt:true,updatedAt:true,assigneeId:true,assignedAt:true,assigneeNameSnapshot:true,reopenedAt:true,reopenedReason:true,
   assignee:{select:{studentId:true,username:true,student:{select:{name:true}}}},
   subject:{select:{id:true,name:true,email:true,role:true}}
 };
@@ -41,8 +41,9 @@ const transact=async(db,fn)=>{
 };
 const present=(item,actor)=>({...item,canEdit:item.status==="IN_PROGRESS"&&!!actor&&item.assigneeId===actor});
 async function activeAgent(tx,actor){
-  const staff=await tx.staffAccess.findUnique({where:{studentId:actor},select:{active:true,removedAt:true,role:true,roles:true,student:{select:{status:true}}}});
+  const staff=await tx.staffAccess.findUnique({where:{studentId:actor},select:{active:true,removedAt:true,role:true,roles:true,student:{select:{status:true,name:true}}}});
   if(!staff?.active||staff.removedAt||staff.student?.status!=="ACTIVE"||!hasStaffRole(staff,"ADMIN","SALES"))throw fail("Acesso não autorizado.",403);
+  return staff;
 }
 async function listSupport(db,query={},role="ADMIN",actor=null){
   access(role);
@@ -78,11 +79,11 @@ async function createSupport(db,actor,input,role="ADMIN"){
 async function claimSupport(db,actor,id,role="ADMIN"){
   access(role);idValue(id);
   return transact(db,async tx=>{
-    await activeAgent(tx,actor);
+    const agent=await activeAgent(tx,actor);
     const current=await tx.supportTicket.findFirst({where:{id,subject:{is:subjects}},select:{id:true,subjectId:true,status:true,assigneeId:true}});
     if(!current)throw fail("Chamado não encontrado.",404);
     if(current.status!=="OPEN"||current.assigneeId)throw fail("Este chamado já foi assumido ou concluído. Atualize a fila.",409);
-    const result=await tx.supportTicket.updateMany({where:{id,status:"OPEN",assigneeId:null},data:{status:"IN_PROGRESS",assigneeId:actor,assignedAt:new Date(),updatedBy:actor}});
+    const result=await tx.supportTicket.updateMany({where:{id,status:"OPEN",assigneeId:null},data:{status:"IN_PROGRESS",assigneeId:actor,assignedAt:new Date(),assigneeNameSnapshot:agent.student?.name||null,updatedBy:actor}});
     if(result.count!==1)throw fail("Outro colaborador assumiu este chamado. Atualize a fila.",409);
     const item=await tx.supportTicket.findUnique({where:{id},select});
     await audit(tx,actor,"CLAIM_SUPPORT_TICKET",id,{subjectId:current.subjectId,assigneeId:actor});
@@ -104,7 +105,7 @@ async function updateSupport(db,actor,id,input,role="ADMIN"){
     if(!current)throw fail("Chamado não encontrado.",404);
     if(current.status!=="IN_PROGRESS"||current.assigneeId!==actor)throw fail("Somente o responsável pode editar um chamado pendente.",403);
     await activeAgent(tx,actor);
-    if(data.status==="OPEN"){data.assigneeId=null;data.assignedAt=null;}
+    if(data.status==="OPEN"){data.assigneeId=null;data.assignedAt=null;data.assigneeNameSnapshot=null;}
     const item=await tx.supportTicket.update({where:{id},data,select});
     await audit(tx,actor,"UPDATE_SUPPORT_TICKET",id,{subjectId:current.subjectId,fields:Object.keys(body),before:{status:current.status,priority:current.priority},after:{status:item.status,priority:item.priority}});
     return present(item,actor);
