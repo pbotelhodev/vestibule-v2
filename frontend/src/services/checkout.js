@@ -1,15 +1,37 @@
 import { digitsOnly } from "./formatters.js";
-export const checkoutPath = plan => ["pro", "premium"].includes(plan) ? "/checkout/" + plan : null;
+export const checkoutPath = (plan, billing, method) => {
+  if (!["pro", "premium"].includes(plan)) return null;
+  const base = "/checkout/" + plan;
+  if (billing === undefined && method === undefined) return base;
+  return base + "?" + new URLSearchParams({
+    billing: billing === "annual" ? "annual" : "monthly",
+    method: method === "card" ? "card" : "pix",
+  }).toString();
+};
+
+export const shouldPreserveCheckout = from =>
+  typeof from === "string" && /^\/checkout\/(pro|premium)(\?billing=(monthly|annual)&method=(pix|card))?$/.test(from);
+
+export function checkoutReturnFrom(location) {
+  const explicit = new URLSearchParams(location?.search || "").get("returnTo");
+  if (shouldPreserveCheckout(explicit)) return explicit;
+  return shouldPreserveCheckout(location?.state?.from) ? location.state.from : undefined;
+}
+
+export function checkoutAuthPath(page, from) {
+  const base = page === "signup" ? "/signup" : "/login";
+  return shouldPreserveCheckout(from) ? base + "?" + new URLSearchParams({ returnTo: from }).toString() : base;
+}
 
 // Accept only known local checkout routes and existing student panel routes.
 export function postAuthDestination(from) {
   if (typeof from !== "string" || /[\\\u0000-\u001f\u007f]/.test(from)) return "/student/dashboard";
-  if (from === checkoutPath("pro") || from === checkoutPath("premium")) return from;
+  if (shouldPreserveCheckout(from)) return from;
   if (/^\/student(?:\/|$)/.test(from)) return from;
   return "/student/dashboard";
 }
 
-export const shouldPreserveCheckout = from => from === checkoutPath("pro") || from === checkoutPath("premium");
+
 
 export const isCheckoutPhoneValid = value => /^[1-9]\d{9,14}$/.test(digitsOnly(value));
 

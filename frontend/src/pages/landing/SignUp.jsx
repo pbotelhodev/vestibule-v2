@@ -11,7 +11,7 @@ import Alert from "../../components/ui/Alert";
 
 /* import services */
 import { registerStudent } from "../../services/authServices";
-import { shouldPreserveCheckout } from "../../services/checkout";
+import { checkoutAuthPath, checkoutReturnFrom } from "../../services/checkout";
 import { usePageTitle } from "../../components/hooks/usePageTitle";
 
 const inputClass = "mt-2 block min-h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-[15px] font-medium text-slate-900 outline-none transition placeholder:font-normal placeholder:text-slate-400 hover:border-slate-400 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15";
@@ -20,6 +20,7 @@ const RegisterPage = () => {
   /* navigate */
   const navigate = useNavigate();
   const location = useLocation();
+  const checkoutReturn = checkoutReturnFrom(location);
   const initialData = location.state?.infosLogin || {};
   const alertState = location.state?.alert || {};
   const stateFrom = location.state?.from || {};
@@ -51,7 +52,7 @@ const RegisterPage = () => {
     try {
       const response = await registerStudent(dataUser);
       const firstName = response.student?.nickname || response.student?.name?.split(" ")[0] || "estudante";
-      navigate("/login", { replace: true, state: { email: dataUser.email, from: shouldPreserveCheckout(location.state?.from) ? location.state.from : undefined, alert: { type: "success", title: `Seja bem-vindo, ${firstName}!`, message: "Cadastro realizado. Entre com sua conta." } } });
+      navigate(checkoutAuthPath("login", checkoutReturn), { replace: true, state: { email: dataUser.email, from: checkoutReturn, alert: { type: "success", title: `Seja bem-vindo, ${firstName}!`, message: "Cadastro realizado. Entre com sua conta." } } });
     } catch (error) {
       setAlertData({ type: "error", title: "Não foi possível criar a conta", message: error.response?.data?.message ?? "Verifique a conexão e tente novamente." });
     } finally { setLoading(false); }
@@ -89,7 +90,7 @@ const RegisterPage = () => {
           </svg>
         </div>
         <div className="flex items-center gap-5">
-          <button type="button" onClick={()=>window.history.state?.idx>0?navigate(-1):navigate("/")} className="inline-flex items-center gap-2 rounded-lg py-2 text-sm font-medium text-teal-50/85 transition hover:text-white focus-visible:outline-2 focus-visible:outline-teal-200"><ArrowLeft className="size-4"/> Voltar ao site</button>
+          <button type="button" onClick={()=>checkoutReturn?navigate(checkoutReturn):window.history.state?.idx>0?navigate(-1):navigate("/")} className="inline-flex items-center gap-2 rounded-lg py-2 text-sm font-medium text-teal-50/85 transition hover:text-white focus-visible:outline-2 focus-visible:outline-teal-200"><ArrowLeft className="size-4"/> Voltar ao site</button>
         </div>
         <div className="relative my-auto max-w-xl py-16 xl:pb-28">
           <h2 className="text-[clamp(3rem,4.35vw,5.5rem)] font-semibold leading-[.98] tracking-[-.06em]">O futuro começa<br/>com <span className="text-[#9DEBDD]">um passo.</span></h2>
@@ -101,7 +102,7 @@ const RegisterPage = () => {
       <section className="flex min-h-dvh min-w-0 flex-col px-5 py-6 sm:px-10 sm:py-8 lg:px-12 xl:px-20">
         <header className="mx-auto flex w-full max-w-[520px] items-center justify-between gap-3">
           <div className="[&_img]:max-h-12 [&_img]:max-w-38 [&_img]:object-contain"><Logo variant="teal"/></div>
-          <button type="button" onClick={()=>window.history.state?.idx>0?navigate(-1):navigate("/")} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-2 text-sm font-semibold text-slate-500 hover:bg-teal-50 hover:text-teal-800 lg:hidden"><ArrowLeft className="size-4"/> Voltar</button>
+          <button type="button" onClick={()=>checkoutReturn?navigate(checkoutReturn):window.history.state?.idx>0?navigate(-1):navigate("/")} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-2 text-sm font-semibold text-slate-500 hover:bg-teal-50 hover:text-teal-800 lg:hidden"><ArrowLeft className="size-4"/> Voltar</button>
         </header>
         <div className="mx-auto flex w-full max-w-[520px] flex-1 flex-col justify-center py-8 sm:py-10">
           <div>
@@ -142,7 +143,7 @@ const RegisterPage = () => {
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#4285F4" d="M21.6 12.23c0-.71-.06-1.38-.19-2.03H12v3.84h5.38a4.6 4.6 0 0 1-2 3.02v2.49h3.23c1.89-1.74 2.99-4.3 2.99-7.32Z"/><path fill="#34A853" d="M12 22c2.7 0 4.96-.89 6.61-2.45l-3.23-2.49c-.89.6-2.04.96-3.38.96-2.61 0-4.82-1.76-5.61-4.13H3.06v2.56A9.99 9.99 0 0 0 12 22Z"/><path fill="#FBBC05" d="M6.39 13.89a6 6 0 0 1 0-3.78V7.55H3.06a10.01 10.01 0 0 0 0 8.9l3.33-2.56Z"/><path fill="#EA4335" d="M12 5.98c1.47 0 2.79.51 3.83 1.51l2.87-2.87A9.6 9.6 0 0 0 12 2a9.99 9.99 0 0 0-8.94 5.55l3.33 2.56C7.18 7.74 9.39 5.98 12 5.98Z"/></svg>
             Cadastrar com Google
           </button>
-          <p className="mt-6 text-center text-sm text-slate-500">Já tem uma conta?{" "}<Link to="/login" state={{ from: shouldPreserveCheckout(location.state?.from) ? location.state.from : undefined }} className="font-bold text-teal-800 hover:underline">Entrar</Link></p>
+          <p className="mt-6 text-center text-sm text-slate-500">Já tem uma conta?{" "}<Link to={checkoutAuthPath("login", checkoutReturn)} state={{ from: checkoutReturn }} className="font-bold text-teal-800 hover:underline">Entrar</Link></p>
         </div>
         <footer className="mx-auto w-full max-w-[520px] border-t border-slate-100 pt-4 text-center text-xs text-slate-400 sm:text-left">Vestibule · Sua jornada de estudos.</footer>
       </section>

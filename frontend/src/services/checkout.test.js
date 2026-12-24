@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { checkoutPath, postAuthDestination, shouldPreserveCheckout, checkoutAccountGaps, isCheckoutPhoneValid } from "./checkout.js";
+import { checkoutPath, checkoutAuthPath, checkoutReturnFrom, postAuthDestination, shouldPreserveCheckout, checkoutAccountGaps, isCheckoutPhoneValid } from "./checkout.js";
 
 test("paid plans have distinct valid checkout routes", () => {
   assert.equal(checkoutPath("pro"), "/checkout/pro");
@@ -25,4 +25,16 @@ test("only missing account data needs completion", () => {
   assert.deepEqual(checkoutAccountGaps({ ...existing, name:"", phone:"123" }), ["name","phone"]);
   assert.deepEqual(checkoutAccountGaps({ ...existing, email:"invalid" }), ["email"]);
   assert.equal(isCheckoutPhoneValid("+55 (38) 99999-9999"), true);
+});
+test("checkout preserves selected annual billing and payment method through login and signup", () => {
+  const destination = checkoutPath("premium", "annual", "card");
+  assert.equal(destination, "/checkout/premium?billing=annual&method=card");
+  const login = checkoutAuthPath("login", destination);
+  const signup = checkoutAuthPath("signup", checkoutReturnFrom({ search: login.split("?")[1] }));
+  assert.equal(checkoutReturnFrom({ search: signup.split("?")[1] }), destination);
+  assert.equal(postAuthDestination(destination), destination);
+  assert.equal(checkoutReturnFrom({state:{from:"/checkout/pro"}}), "/checkout/pro");
+  assert.equal(checkoutReturnFrom({search:"?returnTo=https://bad.test"}), undefined);
+  assert.equal(checkoutReturnFrom({search:"?returnTo="+encodeURIComponent("/checkout/pro?billing=annual&method=card&redirect=https://bad.test")}), undefined);
+  assert.equal(checkoutAuthPath("login","//bad.test"), "/login");
 });

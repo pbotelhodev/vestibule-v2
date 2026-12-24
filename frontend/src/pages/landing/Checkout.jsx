@@ -1,13 +1,14 @@
-import { useEffect, useState } from "react";
-import { Link, Navigate, useParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, CreditCard, LockKeyhole, QrCode } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, CreditCard, LockKeyhole, QrCode, X } from "lucide-react";
 import Logo from "../../components/ui/Logo";
 import { usePageTitle } from "../../components/hooks/usePageTitle";
 import { userPlansData } from "../../services/userPlans";
-import { checkoutPath, checkoutAccountGaps, isCheckoutPhoneValid } from "../../services/checkout";
+import { checkoutPath, checkoutAuthPath, checkoutAccountGaps, isCheckoutPhoneValid } from "../../services/checkout";
 import { getMe, updateMe } from "../../services/authServices";
 import { getSessionToken } from "../../services/authSession";
 import { formatPhone, digitsOnly } from "../../services/formatters";
+import { individualBilling, money } from "../../services/pricing";
 
 const tealTheme = {
   accent: "text-teal-800",
@@ -18,16 +19,69 @@ const tealTheme = {
 const themes = { pro: tealTheme, premium: tealTheme };
 const card = "min-w-0 bg-white";
 const summaryAction = "mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#9DEBDD] px-4 text-sm font-bold text-[#073D3B] transition hover:bg-[#BCF5EB] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-200 disabled:opacity-50 disabled:hover:bg-[#9DEBDD]";
+function PaymentModal({ open, onClose, plan, method, pricing }) {
+  const dialog = useRef(null);
+  useEffect(() => {
+    const element = dialog.current;
+    if (!element) return;
+    if (open && !element.open) element.showModal();
+    else if (!open && element.open) element.close();
+  }, [open]);
+  const pix = method === "pix";
+  const field = "mt-1.5 block w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm text-slate-500";
+  return (
+    <dialog ref={dialog} onClose={onClose} aria-labelledby="payment-modal-title" className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-auto rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/55">
+      <div className="flex items-start justify-between gap-3 bg-[#073D3B] p-5 text-white sm:p-6">
+        <div>
+          <p className="text-xs font-semibold text-[#9DEBDD]">Vestibule {plan} · {pricing.annual ? "Anual" : "Mensal"}</p>
+          <h2 id="payment-modal-title" className="mt-2 text-xl font-bold">{pix ? "Pagar com Pix" : "Pagar com cartão"}</h2>
+          <p className="mt-2 text-3xl font-extrabold tracking-tight">{money(pricing.total)} <span className="text-sm font-normal text-teal-100/75">{pricing.annual ? "/ano" : "/mês"}</span></p>
+        </div>
+        <button type="button" aria-label="Fechar pagamento" onClick={onClose} className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-white hover:bg-white/10"><X className="size-5"/></button>
+      </div>
+      <div className="space-y-4 p-5 sm:p-6">
+        {pix ? <>
+          <p className="text-sm leading-6 text-slate-600">Abra o aplicativo do seu banco e leia o QR Code ou use o Pix Copia e Cola.</p>
+          <div className="mx-auto grid aspect-square w-40 place-items-center rounded-2xl border border-dashed border-teal-300 bg-teal-50/60 p-4 text-center">
+            <div><QrCode aria-hidden="true" className="mx-auto size-14 text-teal-700/50"/><p className="mt-3 text-xs font-semibold text-teal-800">QR Code indisponível</p></div>
+          </div>
+          <button type="button" disabled className="min-h-11 w-full cursor-not-allowed rounded-xl border border-slate-200 bg-slate-50 text-sm font-semibold text-slate-400">Copiar código Pix</button>
+        </> : <>
+          <p className="text-sm leading-6 text-slate-600">Informe os dados do cartão no ambiente seguro do provedor de pagamentos.</p>
+          <fieldset disabled aria-label="Dados do cartão indisponíveis" className="grid gap-3">
+            <label className="text-xs font-semibold text-slate-600">Número do cartão<input className={field} placeholder="0000 0000 0000 0000" autoComplete="off"/></label>
+            <label className="text-xs font-semibold text-slate-600">Nome impresso no cartão<input className={field} placeholder="Nome completo" autoComplete="off"/></label>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="text-xs font-semibold text-slate-600">Validade<input className={field} placeholder="MM/AA" autoComplete="off"/></label>
+              <label className="text-xs font-semibold text-slate-600">Código de segurança<input className={field} placeholder="CVV" autoComplete="off"/></label>
+            </div>
+            <button type="button" disabled className="min-h-11 w-full cursor-not-allowed rounded-xl bg-teal-100 px-4 text-sm font-semibold text-teal-800/60">Confirmar {money(pricing.total)}</button>
+          </fieldset>
+        </>}
+        <p role="status" className="flex items-start gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-5 text-slate-600"><LockKeyhole className="mt-0.5 size-4 shrink-0 text-teal-700"/>Pagamento indisponível no momento. Nenhum dado de cartão foi coletado e nenhuma cobrança foi efetuada.</p>
+        <button type="button" onClick={onClose} className="min-h-10 w-full rounded-xl px-4 text-sm font-bold text-teal-800 hover:bg-teal-50">Voltar à assinatura</button>
+      </div>
+    </dialog>
+  );
+}
 export default function Checkout() {
   const { plan: rawPlan } = useParams();
   const plan = String(rawPlan || "").toLowerCase();
   const theme = themes[plan];
   const selectedPlan = userPlansData.find(item => item.name.toLowerCase() === plan);
-  const path = checkoutPath(plan);
+  const [search, setSearch] = useSearchParams();
+  const billing = search.get("billing") === "annual" ? "annual" : "monthly";
+  const method = search.get("method") === "card" ? "card" : "pix";
+  const pricing = individualBilling(plan, billing);
+  const path = checkoutPath(plan, billing, method);
+  const changeSelection = (nextBilling, nextMethod) => {
+    setSearch({ billing: nextBilling, method: nextMethod }, { replace: true });
+    setPaymentNotice(false);
+  };
   const [student, setStudent] = useState(null);
   const [status, setStatus] = useState(() => getSessionToken() ? "loading" : "guest");
   const [retry, setRetry] = useState(0);
-  const [method, setMethod] = useState("pix");
+
   const [paymentNotice, setPaymentNotice] = useState(false);
   const [contactPhone, setContactPhone] = useState("");
   const [contactName, setContactName] = useState("");
@@ -74,7 +128,7 @@ export default function Checkout() {
       setContactError(error.response?.data?.message || "Não foi possível salvar seus dados. Tente novamente.");
     } finally { setSavingContact(false); }
   };
-  const actionLabel = alreadyActive ? "Você já possui este plano" : premiumToPro ? "Gerenciar assinatura" : "Continuar para pagamento";
+  const actionLabel = alreadyActive ? "Você já possui este plano" : premiumToPro ? "Gerenciar assinatura" : "Assinar " + selectedPlan.name;
   const Icon = selectedPlan.Icon;
 
   return (
@@ -121,24 +175,42 @@ export default function Checkout() {
               </div> : <div className="mt-4">
                 <p className="text-sm leading-6 text-slate-600">Entre ou crie sua conta para vincular a assinatura ao seu perfil e preservar seu histórico.</p>
                 <div className="mt-4 grid gap-2 sm:grid-cols-2">
-                  <Link to="/login" state={{from:path}} className={"flex min-h-11 items-center justify-center rounded-xl px-4 text-sm font-bold text-white "+theme.button}>Entrar</Link>
-                  <Link to="/signup" state={{from:path}} className={"flex min-h-11 items-center justify-center rounded-xl border px-4 text-sm font-bold hover:bg-slate-50 "+theme.border+" "+theme.accent}>Criar minha conta</Link>
+                  <Link to={checkoutAuthPath("login", path)} state={{from:path}} className={"flex min-h-11 items-center justify-center rounded-xl px-4 text-sm font-bold text-white "+theme.button}>Entrar</Link>
+                  <Link to={checkoutAuthPath("signup", path)} state={{from:path}} className={"flex min-h-11 items-center justify-center rounded-xl border px-4 text-sm font-bold hover:bg-slate-50 "+theme.border+" "+theme.accent}>Criar minha conta</Link>
                 </div>
               </div>}
+            <div className="my-7 border-t border-slate-200"/>
+                        <fieldset className="min-w-0">
+              <legend className="text-xl font-bold tracking-tight text-[#102b3b]">Periodicidade</legend>
+              <p className="mt-2 text-sm text-slate-500">Escolha o ciclo da sua assinatura.</p>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                {["monthly", "annual"].map(cycle => {
+                  const quote = individualBilling(plan, cycle);
+                  return <label key={cycle} className={"flex cursor-pointer flex-col gap-3 rounded-xl border p-4 transition "+(billing===cycle ? theme.active : "border-slate-200 bg-white hover:bg-slate-50")}>
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-bold text-blue-950">{quote.annual ? "Anual" : "Mensal"}</span>
+                      <input type="radio" name="billingCycle" value={cycle} checked={billing===cycle} onChange={()=>changeSelection(cycle,method)} className="size-4 accent-teal-700"/>
+                    </span>
+                    <span><strong className="text-xl font-bold tracking-tight text-slate-900">{money(quote.monthlyEquivalent)}</strong><span className="text-xs text-slate-500">/mês</span></span>
+                    {quote.annual ? <span className="flex flex-wrap items-center gap-2 text-xs font-semibold text-teal-800"><span className="rounded-full bg-teal-100 px-2 py-1">2 meses grátis</span><span>{money(quote.total)}/ano</span></span> : <span className="text-xs text-slate-500">Cobrança mensal</span>}
+                  </label>;
+                })}
+              </div>
+            </fieldset>
             <div className="my-7 border-t border-slate-200"/>
             <fieldset className="flex-1 min-w-0">
               <legend className="text-xl font-bold tracking-tight text-[#102b3b]">Forma de pagamento</legend>
               <p className="mt-2 text-sm text-slate-500">Selecione como prefere pagar.</p>
               <div className="mt-4 grid gap-3">
-                {[{id:"pix",label:"Pix",description:"Pagamento por código Pix",Icon:QrCode},{id:"card",label:"Cartão de crédito",description:"Assinatura mensal no cartão",Icon:CreditCard}].map(({id,label,description,Icon: MethodIcon})=>(
+                {[{id:"pix",label:"Pix",description:"Pagamento por código Pix",Icon:QrCode},{id:"card",label:"Cartão de crédito",description:pricing.annual ? "Pagamento anual no cartão" : "Assinatura mensal no cartão",Icon:CreditCard}].map(({id,label,description,Icon: MethodIcon})=>(
                   <label key={id} className={"flex cursor-pointer items-center gap-3 rounded-xl border p-4 transition "+(method===id ? theme.active : "border-slate-200 bg-white hover:bg-slate-50")}>
                     <MethodIcon className={"size-6 shrink-0 "+theme.accent} aria-hidden="true"/>
                     <span className="min-w-0 flex-1"><span className="block text-sm font-bold text-blue-950">{label}</span><span className="mt-0.5 block text-xs text-slate-500">{description}</span></span>
-                    <input type="radio" name="paymentMethod" value={id} checked={method===id} onChange={()=>{setMethod(id);setPaymentNotice(false);}} className="size-4 accent-teal-700" />
+                    <input type="radio" name="paymentMethod" value={id} checked={method===id} onChange={()=>changeSelection(billing,id)} className="size-4 accent-teal-700" />
                   </label>
                 ))}
               </div>
-              <p className="mt-4 flex items-start gap-2 text-xs leading-5 text-slate-500"><LockKeyhole className="mt-0.5 size-3.5 shrink-0"/> Seus dados de pagamento serão informados no ambiente do provedor, nunca por este formulário.</p>
+              <p className="mt-4 flex items-start gap-2 text-xs leading-5 text-slate-500"><LockKeyhole className="mt-0.5 size-3.5 shrink-0"/> Os dados do cartão serão tratados exclusivamente pelo provedor de pagamentos.</p>
             </fieldset>
           </section>
           <aside className="relative isolate flex min-w-0 flex-col overflow-hidden rounded-3xl bg-[#073D3B] p-6 text-white sm:p-8 lg:p-9">
@@ -160,20 +232,23 @@ export default function Checkout() {
               {selectedPlan.features.map(feature=><li key={feature} className="flex items-start gap-3"><Check className="mt-0.5 size-4 shrink-0 text-[#9DEBDD]" aria-hidden="true"/>{feature}</li>)}
             </ul>
             <div className="mt-auto border-t border-white/15 pt-6">
-              <div className="flex items-baseline justify-between gap-3 text-sm text-teal-50/75"><span>Assinatura mensal</span><span>{selectedPlan.price}</span></div>
+              <div className="flex items-baseline justify-between gap-3 text-sm text-teal-50/75"><span>Assinatura {pricing.annual ? "anual" : "mensal"}</span><span>{selectedPlan.price}/mês</span></div>
+              {pricing.annual && <div className="mt-3 flex items-center justify-between gap-3 text-sm font-semibold text-[#9DEBDD]"><span>Desconto de 2 mensalidades</span><span>− {money(pricing.savings)}</span></div>}
               <div className="mt-4">
-                <p className="text-xs font-semibold text-teal-50/75">Total mensal</p>
-                <p className="mt-1 text-4xl font-extrabold tracking-[-.04em] text-white sm:text-5xl">{selectedPlan.price}<span className="ml-1 text-sm font-medium text-teal-50/70">/mês</span></p>
+                <p className="text-xs font-semibold text-teal-50/75">Total {pricing.annual ? "por ano" : "por mês"}</p>
+                <p className="mt-1 text-4xl font-extrabold tracking-[-.04em] text-white sm:text-5xl">{money(pricing.total)}<span className="ml-1 text-sm font-medium text-teal-50/70">{pricing.annual ? "/ano" : "/mês"}</span></p>
+                {pricing.annual && <p className="mt-2 text-xs text-teal-50/75">Equivale a {money(pricing.monthlyEquivalent)} por mês, com cobrança anual.</p>}
               </div>
-              {status === "guest" ? <Link to="/login" state={{from:path}} className={summaryAction}>Entrar para continuar <ArrowRight className="size-4"/></Link> :
+              {status === "guest" ? <Link to={checkoutAuthPath("login", path)} state={{from:path}} className={summaryAction}>Entrar para continuar <ArrowRight className="size-4"/></Link> :
               alreadyActive || premiumToPro ? <Link to="/student/perfil" className={summaryAction}>{actionLabel}<ArrowRight className="size-4"/></Link> :
               <button type="button" disabled={!accountComplete || savingContact} onClick={()=>setPaymentNotice(true)} className={summaryAction}>{status === "ready" && !accountComplete ? "Complete seus dados" : actionLabel}<ArrowRight className="size-4"/></button>}
-              {paymentNotice && <p role="status" className="mt-3 rounded-lg border border-white/15 bg-white/10 p-3 text-xs leading-5 text-teal-50">Pagamento indisponível no momento. Nenhuma cobrança foi efetuada.</p>}
+
               <p className="mt-3 text-center text-xs leading-5 text-teal-50/70">Seu plano só será ativado após a confirmação do pagamento.</p>
             </div>
           </aside>
         </div>
       </div>
+      <PaymentModal open={paymentNotice && accountComplete && !alreadyActive && !premiumToPro} onClose={()=>setPaymentNotice(false)} plan={selectedPlan.name} method={method} pricing={pricing}/>
     </main>
   );
 }

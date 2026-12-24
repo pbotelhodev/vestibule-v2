@@ -2,6 +2,14 @@ export const individualPrices = Object.freeze({ free: 0, pro: 24.9, premium: 44.
 export const money = value => value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 export const planPrice = plan => plan === "free" ? "R$0" : money(individualPrices[plan]);
 
+export const individualAnnualPaidMonths = 10;
+export function individualBilling(plan, billing = "monthly") {
+  const monthlyCents = Math.round((individualPrices[plan] ?? 0) * 100);
+  const annual = billing === "annual";
+  const regularCents = monthlyCents * (annual ? 12 : 1);
+  const totalCents = annual ? monthlyCents * individualAnnualPaidMonths : regularCents;
+  return { annual, total: totalCents / 100, savings: (regularCents - totalCents) / 100, monthlyEquivalent: totalCents / (annual ? 1200 : 100) };
+}
 export const enterpriseBase = 5;
 export const enterpriseServices = [
   { id: "simulados", label: "Simulados do Vestibule", price: 3 },
