@@ -1,11 +1,18 @@
 const {randomBytes}=require("node:crypto");
 const bcrypt=require("bcrypt");
+const {rolesOf,hasStaffRole,operationRole}=require("./staffRoles");
 const staffRoles=["ADMIN","SALES","AFFILIATE","CONTENT"];
 const collaboratorsRoles=staffRoles.filter(r=>r!=="ADMIN");
-const earnsCommission=role=>role==="SALES"||role==="AFFILIATE";
+const earnsCommission=roles=>roles.includes("AFFILIATE");
+const normalizeRoleInput=body=>{
+  const raw=Object.hasOwn(body,"roles")?body.roles:[body.role];
+  if(!Array.isArray(raw)||raw.length<1||raw.length>3||raw.some(r=>!collaboratorsRoles.includes(r)))throw fail("Selecione uma ou mais funções válidas.");
+  if(Object.hasOwn(body,"roles")&&Object.hasOwn(body,"role")&&!raw.includes(body.role))throw fail("Funções conflitantes.");
+  return collaboratorsRoles.filter(r=>raw.includes(r));
+};
 const fail=(msg,status=400)=>Object.assign(new Error(msg),{status});
 const userSelect={id:true,name:true,email:true,nickname:true,phone:true,status:true,role:true,studentType:true,institutionCode:true,planActive:true,planExpiresAt:true,createdAt:true,lastLoginAt:true};
-const collaboratorSelect={studentId:true,role:true,active:true,username:true,promoCode:true,commissionBps:true,removedAt:true,createdAt:true,student:{select:{id:true,name:true,email:true,status:true}}};
+const collaboratorSelect={studentId:true,role:true,roles:true,active:true,username:true,promoCode:true,commissionBps:true,removedAt:true,createdAt:true,student:{select:{id:true,name:true,email:true,status:true}}};
 const pickInput=(body,allowed)=>{
   if(!body || typeof body!=="object" || Array.isArray(body) || Object.keys(body).some(k=>!allowed.includes(k))) throw fail("Dados inválidos.");
   return body;
@@ -52,6 +59,41 @@ function commissionValue(value){
   if(typeof value!=="number"||!Number.isSafeInteger(value)||value<0||value>10000)throw fail("A comissão deve estar entre 0 e 100%.");
   return value;
 }
+function customPromoCode(value){
+  if(typeof value!=="string")throw fail("Código de cupom inválido.");
+  const code=value.trim().toUpperCase();
+  if(!/^[A-Z0-9_-]{1,64}$/.test(code))throw fail("Código de cupom inválido.");
+  return code;
+}
+function commissionSuffix(bps){
+  const whole=Math.floor(bps/100), fractional=String(bps%100).padStart(2,"0").replace(/0+$/,"");
+  return fractional?whole+"P"+fractional:String(whole);
+}
+function collisionSuffix(index){
+  let value=index,out="";
+  while(value>0){value--;out=String.fromCharCode(65+value%26)+out;value=Math.floor(value/26);}
+  return out;
+}
+async function availablePromoCode(tx,rawCode,username,bps,studentId){
+  const canUse=async code=>{
+    const owner=await tx.staffAccess.findUnique({where:{promoCode:code},select:{studentId:true}});
+    return !owner||owner.studentId===studentId;
+  };
+  if(rawCode!=null&&!(typeof rawCode==="string"&&rawCode.trim()==="")){
+    const code=customPromoCode(rawCode);
+    if(!await canUse(code))throw fail("Código já utilizado. Escolha outro ou deixe em branco para gerar automaticamente.",409);
+    return code;
+  }
+  if(!username)throw fail("Defina um usuário antes de gerar o cupom.");
+  const base=username.toUpperCase().replace(/[^A-Z0-9]/g,"")||"COLAB";
+  const suffix=commissionSuffix(bps);
+  for(let index=0;index<=702;index++){
+    const extra=collisionSuffix(index);
+    const candidate=base.slice(0,64-extra.length-suffix.length)+extra+suffix;
+    if(await canUse(candidate))return candidate;
+  }
+  throw fail("Não foi possível gerar um cupom único. Informe um código personalizado.",409);
+}
 const nicknameValue=value=>{
   if(value==null||value==="")return null;
   if(typeof value!=="string"||value.length>60||/[@\p{Cc}\p{Cf}]/u.test(value))throw fail("Informe um apelido válido.");
@@ -94,21 +136,31 @@ function profileFields(body){
 // Staff identities without student credentials are not student accounts, even with a contact e-mail.
 const actualStudentWhere={role:"STUDENT",AND:[{NOT:{email:{endsWith:"@staff.vestibule.invalid"}}},{OR:[{passwordHash:{not:null}},{googleId:{not:null}},{staffAccess:{is:null}}]}]};
 async function overview(db,staff){
-  if(staff.role==="AFFILIATE")return {role:staff.role,code:staff.promoCode??null,commissionBps:staff.commissionBps??0};
-  if(staff.role==="SALES"){
+  const roles=rolesOf(staff), role=operationRole(staff);
+  if(!role||!roles.length)throw fail("Acesso não autorizado.",403);
+  if(hasStaffRole(staff,"ADMIN")){
+    const [users,institutions,leads,simulations,attempts,collaborators,sales,affiliates,content,openSupport]=await Promise.all([
+      db.student.count({where:actualStudentWhere}),db.student.count({where:{role:"INSTITUTION"}}),db.enterpriseLead.count(),db.simulation.count(),db.attempt.count(),
+      db.staffAccess.count({where:{removedAt:null}}),db.staffAccess.count({where:{roles:{has:"SALES"},removedAt:null}}),db.staffAccess.count({where:{roles:{has:"AFFILIATE"},removedAt:null}}),db.staffAccess.count({where:{roles:{has:"CONTENT"},removedAt:null}}),db.supportTicket.count({where:{status:{in:["OPEN","IN_PROGRESS"]}}})
+    ]);
+    return {role,roles,totals:{users,institutions,leads,simulations,attempts,collaborators,sales,affiliates,content,openSupport}};
+  }
+  const result={role,roles};
+  const totals={};
+  if(earnsCommission(roles)){
+    result.code=staff.promoCode??null;
+    result.commissionBps=staff.commissionBps??0;
+  }
+  if(hasStaffRole(staff,"SALES")){
     const [institutions,leads,users,openSupport]=await Promise.all([db.student.count({where:{role:"INSTITUTION"}}),db.enterpriseLead.count(),db.student.count({where:actualStudentWhere}),db.supportTicket.count({where:{status:{in:["OPEN","IN_PROGRESS"]}}})]);
-    return {role:staff.role,code:staff.promoCode??null,commissionBps:staff.commissionBps??0,totals:{institutions,leads,users,openSupport}};
+    Object.assign(totals,{institutions,leads,users,openSupport});
   }
-  if(staff.role==="CONTENT"){
+  if(hasStaffRole(staff,"CONTENT")){
     const [simulations,published]=await Promise.all([db.simulation.count(),db.simulation.count({where:{published:true}})]);
-    return {role:"CONTENT",totals:{simulations,published}};
+    Object.assign(totals,{simulations,published});
   }
-  if(staff.role!=="ADMIN")throw fail("Acesso não autorizado.",403);
-  const [users,institutions,leads,simulations,attempts,collaborators,sales,affiliates,content,openSupport]=await Promise.all([
-    db.student.count({where:actualStudentWhere}),db.student.count({where:{role:"INSTITUTION"}}),db.enterpriseLead.count(),db.simulation.count(),db.attempt.count(),
-    db.staffAccess.count({where:{removedAt:null}}),db.staffAccess.count({where:{role:"SALES",removedAt:null}}),db.staffAccess.count({where:{role:"AFFILIATE",removedAt:null}}),db.staffAccess.count({where:{role:"CONTENT",removedAt:null}}),db.supportTicket.count({where:{status:{in:["OPEN","IN_PROGRESS"]}}})
-  ]);
-  return {role:"ADMIN",totals:{users,institutions,leads,simulations,attempts,collaborators,sales,affiliates,content,openSupport}};
+  if(Object.keys(totals).length)result.totals=totals;
+  return result;
 }
 const users=(db,query)=>{const p=pagination(query);return list(db.student,{...actualStudentWhere,...searchWhere(p.search,["name","email","nickname","phone"])},userSelect,p);};
 async function createUser(db,actor,input,actorRole="ADMIN"){
@@ -163,13 +215,34 @@ async function institutions(db,query){
   const [accounts,leads]=await Promise.all([list(db.student,{role:"INSTITUTION",...searchWhere(p.search,["name","email","institutionCode"])},userSelect,p),list(db.enterpriseLead,searchWhere(p.search,["institutionName","email","representativeName","city"]),leadSelect,p)]);
   return {...accounts,leads:leads.items,leadsTotal:leads.total};
 }
+// Registration normalizes optional institution profile fields identically to the detail editor.
+function optionalInstitutionText(value,field,max=120){
+  if(value==null||value==="")return null;
+  if(typeof value!=="string"||/[<>\p{Cc}\p{Cf}]/u.test(value))throw fail("Confira "+field+".");
+  const normalized=value.trim().replace(/\s+/g," ");
+  if(!normalized)return null;
+  if(normalized.length<2||normalized.length>max)throw fail("Confira "+field+".");
+  return normalized;
+}
+function institutionCnpjValue(value){
+  if(value==null||value==="")return null;
+  if(typeof value!=="string"||! /^[\d.\/-\s]+$/.test(value))throw fail("Informe um CNPJ válido.");
+  const digits=value.replace(/\D/g,"");
+  if(digits.length!==14)throw fail("Informe um CNPJ de 14 dígitos.");
+  return digits;
+}
 async function createInstitution(db,actor,input){
-  const body=pickInput(input,["name","email","institutionCode"]);
+  const body=pickInput(input,["name","email","institutionCode","pricePerStudentCents","cnpj","city","responsibleName","phone"]);
   const name=nameValue(body.name), email=validEmail(body.email),institutionCode=normalizeCode(body.institutionCode,"INST");
+  const price=body.pricePerStudentCents??null;
+  if(price!==null&&(!Number.isSafeInteger(price)||price<0||price>100000000))throw fail("Informe um valor por aluno válido em centavos.");
+  const contact={cnpj:institutionCnpjValue(body.cnpj),city:optionalInstitutionText(body.city,"a cidade"),responsibleName:optionalInstitutionText(body.responsibleName,"o responsável",180),phone:phoneValue(body.phone)};
+  const contactData=Object.fromEntries(Object.entries(contact).filter(([,value])=>value!==null));
   return transact(db,async tx=>{
     if(await tx.student.findFirst({where:{role:"INSTITUTION",institutionCode:{equals:institutionCode,mode:"insensitive"}},select:{id:true}}))throw fail("Código já utilizado.",409);
     const item=await tx.student.create({data:{name,email,role:"INSTITUTION",status:"ACTIVE",studentType:"INSTITUTIONAL",institutionCode},select:userSelect});
-    await audit(tx,actor,"CREATE_INSTITUTION","INSTITUTION",item.id,{institutionCode});return item;
+    if(price!==null||Object.keys(contactData).length)await tx.institutionProfile.create({data:{institutionId:item.id,...contactData,...(price!==null?{pricePerStudentCents:price,planStatus:"PROPOSED"}:{planStatus:"NOT_CONFIGURED"})}});
+    await audit(tx,actor,"CREATE_INSTITUTION","INSTITUTION",item.id,{institutionCode,...(price!==null?{pricePerStudentCents:price}:{}),...(Object.keys(contactData).length?{contactFields:Object.keys(contactData)}:{})});return item;
   });
 }
 async function updateInstitution(db,actor,id,input){
@@ -223,7 +296,7 @@ const collaborators=(db,query={})=>{
   const where={removedAt:removed?{not:null}:null};
   if(query.role!=null&&query.role!==""){
     if(!staffRoles.includes(query.role))throw fail("Função inválida.");
-    where.role=query.role;
+    where.roles={has:query.role};
   }
   if(p.search)where.OR=[
     {username:{contains:p.search,mode:"insensitive"}},
@@ -233,14 +306,14 @@ const collaborators=(db,query={})=>{
   return list(db.staffAccess,where,collaboratorSelect,p);
 };
 async function grantCollaborator(db,actor,input){
-  const body=pickInput(input,["name","email","username","password","role","promoCode","commissionBps"]);
-  if(!collaboratorsRoles.includes(body.role))throw fail("Função inválida.");
+  const body=pickInput(input,["name","email","username","password","role","roles","promoCode","commissionBps"]);
+  const roles=normalizeRoleInput(body), role=roles[0];
   const username=usernameValue(body.username);
   const email=body.email==null||body.email===""?null:validEmail(body.email);
   if(email?.endsWith("@staff.vestibule.invalid"))throw fail("Domínio reservado para acessos internos.");
-  const hasCoupon=earnsCommission(body.role);
-  if(!hasCoupon&&((body.promoCode!=null&&body.promoCode!=="")||(body.commissionBps!=null&&body.commissionBps!==0)))throw fail("Código e comissão são exclusivos das funções comerciais.");
-  const promoCode=hasCoupon?normalizeCode(body.promoCode,"VENDAS"):null;
+  const hasCoupon=earnsCommission(roles);
+  if(!hasCoupon&&((body.promoCode!=null&&body.promoCode!=="")||(body.commissionBps!=null&&body.commissionBps!==0)))throw fail("Código e comissão são exclusivos de divulgadores.");
+  if(hasCoupon&&body.promoCode!=null&&!(typeof body.promoCode==="string"&&body.promoCode.trim()===""))customPromoCode(body.promoCode);
   const commissionBps=hasCoupon?commissionValue(body.commissionBps??0):0;
   const passwordHash=await passwordValue(body.password);
   return transact(db,async tx=>{
@@ -260,47 +333,55 @@ async function grantCollaborator(db,actor,input){
     const existing=await tx.staffAccess.findUnique({where:{studentId:student.id},select:{removedAt:true}});
     if(existing?.removedAt)throw fail("Este colaborador está na lixeira. Restaure o acesso existente.",409);
     if(student.id===actor||existing)throw fail("Conta já possui acesso de colaborador.",409);
-    const item=await tx.staffAccess.create({data:{studentId:student.id,role:body.role,active:true,username,passwordHash,promoCode,commissionBps},select:collaboratorSelect});
-    await audit(tx,actor,"GRANT_STAFF","STAFF",student.id,{role:body.role,username,promoCode,commissionBps});
+    const promoCode=hasCoupon?await availablePromoCode(tx,body.promoCode,username,commissionBps,student.id):null;
+    const item=await tx.staffAccess.create({data:{studentId:student.id,role,roles,active:true,username,passwordHash,promoCode,commissionBps},select:collaboratorSelect});
+    await audit(tx,actor,"GRANT_STAFF","STAFF",student.id,{role,roles,username,promoCode,commissionBps});
     return item;
   });
 }
 async function updateCollaborator(db,actor,id,input){
-  const body=pickInput(input,["active","username","password","role","promoCode","commissionBps","restore"]);
+  const body=pickInput(input,["active","username","password","role","roles","promoCode","commissionBps","restore"]);
   if(!Object.keys(body).length)throw fail("Nenhuma alteração informada.");
   if(actor===id)throw fail("Não é permitido alterar seu próprio acesso.",403);
   if(Object.hasOwn(body,"restore")&&body.restore!==true)throw fail("Restauração inválida.");
   const passwordHash=Object.hasOwn(body,"password")?await passwordValue(body.password):undefined;
   return transact(db,async tx=>{
-    const prev=await tx.staffAccess.findUnique({where:{studentId:id},select:{role:true,active:true,username:true,promoCode:true,commissionBps:true,passwordHash:true,removedAt:true}});
+    const prev=await tx.staffAccess.findUnique({where:{studentId:id},select:{role:true,roles:true,active:true,username:true,promoCode:true,commissionBps:true,passwordHash:true,removedAt:true}});
     if(!prev)throw fail("Colaborador não encontrado.",404);
-    if(prev.role==="ADMIN")throw fail("Acesso administrativo protegido.",403);
+    if(prev.role==="ADMIN"||hasStaffRole(prev,"ADMIN"))throw fail("Acesso administrativo protegido.",403);
     if(prev.removedAt&&!body.restore)throw fail("Colaborador excluído. Restaure antes de alterar.",409);
     if(!prev.removedAt&&body.restore)throw fail("Colaborador não está excluído.",409);
     const data=body.restore?{removedAt:null,active:false}:{};
-    const role=Object.hasOwn(body,"role")?body.role:prev.role;
-    if(!collaboratorsRoles.includes(role))throw fail("Função inválida.");
-    if(Object.hasOwn(body,"role"))data.role=role;
+    const prevRoles=rolesOf(prev);
+    const explicitRoles=Object.hasOwn(body,"role")||Object.hasOwn(body,"roles");
+    const roles=explicitRoles?normalizeRoleInput(body):collaboratorsRoles.filter(r=>prevRoles.includes(r));
+    if(!roles.length)throw fail("Função inválida.");
+    if(explicitRoles){data.role=roles[0];data.roles=roles;}
+    const rolesChanged=explicitRoles&&collaboratorsRoles.some(r=>prevRoles.includes(r)!==roles.includes(r));
     if(Object.hasOwn(body,"active")){
       if(typeof body.active!=="boolean")throw fail("Status inválido.");
       data.active=body.active;
     }
     if(Object.hasOwn(body,"username"))data.username=usernameValue(body.username);
     if(passwordHash!==undefined)data.passwordHash=passwordHash;
-    if(earnsCommission(role)){
-      if(Object.hasOwn(body,"promoCode")||!prev.promoCode)data.promoCode=normalizeCode(body.promoCode,"VENDAS");
+    if(earnsCommission(roles)){
       if(Object.hasOwn(body,"commissionBps"))data.commissionBps=commissionValue(body.commissionBps);
+      else if(!earnsCommission(prevRoles))data.commissionBps=0;
+      if(Object.hasOwn(body,"promoCode")||!prev.promoCode){
+        if(Object.hasOwn(body,"promoCode")&&body.promoCode===null)throw fail("Informe um código ou deixe em branco para geração automática.");
+        data.promoCode=await availablePromoCode(tx,body.promoCode,data.username??prev.username,data.commissionBps??prev.commissionBps??0,id);
+      }
     }else{
-      if((body.promoCode!=null&&body.promoCode!=="")||(body.commissionBps!=null&&body.commissionBps!==0))throw fail("Código e comissão são exclusivos das funções comerciais.");
+      if((body.promoCode!=null&&body.promoCode!=="")||(body.commissionBps!=null&&body.commissionBps!==0))throw fail("Código e comissão são exclusivos de divulgadores.");
       data.promoCode=null;
       data.commissionBps=0;
     }
     if((data.active??prev.active)&&(!(data.username??prev.username)||!(data.passwordHash??prev.passwordHash)))throw fail("Defina usuário e senha para habilitar o acesso.");
     const item=await tx.staffAccess.update({where:{studentId:id},data,select:collaboratorSelect});
-    if(body.restore||data.active===false||Object.hasOwn(data,"passwordHash")||(data.role&&data.role!==prev.role)||(data.username&&data.username!==prev.username)){
+    if(body.restore||data.active===false||Object.hasOwn(data,"passwordHash")||rolesChanged||(data.username&&data.username!==prev.username)){
       await tx.staffSession.deleteMany({where:{studentId:id}});
     }
-    const snapshot=({role,active,username,promoCode,commissionBps,removedAt})=>({role,active,username,promoCode,commissionBps,removedAt});
+    const snapshot=({role,roles,active,username,promoCode,commissionBps,removedAt})=>({role,roles,active,username,promoCode,commissionBps,removedAt});
     await audit(tx,actor,body.restore?"RESTORE_STAFF":"UPDATE_STAFF","STAFF",id,{before:snapshot(prev),after:snapshot(item),passwordChanged:passwordHash!==undefined});
     return item;
   });
@@ -310,13 +391,13 @@ async function removeCollaborator(db,actor,id){
   return transact(db,async tx=>{
     const current=await tx.staffAccess.findUnique({where:{studentId:id},select:collaboratorSelect});
     if(!current)throw fail("Colaborador não encontrado.",404);
-    if(current.role==="ADMIN")throw fail("Acesso administrativo protegido.",403);
+    if(current.role==="ADMIN"||hasStaffRole(current,"ADMIN"))throw fail("Acesso administrativo protegido.",403);
     if(current.removedAt)return current;
     const item=await tx.staffAccess.update({where:{studentId:id},data:{active:false,removedAt:new Date()},select:collaboratorSelect});
     await tx.staffSession.deleteMany({where:{studentId:id}});
-    await audit(tx,actor,"REMOVE_STAFF","STAFF",id,{role:current.role,username:current.username,wasActive:current.active,removedAt:item.removedAt});
+    await audit(tx,actor,"REMOVE_STAFF","STAFF",id,{role:current.role,roles:rolesOf(current),username:current.username,wasActive:current.active,removedAt:item.removedAt});
     return item;
   });
 }
-const sales=staff=>({code:staff.promoCode??null,active:staff.active,commissionBps:staff.commissionBps??0});
+const sales=staff=>{if(!hasStaffRole(staff,"AFFILIATE"))throw fail("Acesso não autorizado.",403);return {code:staff.promoCode??null,active:staff.active,commissionBps:staff.commissionBps??0};};
 module.exports={overview,users,createUser,updateUser,institutions,createInstitution,updateInstitution,updateLead,attempts,collaborators,grantCollaborator,updateCollaborator,removeCollaborator,sales,pagination,actualStudentWhere};

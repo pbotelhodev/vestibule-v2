@@ -1,5 +1,5 @@
 const { normalizePromoCode }=require("./CheckoutQuoteService");
-const SALES_ROLES=["SALES","AFFILIATE"];
+const {hasStaffRole}=require("./staffRoles");
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
 const maxCents=2147483647; // Prisma Int limits.
 const cleanId=(v,max=120)=>typeof v==="string"&&v.length>0&&v.length<=max&&v.trim()===v&&!/[\p{Cc}\p{Cf}]/u.test(v);
@@ -100,7 +100,7 @@ function maskBuyerEmail(email){
 const contains=search=>({contains:search,mode:"insensitive"});
 async function listCommissions(db,staff,query={},own=false){
   const id=staff?.studentId;
-  if(!id||!staff.active||(!own&&staff.role!=="ADMIN")||(own&&!SALES_ROLES.includes(staff.role)))throw fail("Acesso não autorizado.",403);
+  if(!id||!staff.active||staff.removedAt||(!own&&!hasStaffRole(staff,"ADMIN"))||(own&&!hasStaffRole(staff,"AFFILIATE")))throw fail("Acesso não autorizado.",403);
   const p=commissionPagination(query);
   // Never let query parameters widen affiliate scope, even accidentally.
   if(own&&p.sellerId&&p.sellerId!==id)throw fail("Acesso não autorizado.",403);
@@ -112,8 +112,8 @@ async function listCommissions(db,staff,query={},own=false){
   }
   let coupon=null;
   if(own){
-    const current=await db.staffAccess.findUnique({where:{studentId:id},select:{active:true,role:true,promoCode:true,commissionBps:true,student:{select:{status:true}}}});
-    if(!current?.active||!SALES_ROLES.includes(current.role)||current.student?.status!=="ACTIVE")throw fail("Acesso não autorizado.",403);
+    const current=await db.staffAccess.findUnique({where:{studentId:id},select:{active:true,role:true,roles:true,removedAt:true,promoCode:true,commissionBps:true,student:{select:{status:true}}}});
+    if(!current?.active||current.removedAt||!hasStaffRole(current,"AFFILIATE")||current.student?.status!=="ACTIVE")throw fail("Acesso não autorizado.",403);
     coupon={code:current.promoCode??null,commissionBps:current.commissionBps,active:current.active&&Boolean(current.promoCode)};
   }
 

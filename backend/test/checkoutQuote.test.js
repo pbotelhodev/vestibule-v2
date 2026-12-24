@@ -4,7 +4,7 @@ const {checkoutQuote,resolveCouponSeller}=require("../src/services/CheckoutQuote
 const user={id:"buyer",status:"ACTIVE"};
 const db={staffAccess:{findFirst:async query=>{
   const where=query.where;
-  assert.deepEqual(where.role,{in:["SALES","AFFILIATE"]});
+  assert.deepEqual(where.roles,{has:"AFFILIATE"}); assert.equal(where.removedAt,null);
   assert.equal(where.active,true);
   assert.deepEqual(where.student,{is:{status:"ACTIVE"}});
   assert.deepEqual(where.promoCode,{equals:"VENDEDOR_1",mode:"insensitive"});

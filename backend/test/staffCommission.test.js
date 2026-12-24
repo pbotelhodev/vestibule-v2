@@ -91,7 +91,7 @@ test("admin report can filter seller, affiliate does not access other seller or 
   assert.equal(report.coupon,null);
   await assert.rejects(service.listCommissions({},seller,{sellerId:"other"},true),{status:403});
   await assert.rejects(service.listCommissions({},seller,{},false),{status:403});
-  await assert.rejects(service.listCommissions({},{...seller,role:"CONTENT"},{},true),{status:403});
+  await assert.rejects(service.listCommissions({},{...seller,role:"CONTENT"},{},true),{status:403}); await assert.rejects(service.listCommissions({},{...seller,role:"SALES"},{},true),{status:403});
   await assert.rejects(service.listCommissions({},{...admin,active:false},{},false),{status:403});
   await assert.rejects(service.listCommissions({},admin,{pageSize:101},false),{status:400});
 });
@@ -107,7 +107,7 @@ test("commission routes are read-only and enforce actual role middleware for eve
   assert.equal(router.stack.filter(l=>l.route).length,2);
   for(const layer of router.stack.filter(l=>l.route)){
     assert.equal(layer.route.methods.get,true);
-    const allowed=layer.route.path==="/commissions/me"?["SALES","AFFILIATE"]:["ADMIN"];
+    const allowed=layer.route.path==="/commissions/me"?["AFFILIATE"]:["ADMIN"];
     const gate=layer.route.stack[0].handle;
     for(const role of ["ADMIN","SALES","AFFILIATE","CONTENT",null]){
       for(const active of [true,false]){
@@ -119,4 +119,15 @@ test("commission routes are read-only and enforce actual role middleware for eve
       }
     }
   }
+});
+
+test("commission access honors a secondary affiliate role, revocation and authoritative empty role arrays",async()=>{
+  const mixed={...seller,role:"CONTENT",roles:["AFFILIATE","CONTENT"]};
+  const db=mockReport({status:"CONFIRMED",sellerId:"seller"});
+  db.staffAccess.findUnique=async q=>{assert.equal(q.select.roles,true);assert.equal(q.select.removedAt,true);return {...mixed,promoCode:"A",commissionBps:500,student:{status:"ACTIVE"}};};
+  assert.equal((await service.listCommissions(db,mixed,{},true)).total,3);
+  await assert.rejects(service.listCommissions({}, {...mixed,removedAt:new Date()}, {}, true),{status:403});
+  await assert.rejects(service.listCommissions({}, {...mixed,roles:[]}, {}, true),{status:403});
+  db.staffAccess.findUnique=async()=>({...mixed,roles:["CONTENT"],student:{status:"ACTIVE"}});
+  await assert.rejects(service.listCommissions(db,mixed,{},true),{status:403});
 });

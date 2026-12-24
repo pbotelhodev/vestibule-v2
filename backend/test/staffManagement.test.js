@@ -10,7 +10,7 @@ test("role guards enforce distinct administrative and commercial scopes",async()
   for(const layer of router.stack.filter(l=>l.route)){
     const path=layer.route.path;
     const gate=layer.route.stack[0].handle;
-    const allowed=path==="/overview"?["ADMIN","SALES","AFFILIATE","CONTENT"]:path==="/sales"?["SALES","AFFILIATE"]:(path.startsWith("/institutions")||path.startsWith("/leads")||path.startsWith("/users"))?["ADMIN","SALES"]:["ADMIN"];
+    const allowed=path==="/overview"?["ADMIN","SALES","AFFILIATE","CONTENT"]:path==="/sales"?["AFFILIATE"]:(path.startsWith("/institutions")||path.startsWith("/leads")||path.startsWith("/users"))?["ADMIN","SALES"]:["ADMIN"];
     for(const role of [null,"ADMIN","SALES","AFFILIATE","CONTENT"]){
       for(const active of [true,false]){
         let status,nextCalled=false;
@@ -84,7 +84,7 @@ test("staff collaborators cannot promote or revoke admin; affiliate codes and co
   for(const commissionBps of [-1,10001,10.5,"1000"]){
     await assert.rejects(()=>service.grantCollaborator(db,"actor",{email:"test@example.invalid",username:"seller-1",password:"secure-password",role:"AFFILIATE",commissionBps}),{status:400});
   }
-  await assert.rejects(()=>service.grantCollaborator(db,"actor",{email:"test@example.invalid",role:"SALES",promoCode:"x"}),{status:400});
+  await assert.rejects(()=>service.grantCollaborator(db,"actor",{email:"test@example.invalid",role:"SALES",username:"sales-no-coupon",password:"secure-password",promoCode:"x"}),{status:400});
   const result=await service.grantCollaborator(db,"actor",{email:"test@example.invalid",username:"  SELLER-1 ",password:"secure-password",role:"AFFILIATE",promoCode:" x ",commissionBps:1250});
   assert.equal(created.promoCode,"X");
   assert.equal(created.role,"AFFILIATE");
@@ -106,16 +106,16 @@ test("staff-only account has no student login and no inherited password",async()
   assert.equal(grant.commissionBps,0);
   assert.ok(await bcrypt.compare("secure-password",grant.passwordHash));
 });
-test("content cannot get commissions and admin-only roles cannot be assigned",async()=>{
+test("commercial and content cannot get commissions and admin-only roles cannot be assigned",async()=>{
   const credentials={name:"New Staff",username:"content-1",password:"some-password"};
   await assert.rejects(()=>service.grantCollaborator({},"actor",{...credentials,role:"CONTENT",promoCode:"TEST"}),{status:400});
   await assert.rejects(()=>service.grantCollaborator({},"actor",{...credentials,role:"CONTENT",commissionBps:100}),{status:400});
-  const db=dbTx({staffAccess:{findUnique:async()=>({role:"SALES",active:true,username:"seller",passwordHash:"old",promoCode:"SALE",commissionBps:100})}});
+  const db=dbTx({staffAccess:{findUnique:async()=>({role:"AFFILIATE",active:true,username:"seller",passwordHash:"old",promoCode:"SALE",commissionBps:100})}});
   await assert.rejects(()=>service.updateCollaborator(db,"actor","target",{role:"ADMIN"}),{status:400});
   await assert.rejects(()=>service.updateCollaborator(db,"actor","target",{role:"CONTENT",commissionBps:200}),{status:400});
 });
 test("staff update changes commission and safely revokes sessions on credentials/revocation",async()=>{
-  const previous={role:"SALES",active:true,username:"seller",passwordHash:"oldhash",promoCode:"SALE",commissionBps:500};
+  const previous={role:"AFFILIATE",active:true,username:"seller",passwordHash:"oldhash",promoCode:"SALE",commissionBps:500};
   let saved,audit,revoked;
   const db=dbTx({staffAccess:{findUnique:async()=>previous,update:async q=>{saved=q.data;secureSelect(q);return {...previous,...q.data,passwordHash:undefined};}},staffSession:{deleteMany:async q=>{revoked=q.where;}},staffAudit:{create:async q=>{audit=q.data;}}});
   await service.updateCollaborator(db,"actor","target",{commissionBps:1500});
@@ -132,7 +132,7 @@ test("collaborators filter and search by role and username",async()=>{
   let where;
   const db={staffAccess:{findMany:async q=>{where=q.where;secureSelect(q);return [];},count:async()=>0}};
   await service.collaborators(db,{role:"AFFILIATE",search:"test",page:"2"});
-  assert.equal(where.role,"AFFILIATE");
+  assert.deepEqual(where.roles,{has:"AFFILIATE"});
   assert.ok(where.OR.some(o=>o.username?.contains==="test"));
   assert.throws(()=>service.collaborators(db,{role:"UNAUTHORIZED"}),{status:400});
 });
@@ -154,10 +154,11 @@ test("institution update preserves existing student links and audits changes",as
   assert.equal(updated.name,"Institution name");
 });
 test("role overview exposes only its scoped figures; affiliate sees only own coupon",async()=>{
-  assert.deepEqual(await service.overview({student:{count:async()=>3},enterpriseLead:{count:async()=>5},supportTicket:{count:async()=>2}},{role:"SALES",promoCode:"TEST"}),{role:"SALES",code:"TEST",commissionBps:0,totals:{institutions:3,leads:5,users:3,openSupport:2}});
-  assert.deepEqual(await service.overview({}, {role:"AFFILIATE",promoCode:"TEST",commissionBps:1000}),{role:"AFFILIATE",code:"TEST",commissionBps:1000});
-  assert.deepEqual(service.sales({role:"SALES",promoCode:"TEST",active:true}),{code:"TEST",active:true,commissionBps:0});
-  assert.deepEqual(await service.overview({simulation:{count:async q=>q?2:5}},{role:"CONTENT"}),{role:"CONTENT",totals:{simulations:5,published:2}});
+  assert.deepEqual(await service.overview({student:{count:async()=>3},enterpriseLead:{count:async()=>5},supportTicket:{count:async()=>2}},{role:"SALES",promoCode:"TEST"}),{role:"SALES",roles:["SALES"],totals:{institutions:3,leads:5,users:3,openSupport:2}});
+  assert.deepEqual(await service.overview({}, {role:"AFFILIATE",promoCode:"TEST",commissionBps:1000}),{role:"AFFILIATE",roles:["AFFILIATE"],code:"TEST",commissionBps:1000});
+  assert.throws(()=>service.sales({role:"SALES",promoCode:"TEST",active:true}),{status:403});
+  assert.deepEqual(service.sales({role:"SALES",roles:["SALES","AFFILIATE"],promoCode:"TEST",active:true}),{code:"TEST",active:true,commissionBps:0});
+  assert.deepEqual(await service.overview({simulation:{count:async q=>q?2:5}},{role:"CONTENT"}),{role:"CONTENT",roles:["CONTENT"],totals:{simulations:5,published:2}});
 });
 test("attempt list calculates genuine scores without exposing raw answers",async()=>{
   const db={attempt:{findMany:async()=>[{id:"a",studentId:"target",answers:[{alternative:{isCorrect:true}},{alternative:null}]}],count:async()=>1},student:{findMany:async q=>{assert.deepEqual(q.select,{id:true,name:true,email:true});return [{id:"target",name:"Test",email:"test@example.invalid"}];}}};
@@ -221,11 +222,11 @@ test("removed staff are excluded by default and can be explicitly listed",async(
   assert.equal(where.removedAt,null);
   await service.collaborators(db,{removed:"true",role:"AFFILIATE",search:"seller"});
   assert.deepEqual(where.removedAt,{not:null});
-  assert.equal(where.role,"AFFILIATE");
+  assert.deepEqual(where.roles,{has:"AFFILIATE"});
   assert.throws(()=>service.collaborators(db,{removed:"yes"}),{status:400});
 });
 test("restoration requires explicit restore flag and defaults to inactive, without removing historical values",async()=>{
-  const former={role:"SALES",active:false,username:"seller",passwordHash:"hash",promoCode:"SALE",commissionBps:1500,removedAt:new Date()};
+  const former={role:"AFFILIATE",active:false,username:"seller",passwordHash:"hash",promoCode:"SALE",commissionBps:1500,removedAt:new Date()};
   let saved,audit,revoked;
   const db=dbTx({staffAccess:{findUnique:async()=>former,update:async q=>{saved=q.data;secureSelect(q);return {...former,...saved};}},staffSession:{deleteMany:async q=>{revoked=q.where;}},staffAudit:{create:async q=>{audit=q.data;}}});
   await assert.rejects(()=>service.updateCollaborator(db,"admin","target",{active:true}),{status:409});
@@ -248,4 +249,152 @@ test("grant of a removed username or linked identity instructs restoration",asyn
   await assert.rejects(()=>service.grantCollaborator(duplicate,"admin",input),e=>e.status===409&&/Restaure/.test(e.message));
   const backing=dbTx({student:{findUnique:async()=>({id:"former",role:"STUDENT",status:"ACTIVE"})},staffAccess:{findUnique:async q=>q.where.username?null:{removedAt:new Date()}}});
   await assert.rejects(()=>service.grantCollaborator(backing,"admin",input),e=>e.status===409&&/Restaure/.test(e.message));
+});
+
+test("multiple roles grant one identity, canonical order, automatic coupon with commission suffix",async()=>{
+  let saved,checked=[];
+  const db=dbTx({student:{findUnique:async()=>student},staffAccess:{findUnique:async q=>{
+    if(q.where.promoCode){checked.push(q.where.promoCode);return q.where.promoCode==="JUNINHO12P5"?{studentId:"existing"}:null}
+    return null;
+  },create:async q=>{saved=q.data;secureSelect(q);return {...saved,passwordHash:undefined};}},staffAudit:{create:async()=>{}}});
+  const item=await service.grantCollaborator(db,"admin",{email:"test@example.invalid",username:"Juninho_",password:"valid-password",roles:["CONTENT","AFFILIATE","SALES"],commissionBps:1250});
+  assert.equal(item.role,"SALES");
+  assert.deepEqual(item.roles,["SALES","AFFILIATE","CONTENT"]);
+  assert.deepEqual(checked,["JUNINHO12P5","JUNINHOA12P5"]);
+  assert.equal(item.promoCode,"JUNINHOA12P5");
+  assert.equal(saved.commissionBps,1250);
+  await assert.rejects(()=>service.grantCollaborator(db,"admin",{email:"test@example.invalid",username:"admin2",password:"valid-password",roles:["ADMIN","CONTENT"]}),{status:400});
+  await assert.rejects(()=>service.grantCollaborator(db,"admin",{email:"test@example.invalid",username:"nobody",password:"valid-password",roles:[]}),{status:400});
+});
+test("role set edits revoke staff session when secondary membership changes; existing coupon persists",async()=>{
+  const before={role:"SALES",roles:["SALES","AFFILIATE"],active:true,username:"juninho",passwordHash:"hash",promoCode:"ORIGINAL",commissionBps:1000,removedAt:null};
+  let saved,audit,revokes=0;
+  const db=dbTx({staffAccess:{findUnique:async q=>q.where.promoCode?null:before,update:async q=>{saved=q.data;secureSelect(q);return {...before,...saved};}},staffSession:{deleteMany:async()=>{revokes++;}},staffAudit:{create:async q=>{audit=q.data;}}});
+  let item=await service.updateCollaborator(db,"admin","target",{roles:["CONTENT","SALES","AFFILIATE"]});
+  assert.equal(item.role,"SALES");
+  assert.deepEqual(item.roles,["SALES","AFFILIATE","CONTENT"]);
+  assert.equal(item.promoCode,"ORIGINAL");
+  assert.equal(revokes,1);
+  assert.deepEqual(audit.details.after.roles,["SALES","AFFILIATE","CONTENT"]);
+  item=await service.updateCollaborator(db,"admin","target",{commissionBps:1001});
+  assert.equal(item.promoCode,"ORIGINAL");
+  assert.equal(revokes,1);
+  item=await service.updateCollaborator(db,"admin","target",{commissionBps:1001,promoCode:""});
+  assert.equal(item.promoCode,"JUNINHO10P01");
+  item=await service.updateCollaborator(db,"admin","target",{roles:["SALES","CONTENT"]});
+  assert.equal(item.promoCode,null);
+  assert.equal(item.commissionBps,0);
+  assert.equal(revokes,2);
+});
+test("multi-role overview unions commercial and content metrics, and admin permission remains exclusive",async()=>{
+  const db={student:{count:async()=>3},enterpriseLead:{count:async()=>2},supportTicket:{count:async()=>4},simulation:{count:async q=>q?7:8}};
+  const result=await service.overview(db,{role:"SALES",roles:["CONTENT","SALES","AFFILIATE"],promoCode:"ONE25",commissionBps:2500});
+  assert.deepEqual(result.roles,["SALES","AFFILIATE","CONTENT"]);
+  assert.deepEqual(result.totals,{users:3,institutions:3,leads:2,openSupport:4,simulations:8,published:7});
+  assert.equal(result.code,"ONE25");
+  await assert.rejects(()=>service.overview(db,{role:"ADMIN",roles:["ADMIN","SALES"]}),{status:403});
+  await assert.rejects(()=>service.overview(db,{role:"ADMIN",roles:[]}),{status:403});
+});
+test("route gates authorize role membership without granting admin from scalar label or mixed admin set",async()=>{
+  const router=require("../src/routes/StaffManagementRoute");
+  const getGate=path=>router.stack.find(l=>l.route?.path===path).route.stack[0].handle;
+  const invoke=(gate,staff)=>{let ok=false;gate({staff,user:{id:"id"}},{status:()=>({json(){}})},()=>{ok=true;});return ok;};
+  assert.equal(invoke(getGate("/users"),{role:"CONTENT",roles:["CONTENT","SALES"],active:true}),true);
+  assert.equal(invoke(getGate("/sales"),{role:"CONTENT",roles:["CONTENT","AFFILIATE"],active:true}),true);
+  assert.equal(invoke(getGate("/collaborators"),{role:"ADMIN",roles:["CONTENT"],active:true}),false);
+  assert.equal(invoke(getGate("/collaborators"),{role:"ADMIN",roles:["ADMIN","SALES"],active:true}),false);
+  assert.equal(invoke(getGate("/users"),{role:"SALES",roles:[],active:true}),false);
+});
+
+test("commercial alone or with content cannot receive a code or commission; adding affiliate enables them",async()=>{
+  const credentials={email:"test@example.invalid",username:"comercial-1",password:"valid-password"};
+  let saved,checks=[];
+  const db=dbTx({student:{findUnique:async()=>student},staffAccess:{findUnique:async q=>{if(q.where.promoCode)checks.push(q.where.promoCode);return null;},create:async q=>{saved=q.data;secureSelect(q);return {...saved,passwordHash:undefined};}},staffAudit:{create:async()=>{}}});
+  for(const roles of [["SALES"],["CONTENT"],["SALES","CONTENT"]]){
+    await assert.rejects(()=>service.grantCollaborator(db,"admin",{...credentials,roles,promoCode:"NOPE"}),{status:400});
+    await assert.rejects(()=>service.grantCollaborator(db,"admin",{...credentials,roles,commissionBps:100}),{status:400});
+    const created=await service.grantCollaborator(db,"admin",{...credentials,roles});
+    assert.equal(created.promoCode,null);
+    assert.equal(created.commissionBps,0);
+  }
+  assert.equal(checks.length,0,"no coupons are generated for non-affiliates");
+  const mixed=await service.grantCollaborator(db,"admin",{...credentials,roles:["CONTENT","SALES","AFFILIATE"],commissionBps:1000});
+  assert.equal(mixed.promoCode,"COMERCIAL110");
+  assert.equal(mixed.commissionBps,1000);
+  assert.deepEqual(mixed.roles,["SALES","AFFILIATE","CONTENT"]);
+});
+test("affiliate membership controls coupon changes while preserving other roles and revoking old sessions",async()=>{
+  const before={role:"SALES",roles:["SALES","CONTENT"],active:true,username:"comercial",passwordHash:"hash",removedAt:null,promoCode:null,commissionBps:0};
+  let saved,revokes=0;
+  const db=dbTx({staffAccess:{findUnique:async q=>q.where.promoCode?null:before,update:async q=>{saved=q.data;secureSelect(q);return {...before,...saved};}},staffSession:{deleteMany:async()=>{revokes++;}},staffAudit:{create:async()=>{}}});
+  await assert.rejects(()=>service.updateCollaborator(db,"admin","target",{commissionBps:100}),{status:400});
+  await assert.rejects(()=>service.updateCollaborator(db,"admin","target",{promoCode:"NOPE"}),{status:400});
+  const mixed=await service.updateCollaborator(db,"admin","target",{roles:["SALES","AFFILIATE","CONTENT"],commissionBps:725});
+  assert.equal(mixed.role,"SALES");
+  assert.equal(mixed.promoCode,"COMERCIAL7P25");
+  assert.equal(mixed.commissionBps,725);
+  assert.equal(revokes,1);
+});
+test("commercial-content overview and coupon endpoint do not expose any referral compensation",async()=>{
+  const staff={role:"SALES",roles:["SALES","CONTENT"],promoCode:"LEGACYCUPOM",commissionBps:2500,active:true};
+  const result=await service.overview({student:{count:async()=>2},enterpriseLead:{count:async()=>3},supportTicket:{count:async()=>4},simulation:{count:async()=>5}},staff);
+  assert.equal(result.code,undefined);
+  assert.equal(result.commissionBps,undefined);
+  assert.deepEqual(result.totals,{institutions:2,leads:3,users:2,openSupport:4,simulations:5,published:5});
+  assert.throws(()=>service.sales(staff),{status:403});
+  const route=require("../src/routes/StaffManagementRoute").stack.find(l=>l.route?.path==="/sales");
+  let denied;
+  route.route.stack[0].handle({staff,user:{id:"id"}},{status:s=>{denied=s;return {json(){}};}},()=>assert.fail("must deny"));
+  assert.equal(denied,403);
+});
+
+test("institution registration records optional contracted per-student price and proposes plan atomically",async()=>{
+  const input={name:"School",email:"school-new@example.invalid",institutionCode:"school-new"};
+  const steps=[];
+  const db=dbTx({
+    student:{findFirst:async()=>null,create:async q=>{steps.push(["createStudent",q.data]);secureSelect(q);return {...q.data,id:"new-school"};}},
+    institutionProfile:{create:async q=>{steps.push(["createInstitutionProfile",q.data]);return q.data;}},
+    staffAudit:{create:async q=>{steps.push(["audit",q.data]);}}
+  });
+  for(const invalid of [-1,0.5,100000001,"1990",false,Infinity,NaN,{},[]]){
+    await assert.rejects(()=>service.createInstitution(db,"admin",{...input,pricePerStudentCents:invalid}),{status:400});
+  }
+  assert.deepEqual(steps,[],"invalid price is rejected before any write");
+  for(const valid of [0,1990,100000000]){
+    steps.length=0;
+    const result=await service.createInstitution(db,"admin",{...input,pricePerStudentCents:valid});
+    assert.equal(result.id,"new-school");
+    assert.deepEqual(steps.map(([step])=>step),["createStudent","createInstitutionProfile","audit"]);
+    assert.deepEqual(steps[1][1],{institutionId:"new-school",pricePerStudentCents:valid,planStatus:"PROPOSED"});
+    assert.deepEqual(steps[2][1].details,{institutionCode:"SCHOOL-NEW",pricePerStudentCents:valid});
+    assert.equal(steps[0][1].passwordHash,undefined);
+  }
+  for(const optional of [{}, {pricePerStudentCents:null}]){
+    steps.length=0;
+    await service.createInstitution(db,"commercial",{...input,...optional});
+    assert.deepEqual(steps.map(([step])=>step),["createStudent","audit"]);
+  }
+});
+
+test("institution registration normalizes optional CNPJ, city, contact and phone in the same profile",async()=>{
+  const input={name:"School",email:"school-contact@example.invalid",institutionCode:"school-contact"};
+  const steps=[];
+  const db=dbTx({student:{findFirst:async()=>null,create:async q=>{steps.push(["student",q.data]);secureSelect(q);return {...q.data,id:"new-school"};}},institutionProfile:{create:async q=>{steps.push(["profile",q.data]);}},staffAudit:{create:async q=>{steps.push(["audit",q.data]);}}});
+  for(const invalid of [{cnpj:"12.345/0001-00"},{cnpj:"ABC12345678901234"},{cnpj:12345678901234},{city:"x"},{city:"<script>"},{city:"x".repeat(121)},{responsibleName:"x".repeat(181)},{phone:"123"},{phone:"(31) ABCDE-0000"},{phone:1234567890}]){
+    await assert.rejects(()=>service.createInstitution(db,"admin",{...input,...invalid}),{status:400});
+  }
+  assert.deepEqual(steps,[]);
+  const fields={cnpj:"12.345.678/0001-90",city:"  Belo   Horizonte / MG  ",responsibleName:"  Nome   Responsável  ",phone:"+55 (31) 99999-0000"};
+  const expected={institutionId:"new-school",cnpj:"12345678000190",city:"Belo Horizonte / MG",responsibleName:"Nome Responsável",phone:"5531999990000"};
+  await service.createInstitution(db,"commercial",{...input,...fields});
+  assert.deepEqual(steps.map(([step])=>step),["student","profile","audit"]);
+  assert.deepEqual(steps[1][1],{...expected,planStatus:"NOT_CONFIGURED"});
+  assert.deepEqual(steps[2][1].details,{institutionCode:"SCHOOL-CONTACT",contactFields:["cnpj","city","responsibleName","phone"]});
+  steps.length=0;
+  await service.createInstitution(db,"admin",{...input,...fields,pricePerStudentCents:1234});
+  assert.deepEqual(steps[1][1],{...expected,planStatus:"PROPOSED",pricePerStudentCents:1234});
+  assert.equal(steps[2][1].details.pricePerStudentCents,1234);
+  steps.length=0;
+  await service.createInstitution(db,"commercial",{...input,cnpj:"",city:"   ",responsibleName:null,phone:"",pricePerStudentCents:null});
+  assert.deepEqual(steps.map(([step])=>step),["student","audit"]);
 });

@@ -80,3 +80,53 @@ test("admin and content can operate simulations; seller and affiliate cannot",as
   for(const role of ["ADMIN","CONTENT"]) assert.equal((await run(requireStaffRole("ADMIN","CONTENT"),{staff:{active:true,role}})).next,true);
   for(const role of ["SALES","AFFILIATE"]) assert.equal((await run(requireStaffRole("ADMIN","CONTENT"),{staff:{active:true,role}})).code,403);
 });
+// Every allowed staff role combination is a union, not a scalar primary role.
+test("staff role sets are canonical and fail closed on invalid or mixed ADMIN values",()=>{
+  const {rolesOf,hasStaffRole,operationRole}=require("../src/services/staffRoles");
+  const cases=[
+    [["SALES"],"SALES"],
+    [["AFFILIATE"],"AFFILIATE"],
+    [["CONTENT"],"CONTENT"],
+    [["SALES","AFFILIATE"],"SALES"],
+    [["AFFILIATE","CONTENT"],"AFFILIATE"],
+    [["CONTENT","SALES"],"SALES"],
+    [["CONTENT","AFFILIATE","SALES"],"SALES"],
+    [["ADMIN"],"ADMIN"]
+  ];
+  for(const [roles,operation] of cases){
+    const staff={role:"CONTENT",roles};
+    assert.deepEqual(new Set(rolesOf(staff)),new Set(roles));
+    assert.equal(operationRole(staff),operation);
+    for(const role of ["ADMIN","SALES","AFFILIATE","CONTENT"])assert.equal(hasStaffRole(staff,role),roles.includes(role));
+  }
+  assert.deepEqual(rolesOf({role:"SALES"}),["SALES"]);
+  for(const roles of [[],null,undefined,"ADMIN",["ADMIN","CONTENT"],["SALES","UNKNOWN"],["SALES","SALES"],[null]]){
+    assert.deepEqual(rolesOf({role:"ADMIN",roles}),[]);
+    assert.equal(hasStaffRole({role:"ADMIN",roles},"ADMIN","CONTENT"),false);
+    assert.equal(operationRole({role:"ADMIN",roles}),null);
+  }
+  assert.deepEqual(rolesOf({role:"ADMIN",roles:["SALES","CONTENT"]}),["SALES","CONTENT"]);
+  assert.equal(hasStaffRole({role:"ADMIN",roles:["SALES","CONTENT"]},"ADMIN"),false);
+});
+
+test("multi-role JWT session picks authoritative permissions on every request",async()=>{
+  const {token,expiresAt}=issueStaffToken("student1");
+  const staff={...activeStaff,role:"CONTENT",roles:["SALES","AFFILIATE","CONTENT"]};
+  const db={staffSession:{findUnique:async({select})=>{
+    assert.equal(select.staff.select.roles,true);
+    return {id:"multi-session",studentId:"student1",expiresAt,staff};
+  }}};
+  const req=bearer(token);
+  assert.equal((await run(createStaffIdentity(db),req)).next,true);
+  assert.deepEqual(req.staff.roles,["SALES","AFFILIATE","CONTENT"]);
+  for(const allowed of ["SALES","AFFILIATE","CONTENT"])assert.equal((await run(requireStaffRole(allowed),req)).next,true);
+  assert.equal((await run(requireStaffRole("ADMIN"),req)).code,403);
+  staff.roles=["SALES"];
+  assert.equal((await run(createStaffIdentity(db),req)).next,true);
+  assert.equal((await run(requireStaffRole("CONTENT"),req)).code,403);
+  assert.equal((await run(requireStaffRole("SALES"),req)).next,true);
+  staff.roles=[];
+  assert.equal((await run(createStaffIdentity(db),req)).code,401);
+  staff.roles=["ADMIN","SALES"];
+  assert.equal((await run(createStaffIdentity(db),req)).code,401);
+});

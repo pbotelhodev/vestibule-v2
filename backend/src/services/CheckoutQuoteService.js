@@ -13,7 +13,7 @@ async function resolveCouponSeller(db, code, buyerId) {
   const normalized=normalizePromoCode(code);
   if (!normalized) throw quoteError("Informe um cupom válido.");
   const seller=await db.staffAccess.findFirst({
-    where:{promoCode:{equals:normalized,mode:"insensitive"},role:{in:["SALES","AFFILIATE"]},active:true,student:{is:{status:"ACTIVE"}}},
+    where:{promoCode:{equals:normalized,mode:"insensitive"},roles:{has:"AFFILIATE"},active:true,removedAt:null,student:{is:{status:"ACTIVE"}}},
     select:{studentId:true},
   });
   if (!seller) throw quoteError("Cupom inválido ou indisponível.");

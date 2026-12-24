@@ -109,6 +109,12 @@ model Simulation {
   title                  String
   description            String?
   published              Boolean  @default(false)
+  reviewStatus SimulationReviewStatus @default(DRAFT)
+  submittedAt DateTime?
+  submittedBy String?
+  reviewedAt DateTime?
+  reviewedBy String?
+  rejectionReason String?
   createdAt              DateTime @default(now())
   updatedAt              DateTime @updatedAt
   timePerQuestionsSecond Int
@@ -118,6 +124,7 @@ model Simulation {
   attempts  Attempt[]
   questions Question[] /* Aqui aviso que tem questoes que pertence a ela na tabela Question */
   institutions InstitutionSimulation[]
+  @@index([reviewStatus, createdAt])
 }
 
 model Question {
@@ -242,6 +249,7 @@ enum StaffRole {
 model StaffAccess {
   studentId String @id
   role StaffRole
+  roles StaffRole[] @default([])
   active Boolean @default(true)
   promoCode String? @unique
   username String? @unique
@@ -383,4 +391,11 @@ model SupportTicket {
   subject Student @relation(fields: [subjectId], references: [id], onDelete: Restrict)
   @@index([status, createdAt])
   @@index([subjectId])
+}
+
+enum SimulationReviewStatus {
+  DRAFT
+  PENDING
+  APPROVED
+  REJECTED
 }

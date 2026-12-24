@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, Clock3, FilePlus2, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowLeft, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, Clock3, Eye, FilePlus2, Pencil, Plus, Search, Send, ShieldCheck, Trash2, X } from "lucide-react";
 import { staffApi as api } from "../../services/staffAuth";
 
 const subjects = { GERAL: "Geral", MATEMATICA: "Matemática", PORTUGUES: "Português", FISICA: "Física", QUIMICA: "Química", BIOLOGIA: "Biologia", FILOSOFIA: "Filosofia", SOCIOLOGIA: "Sociologia", TECNOLOGIA: "Tecnologia", INGLES: "Inglês", ESPANHOL: "Espanhol", HISTORIA: "História", GEOGRAFIA: "Geografia" };
@@ -12,14 +12,14 @@ const errorText = error => error?.response?.data?.message || error?.response?.da
 const uid = () => globalThis.crypto?.randomUUID?.() ?? Date.now()+"-"+Math.random();
 const alternative = (letter, correct=false) => ({key:uid(),letter,text:"",imageUrl:"",imageCaption:"",isCorrect:correct});
 const newQuestion = (subject) => ({key:uid(),statement:"",subject,topic:"",imageUrl:"",imageCaption:"",imageAlt:"",statementAfterImage:"",alternatives:"ABCDE".split("").map((letter,i)=>alternative(letter,i===0))});
-const newForm = () => ({title:"",description:"",subject:"GERAL",requiredPlan:"FREE",timePerQuestionsSecond:120,published:false,questions:[]});
+const newForm = () => ({title:"",description:"",subject:"GERAL",requiredPlan:"FREE",timePerQuestionsSecond:120,published:false,reviewStatus:"DRAFT",questions:[]});
 const toEditor = simulation => ({...simulation,description:simulation.description??"",questions:[...(simulation.questions??[])].sort((a,b)=>a.order-b.order).map(q=>({...q,key:q.id??uid(),alternatives:[...(q.alternatives??[])].sort((a,b)=>a.letter.localeCompare(b.letter)).map(a=>({...a,key:a.id??uid()}))}))});
 const clean = value => String(value??"").trim();
 const optional = value => clean(value)||null;
 function payload(form,published) {
   return {
     title:clean(form.title),description:optional(form.description),subject:form.subject,requiredPlan:form.requiredPlan,
-    timePerQuestionsSecond:Number(form.timePerQuestionsSecond),published,
+    timePerQuestionsSecond:Number(form.timePerQuestionsSecond),...(typeof published==="boolean"?{published}:{}),
     questions:form.questions.map((q,i)=>({order:i+1,statement:clean(q.statement),subject:q.subject,topic:clean(q.topic),imageUrl:optional(q.imageUrl),imageCaption:optional(q.imageCaption),imageAlt:optional(q.imageAlt),statementAfterImage:optional(q.statementAfterImage),alternatives:q.alternatives.map((a,n)=>({letter:String.fromCharCode(65+n),text:clean(a.text),imageUrl:optional(a.imageUrl),imageCaption:optional(a.imageCaption),isCorrect:!!a.isCorrect}))})),
   };
 }
@@ -28,7 +28,7 @@ function validate(form,published){
   const time=Number(form.timePerQuestionsSecond);
   if(!Number.isInteger(time)||time<1||time>3600)return "Informe um tempo inteiro entre 1 e 3.600 segundos por questão.";
   if(form.questions.length>180)return "O simulado pode ter até 180 questões.";
-  if(published&&!form.questions.length)return "Adicione pelo menos uma questão antes de publicar.";
+  if(published&&!form.questions.length)return "Adicione pelo menos uma questão antes de enviar ou publicar.";
   for(const [index,q] of form.questions.entries()){
     if(!clean(q.statement)||!clean(q.topic))return "Questão "+(index+1)+": informe enunciado e assunto.";
     if(q.alternatives.length<2||q.alternatives.length>8)return "Questão "+(index+1)+": informe de duas a oito alternativas.";
@@ -44,8 +44,30 @@ function Field({label,hint,children,className=""}){
 function Select({value,onChange,options,disabled}){
  return <select value={value} onChange={e=>onChange(e.target.value)} disabled={disabled} className={inputClass}>{Object.entries(options).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select>;
 }
-function Status({published}){
-  return <span className={"inline-flex w-fit items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold "+(published?"border-emerald-100 bg-emerald-50 text-emerald-700":"border-amber-100 bg-amber-50 text-amber-700")}><span className={"size-1.5 rounded-full "+(published?"bg-emerald-500":"bg-amber-500")}/>{published?"Publicado":"Rascunho"}</span>;
+const reviewLabels={DRAFT:"Rascunho",PENDING:"Aguardando aprovação",APPROVED:"Aprovado",REJECTED:"Rejeitado"};
+const reviewColors={DRAFT:"border-slate-200 bg-slate-50 text-slate-700",PENDING:"border-amber-200 bg-amber-50 text-amber-800",APPROVED:"border-emerald-100 bg-emerald-50 text-emerald-700",REJECTED:"border-rose-200 bg-rose-50 text-rose-700"};
+const reviewDots={DRAFT:"bg-slate-400",PENDING:"bg-amber-500",APPROVED:"bg-emerald-500",REJECTED:"bg-rose-500"};
+const reviewOf=simulation=>simulation?.reviewStatus??(simulation?.published?"APPROVED":"DRAFT");
+const editable=(item,admin)=>Boolean(item)&&(admin?reviewOf(item)!=="PENDING":!item.published&&["DRAFT","REJECTED"].includes(reviewOf(item)));
+const dateText=value=>{if(!value)return "";const date=new Date(value);return Number.isNaN(date.getTime())?"":new Intl.DateTimeFormat("pt-BR",{dateStyle:"short",timeStyle:"short"}).format(date);};
+function Status({simulation}){
+  const status=reviewOf(simulation),label=status==="APPROVED"&&simulation.published?"Aprovado e publicado":reviewLabels[status]??"Situação desconhecida";
+  return <span className={"inline-flex w-fit items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold "+(reviewColors[status]??reviewColors.DRAFT)}><span className={"size-1.5 rounded-full "+(reviewDots[status]??reviewDots.DRAFT)}/>{label}</span>;
+}
+function SafeImage({url,alt,caption}){
+  const safe=typeof url==="string"&&(/^(?:https:\/\/[^\s]+|\/(?:assets|images|uploads)\/[A-Za-z0-9/_%.-]+)$/.test(url))&&!url.includes("..")&&!/%(?:2e|2f|5c)/i.test(url);
+  if(!url)return null;
+  if(!safe)return <p className="mt-2 text-xs font-medium text-amber-700">Imagem com endereço inválido.</p>;
+  return <figure className="mt-3"><img src={url} alt={alt??caption??"Imagem da questão"} loading="lazy" referrerPolicy="no-referrer" className="max-h-72 max-w-full rounded-lg border border-slate-100 bg-slate-50 object-contain"/>{caption&&<figcaption className="mt-1 text-xs text-slate-500">{caption}</figcaption>}</figure>;
+}
+function QuestionPreview({question,index}){
+  return <article className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+    <header className="mb-4 flex flex-wrap items-center gap-3"><span className="grid size-9 place-items-center rounded-lg bg-teal-50 text-sm font-bold text-teal-800">{index+1}</span><div><h3 className="text-sm font-bold text-slate-950">{question.topic||"Questão "+(index+1)}</h3><p className="text-xs text-slate-500">{subjects[question.subject]??question.subject}</p></div></header>
+    <p className="whitespace-pre-wrap break-words text-sm leading-6 text-slate-800">{question.statement||"Enunciado ainda não preenchido."}</p>
+    <SafeImage url={question.imageUrl} alt={question.imageAlt} caption={question.imageCaption}/>
+    {question.statementAfterImage&&<p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-slate-800">{question.statementAfterImage}</p>}
+    <div className="mt-5 space-y-2">{question.alternatives.map((a,i)=><div key={a.key} className={"rounded-lg border p-3 text-sm "+(a.isCorrect?"border-teal-200 bg-teal-50/60":"border-slate-200 bg-slate-50/50")}><div className="flex gap-3"><span className="font-bold text-slate-700">{String.fromCharCode(65+i)}.</span><div className="min-w-0 flex-1 whitespace-pre-wrap break-words leading-6 text-slate-700">{a.text||(!a.imageUrl?"Sem resposta":"")}<SafeImage url={a.imageUrl} caption={a.imageCaption}/></div>{a.isCorrect&&<span className="flex shrink-0 items-start gap-1 font-semibold text-teal-800"><Check className="size-4"/> <span className="hidden sm:inline">Gabarito</span></span>}</div></div>)}</div>
+  </article>;
 }
 function QuestionEditor({question,index,disabled,onChange,onRemove,onMove,total}){
  const [expanded,setExpanded]=useState(true);
@@ -75,54 +97,125 @@ function QuestionEditor({question,index,disabled,onChange,onRemove,onMove,total}
  </article>;
 }
 
-export default function StaffSimulations(){
- const [query,setQuery]=useState(""),[search,setSearch]=useState(""),[page,setPage]=useState(1),[revision,setRevision]=useState(0);
+export default function StaffSimulations({staff,role}){
+ const roleSet=Array.isArray(staff?.roles)?staff.roles:([staff?.role??role].filter(Boolean));
+ const isAdmin=roleSet.length===1&&roleSet[0]==="ADMIN", isContent=roleSet.includes("CONTENT"), mayManage=isAdmin||isContent;
+ const [query,setQuery]=useState(""),[search,setSearch]=useState(""),[reviewFilter,setReviewFilter]=useState("ALL"),[page,setPage]=useState(1),[revision,setRevision]=useState(0);
  const [catalog,setCatalog]=useState({items:[],total:0,page:1,pageSize:20}),[loading,setLoading]=useState(true),[listError,setListError]=useState("");
- const [editor,setEditor]=useState(null),[form,setForm]=useState(null),[attemptCount,setAttemptCount]=useState(0),[detailLoading,setDetailLoading]=useState(false),[saving,setSaving]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
- const [changed,setChanged]=useState(false);
+ const [editor,setEditor]=useState(null),[form,setForm]=useState(null),[attemptCount,setAttemptCount]=useState(0),[detailLoading,setDetailLoading]=useState(false),[operation,setOperation]=useState(""),[error,setError]=useState(""),[notice,setNotice]=useState("");
+ const [changed,setChanged]=useState(false),[preview,setPreview]=useState(false),[rejecting,setRejecting]=useState(false),[rejectionReason,setRejectionReason]=useState("");
+ const saving=Boolean(operation);
  useEffect(()=>{
   let active=true;
-  api.get("/staff/simulations",{params:{query:search,page}}).then(({data})=>{if(active){setCatalog(data);setListError("");}}).catch(e=>{if(active)setListError(errorText(e));}).finally(()=>{if(active)setLoading(false);});
+  const params={query:search,page,...(reviewFilter==="ALL"?{}:{reviewStatus:reviewFilter})};
+  api.get("/staff/simulations",{params}).then(({data})=>{if(active){setCatalog(data);setListError("");}}).catch(e=>{if(active)setListError(errorText(e));}).finally(()=>{if(active)setLoading(false);});
   return ()=>{active=false};
- },[search,page,revision]);
+ },[search,reviewFilter,page,revision]);
  const pages=Math.max(1,Math.ceil(catalog.total/(catalog.pageSize||20)));
- const locked=attemptCount>0;
- const update=(name,value)=>{setForm(old=>({...old,[name]:value}));setChanged(true)};
+ const locked=attemptCount>0, review=reviewOf(form), canEdit=mayManage&&editable(form,isAdmin), showPreview=preview||!canEdit;
+ const canSubmit=canEdit&&!form?.published&&["DRAFT","REJECTED"].includes(review);
+ const canReview=isAdmin&&editor!=="new"&&review==="PENDING";
+ const canUnpublish=isAdmin&&editor!=="new"&&Boolean(form?.published);
+ const canPublish=isAdmin&&canEdit&&!form?.published;
+ const resetReviewForm=()=>{setRejecting(false);setRejectionReason("")};
+ const applySimulation=simulation=>{
+  if(!simulation?.id)throw Error("O servidor não retornou o simulado. Atualize o acervo para confirmar o resultado.");
+  setEditor(simulation.id);setForm(toEditor(simulation));setAttemptCount(simulation._count?.attempts??0);setChanged(false);
+  return simulation;
+ };
+ const update=(name,value)=>{if(!canEdit||saving)return;setForm(old=>({...old,[name]:value}));setChanged(true)};
  const changeQuestion=(index,next)=>update("questions",form.questions.map((q,i)=>i===index?next:q));
  const moveQuestion=(index,delta)=>{const next=[...form.questions];[next[index],next[index+delta]]=[next[index+delta],next[index]];update("questions",next)};
- const startNew=()=>{setEditor("new");setForm(newForm());setAttemptCount(0);setError("");setNotice("");setChanged(false)};
+ const startNew=()=>{if(!mayManage)return;setEditor("new");setForm(newForm());setAttemptCount(0);setError("");setNotice("");setChanged(false);setPreview(false);resetReviewForm()};
  const open=async item=>{
-  setEditor(item.id);setForm(null);setError("");setNotice("");setChanged(false);setDetailLoading(true);setAttemptCount(item._count?.attempts??0);
-  try{const {data}=await api.get("/staff/simulations/"+encodeURIComponent(item.id));setForm(toEditor(data.simulation));setAttemptCount(data.simulation._count?.attempts??item._count?.attempts??0)}
+  setEditor(item.id);setForm(null);setError("");setNotice("");setChanged(false);setPreview(false);resetReviewForm();setDetailLoading(true);setAttemptCount(item._count?.attempts??0);
+  try{const {data}=await api.get("/staff/simulations/"+encodeURIComponent(item.id));applySimulation(data.simulation)}
   catch(e){setError(errorText(e))}finally{setDetailLoading(false)}
  };
  const close=()=>{
   if(saving||detailLoading)return;
   if(changed&&!window.confirm("Descartar as alterações não salvas?"))return;
-  setEditor(null);setForm(null);setChanged(false);setError("");
+  setEditor(null);setForm(null);setChanged(false);setError("");setPreview(false);resetReviewForm();
  };
- const save=async published=>{
+ const refreshCatalog=()=>{setListError("");setLoading(true);setRevision(value=>value+1)};
+ const refreshDetail=()=>{if(!saving&&editor!=="new"&&(!changed||window.confirm("Descartar alterações locais e atualizar o registro?")))open({id:editor,_count:{attempts:attemptCount}})};
+ const persist=async publication=>{
+  const body=locked?{title:clean(form.title),description:optional(form.description),...(typeof publication==="boolean"?{published:publication}:{})}:payload(form,publication);
+  const response=editor==="new"?await api.post("/staff/simulations",body):await api.patch("/staff/simulations/"+encodeURIComponent(editor),body);
+  return applySimulation(response.data.simulation);
+ };
+ const checkForm=(requiresQuestions=false)=>{
+  if(locked){if(!clean(form.title))return "Informe o título do simulado.";if(requiresQuestions&&!form.questions.length)return "O simulado precisa de pelo menos uma questão." ;return null;}
+  return validate(form,requiresQuestions);
+ };
+ const showError=message=>{setError(message);document.getElementById("staff-editor-error")?.scrollIntoView({block:"center"})};
+ const perform=async action=>{
   if(saving||!form)return;
-  const problem=locked?(!clean(form.title)?"Informe o título do simulado.":null):validate(form,published);
-  if(problem){setError(problem);document.getElementById("staff-editor-error")?.scrollIntoView({block:"center"});return}
-  if(published!==form.published&&!window.confirm(published?"Publicar este simulado para os alunos do plano selecionado?":"Retirar o simulado do catálogo dos alunos?"))return;
-  setSaving(true);setError("");
+  const permitted={save:canEdit,submit:canSubmit,publish:canPublish,unpublish:canUnpublish,approve:canReview,reject:canReview};
+  if(!permitted[action])return;
+  if(["save","submit","publish"].includes(action)){
+    const problem=checkForm(action!=="save");if(problem){showError(problem);return}
+  }
+  const reason=clean(rejectionReason);
+  if(action==="reject"&&(!reason||reason.length>500)){showError("Informe o motivo da rejeição, com até 500 caracteres.");return}
+  const confirms={
+    ...(action==="save"&&form.published?{save:"Salvar as alterações neste simulado publicado? As atualizações serão disponibilizadas aos alunos."}:{}),
+    submit:"Enviar este simulado para aprovação? Após o envio, a edição fica bloqueada até a análise.",
+    publish:"Publicar este simulado diretamente no catálogo dos alunos?",
+    approve:"Aprovar e publicar este simulado para os alunos do plano selecionado?",
+    reject:"Rejeitar a solicitação e devolver o simulado para ajustes?",
+    unpublish:changed?"Retirar do catálogo e descartar alterações locais não salvas?":"Retirar este simulado do catálogo e devolvê-lo ao estado de rascunho?"
+  };
+  if(confirms[action]&&!window.confirm(confirms[action]))return;
+  setOperation(action);setError("");setNotice("");
+  let savedBeforeSubmit=false;
   try{
-   const body=locked?{published,title:clean(form.title),description:optional(form.description)}:payload(form,published);
-   if(editor==="new")await api.post("/staff/simulations",body);else await api.patch("/staff/simulations/"+encodeURIComponent(editor),body);
-   setChanged(false);setEditor(null);setForm(null);setNotice(published?"Simulado publicado e salvo com sucesso.":"Rascunho salvo com sucesso.");setLoading(true);setRevision(x=>x+1);
-  }catch(e){setError(errorText(e))}finally{setSaving(false)}
+    let simulation;
+    if(action==="save"||action==="publish"){
+      simulation=await persist(action==="publish"||form.published?true:editor==="new"?false:undefined);
+      setNotice(simulation.published?"Alterações salvas. Simulado publicado no catálogo.":"Simulado salvo com sucesso.");
+    }else if(action==="submit"){
+      let id=editor;
+      if(editor==="new"||changed){const saved=await persist(editor==="new"?false:undefined);id=saved.id;savedBeforeSubmit=true}
+      const {data}=await api.post("/staff/simulations/"+encodeURIComponent(id)+"/submit",{});
+      simulation=applySimulation(data.simulation);
+      if(reviewOf(simulation)!=="PENDING"||simulation.published)throw Error("O servidor não confirmou o envio. Atualize o simulado para verificar.");
+      setNotice("Simulado enviado e aguardando aprovação.");
+    }else if(action==="unpublish"){
+      const {data}=await api.patch("/staff/simulations/"+encodeURIComponent(editor),{published:false});
+      simulation=applySimulation(data.simulation);
+      if(simulation.published||reviewOf(simulation)!=="DRAFT")throw Error("O servidor não confirmou a retirada. Atualize a situação.");
+      setNotice("Simulado retirado do catálogo e devolvido ao rascunho.");
+    }else{
+      const {data}=await api.post("/staff/simulations/"+encodeURIComponent(editor)+"/"+action,action==="reject"?{reason}:{});
+      simulation=applySimulation(data.simulation);
+      if(action==="approve"?(reviewOf(simulation)!=="APPROVED"||!simulation.published):(reviewOf(simulation)!=="REJECTED"||simulation.published))throw Error("O servidor não confirmou a decisão. Atualize o simulado para verificar.");
+      setNotice(action==="approve"?"Simulado aprovado e publicado no catálogo.":"Simulado rejeitado e devolvido para ajustes.");
+    }
+    setPreview(action==="submit"||action==="approve");resetReviewForm();refreshCatalog();
+  }catch(e){
+    if(savedBeforeSubmit){setNotice("O rascunho foi salvo, mas o envio não foi concluído.");refreshCatalog()}
+    showError(e?.response?errorText(e):e?.message||errorText(e));
+  }finally{setOperation("")}
  };
- const submitSearch=e=>{e.preventDefault();setListError("");if(query.trim()===search&&page===1){setLoading(true);setRevision(x=>x+1)}else{setLoading(true);setPage(1);setSearch(query.trim())}};
+ const submitSearch=e=>{e.preventDefault();setListError("");setLoading(true);if(query.trim()===search&&page===1)setRevision(x=>x+1);else{setPage(1);setSearch(query.trim())}};
+ const filterReview=next=>{if(next===reviewFilter)return;setListError("");setLoading(true);setPage(1);setReviewFilter(next)};
  const goPage=next=>{if(next!==page){setLoading(true);setPage(next)}};
- const retryList=()=>{setListError("");setLoading(true);setRevision(x=>x+1)};
- const stats=useMemo(()=>({published:catalog.items.filter(x=>x.published).length,drafts:catalog.items.filter(x=>!x.published).length}),[catalog.items]);
+ const retryList=()=>refreshCatalog();
+ const noticeBanner=notice&&<div role="status" className="flex items-center justify-between gap-2 rounded-xl border border-teal-100 bg-teal-50 p-3 text-sm font-medium text-teal-800"><span className="flex items-center gap-2"><Check className="size-4 shrink-0"/>{notice}</span><button type="button" onClick={()=>setNotice("")} aria-label="Dispensar aviso"><X className="size-4"/></button></div>;
  if(editor)return <section className="mx-auto max-w-6xl space-y-4 pb-8">
-  <header className="flex flex-wrap items-center justify-between gap-3"><div className="flex min-w-0 items-center gap-3"><button type="button" onClick={close} disabled={saving||detailLoading} className={secondary} aria-label="Voltar para simulados"><ArrowLeft className="size-4"/></button><div className="min-w-0"><p className="text-xs font-semibold text-teal-700">Acervo de simulados</p><h1 className="truncate text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">{editor==="new"?"Novo simulado":form?.title||"Editar simulado"}</h1></div></div>{form&&<Status published={form.published}/>}</header>
+  <header className="flex flex-wrap items-center justify-between gap-3"><div className="flex min-w-0 items-center gap-3"><button type="button" onClick={close} disabled={saving||detailLoading} className={secondary} aria-label="Voltar para simulados"><ArrowLeft className="size-4"/></button><div className="min-w-0"><p className="text-xs font-semibold text-teal-700">Acervo de simulados</p><h1 className="truncate text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">{editor==="new"?"Novo simulado":form?.title||"Simulado"}</h1></div></div><div className="flex flex-wrap items-center gap-2">{form&&<Status simulation={form}/>} {editor!=="new"&&<button type="button" onClick={refreshDetail} disabled={saving||detailLoading} className={secondary}>Atualizar</button>}{form&&canEdit&&<button type="button" onClick={()=>setPreview(value=>!value)} disabled={saving} className={secondary}><Eye className="size-4"/>{preview?"Voltar à edição":"Prévia"}</button>}</div></header>
+  {noticeBanner}
   {error&&<div id="staff-editor-error" role="alert" className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800"><CircleAlert className="mt-0.5 size-4 shrink-0"/>{error}</div>}
   {detailLoading?<div aria-busy="true" className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 motion-safe:animate-pulse"><div className="h-8 w-1/2 rounded bg-slate-100"/><div className="h-12 rounded bg-slate-100"/><div className="h-36 rounded bg-slate-100"/></div>:!form?null:<>
-    {locked&&<div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"><CircleAlert className="mt-0.5 size-4 shrink-0"/><p>Este simulado tem {attemptCount} {attemptCount===1?"tentativa registrada":"tentativas registradas"}. O conteúdo está protegido para manter o histórico e os gabaritos. Você pode ajustar o título, a descrição ou a situação de publicação.</p></div>}
-    <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+    <section className={"rounded-xl border p-4 sm:p-5 "+(review==="PENDING"?"border-amber-200 bg-amber-50/70":review==="REJECTED"?"border-rose-200 bg-rose-50/70":"border-slate-200 bg-white")}>
+      <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Fluxo de publicação</p><h2 className="mt-1 text-lg font-bold text-slate-950">{review==="PENDING"?(isAdmin?"Revisão pendente":"Enviado para aprovação"):review==="REJECTED"?"Ajustes solicitados":review==="APPROVED"?"Revisão aprovada":"Em preparação"}</h2><p className="mt-1 max-w-3xl text-sm leading-6 text-slate-600">{review==="PENDING"?(isAdmin?"Confira a prova, as alternativas e os gabaritos abaixo antes de decidir. A edição fica bloqueada durante a análise.":"O simulado permanece fora do catálogo até a aprovação de um administrador."):review==="REJECTED"?"Veja o motivo da rejeição, ajuste o conteúdo e envie uma nova solicitação.":review==="APPROVED"?(form.published?"Este simulado está disponível aos alunos do plano indicado.":"A revisão foi concluída; o simulado não está publicado."):"Finalize as questões e o gabarito antes de enviar o material para aprovação."}</p></div><Status simulation={form}/></div>
+      <div className="mt-3 grid grid-cols-3 gap-2 text-xs font-semibold text-slate-500"><div className={"rounded-lg border p-2.5 "+(["DRAFT","REJECTED"].includes(review)?"border-teal-200 bg-teal-50 text-teal-800":"border-slate-200 bg-white/70")}>1. Preparar</div><div className={"rounded-lg border p-2.5 "+(review==="PENDING"?"border-amber-200 bg-amber-100 text-amber-800":"border-slate-200 bg-white/70")}>2. Revisar</div><div className={"rounded-lg border p-2.5 "+(review==="APPROVED"?"border-emerald-200 bg-emerald-50 text-emerald-800":"border-slate-200 bg-white/70")}>3. Publicar</div></div>
+      {(form.submittedAt||form.reviewedAt)&&<p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-slate-500">{form.submittedAt&&<span>Enviado em: {dateText(form.submittedAt)}</span>}{form.reviewedAt&&<span>Revisado em: {dateText(form.reviewedAt)}</span>}</p>}
+      {form.rejectionReason&&review==="REJECTED"&&<div className="mt-3 rounded-lg border border-rose-200 bg-white/80 p-3 text-sm text-rose-900"><p className="font-semibold">Motivo da rejeição</p><p className="mt-1 whitespace-pre-wrap break-words leading-6">{form.rejectionReason}</p></div>}
+    </section>
+    {locked&&<div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"><CircleAlert className="mt-0.5 size-4 shrink-0"/><p>Este simulado tem {attemptCount} {attemptCount===1?"tentativa registrada":"tentativas registradas"}. As questões e seus gabaritos estão protegidos para manter o histórico.{canEdit?" É permitido alterar apenas o título e a descrição.":""}</p></div>}
+    {showPreview?<section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5"><h2 className="text-lg font-bold text-slate-950">Informações do simulado</h2><div className="mt-4 grid gap-3 sm:grid-cols-3"><div className="rounded-lg bg-slate-50 p-3"><p className="text-xs font-semibold text-slate-500">Matéria</p><p className="mt-1 text-sm font-bold text-slate-800">{subjects[form.subject]??form.subject}</p></div><div className="rounded-lg bg-slate-50 p-3"><p className="text-xs font-semibold text-slate-500">Plano mínimo</p><p className="mt-1 text-sm font-bold text-slate-800">{plans[form.requiredPlan]??form.requiredPlan}</p></div><div className="rounded-lg bg-slate-50 p-3"><p className="text-xs font-semibold text-slate-500">Tempo por questão</p><p className="mt-1 text-sm font-bold text-slate-800">{form.timePerQuestionsSecond} segundos</p></div></div>{form.description&&<p className="mt-4 whitespace-pre-wrap break-words text-sm leading-6 text-slate-700">{form.description}</p>}</section>:<section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
       <h2 className="text-lg font-bold text-slate-950">Informações do simulado</h2><p className="mt-1 text-sm text-slate-500">Defina a identificação, o tempo por questão e os alunos que podem ter acesso.</p>
       <fieldset disabled={saving} className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
        <Field label="Título" className="sm:col-span-2 lg:col-span-3"><input value={form.title} onChange={e=>update("title",e.target.value)} placeholder="Ex.: Simulado ENEM – Matemática" className={inputClass} maxLength={200}/></Field>
@@ -130,25 +223,31 @@ export default function StaffSimulations(){
        <Field label="Matéria"><Select value={form.subject} onChange={v=>update("subject",v)} options={subjects} disabled={locked}/></Field><Field label="Plano mínimo"><Select value={form.requiredPlan} onChange={v=>update("requiredPlan",v)} options={plans} disabled={locked}/></Field>
        <Field label="Tempo por questão (segundos)" hint={"Tempo total: "+Math.round((Number(form.timePerQuestionsSecond)||0)*form.questions.length/60)+" min"}><input type="number" min={1} max={3600} step={1} disabled={locked} value={form.timePerQuestionsSecond} onChange={e=>update("timePerQuestionsSecond",e.target.value)} className={inputClass}/></Field>
       </fieldset>
-    </section>
-    <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-bold text-slate-950">Questões <span className="text-sm font-semibold text-slate-500">({form.questions.length})</span></h2><p className="mt-1 text-sm text-slate-500">Organize enunciados e gabaritos antes de publicar.</p></div>{!locked&&<button type="button" disabled={saving||form.questions.length>=180} onClick={()=>update("questions",[...form.questions,newQuestion(form.subject)])} className={primary}><Plus className="size-4"/> Adicionar questão</button>}</div>
-    {form.questions.length===0?<div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center"><BookOpen className="mx-auto size-7 text-slate-400"/><p className="mt-3 font-semibold text-slate-800">Nenhuma questão cadastrada</p><p className="mt-1 text-sm text-slate-500">Você pode salvar o rascunho agora e completar as questões posteriormente.</p></div>:<div className="space-y-3">{form.questions.map((q,i)=><QuestionEditor key={q.key} question={q} index={i} total={form.questions.length} disabled={locked||saving} onChange={next=>changeQuestion(i,next)} onRemove={()=>{if(window.confirm("Remover a questão "+(i+1)+" deste simulado?"))update("questions",form.questions.filter((_,n)=>n!==i))}} onMove={delta=>moveQuestion(i,delta)}/>)}</div>}
+    </section>}
+    <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-bold text-slate-950">Questões <span className="text-sm font-semibold text-slate-500">({form.questions.length})</span></h2><p className="mt-1 text-sm text-slate-500">{showPreview?"Prévia do enunciado, alternativas e gabarito.":"Organize enunciados e gabaritos antes de enviar para aprovação."}</p></div>{!showPreview&&!locked&&<button type="button" disabled={saving||form.questions.length>=180} onClick={()=>update("questions",[...form.questions,newQuestion(form.subject)])} className={primary}><Plus className="size-4"/> Adicionar questão</button>}</div>
+    {form.questions.length===0?<div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center"><BookOpen className="mx-auto size-7 text-slate-400"/><p className="mt-3 font-semibold text-slate-800">Nenhuma questão cadastrada</p><p className="mt-1 text-sm text-slate-500">{canEdit?"Você pode salvar o rascunho e completar as questões depois.":"Não há questões disponíveis para revisão."}</p></div>:<div className="space-y-3">{form.questions.map((q,i)=>showPreview?<QuestionPreview key={q.key} question={q} index={i}/>:<QuestionEditor key={q.key} question={q} index={i} total={form.questions.length} disabled={locked||saving} onChange={next=>changeQuestion(i,next)} onRemove={()=>{if(window.confirm("Remover a questão "+(i+1)+" deste simulado?"))update("questions",form.questions.filter((_,n)=>n!==i))}} onMove={delta=>moveQuestion(i,delta)}/>)}</div>}
+    {canReview&&rejecting&&<form onSubmit={e=>{e.preventDefault();perform("reject")}} className="rounded-xl border border-rose-200 bg-rose-50 p-4 sm:p-5"><h3 className="text-base font-bold text-rose-900">Solicitar ajustes</h3><p className="mt-1 text-sm text-rose-800">Descreva o que precisa ser corrigido pela equipe de conteúdo.</p><Field label="Motivo da rejeição"><textarea required value={rejectionReason} maxLength={500} rows={3} disabled={saving} onChange={e=>setRejectionReason(e.target.value)} className={inputClass+" resize-y"} placeholder="Ex.: Questão 4 está com o gabarito incorreto."/></Field><div className="mt-3 flex flex-wrap justify-end gap-2"><button type="button" onClick={resetReviewForm} disabled={saving} className={secondary}>Cancelar</button><button type="submit" disabled={saving||!clean(rejectionReason)} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-rose-700 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-800 disabled:cursor-not-allowed disabled:opacity-50">{operation==="reject"?"Rejeitando...":"Confirmar rejeição"}</button></div></form>}
     <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-md sm:p-4">
-      {error&&<p role="alert" className="w-full text-sm font-medium text-rose-700">{error}</p>}<button type="button" onClick={close} disabled={saving} className={secondary}>Cancelar</button><div className="flex flex-wrap gap-2">
-       {(!locked||form.published||changed)&&<button type="button" disabled={saving} onClick={()=>save(false)} className={secondary}>{form.published?"Retirar do catálogo":"Salvar rascunho"}</button>}
-       {(!locked||!form.published||changed)&&<button type="button" disabled={saving} onClick={()=>save(true)} className={primary}><Check className="size-4"/>{saving?"Salvando...":form.published?"Salvar alterações":"Publicar simulado"}</button>}
+      {error&&<p role="alert" className="w-full text-sm font-medium text-rose-700">{error}</p>}
+      <button type="button" onClick={close} disabled={saving} className={secondary}>{canEdit?"Voltar":"Fechar prévia"}</button><div className="flex flex-wrap gap-2">
+        {canEdit&&<button type="button" disabled={saving||(!changed&&editor!=="new")} onClick={()=>perform("save")} className={secondary}>{operation==="save"?"Salvando...":form.published?"Salvar alterações":"Salvar rascunho"}</button>}
+        {canSubmit&&<button type="button" disabled={saving||!form.questions.length} onClick={()=>perform("submit")} className={primary}><Send className="size-4"/>{operation==="submit"?"Enviando...":"Enviar para aprovação"}</button>}
+        {canPublish&&<button type="button" disabled={saving||!form.questions.length} onClick={()=>perform("publish")} className={secondary}><ShieldCheck className="size-4"/>{operation==="publish"?"Publicando...":"Publicar diretamente"}</button>}
+        {canUnpublish&&<button type="button" disabled={saving} onClick={()=>perform("unpublish")} className={secondary}>{operation==="unpublish"?"Retirando...":"Retirar do catálogo"}</button>}
+        {canReview&&!rejecting&&<button type="button" disabled={saving} onClick={()=>setRejecting(true)} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-rose-200 bg-white px-4 py-2 text-sm font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-50"><CircleAlert className="size-4"/> Rejeitar</button>}
+        {canReview&&!rejecting&&<button type="button" disabled={saving} onClick={()=>perform("approve")} className={primary}><ShieldCheck className="size-4"/>{operation==="approve"?"Aprovando...":"Aprovar e publicar"}</button>}
       </div>
     </div>
   </>}
  </section>;
  return <section className="mx-auto max-w-7xl space-y-5 pb-8">
-  <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-semibold text-teal-700">Gerenciamento de conteúdo</p><h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">Simulados</h1><p className="mt-2 max-w-xl text-sm leading-6 text-slate-500">Crie provas, organize questões e publique conteúdo para os planos do Vestibule.</p></div><button type="button" onClick={startNew} className={primary}><FilePlus2 className="size-4"/> Novo simulado</button></header>
-  {notice&&<div role="status" className="flex items-center justify-between gap-2 rounded-xl border border-teal-100 bg-teal-50 p-3 text-sm font-medium text-teal-800"><span className="flex items-center gap-2"><Check className="size-4"/>{notice}</span><button type="button" onClick={()=>setNotice("")} aria-label="Dispensar aviso"><X className="size-4"/></button></div>}
+  <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-semibold text-teal-700">Gerenciamento de conteúdo</p><h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">Simulados</h1><p className="mt-2 max-w-xl text-sm leading-6 text-slate-500">{isAdmin?"Organize o acervo, analise as solicitações e publique simulados para os alunos do Vestibule.":"Crie provas, organize questões e envie os simulados para aprovação antes da publicação."}</p></div>{mayManage&&<button type="button" onClick={startNew} className={primary}><FilePlus2 className="size-4"/> Novo simulado</button>}</header>
+  {noticeBanner}
   <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4 sm:p-5"><form onSubmit={submitSearch} className="flex w-full max-w-md gap-2"><div className="relative min-w-0 flex-1"><Search className="absolute left-3 top-3 size-4 text-slate-400"/><input aria-label="Buscar simulados" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Nome ou identificação do simulado" className="h-10 w-full rounded-lg border border-slate-200 pl-9 pr-3 text-sm outline-none placeholder:text-slate-400 focus:border-teal-500 focus:ring-2 focus:ring-teal-600/15"/></div><button type="submit" className={secondary}>Buscar</button></form><p className="text-xs font-medium text-slate-500">{catalog.total} no total{!loading&&catalog.items.length>0&&" · "+stats.published+" publicados nesta página · "+stats.drafts+" rascunhos"}</p></div>
-   {listError?<div role="alert" className="p-8 text-center"><CircleAlert className="mx-auto size-6 text-rose-600"/><p className="mt-3 text-sm text-slate-600">{listError}</p><button type="button" className={secondary+" mt-3"} onClick={retryList}>Tentar novamente</button></div>:loading?<div aria-busy="true" className="space-y-3 p-5 motion-safe:animate-pulse">{[1,2,3,4].map(i=><div key={i} className="h-14 rounded-lg bg-slate-100"/>)}</div>:catalog.items.length===0?<div className="p-10 text-center"><BookOpen className="mx-auto size-8 text-slate-400"/><p className="mt-3 font-semibold text-slate-800">Nenhum simulado encontrado</p><p className="mt-1 text-sm text-slate-500">Experimente outra busca ou cadastre um novo simulado.</p><button type="button" onClick={startNew} className={primary+" mt-4"}><Plus className="size-4"/> Criar simulado</button></div>:<div className="divide-y divide-slate-100">
-    <div className="hidden grid-cols-[minmax(0,2fr)_1fr_.7fr_.9fr_auto] gap-4 bg-slate-50 px-5 py-3 text-xs font-bold text-slate-500 lg:grid"><span>Simulado</span><span>Matéria</span><span>Plano</span><span>Situação</span><span>Ações</span></div>
-    {catalog.items.map(item=><article key={item.id} className="grid min-w-0 gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center lg:grid-cols-[minmax(0,2fr)_1fr_.7fr_.9fr_auto] lg:gap-4 lg:px-5"><div className="min-w-0"><p className="break-words text-sm font-bold text-slate-900">{item.title}</p><div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500"><span>{item._count?.questions??0} questões</span><span>{item._count?.attempts??0} tentativas</span><span className="inline-flex gap-1"><Clock3 className="size-3.5"/>{Math.round((item.timePerQuestionsSecond??0)*(item._count?.questions??0)/60)} min</span></div></div><p className="text-sm text-slate-600">{subjects[item.subject]??item.subject}</p><span className={"w-fit rounded-full border px-2.5 py-1 text-xs font-semibold "+(planColor[item.requiredPlan]??"border-slate-200 bg-slate-50")}>{plans[item.requiredPlan]??item.requiredPlan}</span><Status published={item.published}/><button type="button" onClick={()=>open(item)} className={secondary+" justify-self-start sm:justify-self-end"}><Pencil className="size-3.5"/> Editar</button></article>)}
+   <div className="border-b border-slate-100 p-4 sm:p-5"><div className="mb-4 flex flex-wrap gap-2" aria-label="Filtrar por situação de revisão">{[["ALL","Todos"],["PENDING",isAdmin?"Pendentes para aprovação":"Aguardando aprovação"],["DRAFT","Rascunhos"],["APPROVED","Aprovados"],["REJECTED","Rejeitados"]].map(([key,label])=><button type="button" key={key} aria-pressed={reviewFilter===key} onClick={()=>filterReview(key)} className={"min-h-9 rounded-lg border px-3 py-1.5 text-xs font-semibold transition "+(reviewFilter===key?"border-teal-200 bg-teal-50 text-teal-800":"border-slate-200 bg-white text-slate-600 hover:bg-slate-50")}>{label}{key!=="ALL"&&Number.isInteger(catalog.stats?.[key])&&!loading&&<span className="ml-2 inline-flex rounded-md bg-slate-100 px-1.5 py-0.5 tabular-nums text-slate-600">{catalog.stats[key]}</span>}</button>)}</div><div className="flex flex-wrap items-center justify-between gap-3"><form onSubmit={submitSearch} className="flex w-full max-w-md gap-2"><div className="relative min-w-0 flex-1"><Search className="absolute left-3 top-3 size-4 text-slate-400"/><input aria-label="Buscar simulados" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Nome ou identificação do simulado" className="h-10 w-full rounded-lg border border-slate-200 pl-9 pr-3 text-sm outline-none placeholder:text-slate-400 focus:border-teal-500 focus:ring-2 focus:ring-teal-600/15"/></div><button type="submit" className={secondary}>Buscar</button></form><p className="text-xs font-medium text-slate-500">{catalog.total} {catalog.total===1?"simulado encontrado":"simulados encontrados"}</p></div></div>
+   {listError?<div role="alert" className="p-8 text-center"><CircleAlert className="mx-auto size-6 text-rose-600"/><p className="mt-3 text-sm text-slate-600">{listError}</p><button type="button" className={secondary+" mt-3"} onClick={retryList}>Tentar novamente</button></div>:loading?<div aria-busy="true" className="space-y-3 p-5 motion-safe:animate-pulse">{[1,2,3,4].map(i=><div key={i} className="h-14 rounded-lg bg-slate-100"/>)}</div>:catalog.items.length===0?<div className="p-10 text-center"><BookOpen className="mx-auto size-8 text-slate-400"/><p className="mt-3 font-semibold text-slate-800">{reviewFilter==="PENDING"?"Nenhuma solicitação pendente":"Nenhum simulado encontrado"}</p><p className="mt-1 text-sm text-slate-500">Experimente outra busca ou altere a situação selecionada.</p>{mayManage&&reviewFilter!=="PENDING"&&<button type="button" onClick={startNew} className={primary+" mt-4"}><Plus className="size-4"/> Criar simulado</button>}</div>:<div className="divide-y divide-slate-100">
+    <div className="hidden grid-cols-[minmax(0,2fr)_1fr_.7fr_1.15fr_auto] gap-4 bg-slate-50 px-5 py-3 text-xs font-bold text-slate-500 lg:grid"><span>Simulado</span><span>Matéria</span><span>Plano</span><span>Situação</span><span>Ações</span></div>
+    {catalog.items.map(item=>{const itemReview=reviewOf(item), canEditItem=mayManage&&editable(item,isAdmin), reviewing=isAdmin&&itemReview==="PENDING";return <article key={item.id} className="grid min-w-0 gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center lg:grid-cols-[minmax(0,2fr)_1fr_.7fr_1.15fr_auto] lg:gap-4 lg:px-5"><div className="min-w-0"><p className="break-words text-sm font-bold text-slate-900">{item.title}</p><div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500"><span>{item._count?.questions??0} questões</span><span>{item._count?.attempts??0} tentativas</span><span className="inline-flex gap-1"><Clock3 className="size-3.5"/>{Math.round((item.timePerQuestionsSecond??0)*(item._count?.questions??0)/60)} min</span></div>{item.reviewStatus==="PENDING"&&item.submittedAt&&<p className="mt-1 text-xs text-amber-700">Enviado em {dateText(item.submittedAt)}</p>}{itemReview==="REJECTED"&&item.rejectionReason&&<p className="mt-1 truncate text-xs text-rose-700" title={item.rejectionReason}>Motivo: {item.rejectionReason}</p>}</div><p className="text-sm text-slate-600">{subjects[item.subject]??item.subject}</p><span className={"w-fit rounded-full border px-2.5 py-1 text-xs font-semibold "+(planColor[item.requiredPlan]??"border-slate-200 bg-slate-50")}>{plans[item.requiredPlan]??item.requiredPlan}</span><Status simulation={item}/><button type="button" onClick={()=>open(item)} className={(reviewing?primary:secondary)+" justify-self-start sm:justify-self-end"}>{reviewing?<ShieldCheck className="size-3.5"/>:canEditItem?<Pencil className="size-3.5"/>:<Eye className="size-3.5"/>} {reviewing?"Revisar":canEditItem?"Editar":"Visualizar"}</button></article>})}
    </div>}
    <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 p-4 sm:p-5"><p className="text-xs text-slate-500">Página {page} de {pages}</p><div className="flex gap-2"><button type="button" disabled={page<=1||loading} onClick={()=>goPage(page-1)} className={secondary}><ChevronLeft className="size-4"/> Anterior</button><button type="button" disabled={page>=pages||loading} onClick={()=>goPage(page+1)} className={secondary}>Próxima <ChevronRight className="size-4"/></button></div></footer>
   </section>

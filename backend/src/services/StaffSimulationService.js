@@ -1,5 +1,6 @@
 const { randomUUID } = require("node:crypto");
 const { isIP } = require("node:net");
+const { hasStaffRole } = require("./staffRoles");
 
 const SUBJECTS = new Set(["GERAL","MATEMATICA","PORTUGUES","FISICA","QUIMICA","BIOLOGIA","FILOSOFIA","SOCIOLOGIA","TECNOLOGIA","INGLES","ESPANHOL","HISTORIA","GEOGRAFIA"]);
 const PLANS = new Set(["FREE","PRO","PREMIUM"]);
@@ -67,63 +68,142 @@ function normalizeSimulation(input,partial=false) {
   if(data.published===true&&data.questions?.length===0)throw bad("Não é possível publicar sem questões válidas.");
   return data;
 }
-const listSelect={id:true,publicId:true,title:true,description:true,subject:true,requiredPlan:true,published:true,timePerQuestionsSecond:true,_count:{select:{questions:true,attempts:true}}};
+const REVIEW_STATUSES = new Set(["DRAFT","PENDING","APPROVED","REJECTED"]);
+const reviewFields={reviewStatus:true,submittedAt:true,submittedBy:true,reviewedAt:true,reviewedBy:true,rejectionReason:true};
+const listSelect={id:true,publicId:true,title:true,description:true,subject:true,requiredPlan:true,published:true,timePerQuestionsSecond:true,...reviewFields,_count:{select:{questions:true,attempts:true}}};
 const detailInclude={_count:{select:{questions:true,attempts:true}},questions:{orderBy:{order:"asc"},include:{alternatives:{orderBy:{letter:"asc"}}}}};
 const nested = questions => questions.map(({alternatives,...q})=>({...q,alternatives:{create:alternatives}}));
+const guard = (staff,adminOnly=false) => {
+  if(staff?.active!==true||staff.removedAt||typeof staff.studentId!=="string"||!staff.studentId||!hasStaffRole(staff,...(adminOnly?["ADMIN"]:["ADMIN","CONTENT"])))throw bad("Você não tem permissão para esta operação.",403);
+  return staff.studentId;
+};
+const isAdmin=staff=>hasStaffRole(staff,"ADMIN");
+const statusOf=simulation=>{
+  if(!REVIEW_STATUSES.has(simulation.reviewStatus)||simulation.published&&simulation.reviewStatus!=="APPROVED")throw bad("O estado de revisão do simulado é inválido.",409);
+  return simulation.reviewStatus;
+};
+const reviewDraft=()=>({reviewStatus:"DRAFT",published:false,submittedAt:null,submittedBy:null,reviewedAt:null,reviewedBy:null,rejectionReason:null});
+const audit=(tx,actorStudentId,action,targetId,details)=>tx.staffAudit.create({data:{actorStudentId,action,targetType:"Simulation",targetId,details}});
 function positiveInt(value,defaultValue,max,label) {
   if(value===undefined)return defaultValue;
   if(typeof value!=="string"||!/^\d+$/.test(value)||!Number.isSafeInteger(Number(value))||Number(value)<1||Number(value)>max)throw bad(label+" inválido.");
   return Number(value);
 }
 async function listSimulations(db,query={}) {
+  object(query,"Filtros");
   const page=positiveInt(query.page,1,100000,"Página");
   const pageSize=positiveInt(query.pageSize,20,100,"Tamanho de página");
   const text=string(query.query,"Pesquisa",200,true);
-  const where=text?{OR:["title","description","publicId"].map(field=>({[field]:{contains:text,mode:"insensitive"}}))}:{};
-  const [items,total]=await db.$transaction([
+  const baseWhere=text?{OR:["title","description","publicId"].map(field=>({[field]:{contains:text,mode:"insensitive"}}))}:{};
+  const reviewStatus=query.reviewStatus===undefined||query.reviewStatus===""?null:enumeration(query.reviewStatus,REVIEW_STATUSES,"Estado de revisão");
+  const where={...baseWhere,...(reviewStatus?{reviewStatus}:{})};
+  const [items,total,grouped]=await db.$transaction([
     db.simulation.findMany({where,select:listSelect,orderBy:[{updatedAt:"desc"},{id:"asc"}],skip:(page-1)*pageSize,take:pageSize}),
     db.simulation.count({where}),
+    db.simulation.groupBy({by:["reviewStatus"],where:baseWhere,_count:{_all:true}})
   ]);
-  return {items,total,page,pageSize};
+  // Counts respect the text search but not the selected reviewStatus tab.
+  const stats=Object.fromEntries([...REVIEW_STATUSES].map(status=>[status,0]));
+  for(const group of grouped)if(REVIEW_STATUSES.has(group.reviewStatus))stats[group.reviewStatus]=group._count._all;
+  return {items,total,page,pageSize,stats};
 }
 async function getSimulation(db,id) {
   const simulation=await db.simulation.findUnique({where:{id},include:detailInclude});
   if(!simulation)throw bad("Simulado não encontrado.",404);
   return {simulation};
 }
-async function createSimulation(db,input,actorStudentId) {
+function validateComplete(questions,action) {
+  const validated=normalizeQuestions(questions);
+  if(!validated.length)throw bad("Não é possível "+action+" sem questões válidas.");
+  return validated;
+}
+async function createSimulation(db,input,staff) {
+  const actorStudentId=guard(staff);
+  if(input?.published===true&&!isAdmin(staff))throw bad("O colaborador precisa enviar o simulado para aprovação.",403);
   const {questions,...data}=normalizeSimulation(input);
+  const approval=data.published===true;
+  const review=approval?{...reviewDraft(),reviewStatus:"APPROVED",published:true,reviewedAt:new Date(),reviewedBy:actorStudentId}:reviewDraft();
   return db.$transaction(async tx=>{
-    const simulation=await tx.simulation.create({data:{...data,publicId:randomUUID(),questions:{create:nested(questions)}},include:detailInclude});
-    await tx.staffAudit.create({data:{actorStudentId,action:"SIMULATION_CREATE",targetType:"Simulation",targetId:simulation.id,details:{published:data.published,questionCount:questions.length}}});
+    const simulation=await tx.simulation.create({data:{...data,...review,publicId:randomUUID(),questions:{create:nested(questions)}},include:detailInclude});
+    await audit(tx,actorStudentId,"SIMULATION_CREATE",simulation.id,{published:simulation.published,reviewStatus:simulation.reviewStatus,questionCount:questions.length});
+    if(approval)await audit(tx,actorStudentId,"SIMULATION_APPROVE",simulation.id,{previousReviewStatus:"DRAFT",reviewStatus:"APPROVED",directPublication:true});
     return {simulation};
   });
 }
-async function updateSimulation(db,id,input,actorStudentId) {
-  const {questions,...data}=normalizeSimulation(input,true);
-  try {
+async function withLockedSimulation(db,id,work) {
+  try{
     return await db.$transaction(async tx=>{
-      // PostgreSQL row lock serializes staff edits and conflicts with FK inserts for new attempts.
+      // Review, staff edits and publication serialize on the same PostgreSQL row.
+      // This also conflicts with FK inserts of a new attempt.
       await tx.$queryRaw`SELECT "id" FROM "Simulation" WHERE "id" = ${id} FOR UPDATE`;
       const {simulation:previous}=await getSimulation(tx,id);
-      const substantiveKeys=["subject","requiredPlan","timePerQuestionsSecond","questions"];
-      if(previous._count.attempts>0&&substantiveKeys.some(key=>own(input,key)))throw bad("O simulado já possui tentativas. Edite somente título, descrição ou publicação.",409);
-      const willPublish=data.published===true || (questions!==undefined&&data.published!==false&&previous.published);
-      if(willPublish){
-        const validated=questions??normalizeQuestions(previous.questions);
-        if(!validated.length)throw bad("Não é possível publicar sem questões válidas.");
-      }
-      if(questions!==undefined){
-        await tx.alternative.deleteMany({where:{question:{simulationId:id}}});
-        await tx.question.deleteMany({where:{simulationId:id}});
-      }
-      const simulation=await tx.simulation.update({where:{id},data:{...data,...(questions!==undefined?{questions:{create:nested(questions)}}:{})},include:detailInclude});
-      await tx.staffAudit.create({data:{actorStudentId,action:"SIMULATION_UPDATE",targetType:"Simulation",targetId:id,details:{fields:Object.keys(input),published:simulation.published,questionCount:simulation._count.questions}}});
-      return {simulation};
+      return work(tx,previous,statusOf(previous));
     },{isolationLevel:"Serializable"});
   }catch(err){
     if(["P2034","P2003"].includes(err.code))throw bad("O simulado recebeu uma alteração ou tentativa simultânea. Atualize a página e tente novamente.",409);
     throw err;
   }
 }
-module.exports={normalizeSimulation,normalizeQuestions,listSimulations,getSimulation,createSimulation,updateSimulation};
+async function updateSimulation(db,id,input,staff) {
+  const actorStudentId=guard(staff),admin=isAdmin(staff);
+  if(input?.published===true&&!admin)throw bad("Somente o administrador pode aprovar e publicar um simulado.",403);
+  const {questions,...data}=normalizeSimulation(input,true);
+  return withLockedSimulation(db,id,async(tx,previous,previousStatus)=>{
+    if(!admin&&(!["DRAFT","REJECTED"].includes(previousStatus)||previous.published))throw bad("Um simulado em análise ou já aprovado não pode ser alterado pelo colaborador.",403);
+    if(previousStatus==="PENDING")throw bad("Este simulado está em análise. Aprove ou rejeite antes de alterar.",409);
+    const substantiveKeys=["subject","requiredPlan","timePerQuestionsSecond","questions"];
+    const substantive=substantiveKeys.some(key=>own(input,key));
+    if(previous._count.attempts>0&&substantive)throw bad("O simulado já possui tentativas. Edite somente título, descrição ou publicação.",409);
+    if(previous.published&&substantive&&data.published===undefined)throw bad("Confirme a publicação das alterações ou despublique o simulado antes de editar o conteúdo.",409);
+
+    const directApproval=data.published===true;
+    const unpublish=data.published===false&&(previous.published||previousStatus==="APPROVED");
+    if(directApproval)validateComplete(questions??previous.questions,"publicar");
+    else if(previous.published&&data.published!==false&&questions!==undefined)validateComplete(questions,"publicar");
+    const review=directApproval?{reviewStatus:"APPROVED",published:true,reviewedAt:new Date(),reviewedBy:actorStudentId,rejectionReason:null,...(previousStatus!=="APPROVED"?{submittedAt:null,submittedBy:null}:{})}:
+      unpublish||previousStatus==="REJECTED"?reviewDraft():{};
+
+    if(questions!==undefined){
+      await tx.alternative.deleteMany({where:{question:{simulationId:id}}});
+      await tx.question.deleteMany({where:{simulationId:id}});
+    }
+    const simulation=await tx.simulation.update({where:{id},data:{...data,...review,...(questions!==undefined?{questions:{create:nested(questions)}}:{})},include:detailInclude});
+    await audit(tx,actorStudentId,"SIMULATION_UPDATE",id,{fields:Object.keys(input),published:simulation.published,previousReviewStatus:previousStatus,reviewStatus:simulation.reviewStatus,questionCount:simulation._count.questions});
+    if(directApproval)await audit(tx,actorStudentId,"SIMULATION_APPROVE",id,{previousReviewStatus:previousStatus,reviewStatus:"APPROVED",directPublication:true});
+    if(unpublish)await audit(tx,actorStudentId,"SIMULATION_UNPUBLISH",id,{previousReviewStatus:previousStatus,reviewStatus:"DRAFT"});
+    return {simulation};
+  });
+}
+async function submitSimulation(db,id,staff) {
+  const actorStudentId=guard(staff);
+  return withLockedSimulation(db,id,async(tx,previous,previousStatus)=>{
+    if(!["DRAFT","REJECTED"].includes(previousStatus)||previous.published)throw bad("Apenas rascunhos ou simulados devolvidos podem ser enviados para aprovação.",409);
+    validateComplete(previous.questions,"enviar para aprovação");
+    const simulation=await tx.simulation.update({where:{id},data:{reviewStatus:"PENDING",published:false,submittedAt:new Date(),submittedBy:actorStudentId,reviewedAt:null,reviewedBy:null,rejectionReason:null},include:detailInclude});
+    await audit(tx,actorStudentId,"SIMULATION_SUBMIT",id,{previousReviewStatus:previousStatus,reviewStatus:"PENDING",questionCount:simulation._count.questions});
+    return {simulation};
+  });
+}
+async function approveSimulation(db,id,staff) {
+  const actorStudentId=guard(staff,true);
+  return withLockedSimulation(db,id,async(tx,previous,previousStatus)=>{
+    if(previousStatus!=="PENDING"||previous.published)throw bad("Apenas simulados aguardando análise podem ser aprovados.",409);
+    validateComplete(previous.questions,"aprovar");
+    const simulation=await tx.simulation.update({where:{id},data:{reviewStatus:"APPROVED",published:true,reviewedAt:new Date(),reviewedBy:actorStudentId,rejectionReason:null},include:detailInclude});
+    await audit(tx,actorStudentId,"SIMULATION_APPROVE",id,{previousReviewStatus:previousStatus,reviewStatus:"APPROVED",submittedBy:previous.submittedBy,questionCount:simulation._count.questions,directPublication:false});
+    return {simulation};
+  });
+}
+async function rejectSimulation(db,id,input,staff) {
+  const actorStudentId=guard(staff,true);
+  object(input,"Revisão");
+  if(Object.keys(input).some(key=>key!=="reason"))throw bad("Campo de revisão não permitido.");
+  const reason=string(input.reason,"Motivo da devolução",500);
+  return withLockedSimulation(db,id,async(tx,previous,previousStatus)=>{
+    if(previousStatus!=="PENDING"||previous.published)throw bad("Apenas simulados aguardando análise podem ser devolvidos.",409);
+    const simulation=await tx.simulation.update({where:{id},data:{reviewStatus:"REJECTED",published:false,reviewedAt:new Date(),reviewedBy:actorStudentId,rejectionReason:reason},include:detailInclude});
+    await audit(tx,actorStudentId,"SIMULATION_REJECT",id,{previousReviewStatus:previousStatus,reviewStatus:"REJECTED",submittedBy:previous.submittedBy,reason});
+    return {simulation};
+  });
+}
+module.exports={normalizeSimulation,normalizeQuestions,listSimulations,getSimulation,createSimulation,updateSimulation,submitSimulation,approveSimulation,rejectSimulation};

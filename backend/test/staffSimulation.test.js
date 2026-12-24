@@ -1,6 +1,7 @@
 const test=require("node:test");
 const assert=require("node:assert/strict");
-const {normalizeSimulation,createSimulation,updateSimulation,listSimulations}=require("../src/services/StaffSimulationService");
+const {normalizeSimulation,createSimulation,updateSimulation,listSimulations,submitSimulation,approveSimulation,rejectSimulation}=require("../src/services/StaffSimulationService");
+const admin={studentId:"reviewer",active:true,role:"ADMIN",roles:["ADMIN"]},content={studentId:"creator",active:true,role:"CONTENT",roles:["CONTENT"]},multi={...content,role:"SALES",roles:["SALES","CONTENT"]};
 const fixture=()=>({title:"  Matemática  ",description:"Revisão",subject:"matematica",requiredPlan:"pro",published:true,timePerQuestionsSecond:180,questions:[{statement:"Quanto é 1 + 1?",topic:"Aritmética",subject:"MATEMATICA",alternatives:[{text:"2",isCorrect:true},{text:"3",isCorrect:false}]}]});
 test("validates and normalizes enums, strings, order, letters and defaults",()=>{
  const data=normalizeSimulation(fixture());
@@ -22,43 +23,94 @@ test("rejects incorrect answer cardinality, unsafe URLs, malformed question meta
  for(const patch of invalid){const input=fixture();Object.assign(input.questions[0],patch);assert.throws(()=>normalizeSimulation(input),{statusCode:400});}
  const input=fixture();input.questions[0].imageUrl="https://example.org/photo.png";assert.equal(normalizeSimulation(input).questions[0].imageUrl,input.questions[0].imageUrl);
 });
-function fakeDb(attempts=0,questions=null){
- const calls=[];
- const previous={id:"sim",title:"Original",published:false,_count:{attempts,questions:questions?.length??1},questions:questions??normalizeSimulation(fixture()).questions};
+function fakeDb(attempts=0,questions=null,status="DRAFT"){
+ const calls=[],audits=[];
+ const initialQuestions=questions??normalizeSimulation(fixture()).questions;
+ const previous={id:"sim",title:"Original",published:status==="APPROVED",reviewStatus:status,submittedAt:status==="DRAFT"?null:new Date(),submittedBy:status==="DRAFT"?null:"creator",reviewedAt:null,reviewedBy:null,rejectionReason:null,_count:{attempts,questions:initialQuestions.length},questions:initialQuestions};
  let current=previous;
+ const unwrap=rows=>rows.map(({alternatives,...q})=>({...q,alternatives:alternatives.create}));
+ const replace=(data,extra={})=>{
+   const {questions:nested,...meta}=data;const nextQuestions=nested?unwrap(nested.create):current.questions;
+   current={...current,...meta,...extra,questions:nextQuestions,_count:{attempts,questions:nextQuestions.length}};
+   return current;
+ };
  const tx={
   $queryRaw:async()=>{calls.push("lock");},
   simulation:{
     findUnique:async()=>current,
-    create:async({data})=>{calls.push("create");assert.match(data.publicId,/^[a-f0-9-]{36}$/);assert.equal(data.questions.create[0].alternatives.create[0].isCorrect,true);return {...data,id:"new",_count:{questions:1,attempts:0}};},
-    update:async({data})=>{calls.push("update");current={...current,...data};return current;},
+    create:async({data})=>{calls.push("create");assert.match(data.publicId,/^[a-f0-9-]{36}$/);return replace(data,{id:"new"});},
+    update:async({data})=>{calls.push("update");return replace(data);},
   },
   alternative:{deleteMany:async()=>calls.push("delete-alternatives")},
   question:{deleteMany:async()=>calls.push("delete-questions")},
-  staffAudit:{create:async({data})=>{calls.push("audit");assert.equal(data.actorStudentId,"staff");assert.equal(data.targetType,"Simulation");}},
+  staffAudit:{create:async({data})=>{calls.push("audit");audits.push(data);assert.ok(["creator","reviewer"].includes(data.actorStudentId));assert.equal(data.targetType,"Simulation");}},
  };
- return {calls,$transaction:async (fn)=>fn(tx)};
+ return {calls,audits,$transaction:async(fn)=>fn(tx)};
 }
-test("creation includes nested content and audit in the same transaction",async()=>{
- const db=fakeDb();const {simulation}=await createSimulation(db,fixture(),"staff");assert.equal(simulation.id,"new");assert.deepEqual(db.calls,["create","audit"]);
+test("administrator direct publication includes nested validated content and approval audit",async()=>{
+ const db=fakeDb();const {simulation}=await createSimulation(db,fixture(),admin);assert.equal(simulation.id,"new");assert.equal(simulation.published,true);assert.equal(simulation.reviewStatus,"APPROVED");assert.equal(simulation.reviewedBy,admin.studentId);assert.equal(simulation.questions[0].alternatives[0].isCorrect,true);assert.deepEqual(db.calls,["create","audit","audit"]);assert.deepEqual(db.audits.map(x=>x.action),["SIMULATION_CREATE","SIMULATION_APPROVE"]);
+});
+test("content create saves a draft; direct publication is forbidden even for commercial/content",async()=>{
+ const db=fakeDb();
+ await assert.rejects(()=>createSimulation(db,fixture(),content),{statusCode:403});
+ await assert.rejects(()=>createSimulation(db,fixture(),multi),{statusCode:403});
+ assert.deepEqual(db.calls,[]);
+ const {simulation}=await createSimulation(db,{...fixture(),published:false},multi);
+ assert.equal(simulation.published,false);assert.equal(simulation.reviewStatus,"DRAFT");assert.equal(simulation.reviewedBy,null);
+ assert.deepEqual(db.audits.map(x=>x.action),["SIMULATION_CREATE"]);
 });
 test("attempted simulations reject substantive changes before deletes but allow safe metadata",async()=>{
  const db=fakeDb(1);
  for(const patch of [{questions:fixture().questions},{subject:"GERAL"},{requiredPlan:"FREE"},{timePerQuestionsSecond:120}]){
-   await assert.rejects(()=>updateSimulation(db,"sim",patch,"staff"),{statusCode:409});
+   await assert.rejects(()=>updateSimulation(db,"sim",patch,admin),{statusCode:409});
  }
  assert.equal(db.calls.includes("delete-questions"),false);
  db.calls.length=0;
- const result=await updateSimulation(db,"sim",{title:"Revisão",description:null,published:true},"staff");assert.equal(result.simulation.title,"Revisão");assert.deepEqual(db.calls,["lock","update","audit"]);
+ const result=await updateSimulation(db,"sim",{title:"Revisão",description:null,published:true},admin);assert.equal(result.simulation.title,"Revisão");assert.equal(result.simulation.reviewStatus,"APPROVED");assert.deepEqual(db.calls,["lock","update","audit","audit"]);
 });
-test("draft modification replaces nested questions only before attempts and audits; empty draft cannot publish",async()=>{
- const db=fakeDb();await updateSimulation(db,"sim",{questions:fixture().questions},"staff");assert.deepEqual(db.calls,["lock","delete-alternatives","delete-questions","update","audit"]);
- const empty=fakeDb(0,[]);await assert.rejects(()=>updateSimulation(empty,"sim",{published:true},"staff"),{statusCode:400});assert.deepEqual(empty.calls,["lock"]);
+test("draft modification replaces nested questions only before attempts and audits; empty draft cannot publish or submit",async()=>{
+ const db=fakeDb();await updateSimulation(db,"sim",{questions:fixture().questions},content);assert.deepEqual(db.calls,["lock","delete-alternatives","delete-questions","update","audit"]);
+ const empty=fakeDb(0,[]);await assert.rejects(()=>updateSimulation(empty,"sim",{published:true},admin),{statusCode:400});
+ await assert.rejects(()=>submitSimulation(empty,"sim",content),{statusCode:400});assert.deepEqual(empty.calls,["lock","lock"]);
 });
-test("pagination rejects arbitrary query shapes and returns only required list fields",async()=>{
- for(const query of [{page:"-1"},{pageSize:"101"},{page:"1.5"},{query:["a"]}])await assert.rejects(()=>listSimulations({},query),{statusCode:400});
- const db={simulation:{findMany:async options=>{assert.equal(options.skip,5);assert.equal(options.take,5);assert.equal(options.select._count.select.attempts,true);assert.equal(options.where.OR[0].title.contains,"teste");return [{id:"a"}]},count:async()=>6},$transaction:async ops=>Promise.all(ops)};
- assert.deepEqual(await listSimulations(db,{query:"teste",page:"2",pageSize:"5"}),{items:[{id:"a"}],total:6,page:2,pageSize:5});
+test("CONTENT cannot PATCH a direct publication, pending review or approved exam",async()=>{
+ const draft=fakeDb();await assert.rejects(()=>updateSimulation(draft,"sim",{published:true},multi),{statusCode:403});assert.deepEqual(draft.calls,[]);
+ for(const status of ["PENDING","APPROVED"]){
+   const db=fakeDb(0,null,status);
+   await assert.rejects(()=>updateSimulation(db,"sim",{title:"Troca"},multi),{statusCode:403});
+   assert.equal(db.calls.includes("update"),false);
+ }
+ const pending=fakeDb(0,null,"PENDING");
+ await assert.rejects(()=>updateSimulation(pending,"sim",{published:true},admin),{statusCode:409});
+ await assert.rejects(()=>updateSimulation(pending,"sim",{title:"Troca"},admin),{statusCode:409});
+});
+test("submit, reject, edit, resubmit and approve flow publishes only after admin review",async()=>{
+ const db=fakeDb();
+ let result=await submitSimulation(db,"sim",multi);
+ assert.equal(result.simulation.reviewStatus,"PENDING");assert.equal(result.simulation.published,false);assert.equal(result.simulation.submittedBy,content.studentId);assert.ok(result.simulation.submittedAt instanceof Date);
+ await assert.rejects(()=>approveSimulation(db,"sim",multi),{statusCode:403});
+ await assert.rejects(()=>rejectSimulation(db,"sim",{reason:"reason"},content),{statusCode:403});
+ await assert.rejects(()=>rejectSimulation(db,"sim",{reason:""},admin),{statusCode:400});
+ await assert.rejects(()=>rejectSimulation(db,"sim",{reason:"x".repeat(501)},admin),{statusCode:400});
+ result=await rejectSimulation(db,"sim",{reason:"  Corrigir questão  "},admin);
+ assert.equal(result.simulation.reviewStatus,"REJECTED");assert.equal(result.simulation.published,false);assert.equal(result.simulation.reviewedBy,admin.studentId);assert.equal(result.simulation.rejectionReason,"Corrigir questão");
+ result=await updateSimulation(db,"sim",{title:"Revisto"},content);
+ assert.equal(result.simulation.reviewStatus,"DRAFT");assert.equal(result.simulation.submittedAt,null);assert.equal(result.simulation.reviewedBy,null);assert.equal(result.simulation.rejectionReason,null);
+ result=await submitSimulation(db,"sim",content);assert.equal(result.simulation.published,false);
+ result=await approveSimulation(db,"sim",admin);
+ assert.equal(result.simulation.reviewStatus,"APPROVED");assert.equal(result.simulation.published,true);assert.equal(result.simulation.submittedBy,content.studentId);assert.equal(result.simulation.reviewedBy,admin.studentId);
+ assert.deepEqual(db.audits.map(x=>x.action),["SIMULATION_SUBMIT","SIMULATION_REJECT","SIMULATION_UPDATE","SIMULATION_SUBMIT","SIMULATION_APPROVE"]);
+ await assert.rejects(()=>approveSimulation(db,"sim",admin),{statusCode:409});
+ assert.equal(db.audits.filter(x=>x.action==="SIMULATION_APPROVE").length,1);
+});
+test("administrator unpublishes to DRAFT without deleting historical attempts or questions",async()=>{
+ const db=fakeDb(4,null,"APPROVED");const {simulation}=await updateSimulation(db,"sim",{published:false},admin);
+ assert.equal(simulation.reviewStatus,"DRAFT");assert.equal(simulation.published,false);assert.equal(simulation._count.attempts,4);assert.equal(simulation._count.questions,1);assert.equal(simulation.submittedBy,null);assert.equal(simulation.reviewedBy,null);assert.equal(db.calls.includes("delete-questions"),false);assert.equal(db.audits.at(-1).action,"SIMULATION_UNPUBLISH");
+});
+test("pagination validates filters and returns review state counts",async()=>{
+ for(const query of [{page:"-1"},{pageSize:"101"},{page:"1.5"},{query:["a"]},{reviewStatus:"LIVE"},{reviewStatus:["APPROVED"]}])await assert.rejects(()=>listSimulations({},query),{statusCode:400});
+ const db={simulation:{findMany:async options=>{assert.equal(options.skip,5);assert.equal(options.take,5);assert.equal(options.select._count.select.attempts,true);assert.equal(options.select.reviewStatus,true);assert.equal(options.where.reviewStatus,"PENDING");assert.equal(options.where.OR[0].title.contains,"teste");return [{id:"a"}]},count:async()=>6,groupBy:async options=>{assert.equal(options.where.reviewStatus,undefined);return [{reviewStatus:"PENDING",_count:{_all:6}},{reviewStatus:"DRAFT",_count:{_all:2}}]}},$transaction:async ops=>Promise.all(ops)};
+ assert.deepEqual(await listSimulations(db,{query:"teste",page:"2",pageSize:"5",reviewStatus:"PENDING"}),{items:[{id:"a"}],total:6,page:2,pageSize:5,stats:{DRAFT:2,PENDING:6,APPROVED:0,REJECTED:0}});
 });
 
 
@@ -73,7 +125,7 @@ test("staff simulations are guarded by real ADMIN/CONTENT middleware and reject 
  const router=createStaffSimulationRouter(db,requireStaffRole);
  const gate=router.stack[0];
  assert.ok(gate.match("/simulations"));assert.ok(gate.match("/simulations/id"));
- assert.equal(router.stack.slice(1).length,4);
+ assert.equal(router.stack.slice(1).length,7);
  const identity=createStaffIdentity(db);
  async function run(id){
    let req={get:()=>""};
@@ -93,4 +145,52 @@ test("staff simulations are guarded by real ADMIN/CONTENT middleware and reject 
  assert.deepEqual(await run("AFFILIATE"),{status:403,passed:false});
  assert.deepEqual(await run("ADMIN"),{status:200,passed:true});
  assert.deepEqual(await run("CONTENT"),{status:200,passed:true});
+});
+
+test("secondary CONTENT role reaches simulation gate while coupon-only roles do not",async()=>{
+ const {createStaffSimulationRouter}=require("../src/routes/StaffSimulationRoute");
+ const {requireStaffRole}=require("../src/middlewares/staffIdentity");
+ const router=createStaffSimulationRouter({},requireStaffRole);
+ const gate=router.stack[0];
+ for(const [roles,expected] of [
+   [["SALES","CONTENT"],true],
+   [["AFFILIATE","CONTENT"],true],
+   [["SALES","AFFILIATE","CONTENT"],true],
+   [["SALES","AFFILIATE"],false],
+   [["ADMIN","CONTENT"],false],
+   [[],false]
+ ]){
+   let passed=false,status=200;
+   await gate.handle({staff:{active:true,role:"SALES",roles}},{status(n){status=n;return this;},json(){return this;}},()=>{passed=true;});
+   assert.equal(passed,expected);
+   assert.equal(status,expected?200:403);
+ }
+});
+
+test("review approval and rejection routes have their own ADMIN-only gate",async()=>{
+ const {createStaffSimulationRouter}=require("../src/routes/StaffSimulationRoute");
+ const {requireStaffRole}=require("../src/middlewares/staffIdentity");
+ const router=createStaffSimulationRouter({},requireStaffRole);
+ for(const path of ["/simulations/:id/approve","/simulations/:id/reject"]){
+   const layer=router.stack.find(x=>x.route?.path===path);
+   assert.ok(layer);assert.equal(layer.route.stack.length,2);
+   const gate=layer.route.stack[0].handle;
+   for(const [roles,allowed] of [[["ADMIN"],true],[["CONTENT"],false],[["SALES","CONTENT"],false],[["ADMIN","CONTENT"],false]]){
+     let passed=false,status=200;
+     await gate({staff:{active:true,role:roles[0],roles}},{status(n){status=n;return this;},json(){return this;}},()=>{passed=true;});
+     assert.equal(passed,allowed);assert.equal(status,allowed?200:403);
+   }
+ }
+});
+
+test("student-visible catalog and exam queries do not expose private review metadata",async()=>{
+ const {findSimulationCatalog,findSimulationExam}=require("../src/services/SimulationService");
+ const database={simulation:{findMany:async q=>{
+  assert.deepEqual(q.where,{published:true,reviewStatus:"APPROVED"});
+  assert.equal(q.include,undefined);
+  for(const key of ["submittedBy","submittedAt","reviewedBy","reviewedAt","rejectionReason"])assert.equal(q.select[key],undefined);
+  return [];
+ },findFirst:async q=>{assert.deepEqual(q.where,{publicId:"test",published:true,reviewStatus:"APPROVED"});assert.equal(q.select.reviewedBy,undefined);return null;}}};
+ assert.deepEqual(await findSimulationCatalog(database),[]);
+ assert.equal(await findSimulationExam("test",{id:"student"},database),null);
 });

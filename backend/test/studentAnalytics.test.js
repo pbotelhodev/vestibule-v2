@@ -98,7 +98,7 @@ test("Express route handlers require a valid session and respect plan analytics 
     attempt:{findMany:async () => [fixture],count:async ()=>1,groupBy:async ()=>[{simulationId:"sim"}]},
     student:{findMany:async () => [{id:"student",name:"Ana Exemplo"}]},
     simulation:{
-      findMany:async q => { assert.deepEqual(q.include.questions,{select:{id:true}}); return [{id:"sim",questions:[{id:"q1"}]}]; },
+      findMany:async q => { assert.deepEqual(q.select.questions,{select:{id:true}}); assert.equal(q.where.reviewStatus,"APPROVED"); assert.equal(q.select.reviewedBy,undefined); return [{id:"sim",questions:[{id:"q1"}]}]; },
       findFirst:async q => q.where.published ? {id:"sim",publicId:"public-sim",requiredPlan:"PREMIUM"} : null,
       findUnique:async () => ({id:"sim",questions:[{id:"q1",statement:"Question"}]}),
     },

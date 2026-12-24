@@ -107,3 +107,13 @@ test("all dossier routes enforce staff role guard and reject other roles",async(
    }
  }
 });
+
+test("combined roles retain commercial institution scope, not administrator authority",()=>{
+ const multi={active:true,studentId:"staff",role:"CONTENT",roles:["CONTENT","SALES","AFFILIATE"]};
+ const proposed={planStatus:"PROPOSED"};
+ assert.deepEqual(svc.profilePatch(multi,proposed,{city:"Montes Claros"}),{city:"Montes Claros"});
+ assert.throws(()=>svc.profilePatch(multi,proposed,{planStatus:"ACTIVE"}),{status:403});
+ assert.throws(()=>svc.profilePatch({...multi,role:"ADMIN",roles:["AFFILIATE","CONTENT"]},proposed,{city:"Montes Claros"}),{status:403});
+ assert.throws(()=>svc.profilePatch({...multi,role:"ADMIN",roles:["ADMIN","SALES"]},proposed,{city:"Montes Claros"}),{status:403});
+ assert.throws(()=>svc.profilePatch({...multi,roles:[]},proposed,{city:"Montes Claros"}),{status:403});
+});

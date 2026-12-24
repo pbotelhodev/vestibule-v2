@@ -1,5 +1,5 @@
 const {effectivePlan}=require("./subscriptionPeriod");
-const ROLES=["ADMIN","SALES"];
+const {hasStaffRole}=require("./staffRoles");
 const TEAM_ROLES=["TEACHER","MANAGER","ADMIN"];
 const PLAN_STATUSES=["NOT_CONFIGURED","PROPOSED","ACTIVE","SUSPENDED","ENDED"];
 const MODULES=["simulados","provas","relatorios","questoes","redacao"];
@@ -14,7 +14,7 @@ const profileSelect={institutionId:true,...Object.fromEntries(profileFields.map(
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
 const contains=value=>({contains:value,mode:"insensitive"});
 const validId=value=>typeof value==="string"&&value.length>=1&&value.length<=120&&value.trim()===value&&!/[\p{Cc}\p{Cf}]/u.test(value);
-const guard=staff=>{if(!staff?.active||!staff.studentId||!ROLES.includes(staff.role))throw fail("Acesso não autorizado.",403);};
+const guard=staff=>{if(staff?.active!==true||staff.removedAt||!staff.studentId||!hasStaffRole(staff,"ADMIN","SALES"))throw fail("Acesso não autorizado.",403);};
 const idValue=value=>{if(!validId(value))throw fail("Identificador inválido.");return value;};
 const pickInput=(input,allowed)=>{
   if(!input||typeof input!=="object"||Array.isArray(input)||!Object.keys(input).length||Object.keys(input).some(k=>!allowed.includes(k)))throw fail("Dados inválidos.");
@@ -108,14 +108,14 @@ async function listStudents(db,staff,id,query={}){
   return readTx(db,async tx=>{
     const institution=await institutionById(tx,id);const scope=await studentsScope(tx,institution);
     const where={...scope};
-    if(p.search){where.OR=[{name:contains(p.search)},{nickname:contains(p.search)}];if(staff.role==="ADMIN")where.OR.push({email:contains(p.search)});}
+    if(p.search){where.OR=[{name:contains(p.search)},{nickname:contains(p.search)}];if(hasStaffRole(staff,"ADMIN"))where.OR.push({email:contains(p.search)});}
     const [students,total]=await Promise.all([
       tx.student.findMany({where,select:studentSelect,skip:p.skip,take:p.take,orderBy:[{name:"asc"},{id:"asc"}]}),
       tx.student.count({where})
     ]);
     const attempts=await groupedAttempts(tx,students.map(s=>s.id),["studentId"]);
     const counts=new Map(attempts.map(group=>[group.studentId,group._count._all]));
-    return paginate(students.map(s=>({id:s.id,name:s.name,nickname:s.nickname,email:staff.role==="ADMIN"?s.email:maskEmail(s.email),status:s.status,
+    return paginate(students.map(s=>({id:s.id,name:s.name,nickname:s.nickname,email:hasStaffRole(staff,"ADMIN")?s.email:maskEmail(s.email),status:s.status,
       planActive:effectivePlan(s).toUpperCase(),planExpiresAt:s.planExpiresAt,createdAt:s.createdAt,lastLoginAt:s.lastLoginAt,attemptCount:counts.get(s.id)||0})),total,p);
   });
 }
@@ -215,9 +215,9 @@ function profilePatch(staff,previous,input){
 
   const actualChanges=Object.keys(data).filter(key=>JSON.stringify(data[key])!==JSON.stringify(previous[key]));
   const changingTerms=planFields.some(key=>actualChanges.includes(key));
-  if(staff.role==="SALES"&&changingTerms&&(!["NOT_CONFIGURED","PROPOSED"].includes(previous.planStatus)||!["NOT_CONFIGURED","PROPOSED"].includes(data.planStatus??previous.planStatus)))throw fail("Somente o administrador pode alterar contratos ativos, encerrados ou suspensos.",403);
+  if(hasStaffRole(staff,"SALES")&&changingTerms&&(!["NOT_CONFIGURED","PROPOSED"].includes(previous.planStatus)||!["NOT_CONFIGURED","PROPOSED"].includes(data.planStatus??previous.planStatus)))throw fail("Somente o administrador pode alterar contratos ativos, encerrados ou suspensos.",403);
   // SALES must not write ACTIVE, ENDED or SUSPENDED even when redundant.
-  if(staff.role==="SALES"&&Object.hasOwn(data,"planStatus")&&!["NOT_CONFIGURED","PROPOSED"].includes(data.planStatus))throw fail("Somente o administrador pode registrar este status.",403);
+  if(hasStaffRole(staff,"SALES")&&Object.hasOwn(data,"planStatus")&&!["NOT_CONFIGURED","PROPOSED"].includes(data.planStatus))throw fail("Somente o administrador pode registrar este status.",403);
   const next={...previous,...data};
   if(next.planStartsAt&&next.planEndsAt&&+new Date(next.planEndsAt)<=+new Date(next.planStartsAt))throw fail("A data final deve ser posterior à data inicial.");
   if(next.planStatus==="ACTIVE"&&(!next.seatLimit||!next.billingCycle||next.pricePerStudentCents==null||!next.planStartsAt||!next.planEndsAt))throw fail("Preencha vagas, valor, modalidade e vigência antes de registrar um contrato ativo.");

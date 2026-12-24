@@ -8,10 +8,12 @@ import {
 } from "lucide-react";
 import { staffApi as api, getStaffSessionToken, staffLogout } from "../../services/staffAuth";
 import StaffSimulations from "./StaffSimulations";
+import StaffCollaborators from "./StaffCollaborators";
 import SupportPage from "./SupportPage";
 import InstitutionDetail from "./InstitutionDetail";
 import BrandMotionLines from "../../components/ui/BrandMotionLines";
 import VestibuleLogo from "../../assets/vestibule-logo-green.png";
+import { digitsOnly, formatCnpj, formatPhone } from "../../services/formatters";
 
 const panel = "min-w-0 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm shadow-slate-900/[.035] sm:p-6";
 const field = "w-full min-w-0 min-h-11 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 outline-none transition placeholder:font-normal placeholder:text-slate-400 hover:border-slate-300 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15 disabled:bg-slate-50 disabled:text-slate-500";
@@ -20,7 +22,9 @@ const secondary = "inline-flex cursor-pointer min-h-10 items-center justify-cent
 const roles = {ADMIN:"Administrador", SALES:"Comercial", AFFILIATE:"Divulgador", CONTENT:"Conteúdo"};
 const statuses = {ACTIVE:"Ativo",PENDING:"Pendente",SUSPENDED:"Suspenso",PENDING_CONTACT:"Aguardando contato",CONTACTED:"Contatado",CLOSED:"Encerrado",CONFIRMED:"Confirmado",REFUNDED:"Estornado"};
 const plans = {FREE:"Free",PRO:"Pro",PREMIUM:"Premium"};
-const salesRoles = ["SALES","AFFILIATE"];
+const staffMembership=staff=>Array.isArray(staff?.roles)&&staff.roles.length?staff.roles.filter(r=>roles[r]):(roles[staff?.role]?[staff.role]:[]);
+const roleLabel=staff=>staffMembership(staff).map(r=>roles[r]).join(" · ")||"Colaborador";
+const staffOperationRole=staff=>staffMembership(staff).includes("ADMIN")?"ADMIN":staffMembership(staff).includes("SALES")?"SALES":staffMembership(staff)[0]||"";
 const groups = [
   { label:"Principal", tabs:[{id:"overview",label:"Visão geral",Icon:LayoutDashboard,roles:["ADMIN","CONTENT","SALES"]}] },
   { label:"Gestão", tabs:[
@@ -31,13 +35,14 @@ const groups = [
     {id:"attempts",label:"Tentativas",Icon:Activity,roles:["ADMIN"]},
   ]},
   { label:"Equipe", tabs:[
+    {id:"collaborators",label:"Colaboradores",Icon:Users,roles:["ADMIN"]},
     {id:"commercial",label:"Comercial",Icon:UserRound,roles:["ADMIN"]},
     {id:"affiliates",label:"Divulgadores",Icon:Megaphone,roles:["ADMIN"]},
     {id:"content",label:"Equipe de conteúdo",Icon:BookOpenCheck,roles:["ADMIN"]},
   ]},
   { label:"Financeiro", tabs:[
     {id:"commissions",label:"Cupons e comissões",Icon:Wallet,roles:["ADMIN"]},
-    {id:"my-sales",label:"Meu cupom e ganhos",Icon:TicketPercent,roles:["SALES","AFFILIATE"]},
+    {id:"my-sales",label:"Meu cupom e ganhos",Icon:TicketPercent,roles:["AFFILIATE"]},
   ]},
   { label:"Sistema", tabs:[{id:"audit",label:"Auditoria",Icon:FileText,roles:["ADMIN"]}] }
 ];
@@ -49,7 +54,6 @@ const fmtDate = value => {
 const fmtMoney = value => Number.isFinite(Number(value)) && value != null ? (Number(value)/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"}) : "—";
 const fmtRate = value => value == null ? "—" : (Number(value)/100).toLocaleString("pt-BR",{maximumFractionDigits:2})+"%";
 const clean = v => String(v??"").trim();
-const percentBps = v => Math.round(Number(v)*100);
 const initialLetters = name => clean(name).split(/\s+/).filter(Boolean).slice(0,2).map(v=>v[0].toUpperCase()).join("")||"V";
 const errText = e => typeof e?.response?.data?.message === "string" ? e.response.data.message : typeof e?.response?.data?.error === "string"?e.response.data.error:"Não foi possível concluir a solicitação. Tente novamente.";
 function Badge({value}) {
@@ -137,7 +141,7 @@ function FormActions({onClose,busy,create,update="Salvar alterações",createLab
 }
 function StatGrid({items}){
   if(!items.length)return null;
-  const columnCount=items.length===1?"grid-cols-1":items.length===2?"grid-cols-2":items.length%3===0?"grid-cols-2 xl:grid-cols-3":"grid-cols-2 xl:grid-cols-4";
+  const columnCount=items.length===1?"grid-cols-1":items.length===2?"grid-cols-2":items.length===10?"grid-cols-2 xl:grid-cols-5":items.length%3===0?"grid-cols-2 xl:grid-cols-3":"grid-cols-2 xl:grid-cols-4";
   return <div className={"grid gap-3 sm:gap-4 "+columnCount}>{items.map((item,index)=>{
     const Tag=item.onClick?"button":"article";
     return <Tag key={item.label} {...(item.onClick?{type:"button",onClick:item.onClick}:{})} className={"group min-w-0 rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm shadow-slate-900/[.03] transition sm:p-5 "+(item.onClick?"cursor-pointer hover:border-teal-300 hover:shadow-md":"")+(items.length>1&&items.length%2===1&&index===items.length-1?" col-span-2 xl:col-span-1":"")}>
@@ -147,14 +151,14 @@ function StatGrid({items}){
 }
 function Overview({staff,onTab}){
   const q=useRequest("/staff/overview");
-  const all=staff.role==="ADMIN",commercial=staff.role==="SALES";
+  const membership=staffMembership(staff),all=membership.includes("ADMIN"),commercial=membership.includes("SALES"),content=membership.includes("CONTENT"),earning=membership.includes("AFFILIATE");
   const names=[
-    ["users","Usuários",Users,"users"],["institutions","Instituições",Building2,"institutions"],["leads","Solicitações",UserRound,"institutions"],["simulations","Simulados",ClipboardList,"simulations"],["published","Publicados",BadgeCheck,"simulations"],["attempts","Tentativas",Activity,"attempts"],["collaborators","Colaboradores",Users,"commercial"],["sales","Comerciais",UserRound,"commercial"],["affiliates","Divulgadores",Megaphone,"affiliates"],["content","Conteúdo",BookOpenCheck,"content"],["openSupport","Chamados em aberto",CircleHelp,"support"]
+    ["users","Usuários",Users,"users"],["institutions","Instituições",Building2,"institutions"],["leads","Solicitações",UserRound,"institutions"],["simulations","Simulados",ClipboardList,"simulations"],["published","Publicados",BadgeCheck,"simulations"],["attempts","Tentativas",Activity,"attempts"],["collaborators","Colaboradores",Users,"collaborators"],["sales","Comerciais",UserRound,"commercial"],["affiliates","Divulgadores",Megaphone,"affiliates"],["content","Conteúdo",BookOpenCheck,"content"],["openSupport","Chamados em aberto",CircleHelp,"support"]
   ];
-  let actions=all?[["Novo usuário","Cadastre um aluno e configure o acesso.","users",Users],["Cadastrar instituição","Gerencie instituições e solicitações.","institutions",Building2],["Gerenciar equipe","Organize comercial, divulgação e conteúdo.","commercial",Megaphone],["Novo simulado","Organize as avaliações da plataforma.","simulations",ClipboardList],["Chamados","Consulte e registre atendimentos.","support",CircleHelp],["Comissões","Acompanhe os pagamentos confirmados.","commissions",Wallet]]:commercial?[["Instituições","Gerencie a operação institucional.","institutions",Building2],["Usuários","Consulte e cadastre estudantes.","users",Users],["Chamados","Organize os atendimentos.","support",CircleHelp],["Meu cupom","Consulte conversões e comissões.","my-sales",TicketPercent]]:[["Simulados","Crie e acompanhe as avaliações.","simulations",ClipboardList]];
+  const actions=all?[["Novo usuário","Cadastre um aluno e configure o acesso.","users",Users],["Cadastrar instituição","Gerencie instituições e solicitações.","institutions",Building2],["Gerenciar colaboradores","Atribua uma ou mais funções à sua equipe.","collaborators",Users],["Novo simulado","Organize as avaliações da plataforma.","simulations",ClipboardList],["Chamados","Consulte e registre atendimentos.","support",CircleHelp],["Comissões","Acompanhe os pagamentos confirmados.","commissions",Wallet]]:[...(commercial?[["Instituições","Gerencie a operação institucional.","institutions",Building2],["Usuários","Consulte e cadastre estudantes.","users",Users],["Chamados","Organize os atendimentos.","support",CircleHelp]]:[]),...(content?[["Simulados","Crie e acompanhe as avaliações.","simulations",ClipboardList]]:[]),...(earning?[["Meu cupom","Consulte conversões e comissões.","my-sales",TicketPercent]]:[])];
   return <>
     <Header title={"Olá, "+(staff.student?.name?.split(" ")[0]||staff.username||"colaborador")+"."} subtitle="Aqui está o panorama da sua operação no Vestibule."/>
-    <section className="relative isolate overflow-hidden rounded-[24px] bg-[#073D3B] p-7 text-white shadow-md shadow-teal-950/10 sm:p-9"><BrandMotionLines dark className="opacity-90"/><div className="relative max-w-xl"><div className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-semibold text-teal-100"><span className="size-1.5 rounded-full bg-[#9DEBDD]"/>{roles[staff.role]}</div><h2 className="text-[clamp(1.75rem,4vw,2.7rem)] font-semibold leading-[1.05] tracking-[-.055em]">{all?<>O controle da operação<br/>em <span className="text-[#9DEBDD]">um único lugar.</span></>:commercial?<>Conexões que viram<br/><span className="text-[#9DEBDD]">oportunidades.</span></>:<>Conteúdo que gera<br/><span className="text-[#9DEBDD]">evolução.</span></>}</h2><p className="mt-4 max-w-md text-sm leading-relaxed text-teal-50/75">{all?"Acompanhe usuários, instituições, colaboradores e avaliações com dados da plataforma.":commercial?"Atenda estudantes e instituições, acompanhe chamados e consulte suas conversões por cupom.":"Organize o catálogo de avaliações e acompanhe as publicações."}</p></div></section>
+    <section className="relative isolate overflow-hidden rounded-[24px] bg-[#073D3B] p-7 text-white shadow-md shadow-teal-950/10 sm:p-9"><BrandMotionLines dark className="opacity-90"/><div className="relative max-w-xl"><div className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-semibold text-teal-100"><span className="size-1.5 rounded-full bg-[#9DEBDD]"/>{roleLabel(staff)}</div><h2 className="text-[clamp(1.75rem,4vw,2.7rem)] font-semibold leading-[1.05] tracking-[-.055em]">{all?<>O controle da operação<br/>em <span className="text-[#9DEBDD]">um único lugar.</span></>:commercial?<>Conexões que viram<br/><span className="text-[#9DEBDD]">oportunidades.</span></>:<>Conteúdo que gera<br/><span className="text-[#9DEBDD]">evolução.</span></>}</h2><p className="mt-4 max-w-md text-sm leading-relaxed text-teal-50/75">{all?"Acompanhe usuários, instituições, colaboradores e avaliações com dados da plataforma.":commercial?"Atenda estudantes e instituições e acompanhe solicitações comerciais e chamados.":"Organize o catálogo de avaliações e acompanhe as publicações."}</p></div></section>
     <section className="mt-7"><h2 className="mb-3 text-base font-semibold tracking-tight text-[#17332f]">Números da operação</h2><ListState list={q}><StatGrid items={names.filter(([key])=>typeof q.data?.totals?.[key]==="number").map(([key,label,Icon,tab])=>({label,Icon,value:Number(q.data.totals[key]).toLocaleString("pt-BR"),onClick:()=>onTab(tab)}))}/></ListState></section>
     <section className={panel+" mt-6"}><h2 className="text-base font-semibold text-[#17332f]">Atalhos de gestão</h2><div className="mt-4 grid gap-3 sm:grid-cols-2">{actions.map(([title,description,tab,Icon])=><button key={title} type="button" onClick={()=>onTab(tab)} className="group flex cursor-pointer items-center gap-3 rounded-xl border border-slate-100 p-3.5 text-left transition hover:border-teal-200 hover:bg-teal-50/50">{createElement(Icon,{className:"size-5 flex-none text-teal-700"})}<span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-slate-800">{title}</span><span className="mt-1 block text-xs leading-relaxed text-slate-500">{description}</span></span><ArrowUpRight className="size-4 shrink-0 text-slate-400 transition group-hover:text-teal-700"/></button>)}</div></section>
   </>;
@@ -192,19 +196,36 @@ function UsersView({staffRole}){
     {message&&<Notice kind="success">{message}</Notice>}<ListState list={list}><Table columns={["Usuário","Status","Plano","Cadastro","Ações"]} items={list.data?.items} render={u=><><td className={td}><Person value={u}/></td><td className={td}><Badge value={u.status}/></td><td className={td}><Badge value={u.planActive}/><p className="mt-1 text-xs text-slate-500">{u.planExpiresAt?fmtDate(u.planExpiresAt):"Sem validade informada"}</p></td><td className={td+" whitespace-nowrap text-xs"}>{fmtDate(u.createdAt)}</td><td className={td}><button type="button" className={secondary} onClick={()=>{setEditor(u);setMessage("");}}><Pencil className="size-3.5"/>Editar</button></td></>}/><Pager list={list}/></ListState></section>
     {editor&&<UserEditor key={editor.id||"new"} user={editor.create?null:editor} staffRole={staffRole} onClose={()=>setEditor(null)} onSaved={msg=>{setMessage(msg);setEditor(null);list.reload();}}/>}</>;
 }
+function parseInstitutionPrice(value){
+  const raw=clean(value).replace(/^R\$\s*/i,"");
+  if(!raw)return null;
+  const normalized=/^\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?$/.test(raw)?raw.replace(/\./g,"").replace(",","."):raw.replace(",",".");
+  if(!/^\d+(?:\.\d{1,2})?$/.test(normalized))return NaN;
+  const [integer,decimal=""]=normalized.split(".");
+  const cents=Number(integer)*100+Number(decimal.padEnd(2,"0"));
+  return Number.isSafeInteger(cents)&&cents>=0&&cents<=100000000?cents:NaN;
+}
 function InstitutionEditor({item,onSaved,onClose}){
   const create=!item;
-  const [name,setName]=useState(item?.name||""),[email,setEmail]=useState(item?.email||""),[code,setCode]=useState(item?.institutionCode||""),[status,setStatus]=useState(item?.status||"ACTIVE"),[busy,setBusy]=useState(false),[error,setError]=useState("");
-  async function submit(e){e.preventDefault();if(busy)return;setBusy(true);setError("");try{
-    const data={name:clean(name),email:clean(email),...(clean(code)?{institutionCode:clean(code)}:{})};
+  const [name,setName]=useState(item?.name||""),[email,setEmail]=useState(item?.email||""),[code,setCode]=useState(item?.institutionCode||""),[status,setStatus]=useState(item?.status||"ACTIVE"),[priceText,setPriceText]=useState(""),[cnpj,setCnpj]=useState(""),[city,setCity]=useState(""),[uf,setUf]=useState(""),[responsibleName,setResponsibleName]=useState(""),[phone,setPhone]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("");
+  async function submit(e){e.preventDefault();if(busy)return;setError("");const price=create?parseInstitutionPrice(priceText):null;if(Number.isNaN(price)){setError("Informe um valor válido, de R$ 0,00 até R$ 1.000.000,00.");return;}if(create&&cnpj&&digitsOnly(cnpj).length!==14){setError("Informe o CNPJ completo, com 14 dígitos.");return;}if(create&&phone&&(digitsOnly(phone).length<10||digitsOnly(phone).length>15)){setError("Informe um telefone válido, com DDD.");return;}if(create&&uf&&!clean(city)){setError("Informe a cidade correspondente à UF.");return;}setBusy(true);try{
+    const data={name:clean(name),email:clean(email),...(clean(code)?{institutionCode:clean(code)}:{}),...(create&&price!==null?{pricePerStudentCents:price}:{}),...(create?{...(cnpj?{cnpj:digitsOnly(cnpj)}:{}),...(clean(city)?{city:clean(city)+(uf?" / "+uf:"")}:{}),...(clean(responsibleName)?{responsibleName:clean(responsibleName)}:{}),...(phone?{phone:digitsOnly(phone)}:{})}:{})};
     if(create)await api.post("/staff/institutions",data);else await api.patch("/staff/institutions/"+encodeURIComponent(item.id),{...data,status});onSaved(create?"Instituição cadastrada.":"Instituição atualizada.");
   }catch(e){setError(errText(e));}finally{setBusy(false);}}
   return <FormModal title={create?"Cadastrar instituição":"Editar instituição"} subtitle="O código institucional permite vincular alunos à instituição." onClose={onClose}><form onSubmit={submit} className="p-5 sm:p-6"><div className="grid gap-4 sm:grid-cols-2">
     <Label label="Nome da instituição" span><input required className={field} value={name} onChange={e=>setName(e.target.value)} placeholder="Nome da escola ou cursinho"/></Label>
     <Label label="E-mail institucional"><input required type="email" className={field} value={email} onChange={e=>setEmail(e.target.value)}/></Label>
     <Label label="Código institucional"><input className={field+" uppercase"} value={code} onChange={e=>setCode(e.target.value)} placeholder={create?"Gerado se vazio":"Código de vínculo"} maxLength={64}/></Label>
+    {create&&<>
+      <Label label="CNPJ"><input className={field} value={cnpj} onChange={e=>setCnpj(formatCnpj(e.target.value))} inputMode="numeric" placeholder="00.000.000/0000-00" maxLength={18}/></Label>
+      <Label label="Telefone / WhatsApp"><input className={field} value={phone} onChange={e=>setPhone(formatPhone(e.target.value))} type="tel" placeholder="(00) 00000-0000" maxLength={24}/></Label>
+      <Label label="Cidade"><input className={field} value={city} onChange={e=>setCity(e.target.value)} maxLength={110} placeholder="Nome da cidade"/></Label>
+      <Label label="UF"><select className={field} value={uf} onChange={e=>setUf(e.target.value)}><option value="">Selecione a UF</option>{["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"].map(v=><option value={v} key={v}>{v}</option>)}</select></Label>
+      <Label label="Responsável institucional" span><input className={field} value={responsibleName} onChange={e=>setResponsibleName(e.target.value)} maxLength={180} placeholder="Nome do responsável"/></Label>
+    </>}
+    {create&&<Label label="Valor contratado por aluno (R$)" span><div className="relative"><span className="pointer-events-none absolute left-3.5 top-3.5 text-sm font-semibold text-slate-500">R$</span><input className={field+" pl-10"} inputMode="decimal" value={priceText} onChange={e=>setPriceText(e.target.value)} onBlur={()=>{const cents=parseInstitutionPrice(priceText);if(cents!==null&&Number.isFinite(cents))setPriceText((cents/100).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2}));}} placeholder="0,00" maxLength={24}/></div><span className="mt-1.5 block text-xs font-normal leading-relaxed text-slate-500">Opcional. Valor unitário registrado como proposta; não gera cobrança.</span></Label>}
     {!create&&<Label label="Status"><select className={field} value={status} onChange={e=>setStatus(e.target.value)}>{["ACTIVE","PENDING","SUSPENDED"].map(s=><option key={s} value={s}>{statuses[s]}</option>)}</select></Label>}
-    </div><p className="mt-4 text-xs leading-relaxed text-slate-500">O cadastro não gera cobrança nem assinatura automaticamente.</p>{error&&<Notice>{error}</Notice>}<FormActions onClose={onClose} busy={busy} create={create} createLabel="Cadastrar instituição"/></form></FormModal>;
+    </div>{create&&<section aria-label="Contrato assinado" className="mt-5 rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-sm font-semibold text-slate-700">Contrato assinado</h3><p className="mt-1 text-xs leading-relaxed text-slate-500">O envio de documentos ainda não está disponível.</p></div><button type="button" disabled className={secondary}><FileText className="size-4"/>Anexar contrato</button></div></section>}<p className="mt-4 text-xs leading-relaxed text-slate-500">O cadastro não gera cobrança nem assinatura automaticamente.</p>{error&&<Notice>{error}</Notice>}<FormActions onClose={onClose} busy={busy} create={create} createLabel="Cadastrar instituição"/></form></FormModal>;
 }
 function Institutions({onOpen}){
   const list=useList("/staff/institutions"),[view,setView]=useState("institutions"),[editor,setEditor]=useState(null),[message,setMessage]=useState(""),[error,setError]=useState(""),[saving,setSaving]=useState(null);
@@ -218,58 +239,6 @@ function Attempts(){
   const list=useList("/staff/attempts");
   return <><Header title="Tentativas" subtitle="Acompanhe registros de conclusão e resultados reais dos simulados."/><section className={panel}><div className="mb-5"><SearchBar list={list} placeholder="Pesquisar estudante ou simulado"/></div><ListState list={list}><Table columns={["Estudante","Simulado","Plano","Finalização","Resultado"]} items={list.data?.items} render={a=><><td className={td}><Person value={a.student||{name:a.studentName,email:a.studentEmail}}/></td><td className={td}><p className="font-semibold">{a.simulation?.title||a.simulationTitle||"—"}</p><p className="mt-1 text-xs text-slate-500">{a.simulation?.publicId||a.simulationId||""}</p></td><td className={td}><Badge value={a.planAtAttempt}/></td><td className={td+" text-xs whitespace-nowrap"}>{fmtDate(a.finishedAt||a.registeredAt)}<p className="mt-1 text-xs text-slate-500">{a.finishedReason||""}</p></td><td className={td}>{a.accuracy!=null?<><strong className="text-lg font-semibold text-teal-800">{Number(a.accuracy).toLocaleString("pt-BR",{maximumFractionDigits:1})}%</strong><p className="mt-1 whitespace-nowrap text-xs text-slate-500">{a.totalCorrect??"—"}/{a.totalQuestions??"—"} acertos</p></>:"—"}</td></>}/><Pager list={list}/></ListState></section></>;
 }
-const staffPage = {SALES:{title:"Comercial",subtitle:"Gerencie o time responsável pelas instituições, solicitações e vendas.",add:"Cadastrar comercial",empty:"Nenhum comercial cadastrado."},AFFILIATE:{title:"Divulgadores",subtitle:"Administre divulgadores, cupons exclusivos e percentuais de comissão.",add:"Cadastrar divulgador",empty:"Nenhum divulgador cadastrado."},CONTENT:{title:"Equipe de conteúdo",subtitle:"Gerencie as pessoas autorizadas a criar e publicar simulados.",add:"Cadastrar colaborador",empty:"Nenhum colaborador de conteúdo cadastrado."}};
-function CollaboratorEditor({item,role,onSaved,onClose}){
-  const create=!item;
-  const [name,setName]=useState(item?.student?.name||""),[email,setEmail]=useState(""),[username,setUsername]=useState(item?.username||""),[password,setPassword]=useState(""),[newRole,setNewRole]=useState(item?.role||role),[active,setActive]=useState(item?Boolean(item.active):true),[code,setCode]=useState(item?.promoCode||""),[rate,setRate]=useState(item?.commissionBps!=null?String(item.commissionBps/100):"0"),[busy,setBusy]=useState(false),[error,setError]=useState("");
-  const sales=salesRoles.includes(newRole);
-  async function save(e){e.preventDefault();if(busy)return;setBusy(true);setError("");try{
-    if(create&&!clean(name)&&!clean(email))throw new Error("Informe o nome ou o e-mail de uma conta de aluno existente."); if(sales && (!Number.isFinite(Number(rate)) || Number(rate)<0 || Number(rate)>100))throw new Error("A comissão precisa estar entre 0 e 100%.");
-    const extras=sales?{...(clean(code)?{promoCode:clean(code)}:{}),commissionBps:percentBps(rate)}:{};
-    if(create)await api.post("/staff/collaborators",{name:clean(name),...(clean(email)?{email:clean(email)}:{}),username:clean(username),password,role:newRole,...extras});
-    else await api.patch("/staff/collaborators/"+encodeURIComponent(item.studentId||item.id),{username:clean(username),...(password?{password}:{}),role:newRole,active,...extras});
-    setPassword("");onSaved(create?"Acesso concedido.":"Colaborador atualizado.");
-  }catch(e){setError(e.response?errText(e):e.message||errText(e));}finally{setBusy(false);}}
-  return <FormModal title={create?staffPage[role].add:"Editar acesso"} subtitle={create?"Crie um login interno por nome de usuário, independente do login de aluno.":(item?.student?.name||"Colaborador")+" · "+(item?.username||"Sem usuário")} onClose={onClose}><form onSubmit={save} className="p-5 sm:p-6"><div className="grid gap-4 sm:grid-cols-2">
-    {create&&<><Label label="Nome completo" span><input className={field} value={name} onChange={e=>setName(e.target.value)} placeholder="Nome do colaborador"/></Label><Label label="E-mail de aluno existente (opcional)" span><input type="email" className={field} value={email} onChange={e=>setEmail(e.target.value)} placeholder="Preencha apenas para vincular uma conta existente"/></Label></>}
-    <Label label="Nome de usuário"><input required minLength={3} maxLength={64} pattern="[A-Za-z0-9_.\-]{3,64}" autoComplete="off" className={field} value={username} onChange={e=>setUsername(e.target.value)} placeholder="usuario_"/></Label>
-    <Label label={create?"Senha inicial":"Nova senha (opcional)"}><input required={create||!item?.username} minLength={8} maxLength={72} type="password" autoComplete="new-password" className={field} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Mínimo de 8 caracteres"/></Label>
-    <Label label="Perfil de acesso"><select className={field} value={newRole} onChange={e=>setNewRole(e.target.value)}>{["SALES","AFFILIATE","CONTENT"].map(r=><option key={r} value={r}>{roles[r]}</option>)}</select></Label>
-    {!create&&<Label label="Acesso"><select className={field} value={active?"ACTIVE":"INACTIVE"} onChange={e=>setActive(e.target.value==="ACTIVE")}><option value="ACTIVE">Ativo</option><option value="INACTIVE">Inativo</option></select></Label>}
-    {sales&&<><Label label="Cupom de divulgação"><input className={field+" uppercase"} value={code} onChange={e=>setCode(e.target.value)} placeholder={create?"Gerado automaticamente":"Código exclusivo"} maxLength={64}/></Label><Label label="Comissão (%)"><input type="number" min="0" max="100" step="0.01" required className={field} value={rate} onChange={e=>setRate(e.target.value)} placeholder="10"/></Label></>}
-    </div>
-    {sales&&<div className="mt-4 rounded-xl border border-teal-100 bg-teal-50/70 px-4 py-3 text-xs leading-relaxed text-teal-900"><strong>Desconto ao cliente: 5%.</strong> A comissão é independente do desconto e calculada sobre pagamentos confirmados, não apenas aplicações do cupom.</div>}
-    {error&&<Notice>{error}</Notice>}<FormActions onClose={onClose} busy={busy} create={create} createLabel="Criar acesso"/>
-  </form></FormModal>;
-}
-function Collaborators({role}){
-  const [removed,setRemoved]=useState(false);
-  const list=useList("/staff/collaborators",{role,...(removed?{removed:"true"}:{})}),[editor,setEditor]=useState(null),[message,setMessage]=useState(""),[decision,setDecision]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState("");
-  const meta=staffPage[role],sales=salesRoles.includes(role);
-  async function changeAccess(){
-    if(busy||!decision?.item)return;
-    setBusy(true);setError("");
-    try{
-      const url="/staff/collaborators/"+encodeURIComponent(decision.item.studentId||decision.item.id);
-      if(decision.type==="remove"){await api.delete(url);setMessage("Colaborador excluído. O acesso foi revogado.");}
-      else{await api.patch(url,{restore:true,active:false});setMessage("Colaborador restaurado com acesso inativo. Edite para reativar.");}
-      setDecision(null);list.reload();
-    }catch(e){setError(errText(e));}finally{setBusy(false);}
-  }
-  return <>
-    <Header title={meta.title} subtitle={meta.subtitle}><button type="button" className={primary} onClick={()=>{setRemoved(false);list.setPage(1);setEditor({create:true});}}><Plus className="size-4"/>{meta.add}</button></Header>
-    <section className={panel}>
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-4"><div><h2 className="font-semibold text-[#17332f]">Acessos cadastrados</h2><p className="mt-1 text-xs text-slate-500">{list.data?.total??"—"} registro(s)</p></div><div className="w-full min-w-0 sm:max-w-md"><SearchBar list={list} placeholder="Pesquisar nome, usuário ou cupom"/></div></div>
-      <div className="mb-5 inline-flex max-w-full gap-1 rounded-xl bg-slate-100 p-1">{[[false,"Cadastrados"],[true,"Excluídos"]].map(([val,label])=><button type="button" key={String(val)} onClick={()=>{setRemoved(val);list.setPage(1);setMessage("");}} className={"cursor-pointer rounded-lg px-3 py-2 text-xs font-semibold transition sm:text-sm "+(removed===val?"bg-white text-teal-800 shadow-sm":"text-slate-500 hover:text-teal-800")}>{label}</button>)}</div>
-      {message&&<Notice kind="success">{message}</Notice>}
-      <ListState list={list}><Table columns={["Colaborador","Usuário",removed?"Exclusão":"Status",...(sales?["Cupom","Comissão"]:[]),"Ações"]} items={(list.data?.items||[]).filter(i=>i.role===role)} keyFn={x=>x.studentId||x.id} empty={removed?"Nenhum colaborador excluído.":meta.empty} render={i=><><td className={td}><Person value={i}/></td><td className={td}><span className="font-semibold text-slate-800">{i.username||"Não definido"}</span></td><td className={td}>{removed?<div className="whitespace-nowrap"><Badge value={false}/><p className="mt-1 text-xs text-slate-500">{fmtDate(i.removedAt)}</p></div>:<Badge value={Boolean(i.active)}/>}</td>{sales&&<><td className={td}><code className="rounded-md bg-teal-50 px-2 py-1 text-xs font-semibold text-teal-800">{i.promoCode||"—"}</code></td><td className={td+" font-semibold tabular-nums"}>{fmtRate(i.commissionBps)}</td></>}
-        <td className={td}>{i.role==="ADMIN"?<span className="text-xs font-medium text-slate-500">Protegido</span>:removed?<button type="button" className={secondary} onClick={()=>{setDecision({type:"restore",item:i});setError("");setMessage("");}}>Restaurar</button>:<div className="flex items-center gap-2"><button className={secondary} type="button" onClick={()=>{setEditor(i);setMessage("");}}><Pencil className="size-3.5"/>Editar</button><button type="button" className="inline-flex min-h-10 cursor-pointer items-center justify-center rounded-xl border border-rose-100 bg-white px-3.5 py-2 text-sm font-semibold text-rose-700 transition hover:border-rose-200 hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-rose-500" onClick={()=>{setDecision({type:"remove",item:i});setError("");setMessage("");}}>Excluir</button></div>}</td></>}/><Pager list={list}/></ListState>
-    </section>
-    {editor&&<CollaboratorEditor key={editor.studentId||"new"} role={role} item={editor.create?null:editor} onClose={()=>setEditor(null)} onSaved={msg=>{setEditor(null);setMessage(msg);list.reload();}}/>}
-    {decision&&<FormModal title={decision.type==="remove"?"Excluir colaborador":"Restaurar colaborador"} subtitle={decision.item.student?.name||decision.item.username||"Colaborador"} onClose={()=>{if(!busy)setDecision(null);}}><div className="p-5 sm:p-6"><p className="text-sm leading-relaxed text-slate-600">{decision.type==="remove"?"O acesso ao painel e as sessões ativas serão revogados imediatamente. A conta de estudante, as vendas, comissões e os registros de auditoria serão preservados. Você poderá restaurar esse colaborador pela aba Excluídos.":"O registro será restaurado com acesso inativo. Para conceder acesso novamente, edite o colaborador e confirme a reativação."}</p>{error&&<Notice>{error}</Notice>}<div className="mt-6 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-4"><button type="button" className={secondary} disabled={busy} onClick={()=>setDecision(null)}>Cancelar</button><button type="button" disabled={busy} onClick={changeAccess} className={decision.type==="remove"?"inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-rose-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-rose-800 disabled:opacity-50":primary}>{busy?<><LoaderCircle className="size-4 animate-spin"/>Processando…</>:decision.type==="remove"?"Excluir colaborador":"Restaurar colaborador"}</button></div></div></FormModal>}
-  </>;
-}
-
 function Audit(){
   const list=useList("/staff/audit");
   return <><Header title="Auditoria" subtitle="Acompanhe o histórico das ações administrativas registradas pelo servidor."/><section className={panel}><div className="mb-5"><SearchBar list={list} placeholder="Pesquisar ação ou alvo"/></div><ListState list={list}><Table columns={["Data","Colaborador","Ação","Alvo"]} items={list.data?.items} render={a=><><td className={td+" whitespace-nowrap text-xs"}>{fmtDate(a.createdAt)}</td><td className={td}>{a.actorName||a.actorStudentId||"—"}</td><td className={td}><strong className="font-semibold">{a.action||"—"}</strong></td><td className={td}><p>{a.targetType||"—"}</p><p className="mt-1 break-all text-xs text-slate-500">{a.targetId||"—"}</p></td></>}/><Pager list={list}/></ListState></section></>;
@@ -294,10 +263,11 @@ export default function StaffPanel(){
     window.addEventListener("vestibule:staff-session-expired",expire);
     if(!getStaffSessionToken()){expire();return()=>window.removeEventListener("vestibule:staff-session-expired",expire);}
     setStatus("loading");
-    api.get("/staff/me").then(r=>{if(!alive)return;const s=r.data?.staff;if(!s?.active||!roles[s.role]){setStatus("denied");return;}setStaff(s);setStatus("ready");}).catch(e=>{if(alive)setStatus(e.response?.status===401?"login":e.response?.status===403?"denied":"error");});
+    api.get("/staff/me").then(r=>{if(!alive)return;const s=r.data?.staff;if(!s?.active||!staffMembership(s).length){setStatus("denied");return;}setStaff(s);setStatus("ready");}).catch(e=>{if(alive)setStatus(e.response?.status===401?"login":e.response?.status===403?"denied":"error");});
     return()=>{alive=false;window.removeEventListener("vestibule:staff-session-expired",expire);};
   },[retry]);
-  const availableGroups=groups.map(group=>({...group,tabs:group.tabs.filter(t=>staff&&t.roles.includes(staff.role))})).filter(g=>g.tabs.length);
+  const membership=staffMembership(staff),effectiveRole=staffOperationRole(staff);
+  const availableGroups=groups.map(group=>({...group,tabs:group.tabs.filter(t=>t.roles.some(r=>membership.includes(r)))})).filter(g=>g.tabs.length);
   const available=availableGroups.flatMap(g=>g.tabs);
   const tab=available.some(t=>t.id===requested)?requested:available[0]?.id;
   useEffect(()=>{
@@ -310,8 +280,8 @@ export default function StaffPanel(){
   if(status==="login")return <Navigate to="/staff/login" replace/>;
   if(status!=="ready")return <main className="grid min-h-dvh place-items-center bg-[#f7faf9] p-5"><div className={panel+" w-full max-w-md text-center"}><img src={VestibuleLogo} className="mx-auto h-12 w-auto max-w-full object-contain" alt="Vestibule"/>{status==="loading"?<div className="mt-5"><Busy/></div>:<><h1 className="mt-5 text-xl font-semibold text-[#17332f]">{status==="denied"?"Acesso não autorizado":"Não foi possível verificar seu acesso"}</h1><p className="mt-2 text-sm leading-relaxed text-slate-500">{status==="denied"?"Esta área é exclusiva para colaboradores autorizados.":"Verifique sua conexão e tente novamente."}</p><div className="mt-5 flex flex-wrap justify-center gap-2"><button className={secondary} type="button" onClick={logout}>Trocar usuário</button>{status==="error"&&<button type="button" onClick={()=>setRetry(n=>n+1)} className={primary}>Tentar novamente</button>}</div></>}</div></main>;
   const contents={
-    overview:<Overview staff={staff} onTab={onTab}/>,users:<UsersView staffRole={staff.role}/>,institutions:<><div className={institutionId?"hidden":""}><Institutions onOpen={id=>setParams({view:"institutions",institution:id})}/></div>{institutionId&&<InstitutionDetail key={institutionId} institutionId={institutionId} staffRole={staff.role} onBack={()=>setParams({view:"institutions"})}/>}</>,support:<SupportPage/>,attempts:<Attempts/>,
-    commercial:<Collaborators key="SALES" role="SALES"/>,affiliates:<Collaborators key="AFFILIATE" role="AFFILIATE"/>,content:<Collaborators key="CONTENT" role="CONTENT"/>,
+    overview:<Overview staff={staff} onTab={onTab}/>,users:<UsersView staffRole={effectiveRole}/>,institutions:<><div className={institutionId?"hidden":""}><Institutions onOpen={id=>setParams({view:"institutions",institution:id})}/></div>{institutionId&&<InstitutionDetail key={institutionId} institutionId={institutionId} staffRole={effectiveRole} onBack={()=>setParams({view:"institutions"})}/>}</>,support:<SupportPage/>,attempts:<Attempts/>,
+    collaborators:<StaffCollaborators key="all"/>,commercial:<StaffCollaborators key="SALES" area="SALES" onManage={()=>onTab("collaborators")}/>,affiliates:<StaffCollaborators key="AFFILIATE" area="AFFILIATE" onManage={()=>onTab("collaborators")}/>,content:<StaffCollaborators key="CONTENT" area="CONTENT" onManage={()=>onTab("collaborators")}/>,
     simulations:<StaffSimulations staff={staff} role={staff.role}/>,commissions:<Commissions isAdmin/>,"my-sales":<Commissions isAdmin={false}/>,audit:<Audit/>
   };
   const fullName=staff.student?.name||staff.username||"Colaborador",tabLabel=available.find(t=>t.id===tab)?.label||"Gestão";
@@ -324,7 +294,7 @@ export default function StaffPanel(){
       </div>
     </aside>
     <div className="lg:ml-[270px]">
-      <header className="border-b border-slate-200/80 bg-white px-5 py-3.5 md:px-8 lg:px-10"><div className="mx-auto flex max-w-[1500px] items-center justify-between gap-3"><div className="flex min-w-0 items-center gap-2 text-xs font-medium text-slate-400 sm:text-sm"><span className="hidden sm:inline">Gestão</span><ChevronRight className="hidden size-3.5 sm:block"/><span className="truncate font-semibold text-[#17332f]">{tabLabel}</span></div><div className="flex min-w-0 items-center gap-3"><div className="hidden text-right sm:block"><p className="max-w-[220px] truncate text-xs font-semibold text-slate-800">{fullName}</p><p className="mt-0.5 text-[11px] font-medium text-teal-700">{roles[staff.role]}</p></div><Avatar name={fullName}/></div></div></header>
+      <header className="border-b border-slate-200/80 bg-white px-5 py-3.5 md:px-8 lg:px-10"><div className="mx-auto flex max-w-[1500px] items-center justify-between gap-3"><div className="flex min-w-0 items-center gap-2 text-xs font-medium text-slate-400 sm:text-sm"><span className="hidden sm:inline">Gestão</span><ChevronRight className="hidden size-3.5 sm:block"/><span className="truncate font-semibold text-[#17332f]">{tabLabel}</span></div><div className="flex min-w-0 items-center gap-3"><div className="hidden text-right sm:block"><p className="max-w-[220px] truncate text-xs font-semibold text-slate-800">{fullName}</p><p className="mt-0.5 text-[11px] font-medium text-teal-700">{roleLabel(staff)}</p></div><Avatar name={fullName}/></div></div></header>
       <section key={tab} className="mx-auto max-w-[1500px] p-5 md:p-8 lg:p-10">{contents[tab]}</section>
     </div>
   </main>;

@@ -1,4 +1,5 @@
 const { getStaffSession } = require("../services/StaffAuthService");
+const { hasStaffRole } = require("../services/staffRoles");
 
 function createStaffIdentity(db) {
   return async (req, res, next) => {
@@ -18,8 +19,7 @@ function createStaffIdentity(db) {
 
 const staffIdentity = (req, res, next) => createStaffIdentity(require("../db/prisma"))(req, res, next);
 function requireStaffRole(...roles) {
-  const allowed = new Set(roles);
-  return (req, res, next) => req.staff?.active && allowed.has(req.staff.role)
+  return (req, res, next) => req.staff?.active === true && !req.staff.removedAt && hasStaffRole(req.staff,...roles)
     ? next()
     : res.status(403).json({ message: "Você não tem permissão para esta operação." });
 }
