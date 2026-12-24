@@ -1,5 +1,5 @@
 const { monthWindow, normalizePlan } = require("./attemptQuota");
-const { percent } = require("./studentAnalytics");
+
 
 const displayName = (name, nickname) => {
   const chosen = typeof nickname === "string" ? nickname.trim() : "";
@@ -10,7 +10,7 @@ const displayName = (name, nickname) => {
   return pieces[0] + " " + Array.from(pieces.at(-1))[0].toLocaleUpperCase("pt-BR") + ".";
 };
 const accuracy = entry => entry.totalQuestions ? entry.totalCorrect / entry.totalQuestions : 0;
-const compare = (a,b) => b.totalCorrect-a.totalCorrect || accuracy(b)-accuracy(a) || b.attempts-a.attempts;
+const compare = (a,b) => b.meanAccuracy-a.meanAccuracy; // same displayed average shares rank
 
 function calculateRanking(students, attempts, studentId) {
   const entries = new Map(students.map(student => [student.id, { student, bySimulation:new Map() }]));
@@ -23,7 +23,7 @@ function calculateRanking(students, attempts, studentId) {
     const totalCorrect = a.answers.filter(answer => answer.alternative?.isCorrect).length;
     const current = { totalQuestions, totalCorrect, attempts:1 };
     const prior = entry.bySimulation.get(a.simulationId);
-    if (!prior || compare(current,prior) < 0) entry.bySimulation.set(a.simulationId,current);
+    if (!prior || accuracy(current) > accuracy(prior)) entry.bySimulation.set(a.simulationId,current);
   }
 
   const ordered = [...entries.values()].filter(e => e.bySimulation.size).map(e => {
@@ -31,8 +31,9 @@ function calculateRanking(students, attempts, studentId) {
       totalCorrect:sum.totalCorrect+a.totalCorrect,
       totalQuestions:sum.totalQuestions+a.totalQuestions,
       attempts:sum.attempts+1,
-    }), { totalCorrect:0,totalQuestions:0,attempts:0 });
-    return { ...totals, student:e.student };
+      summedAccuracy:sum.summedAccuracy+accuracy(a),
+    }), { totalCorrect:0,totalQuestions:0,attempts:0,summedAccuracy:0 });
+    return { ...totals, meanAccuracy:Math.round(totals.summedAccuracy / totals.attempts * 1000)/10, student:e.student };
   }).sort((a,b) => compare(a,b) || a.student.id.localeCompare(b.student.id));
 
   let rank = 0;
@@ -40,7 +41,7 @@ function calculateRanking(students, attempts, studentId) {
     if (i === 0 || compare(entry,ordered[i-1]) !== 0) rank = i+1;
     return {
       rank, displayName:displayName(entry.student.name,entry.student.nickname), totalCorrect:entry.totalCorrect,
-      accuracy:percent(entry.totalCorrect,entry.totalQuestions), attempts:entry.attempts,
+      accuracy:entry.meanAccuracy, attempts:entry.attempts,
       isCurrentStudent:entry.student.id === studentId,
     };
   });
@@ -99,7 +100,7 @@ const getStudentRanking = async (db, student, now=new Date()) => {
     ...current,
     bestRank:normalizePlan(student.planActive) === "premium" ? await bestHistoricalRank(db,student.id,now,current.myRank) : null,
     period:{start,end,label:new Intl.DateTimeFormat("pt-BR",{month:"long",year:"numeric",timeZone:"America/Sao_Paulo"}).format(start)},
-    methodology:"Classificação mensal pelo total de acertos da melhor tentativa de cada simulado. Desempate pelo percentual de acertos e pela quantidade de simulados distintos. Tentativas repetidas não acumulam pontos. Exibimos os 100 melhores e sua posição, quando disponível. A melhor posição histórica é recalculada nos meses registrados, usando os mesmos critérios e os estudantes atualmente ativos.",
+    methodology:"Classificação pela média percentual de acertos das melhores tentativas dos simulados distintos no mês, todos com o mesmo peso. A média é arredondada para uma casa decimal. Médias iguais compartilham a posição; quantidade de tentativas ou acertos não desempata. Exibimos os 100 melhores e sua posição, quando disponível. A melhor posição histórica é recalculada nos meses registrados, usando os mesmos critérios e os estudantes atualmente ativos.",
   };
 };
 

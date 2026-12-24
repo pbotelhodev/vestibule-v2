@@ -58,7 +58,7 @@ function MonthlySection({ monthly, theme }) {
 
 function SubjectsSection({ subjects, theme, data, paid }) {
   const percentage = data.averageHitRate;
-  return <article className={card}>
+  return <article className={card+" flex min-h-0 flex-col"}>
     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
       <div><h2 className={heading}>{paid ? "Acerto por matéria" : "Acerto geral"}</h2><p className="mt-1 text-sm leading-6 text-slate-500">{paid ? "Uma visão simples para identificar onde você está melhorando e onde precisa revisar." : "Acompanhe seu aproveitamento real nos simulados concluídos."}</p></div>
       <span className="inline-flex w-fit shrink-0 items-center gap-2 rounded-full px-3 py-2 text-xs font-bold" style={accent(theme)}><BarChart3 className="size-4"/> {formatPercent(percentage)} Geral</span>
@@ -68,7 +68,7 @@ function SubjectsSection({ subjects, theme, data, paid }) {
   {title:"Questões respondidas incorretamente", count:Math.max(0,(data.totalAnswered ?? 0)-(data.totalCorrect ?? 0)), color:"#DC2626"},
   {title:"Questões em branco", count:Math.max(0,(data.totalQuestions ?? 0)-(data.totalAnswered ?? 0)), color:"#64748B"}
 ].map(item => { const fraction=data.totalQuestions ? item.count/data.totalQuestions*100 : 0; return <div key={item.title}><div className="mb-2 flex items-center justify-between gap-3"><div><strong className="text-sm font-bold text-blue-950">{item.title}</strong><p className="mt-0.5 text-xs text-slate-500">{item.count} de {data.totalQuestions ?? 0}</p></div><span className="text-sm font-bold" style={{color:item.color}}>{formatPercent(fraction)}</span></div><div className="h-2.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full" style={{width:clamp(fraction)+"%",backgroundColor:item.color}}/></div></div>;})}</div> : !subjects.length ? <div className="mt-6"><EmptyState theme={theme} title={paid ? "Ainda não há resultados por matéria" : "Ainda não há resultados"} icon={BarChart3}>Os resultados aparecem depois que você concluir simulados.</EmptyState></div> :
-      <div className="mt-6 max-h-88 space-y-5 overflow-y-auto overscroll-contain pr-2 2xl:max-h-96 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-200">
+      <div className="mt-6 max-h-88 space-y-5 overflow-y-auto overscroll-contain pr-2 xl:h-0 xl:min-h-72 xl:max-h-none xl:flex-1 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-200">
         {subjects.map((subject, i) => {
           const percent = clamp(subject.percent);
           const color = percent >= 90 ? "#16A34A" : percent >= 75 ? "#2563EB" : percent >= 60 ? "#EA580C" : percent >= 40 ? "#CA8A04" : "#DC2626";

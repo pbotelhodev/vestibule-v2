@@ -51,15 +51,18 @@ test("ranking uses best distinct simulation, anonymized name, no student id, no 
     row("1","x",[true,true]),
     row("1","x",[true,true]),
     row("2","x",[true,true]),
-    row("2","y",[true]),
+    row("2","y",[true,false,false,false]),
     row("no-user","x",[true,true,true,true]),
   ],"1");
-  assert.equal(result.myRank,2);
-  assert.equal(result.ranking[0].displayName,"Bruno T.");
-  assert.equal(result.ranking[1].totalCorrect,2);
-  assert.equal(result.ranking[1].attempts,1);
-  assert.equal(result.ranking[1].isCurrentStudent,true);
-  assert.equal(result.ranking[1].studentId,undefined);
+  assert.equal(result.myRank,1);
+  assert.equal(result.ranking[0].displayName,"Ana E.");
+  assert.equal(result.ranking[0].totalCorrect,2);
+  assert.equal(result.ranking[0].accuracy,100);
+  assert.equal(result.ranking[0].attempts,1);
+  assert.equal(result.ranking[0].isCurrentStudent,true);
+  assert.equal(result.ranking[0].studentId,undefined);
+  assert.equal(result.ranking[1].accuracy,62.5);
+  assert.equal(result.ranking[1].totalCorrect,3);
   assert.equal(result.ranking.length,2);
 });
 
@@ -157,7 +160,7 @@ test("Express route handlers require a valid session and respect plan analytics 
 
 test("Premium best position is recalculated only in months with real attempts", async () => {
   const users = [{id:"myself",name:"Ana Exemplo",nickname:"Aster"},{id:"1",name:"Um Exemplo"},{id:"2",name:"Dois Exemplo"}];
-  const row = (studentId,simulationId,correct)=>({studentId,simulationId,answers:Array.from({length:correct},(_,i)=>ans(i,true))});
+  const row = (studentId,simulationId,correct)=>({studentId,simulationId,answers:Array.from({length:10},(_,i)=>ans(i,i<correct))});
   const dec = [row("1","a",10),row("2","a",8),row("myself","a",4)];
   const nov = [row("1","a",10),row("myself","a",7)];
   const dates = [{registeredAt:new Date("2026-11-12T03:00:00Z")},{registeredAt:new Date("2026-11-23T03:00:00Z")}];
@@ -194,4 +197,15 @@ test("best position is null with no valid recorded attempts", async () => {
   },{id:"inactive",planActive:"PREMIUM"},new Date("2026-12-23"));
   assert.equal(result.myRank,null);
   assert.equal(result.bestRank,null);
+});
+
+test("ranking shares equal averages without using volume; unequal exams have equal weight", () => {
+  const users = [{id:"a",name:"A One"},{id:"b",name:"B Two"},{id:"c",name:"C Three"}];
+  const row=(studentId,simulationId,total,correct)=>({studentId,simulationId,answers:Array.from({length:total},(_,i)=>ans(i,i<correct))});
+  const result=calculateRanking(users,[
+    row("a","1",100,100),row("a","2",2,0),
+    row("b","1",4,2),
+    row("c","1",5,2),row("c","1",5,1),
+  ],"a");
+  assert.deepEqual(result.ranking.map(r=>[r.accuracy,r.rank]),[[50,1],[50,1],[40,3]]);
 });

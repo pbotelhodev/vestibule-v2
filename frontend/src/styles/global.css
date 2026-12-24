@@ -114,3 +114,35 @@ html[data-student-plan="premium"] {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-5px); }
 }
+
+/* Tailwind resets the default button cursor; restore consistent affordances. */
+@layer base {
+  :where(
+    button:not(:disabled),
+    a[href],
+    [role="button"],
+    [role="tab"],
+    summary,
+    select:not(:disabled),
+    input:is([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="reset"], [type="file"]):not(:disabled),
+    label:has(input:is([type="checkbox"], [type="radio"]):not(:disabled))
+  ):not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  input[type="file"]:not(:disabled)::file-selector-button {
+    cursor: pointer;
+  }
+}
+
+/* Disabled controls must not look clickable, even if they have a pointer utility. */
+:where(button, input, select, textarea):disabled,
+[aria-disabled="true"],
+label:has(input:is([type="checkbox"], [type="radio"]):disabled) {
+  cursor: not-allowed;
+}
+
+/* Keep the explicit busy cursor when a button is saving. */
+button:disabled[class~="disabled:cursor-wait"] {
+  cursor: wait;
+}

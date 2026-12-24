@@ -139,7 +139,7 @@ const StudentSimulationCatalogContent = ({ student, simulations = [], quota }) =
               aria-label="Buscar simulados"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              className="min-w-0 flex-1 bg-transparent text-sm text-slate-700 outline-none placeholder:text-slate-400"
+              className="min-w-0 flex-1 bg-transparent text-sm text-slate-700 outline-none placeholder:text-slate-400 [&::-webkit-search-cancel-button]:hidden"
             />
             {query && (
               <button type="button" aria-label="Limpar busca" onClick={() => setQuery("")} className="grid size-7 shrink-0 place-items-center rounded-md text-slate-400 transition hover:bg-slate-200 hover:text-slate-700"><X className="size-4" /></button>
