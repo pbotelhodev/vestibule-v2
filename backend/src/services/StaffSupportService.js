@@ -55,7 +55,9 @@ async function listSupport(db,query={},role="ADMIN",actor=null){
   if(query.subjectId!=null&&query.subjectId!=="")where.subjectId=idValue(query.subjectId);
   if(p.search){
     const contains={contains:p.search,mode:"insensitive"};
-    where.OR=[{title:contains},{description:contains},{subject:{is:{OR:[{name:contains},{email:contains}]}}}];
+    const protocol=p.search.replace(/^#\s*/,"");
+    const protocolFilter=/^[a-f0-9-]{8,36}$/i.test(protocol)?[{id:{startsWith:protocol,mode:"insensitive"}}]:[];
+    where.OR=[...protocolFilter,{title:contains},{description:contains},{subject:{is:{OR:[{name:contains},{email:contains}]}}}];
   }
   const [items,total]=await Promise.all([
     db.supportTicket.findMany({where,select,skip:p.skip,take:p.take,orderBy:[{updatedAt:"desc"},{id:"asc"}]}),

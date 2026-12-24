@@ -113,3 +113,15 @@ test("list identifies ownership for the authenticated staff member",async()=>{
  const result=await service.listSupport(db,{},"SALES","a");
  assert.deepEqual(result.items.map(row=>row.canEdit),[true,false,false]);
 });
+
+test("ticket protocol can be found with hash prefix or complete UUID without changing role scope",async()=>{
+ let where;
+ const db={supportTicket:{findMany:async q=>{where=q.where;return [];},count:async()=>0}};
+ for(const input of ["#BEAAE566","beaae566-867d-4d55-9553-634d605d9fce"]){
+   await service.listSupport(db,{search:input},"SALES","actor");
+   assert.ok(where.OR.some(x=>x.id?.startsWith===input.replace(/^#/,"")));
+   assert.ok(where.subject.is.OR.length>0);
+ }
+ await service.listSupport(db,{search:"nome do aluno"},"ADMIN","actor");
+ assert.equal(where.OR.some(x=>x.id),false);
+});
