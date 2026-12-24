@@ -203,8 +203,19 @@ export default function StaffSimulations({staff,role,navigation}){
  const goPage=next=>{if(next!==page){setLoading(true);setPage(next)}};
  const retryList=()=>refreshCatalog();
  const noticeBanner=notice&&<div role="status" className="flex items-center justify-between gap-2 rounded-xl border border-teal-100 bg-teal-50 p-3 text-sm font-medium text-teal-800"><span className="flex items-center gap-2"><Check className="size-4 shrink-0"/>{notice}</span><button type="button" onClick={()=>setNotice("")} aria-label="Dispensar aviso"><X className="size-4"/></button></div>;
- if(editor)return <section className="mx-auto max-w-6xl space-y-4 pb-8">
-  <header className="flex flex-wrap items-center justify-between gap-3"><div className="flex min-w-0 items-center gap-3"><button type="button" onClick={close} disabled={saving||detailLoading} className={secondary} aria-label="Voltar para simulados"><ArrowLeft className="size-4"/></button><div className="min-w-0"><p className="text-xs font-semibold text-teal-700">Acervo de simulados</p><h1 className="truncate text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">{editor==="new"?"Novo simulado":form?.title||"Simulado"}</h1></div></div><div className="flex flex-wrap items-center gap-2">{form&&<Status simulation={form}/>} {editor!=="new"&&<button type="button" onClick={refreshDetail} disabled={saving||detailLoading} className={secondary}>Atualizar</button>}{form&&canEdit&&<button type="button" onClick={()=>setPreview(value=>!value)} disabled={saving} className={secondary}><Eye className="size-4"/>{preview?"Voltar à edição":"Prévia"}</button>}</div></header>
+ if(editor)return <section className="w-full min-w-0 space-y-4 pb-8">
+  <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+          <div className="min-w-0 flex-1 basis-full md:basis-64">
+            <h1 className="break-words text-[clamp(1.65rem,3vw,2.25rem)] font-semibold leading-tight tracking-[-.04em] text-[#17332f]">{editor==="new"?"Novo simulado":form?.title||"Simulado"}</h1>
+            <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-500">{editor==="new"?"Cadastre as informações, organize as questões e prepare o simulado.":"Gerencie o conteúdo, confira as questões e acompanhe a publicação."}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {form&&<Status simulation={form}/>}
+            <button type="button" onClick={close} disabled={saving||detailLoading} className={secondary} aria-label="Voltar para simulados"><ArrowLeft className="size-4"/>Voltar</button>
+            {editor!=="new"&&<button type="button" onClick={refreshDetail} disabled={saving||detailLoading} className={secondary}>Atualizar</button>}
+            {form&&canEdit&&<button type="button" onClick={()=>setPreview(value=>!value)} disabled={saving} className={secondary}><Eye className="size-4"/>{preview?"Voltar à edição":"Prévia"}</button>}
+          </div>
+        </header>
   {noticeBanner}
   {error&&<div id="staff-editor-error" role="alert" className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800"><CircleAlert className="mt-0.5 size-4 shrink-0"/>{error}</div>}
   {detailLoading?<div aria-busy="true" className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 motion-safe:animate-pulse"><div className="h-8 w-1/2 rounded bg-slate-100"/><div className="h-12 rounded bg-slate-100"/><div className="h-36 rounded bg-slate-100"/></div>:!form?null:<>
