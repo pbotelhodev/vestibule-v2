@@ -50,7 +50,7 @@ const ErrorPage = ({ inPanel = false }) => {
   }, [inPanel]);
 
   return (
-    <div className={inPanel ? "min-h-[calc(100dvh-7rem)] py-6 sm:py-10" : "flex min-h-dvh flex-col bg-slate-50/50 text-blue-950"}>
+    <div className={inPanel ? "py-4 sm:py-6" : "flex min-h-dvh flex-col bg-slate-50/50 text-blue-950"}>
       {!inPanel && (
         <header className="border-b border-slate-200/80 bg-white">
           <div className="mx-auto flex min-h-20 max-w-7xl items-center justify-between gap-4 px-5 sm:px-8 lg:px-12">
@@ -63,10 +63,10 @@ const ErrorPage = ({ inPanel = false }) => {
           </div>
         </header>
       )}
-      <Content className={inPanel ? "mx-auto grid min-h-[65dvh] max-w-6xl place-items-center px-1" : "mx-auto flex w-full max-w-7xl flex-1 items-center px-4 py-8 sm:px-8 sm:py-14 lg:px-12"}>
+      <Content className={inPanel ? "mx-auto grid max-w-6xl place-items-start px-1" : "mx-auto flex w-full max-w-7xl flex-1 items-center px-4 py-8 sm:px-8 sm:py-14 lg:px-12"}>
         <section aria-labelledby="error-heading" className="grid w-full overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl shadow-slate-900/5 lg:grid-cols-[1fr_0.92fr]">
           {/* Compact illustration on mobile; immersive map on larger screens. */}
-          <div className={"relative grid min-h-57 place-items-center overflow-hidden bg-linear-to-br sm:min-h-66 lg:order-2 lg:min-h-120 " + theme.illustration}>
+          <div className={"relative grid min-h-57 place-items-center overflow-hidden bg-linear-to-br sm:min-h-66 lg:order-2 lg:min-h-96 " + theme.illustration}>
             <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(circle_at_1px_1px,#94a3b8_1px,transparent_0)] bg-size-[22px_22px] opacity-15" />
             <div aria-hidden="true" className={"absolute -right-24 -top-24 size-65 rounded-full opacity-15 blur-3xl " + theme.dot} />
             <div aria-hidden="true" className="relative grid aspect-square w-full max-w-64 place-items-center lg:max-w-90">

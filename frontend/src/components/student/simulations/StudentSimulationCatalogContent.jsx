@@ -1,3 +1,4 @@
+import FreeAttemptOptions from "../dashboard/FreeAttemptOptions";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -98,6 +99,7 @@ const StudentSimulationCatalogContent = ({ student, simulations = [], quota }) =
         </div>
       </section>
 
+      {currentPlan === "free" && quota?.remaining === 0 && <FreeAttemptOptions quota={quota} />}
       {quota?.plan === "free" && (
         <section className="flex flex-col gap-3 rounded-xl border border-violet-100 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
           <div>

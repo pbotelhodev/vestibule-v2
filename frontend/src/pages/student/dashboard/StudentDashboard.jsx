@@ -1,4 +1,4 @@
-/* eslint-disable react-hooks/set-state-in-effect */
+import FreeAttemptOptions from "../../../components/student/dashboard/FreeAttemptOptions";
 import { useEffect, useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
 import {
@@ -663,7 +663,7 @@ function Priorities({ recommendations, theme }) {
     </section>
   );
 }
-function Goal({ student, data }) {
+function Goal({ student, data, theme }) {
   const course = student.targetCourse ?? student.goal?.course;
   const score = student.targetScore ?? student.goal?.score;
   const estimate =
@@ -1053,6 +1053,7 @@ export default function StudentDashboard() {
           </div>
           {plan === "free" ? (
             <>
+              <FreeAttemptOptions showAd quota={quota} />
               <HistoryCards
                 data={data}
                 theme={theme}

@@ -48,11 +48,16 @@ export default function StudentRanking() {
       <div className="flex min-w-0 items-start gap-3">
         <Trophy aria-hidden="true" className="mt-0.5 size-6 shrink-0 text-amber-600"/>
         <div>
-          <h2 className="font-bold text-blue-950">Conquiste 1 mês de Premium grátis</h2>
-          <p className="mt-1 text-sm leading-6 text-slate-600">Quem terminar o mês com a melhor média de acertos ganha um mês de Premium. Já é Premium? Seu plano é estendido por mais um mês.</p>
+          <h2 className="font-bold text-blue-950">Conquiste um mês de benefício no ranking</h2>
+          <p className="mt-1 text-sm leading-6 text-slate-600">Quem terminar o mês em primeiro lugar pela melhor média de acertos recebe o benefício conforme seu plano atual:</p>
+          <ul className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+            <li className="rounded-lg border border-amber-100 bg-white px-3 py-2 text-xs leading-relaxed text-slate-600"><strong className="text-slate-900">Free</strong> → 1 mês de Pro</li>
+            <li className="rounded-lg border border-amber-100 bg-white px-3 py-2 text-xs leading-relaxed text-slate-600"><strong className="text-slate-900">Pro</strong> → 1 mês de Premium</li>
+            <li className="rounded-lg border border-amber-100 bg-white px-3 py-2 text-xs leading-relaxed text-slate-600"><strong className="text-slate-900">Premium</strong> → mais 1 mês de Premium</li>
+          </ul>
         </div>
       </div>
-      <p className="shrink-0 text-xs text-slate-500 sm:max-w-40 sm:text-right">Benefício liberado após a conferência do ranking mensal.</p>
+      <p className="shrink-0 text-xs leading-relaxed text-slate-500 sm:max-w-40 sm:text-right">Benefício liberado após o fechamento e a conferência do ranking mensal.</p>
     </section>
     {error ? <section className={card}><h2 className="font-bold text-slate-900">Não foi possível carregar o ranking.</h2><p className="mt-1 text-sm text-slate-500">Tente novamente em instantes.</p><button className="mt-4 flex items-center gap-2 text-sm font-bold" style={{color:theme.dark}} onClick={() => {setError(false);setRevision(n=>n+1);}}><RefreshCw className="size-4" /> Tentar novamente</button></section> : !data ? <CardSkeleton layout="ranking" /> : <>
       <section className="grid gap-6 rounded-3xl border bg-white p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(300px,0.85fr)]" style={{borderColor:theme.border}}>

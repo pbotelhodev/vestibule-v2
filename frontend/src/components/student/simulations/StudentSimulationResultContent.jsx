@@ -87,7 +87,7 @@ const LockedFeature = ({ title, description, requiredPlan = "Premium" }) => {
   const premium = requiredPlan === "Premium";
 
   return (
-    <div className="flex h-full flex-col items-center justify-center rounded-lg border border-dashed border-slate-200 bg-slate-50 px-5 py-8 text-center 2xl:py-10">
+    <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-slate-200 bg-slate-50 px-5 py-8 text-center 2xl:py-10">
       <div className="grid size-11 place-items-center rounded-xl border border-slate-200 bg-white text-slate-400">
         <LockKeyhole className="size-5" strokeWidth={1.7} />
       </div>
@@ -270,9 +270,9 @@ const StudentSimulationResultContent = ({
           RESULTADO PRINCIPAL
       ====================================================== */}
 
-      <div className="grid items-stretch gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(19rem,0.42fr)] 2xl:gap-5">
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(19rem,0.42fr)] 2xl:gap-5">
         <main className="min-w-0 rounded-xl border border-slate-200 bg-white p-3.5">
-          <div className="grid h-full items-center gap-4 md:grid-cols-[11rem_minmax(0,1fr)] 2xl:grid-cols-[13rem_minmax(0,1fr)] 2xl:gap-5">
+          <div className="grid items-center gap-4 md:grid-cols-[11rem_minmax(0,1fr)] 2xl:grid-cols-[13rem_minmax(0,1fr)] 2xl:gap-5">
             {/* Aproveitamento */}
             <div
               className={`flex min-w-0 flex-col items-center justify-center rounded-xl border px-4 py-4 ${theme.featured}`}
@@ -433,7 +433,7 @@ const StudentSimulationResultContent = ({
               </p>
 
               {subjectPerformance.length === 0 ? (
-                <div className="mt-5 flex flex-1 flex-col items-center justify-center rounded-lg border border-dashed border-teal-200 bg-white px-4 py-6 text-center 2xl:py-8">
+                <div className="mt-4 flex flex-col items-center justify-center rounded-lg border border-dashed border-teal-200 bg-white px-4 py-6 text-center 2xl:py-8">
                   <Lightbulb className="size-5 text-teal-600" />
                   <p className="mt-3 text-sm font-semibold text-blue-950">
                     Nenhuma análise disponível
@@ -443,7 +443,7 @@ const StudentSimulationResultContent = ({
                   </p>
                 </div>
               ) : (
-                <div className="mt-3 min-h-0 flex-1 space-y-2">
+                <div className="mt-3 min-h-0 space-y-2">
                   <div className="flex flex-wrap justify-between gap-2 text-xs text-slate-500">
                     <span>{weakTopics.length} assuntos para melhorar</span>
                     <span>{strongTopics.length} com 80% ou mais</span>
@@ -498,7 +498,7 @@ const StudentSimulationResultContent = ({
               )}
             </>
           ) : (
-            <div className="mt-5 flex-1">
+            <div className="mt-4">
               <LockedFeature
                 title="Foco de revisão avançado"
                 description="A análise detalhada de prioridades de estudo é um recurso planejado para o Premium."

@@ -8,7 +8,7 @@ import { planRank, planThemes, formatPercent, formatDuration, formatDate } from 
 const clamp = (number) => Math.min(100, Math.max(0, Number(number) || 0));
 const simulationsPath = "/student/simulados";
 const card = "rounded-[1.75rem] border border-slate-200 bg-white/95 p-4 shadow-sm backdrop-blur-xl sm:rounded-4xl sm:p-5 xl:p-6 2xl:p-7";
-const sideGrid = "grid gap-4 xl:grid-cols-[minmax(0,1fr)_24rem] 2xl:grid-cols-[minmax(0,1fr)_28rem] min-[2200px]:grid-cols-[minmax(0,1fr)_32rem]";
+const sideGrid = "grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_24rem] 2xl:grid-cols-[minmax(0,1fr)_28rem] min-[2200px]:grid-cols-[minmax(0,1fr)_32rem]";
 const heading = "text-xl font-bold text-blue-950 2xl:text-2xl";
 const accent = (theme) => ({ color: theme.dark, backgroundColor: theme.tint, borderColor: theme.border });
 
@@ -110,10 +110,10 @@ function History({ history, theme, paid }) {
     <h2 className={`${heading} ${paid ? "mt-2" : ""}`}>Histórico dos últimos resultados</h2>
     <p className="mt-1 text-sm leading-6 text-slate-500">Acompanhe os últimos simulados e perceba a evolução do seu desempenho.</p>
     {!history.length ? <div className="mt-6"><EmptyState theme={theme} title="Nenhum resultado ainda">Conclua um simulado para começar a construir seu histórico.</EmptyState></div> :
-      <div className="mt-6 grid max-h-[34rem] gap-3 overflow-y-auto overscroll-contain pr-1 sm:grid-cols-2 lg:grid-cols-3 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-200">
-        {history.map((item,i) => <article key={item.id ?? i} className="flex min-h-55 flex-col rounded-3xl border bg-white p-4 transition hover:-translate-y-0.5 hover:shadow-md" style={{borderColor:theme.border}}>
-          <div className=""><h3 className="line-clamp-2 min-h-10 text-sm font-bold leading-5 text-blue-950">{item.title}</h3><p className="mt-1 text-xs font-medium text-slate-500">{formatDate(item.finishedAt)}</p></div>
-          <div className="mt-auto pt-5"><p className="text-xs font-bold text-slate-500">Acertos</p><strong className="mt-1 block text-2xl font-bold text-blue-950">{formatPercent(item.percentage)}</strong><div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full" style={{width:`${clamp(item.percentage)}%`,backgroundColor:theme.color}}/></div></div>
+      <div className="mt-5 grid max-h-[34rem] auto-rows-max gap-3 overflow-y-auto overscroll-contain pr-1 sm:grid-cols-2 lg:grid-cols-3 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-200">
+        {history.map((item,i) => <article key={item.id ?? i} className="flex flex-col rounded-3xl border bg-white p-4 transition hover:-translate-y-0.5 hover:shadow-md" style={{borderColor:theme.border}}>
+          <div className=""><h3 className="line-clamp-2 text-sm font-bold leading-5 text-blue-950">{item.title}</h3><p className="mt-1 text-xs font-medium text-slate-500">{formatDate(item.finishedAt)}</p></div>
+          <div className="mt-3"><p className="text-xs font-bold text-slate-500">Acertos</p><strong className="mt-1 block text-2xl font-bold text-blue-950">{formatPercent(item.percentage)}</strong><div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full" style={{width:`${clamp(item.percentage)}%`,backgroundColor:theme.color}}/></div></div>
           {item.publicId && <Link to={`${simulationsPath}/${item.publicId}/${item.id || "resultado"}`} className="mt-3 inline-flex items-center gap-1 self-start text-xs font-bold" style={{color:theme.dark}}>Ver resultado <ChevronRight className="size-4"/></Link>}
         </article>)}
       </div>}
@@ -125,9 +125,9 @@ function Recommendations({ recommendations, theme }) {
   return <section className={card}>
     <div className="mb-5"><div><p className="mb-2 text-xs font-bold uppercase tracking-[.2em]" style={{color:theme.dark}}>Inteligência Premium</p><h2 className={heading}>Recomendações inteligentes</h2><p className="mt-1 text-sm text-slate-500">Orientações personalizadas com base nos seus acertos, erros e respostas em branco.</p></div></div>
     {!recommendations.length ? <EmptyState theme={theme} title="Nenhuma recomendação acionável por enquanto" icon={Sparkles}>Conclua mais simulados; usaremos os resultados reais para indicar seus próximos passos.</EmptyState> :
-      <div className="grid gap-3 lg:grid-cols-3">{recommendations.map((recommendation) => {
+      <div className="grid items-start gap-3 lg:grid-cols-3">{recommendations.map((recommendation) => {
         const [label, badge] = priority[recommendation.priority] || priority.low;
-        return <article key={recommendation.id} className="flex min-h-58 flex-col rounded-3xl border p-4 transition hover:-translate-y-0.5 hover:shadow-md md:p-5" style={{borderColor:theme.border}}>
+        return <article key={recommendation.id} className="flex flex-col rounded-3xl border p-4 transition hover:-translate-y-0.5 hover:shadow-md md:p-5" style={{borderColor:theme.border}}>
           <div className="flex flex-wrap items-center gap-2"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${badge}`}>{label}</span>{recommendation.sampleSize === "limited" && <span className="text-xs text-slate-500">Amostra limitada</span>}</div>
           <h3 className="mt-3 font-bold text-slate-900">{recommendation.title}</h3>
           {[recommendation.subject, recommendation.topic].some(Boolean) && <p className="mt-1 text-xs font-semibold" style={{ color:theme.dark }}>{[recommendation.subject,recommendation.topic].filter(Boolean).join(" · ")}</p>}
@@ -171,7 +171,7 @@ export default function StudentPerformance() {
   return <div className="relative mx-auto flex w-full max-w-450 flex-col gap-4 px-3 py-3 sm:px-5 sm:py-4 lg:px-6 xl:gap-5 xl:px-6 xl:py-5 2xl:px-8 2xl:py-7 min-[2200px]:max-w-495 min-[2200px]:px-10">
     <header className="flex flex-wrap items-center justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[.18em]" style={{color:theme.dark}}>Análise de estudos · {theme.name}</p><h1 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900">Seu desempenho</h1><p className="mt-1 text-sm text-slate-500">Cada questão respondida mostra um pouco mais da sua evolução.</p></div><Link to={simulationsPath} className={`inline-flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-bold text-white ${theme.button}`}>Explorar simulados <ArrowRight className="size-4" /></Link></header>
     {error ? <div className={card}><h2 className={heading}>Não conseguimos carregar os resultados.</h2><p className="mt-1 text-sm text-slate-600">Tente novamente em instantes.</p><button className="mt-4 flex items-center gap-2 text-sm font-bold" style={{color:theme.dark}} onClick={() => {setError(false);setRevision(n=>n+1);}}><RefreshCw className="size-4" /> Tentar novamente</button></div> : !data ? <CardSkeleton layout="performance" /> : <>
-      <section className={sideGrid}><SubjectsSection subjects={subjects} data={data} theme={theme} paid={rank >= planRank.pro}/><Summary subjects={subjects} data={data} theme={theme} paid={rank >= planRank.pro}/></section>
+      <section className={sideGrid.replace("items-start", "items-stretch")}><SubjectsSection subjects={subjects} data={data} theme={theme} paid={rank >= planRank.pro}/><Summary subjects={subjects} data={data} theme={theme} paid={rank >= planRank.pro}/></section>
       <section className={rank >= planRank.pro ? sideGrid : ""}><History history={history} theme={theme} paid={rank >= planRank.pro}/>{rank >= planRank.pro && <MonthlySection monthly={data.monthly} theme={theme}/>}</section>
       {rank === planRank.premium && <Recommendations recommendations={recommendations} theme={theme}/>}
       {rank === planRank.free && <Upgrade to="pro" />}

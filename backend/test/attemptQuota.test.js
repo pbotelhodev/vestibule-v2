@@ -37,3 +37,27 @@ test("only Premium can repeat completed simulations, including after downgrade",
   assert.equal(canRepeatSimulation("PREMIUM"), true);
   assert.equal(canRepeatSimulation(undefined), false);
 });
+
+
+test("Free has two new global attempts automatically at midnight in Brasilia", async () => {
+  const rows = [
+    {studentId:"fixture",planAtAttempt:"FREE",registeredAt:new Date("2026-12-23T14:00:00Z")},
+    {studentId:"fixture",planAtAttempt:"FREE",registeredAt:new Date("2027-01-01T02:59:59.999Z")},
+    {studentId:"fixture",planAtAttempt:"PRO",registeredAt:new Date("2027-01-01T03:00:00Z")},
+    {studentId:"other",planAtAttempt:"FREE",registeredAt:new Date("2027-01-01T03:00:00Z")},
+  ];
+  const client = {attempt:{count:async ({where})=>rows.filter(row=>
+    row.studentId === where.studentId && row.planAtAttempt === where.planAtAttempt &&
+    row.registeredAt >= where.registeredAt.gte && row.registeredAt < where.registeredAt.lt
+  ).length}};
+  const access={studentId:"fixture",plan:"free"};
+  const before=await getQuota(client,access,new Date("2027-01-01T02:59:59.999Z"));
+  assert.equal(before.remaining,0);
+  assert.equal(before.resetsAt.toISOString(),"2027-01-01T03:00:00.000Z");
+  const after=await getQuota(client,access,new Date("2027-01-01T03:00:00Z"));
+  assert.equal(after.remaining,2);
+  assert.equal(after.used,0);
+  assert.equal(after.resetsAt.toISOString(),"2027-02-01T03:00:00.000Z");
+  rows.push({studentId:"fixture",planAtAttempt:"FREE",registeredAt:new Date("2027-01-01T03:00:00Z")});
+  assert.equal((await getQuota(client,access,new Date("2027-01-01T03:00:00Z"))).remaining,1);
+});
