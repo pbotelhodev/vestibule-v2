@@ -42,6 +42,7 @@ const EnterprisePage = () => {
     };
   }, [demoActive]);
 
+  const proposalPath = "/planos?view=enterprise#proposta-institucional";
   const contactHref = "mailto:pbotelhodev@gmail.com?subject=Proposta%20institucional%20Vestibule";
 
   return (
@@ -72,11 +73,11 @@ const EnterprisePage = () => {
               Entrar
             </Link>
 
-            <a href={contactHref}
+            <Link to={proposalPath}
               className="inline-flex min-h-10 items-center justify-center whitespace-nowrap rounded-xl border border-teal-200 bg-white px-2.5 py-2 text-xs font-bold text-teal-800 transition hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-teal-600 sm:px-4 sm:text-sm"
             >
               Solicitar proposta
-            </a>
+            </Link>
           </div>
         </div>
       </header>
@@ -322,10 +323,10 @@ const EnterprisePage = () => {
               turmas, aplica simulados e acompanha os resultados com clareza.
             </p>
 
-            <a href={contactHref}
+            <Link to={proposalPath}
               className="mt-7 inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-3 text-sm font-bold text-white shadow-sm shadow-teal-950/10 transition hover:-translate-y-0.5 hover:bg-teal-600 hover:shadow-xl hover:shadow-teal-950/15 xl:py-2.5 2xl:py-3"
             >
-              Conversar sobre implantação <ArrowRight className="size-4" /></a>
+              Conversar sobre implantação <ArrowRight className="size-4" /></Link>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-3 xl:gap-4 2xl:gap-5">
@@ -493,12 +494,12 @@ const EnterprisePage = () => {
               </p>
             </div>
 
-            <a href={contactHref}
+            <Link to={proposalPath}
               className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-teal-700 shadow-sm transition hover:-translate-y-0.5 hover:bg-teal-50 hover:text-teal-800 hover:shadow-xl xl:py-2.5 2xl:py-3"
             >
               Solicitar proposta
               <ArrowRight className="size-4" />
-            </a>
+            </Link>
           </div>
         </div>
       </section>

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { checkoutPath, postAuthDestination, shouldPreserveCheckout } from "./checkout.js";
+import { checkoutPath, postAuthDestination, shouldPreserveCheckout, checkoutAccountGaps, isCheckoutPhoneValid } from "./checkout.js";
 
 test("paid plans have distinct valid checkout routes", () => {
   assert.equal(checkoutPath("pro"), "/checkout/pro");
@@ -16,4 +16,13 @@ test("post-auth rejects unsafe or unsupported return destinations", () => {
   }
   assert.equal(postAuthDestination("/student/simulados"), "/student/simulados");
   assert.equal(shouldPreserveCheckout("/student/perfil"), false);
+});
+
+test("only missing account data needs completion", () => {
+  const existing = {name:"Aluno Teste",email:"aluno@example.test",phone:"(38) 99999-9999"};
+  assert.deepEqual(checkoutAccountGaps(existing), []);
+  assert.deepEqual(checkoutAccountGaps({ ...existing, phone:null }), ["phone"]);
+  assert.deepEqual(checkoutAccountGaps({ ...existing, name:"", phone:"123" }), ["name","phone"]);
+  assert.deepEqual(checkoutAccountGaps({ ...existing, email:"invalid" }), ["email"]);
+  assert.equal(isCheckoutPhoneValid("+55 (38) 99999-9999"), true);
 });

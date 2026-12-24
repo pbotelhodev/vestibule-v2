@@ -152,7 +152,7 @@ function EnterprisePlans() {
       {label}<input value={data[key]} onChange={e=>change(key,e.target.value)} placeholder={placeholder} className={fieldClass} type={type} required={required} disabled={busy} {...props} />
     </label>
   );
-  return <section className="mx-auto max-w-7xl px-4 py-10 sm:px-8 sm:py-14">
+  return <section id="proposta-institucional" className="mx-auto max-w-7xl scroll-mt-20 px-4 py-10 sm:px-8 sm:py-14">
     <div className="mb-6">
       <h2 className="text-2xl font-bold tracking-tight text-[#102b3b]">Configure sua solução institucional</h2>
       <p className="mt-1 text-sm text-slate-500">Comece com {money(enterpriseBase)} por aluno ativo/mês e adicione apenas os recursos de que sua instituição precisa.</p>

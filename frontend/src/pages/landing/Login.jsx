@@ -1,242 +1,106 @@
-/* Imports Tools */
-import { ArrowLeft, Eye, EyeOff } from "lucide-react";
-import { useState, useEffect } from "react";
-import { Link, useNavigate, useLocation } from "react-router-dom";
+import { ArrowLeft, ArrowRight, Eye, EyeOff } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { usePageTitle } from "../../components/hooks/usePageTitle";
-
-/* imports components */
 import Loading from "../../components/ui/Loading";
 import Alert from "../../components/ui/Alert";
-
-/* import assets */
 import Logo from "../../components/ui/Logo";
-import dashboardPreview from "../../assets/dashboard-desktop.png";
-
-/* Imports services */
 import { loginStudent } from "../../services/authServices";
 import { postAuthDestination, shouldPreserveCheckout } from "../../services/checkout";
 
-const LoginPage = () => {
-  /* Navigate */
+const inputClass = "mt-2 block min-h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-[15px] font-medium text-slate-900 outline-none transition placeholder:font-normal placeholder:text-slate-400 hover:border-slate-400 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15";
+
+export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
-
-  /* States */
   const [showPassword, setShowPassword] = useState(false);
   const [alertData, setAlertData] = useState(location.state?.alert ?? null);
   const [loading, setLoading] = useState(false);
   const [email, setEmail] = useState(location.state?.email ?? "");
   const [password, setPassword] = useState("");
+  usePageTitle("Entrar");
+  useEffect(() => { document.title = "Entrar | Vestibule"; }, []);
 
-  /* Functions */
-  const handleLogin = async (event) => {
+  const handleLogin = async event => {
     event.preventDefault();
     if (loading) return;
     setLoading(true);
     setAlertData(null);
     try {
       await loginStudent({ email, password });
-      const from = location.state?.from;
-      navigate(postAuthDestination(from), { replace: true });
+      navigate(postAuthDestination(location.state?.from), { replace: true });
     } catch (error) {
-      setAlertData({ type: "error", title: "Não foi possível entrar", message: error.response?.data?.message ?? "Verifique sua conexão e tente novamente." });
-    } finally { setLoading(false); }
+      setAlertData({type:"error",title:"Não foi possível entrar",message:error.response?.data?.message ?? "Verifique sua conexão e tente novamente."});
+    } finally {
+      setLoading(false);
+    }
   };
 
-  /* Hooks */
-  usePageTitle("Entrar");
-
-  /* Effects */
-  useEffect(() => {
-    document.title = "Entrar | Vestibule";
-  }, []);
-
   return (
-    <div>
-      {loading && <Loading />}
-
-      {alertData && (
-        <Alert data={alertData} onClose={() => setAlertData(null)} />
-      )}
-
-      <main className="relative isolate min-h-dvh overflow-x-hidden bg-white px-4 py-4 sm:px-6 lg:px-8 xl:h-dvh xl:overflow-hidden 2xl:px-10">
-        {/* Background */}
-        <div className="pointer-events-none fixed inset-0 z-0 h-dvh overflow-hidden bg-white">
-          <div className="absolute inset-0 bg-[linear-gradient(rgba(15,23,42,0.035)_1px,transparent_1px),linear-gradient(90deg,rgba(15,23,42,0.035)_1px,transparent_1px)] bg-size-[32px_32px] sm:bg-size-[36px_36px] 2xl:bg-size-[40px_40px]" />
-
-          <div className="absolute -top-24 -right-16 size-56 animate-[floatSoft_10s_ease-in-out_infinite] rounded-full border border-blue-200/50 bg-blue-100/60 shadow-[0_30px_120px_rgba(59,130,246,0.18)] sm:right-8 sm:size-72 xl:size-80 2xl:size-96" />
-
-          <div className="absolute -bottom-24 -left-16 size-52 animate-[floatReverse_11s_ease-in-out_infinite] rounded-full border border-amber-200/70 bg-amber-100/70 shadow-[0_30px_120px_rgba(245,158,11,0.18)] sm:left-8 sm:size-64 xl:size-72 2xl:size-88" />
-
-          <div className="absolute top-40 left-1/2 hidden size-2 animate-[dotFloat_5s_ease-in-out_infinite] rounded-full bg-violet-500/50 md:block" />
-
-          <div className="absolute right-1/3 bottom-40 hidden size-2 animate-[dotFloat_6s_ease-in-out_infinite_reverse] rounded-full bg-blue-500/40 md:block" />
+    <main className="min-h-dvh bg-white text-slate-950 lg:grid lg:grid-cols-[minmax(0,.95fr)_minmax(0,1.05fr)]">
+      {loading && <Loading/>}
+      {alertData && <Alert data={alertData} onClose={()=>setAlertData(null)}/>}
+      <aside className="relative isolate hidden min-w-0 overflow-hidden bg-[#073D3B] px-10 py-10 text-white lg:flex lg:flex-col xl:px-16 xl:py-14 2xl:px-20">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+          <div className="absolute -right-[32%] top-[-14%] h-[64%] w-[94%] rotate-[-28deg] rounded-[45%] border border-white/10 bg-[#115853]/60"/>
+          <svg className="absolute bottom-[-2%] left-[-4%] h-[54%] w-[110%]" viewBox="0 0 620 460" fill="none" preserveAspectRatio="xMidYMid slice">
+            <path d="M-90 470C78 365 105 121 307 113s190 131 376 48" stroke="#78D8C8" strokeWidth="1" opacity=".28"/>
+            <path d="M-90 490C90 398 132 154 315 146s204 119 368 45" stroke="#78D8C8" strokeWidth="1" opacity=".38"/>
+            <path d="M-90 510C101 433 146 187 324 179s204 101 359 42" stroke="#78D8C8" strokeWidth="1" opacity=".54"/>
+            <path d="M-90 530C123 467 167 220 333 211s207 93 350 38" stroke="#A3F4E8" strokeWidth="1.6" opacity=".65"/>
+            <path d="M-90 550C132 499 188 251 341 243s210 79 342 36" stroke="#A3F4E8" strokeWidth="1" opacity=".35"/>
+            <circle cx="333" cy="211" r="5" fill="#B4F3E7"/>
+            <circle cx="333" cy="211" r="12" stroke="#B4F3E7" opacity=".38"/>
+          </svg>
         </div>
-
-        {/* Área central */}
-        <section className="relative z-10 grid min-h-[calc(100dvh-32px)] place-items-center xl:h-[calc(100dvh-32px)] xl:min-h-0">
-          <div className="mx-auto grid w-full max-w-6xl items-center gap-8 xl:grid-cols-[0.95fr_1.05fr] 2xl:max-w-360 2xl:grid-cols-[1fr_1.05fr] 2xl:gap-12">
-            {/* Esquerda */}
-            <div className="hidden min-w-0 w-full flex-col items-start justify-center xl:flex">
-              <button
-                type="button"
-                onClick={() => window.history.state?.idx > 0 ? navigate(-1) : navigate("/")}
-                className="mb-7 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 transition hover:border-violet-200 hover:text-violet-700"
-              >
-                <ArrowLeft className="size-4" />
-                Voltar
-              </button>
-              <div className="max-w-xl">
-                <h1 className="text-4xl font-extrabold leading-[1.12] tracking-tight text-slate-950 2xl:text-5xl">
-                  Continue de onde <span className="text-violet-700">você parou.</span>
-                </h1>
-                <p className="mt-4 max-w-lg text-base leading-7 text-slate-600">
-                  Acompanhe seus resultados, encontre seu próximo simulado e estude com mais direção.
-                </p>
-              </div>
-              <figure className="mt-7 w-full max-w-xl 2xl:max-w-2xl">
-                <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white p-2 shadow-xl shadow-violet-950/10">
-                  <img src={dashboardPreview} alt="Painel do Vestibule com desempenho, metas e simulados" className="block aspect-video w-full rounded-xl border border-slate-100 object-cover" />
-                </div>
-              </figure>
-            </div>
-            {/* Direita */}
-            <div className="mx-auto flex w-full max-w-md flex-col justify-center rounded-3xl border border-slate-200 bg-white/90 p-5 shadow-2xl shadow-violet-950/10 backdrop-blur-xl sm:p-6 lg:max-w-xl lg:p-7 xl:max-w-xl xl:p-6 2xl:max-w-2xl 2xl:p-9">
-              {/* Topo mobile/tablet */}
-              <div
-                onClick={() => navigate("/")}
-                className="cursor-pointer flex items-center justify-between gap-4 xl:hidden"
-              >
-                <Logo />
-
-                <button
-                  type="button"
-                  onClick={() => navigate(-1)}
-                  className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-500 shadow-sm transition hover:-translate-x-0.5 hover:border-violet-200 hover:bg-violet-50 hover:text-violet-600 hover:shadow-md"
-                >
-                  <ArrowLeft className="size-4" />
-                  Voltar
-                </button>
-              </div>
-
-              {/* Logo desktop */}
-              <div
-                onClick={() => navigate("/")}
-                className="cursor-pointer hidden xl:block 2xl:mb-8"
-              >
-                <Logo />
-              </div>
-
-              <div>
-                <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-slate-950 2xl:text-3xl">
-                  Entre na sua conta.
-                </h1>
-
-                <p className="mt-2 text-sm leading-6 text-slate-500 2xl:max-w-xl 2xl:text-base 2xl:leading-7">
-                  Acesse seus simulados, desempenho por matéria e trilhas de
-                  estudo personalizadas.
-                </p>
-              </div>
-
-              <form
-                onSubmit={handleLogin}
-                className="mt-5 grid gap-3.5 2xl:mt-6 2xl:gap-4"
-              >
-                {/* Email */}
-                <div>
-                  <label className="text-sm font-bold text-slate-700">
-                    E-mail
-                  </label>
-
-                  <input
-                    type="email"
-                    required autoComplete="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="joao@email.com"
-                    className="mt-1.5 w-full rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-violet-300 focus:ring-4 focus:ring-violet-100 2xl:py-3"
-                  />
-                </div>
-
-                {/* Senha */}
-                <div>
-                  <div className="flex items-center justify-between gap-4">
-                    <label className="text-sm font-bold text-slate-700">
-                      Senha
-                    </label>
-
-                    <Link
-                      to="/credenciais/recuperar"
-                      className="text-xs font-bold text-violet-600 transition hover:text-violet-700"
-                    >
-                      Esqueci minha senha
-                    </Link>
-                  </div>
-
-                  <div className="relative mt-1.5">
-                    <input
-                      type={showPassword ? "text" : "password"}
-                      required autoComplete="current-password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="••••••••"
-                      className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-2.5 pr-12 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-violet-300 focus:ring-4 focus:ring-violet-100 2xl:py-3"
-                    />
-
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((prev) => !prev)}
-                      className="absolute cursor-pointer top-1/2 right-4 -translate-y-1/2 text-slate-400 transition hover:text-violet-600"
-                      aria-label={
-                        showPassword ? "Ocultar senha" : "Mostrar senha"
-                      }
-                    >
-                      {showPassword ? (
-                        <EyeOff className="size-4" />
-                      ) : (
-                        <Eye className="size-4" />
-                      )}
-                    </button>
-                  </div>
-                </div>
-
-                <button
-                  type="submit" disabled={loading}
-                  className="group relative cursor-pointer overflow-hidden rounded-2xl bg-violet-900 px-5 py-3 text-sm font-extrabold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-linear-to-r hover:from-violet-600 hover:via-purple-500 hover:to-blue-600 hover:shadow-xl 2xl:py-3.5"
-                >
-                  <span className="relative z-10">Entrar na plataforma</span>
-
-                  <span className="absolute inset-y-0 -left-12 w-10 rotate-12 bg-white/40 blur-sm transition-all duration-700 group-hover:left-[120%]" />
-                </button>
-
-                <button
-                  type="button"
-                  disabled title="Login com Google indisponível"
-                  className="flex cursor-not-allowed opacity-60 items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3 text-sm font-extrabold text-slate-700 shadow-sm transition hover:-translate-y-0.5 hover:border-violet-200 hover:bg-slate-50 hover:text-violet-600 hover:shadow-md 2xl:py-3.5"
-                >
-                  <span className="grid size-5 place-items-center rounded-full border border-slate-200 text-xs font-extrabold text-blue-600">
-                    G
-                  </span>
-                  Entrar com Google
-                </button>
-              </form>
-
-              <p className="mt-4 text-center text-sm text-slate-500 2xl:mt-5">
-                Ainda não tem conta?{" "}
-                <Link
-                  to="/signup"
-                  state={{ infosLogin: { email }, from: shouldPreserveCheckout(location.state?.from) ? location.state.from : undefined }}
-                  className="font-extrabold text-violet-600 transition hover:text-violet-700"
-                >
-                  Criar conta
-                </Link>
-              </p>
-            </div>
+        <div className="flex items-center justify-between gap-5">
+          <button type="button" onClick={()=>window.history.state?.idx>0?navigate(-1):navigate("/")} className="inline-flex items-center gap-2 rounded-lg px-2 py-2 text-sm font-medium text-teal-50/85 transition hover:text-white focus-visible:outline-2 focus-visible:outline-teal-200"><ArrowLeft className="size-4"/> Voltar ao site</button>
+          <span className="text-xs font-semibold tracking-[.14em] text-teal-50/60">VESTIBULE</span>
+        </div>
+        <div className="relative my-auto max-w-xl py-16 xl:pb-28">
+          <h2 className="text-[clamp(3rem,4.35vw,5.5rem)] font-semibold leading-[.98] tracking-[-.06em]">O seu esforço<br/>tem <span className="text-[#9DEBDD]">direção.</span></h2>
+          <div className="mt-8 h-px w-14 bg-teal-200/70"/>
+          <p className="mt-7 max-w-sm text-base leading-relaxed text-teal-50/75 xl:text-lg">Cada simulado aproxima você do próximo objetivo. Acompanhe o que aprendeu e descubra onde evoluir.</p>
+        </div>
+        <p className="relative text-xs font-medium text-teal-50/65">Planeje. Pratique. Evolua.</p>
+      </aside>
+      <section className="flex min-h-dvh min-w-0 flex-col px-5 py-6 sm:px-10 sm:py-8 lg:px-12 xl:px-20">
+        <header className="mx-auto flex w-full max-w-xl items-center justify-between gap-3">
+          <div className="[&_img]:max-h-12 [&_img]:max-w-38 [&_img]:object-contain"><Logo variant="teal"/></div>
+          <button type="button" onClick={()=>window.history.state?.idx>0?navigate(-1):navigate("/")} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-2 text-sm font-semibold text-slate-500 hover:bg-teal-50 hover:text-teal-800 lg:hidden"><ArrowLeft className="size-4"/> Voltar</button>
+          <p className="hidden text-sm text-slate-500 sm:block lg:hidden">Área do aluno</p>
+        </header>
+        <div className="mx-auto flex w-full max-w-[420px] flex-1 flex-col justify-center py-12 sm:py-14">
+          <div>
+            <h1 className="text-[36px] font-extrabold leading-tight tracking-[-.045em] text-[#102b3b] sm:text-[42px]">Bem-vindo de volta.</h1>
+            <p className="mt-3 text-[15px] leading-6 text-slate-500">Entre na sua conta para continuar seus estudos.</p>
           </div>
-        </section>
-      </main>
-    </div>
+          <form onSubmit={handleLogin} className="mt-8 space-y-5">
+            <div>
+              <label htmlFor="login-email" className="block text-sm font-semibold text-slate-800">E-mail</label>
+              <input id="login-email" type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="Seu e-mail" className={inputClass}/>
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label htmlFor="login-password" className="block text-sm font-semibold text-slate-800">Senha</label>
+                <Link to="/credenciais/recuperar" className="text-xs font-semibold text-teal-800 hover:underline sm:text-sm">Esqueci minha senha</Link>
+              </div>
+              <div className="relative">
+                <input id="login-password" type={showPassword?"text":"password"} autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)} placeholder="Sua senha" className={inputClass+" pr-12"}/>
+                <button type="button" onClick={()=>setShowPassword(previous=>!previous)} aria-label={showPassword?"Ocultar senha":"Mostrar senha"} aria-pressed={showPassword} className="absolute inset-y-0 right-1 flex w-10 items-center justify-center rounded-lg text-slate-500 hover:text-teal-800 focus-visible:outline-2 focus-visible:outline-teal-700">{showPassword?<EyeOff className="size-5"/>:<Eye className="size-5"/>}</button>
+              </div>
+            </div>
+            <button type="submit" disabled={loading} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#087E76] px-4 text-[15px] font-bold text-white transition hover:bg-[#076961] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-wait disabled:opacity-70">{loading?"Entrando...":"Entrar"}<ArrowRight className="size-4"/></button>
+          </form>
+          <div className="my-6 flex items-center gap-3 text-xs font-medium text-slate-400"><span className="h-px flex-1 bg-slate-200"/>ou<span className="h-px flex-1 bg-slate-200"/></div>
+          <button type="button" disabled title="Login com Google indisponível" className="flex min-h-12 w-full cursor-not-allowed items-center justify-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm font-semibold text-slate-500">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#4285F4" d="M21.6 12.23c0-.71-.06-1.38-.19-2.03H12v3.84h5.38a4.6 4.6 0 0 1-2 3.02v2.49h3.23c1.89-1.74 2.99-4.3 2.99-7.32Z"/><path fill="#34A853" d="M12 22c2.7 0 4.96-.89 6.61-2.45l-3.23-2.49c-.89.6-2.04.96-3.38.96-2.61 0-4.82-1.76-5.61-4.13H3.06v2.56A9.99 9.99 0 0 0 12 22Z"/><path fill="#FBBC05" d="M6.39 13.89a6 6 0 0 1 0-3.78V7.55H3.06a10.01 10.01 0 0 0 0 8.9l3.33-2.56Z"/><path fill="#EA4335" d="M12 5.98c1.47 0 2.79.51 3.83 1.51l2.87-2.87A9.6 9.6 0 0 0 12 2a9.99 9.99 0 0 0-8.94 5.55l3.33 2.56C7.18 7.74 9.39 5.98 12 5.98Z"/></svg>
+            Entrar com Google
+          </button>
+          <p className="mt-7 text-center text-sm text-slate-500">Ainda não tem conta?{" "}<Link to="/signup" state={{infosLogin:{email},from:shouldPreserveCheckout(location.state?.from)?location.state.from:undefined}} className="font-bold text-teal-800 hover:underline">Criar conta</Link></p>
+        </div>
+        <footer className="mx-auto w-full max-w-xl border-t border-slate-100 pt-4 text-center text-xs text-slate-400 sm:text-left">Vestibule • Sua jornada de estudos.</footer>
+      </section>
+    </main>
   );
-};
-
-export default LoginPage;
+}
