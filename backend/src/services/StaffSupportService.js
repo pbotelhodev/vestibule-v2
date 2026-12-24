@@ -51,19 +51,34 @@ async function listSupport(db,query={},role="ADMIN",actor=null){
   const p=pagination(query);
   const where={subject:{is:subjects}};
   if(query.status!=null&&query.status!=="")where.status=enumValue(query.status,statuses,"Status");
+  if(role==="SALES"&&where.status==="RESOLVED"&&actor)where.assigneeId=actor;
   if(query.refundStatus!=null&&query.refundStatus!==""){if(role!=="ADMIN")throw fail("Fila de aprovação exclusiva da administração.",403);where.refundRequest={is:{status:enumValue(query.refundStatus,["REQUESTED","PENDING_APPROVAL","APPROVED","REJECTED"],"Status do estorno")}};}
   if(query.subjectId!=null&&query.subjectId!=="")where.subjectId=idValue(query.subjectId);
+  if(query.assignment!=null&&query.assignment!==""){
+    const assignment=enumValue(query.assignment,["mine","others"],"Responsável");
+    if(!actor)throw fail("Identidade do responsável não informada.",403);
+    if(assignment==="mine")where.assigneeId=actor;
+    else {where.assigneeId={not:actor};where.AND=[{assigneeId:{not:null}}];}
+  }
   if(p.search){
     const contains={contains:p.search,mode:"insensitive"};
     const protocol=p.search.replace(/^#\s*/,"");
     const protocolFilter=/^[a-f0-9-]{8,36}$/i.test(protocol)?[{id:{startsWith:protocol,mode:"insensitive"}}]:[];
     where.OR=[...protocolFilter,{title:contains},{description:contains},{subject:{is:{OR:[{name:contains},{email:contains}]}}}];
   }
-  const [items,total]=await Promise.all([
+  const summaryScope={subject:{is:subjects}};
+  const count=filter=>db.supportTicket.count({where:{...summaryScope,...filter}});
+  const [items,total,open,mine,others,resolved,approvals,urgent]=await Promise.all([
     db.supportTicket.findMany({where,select,skip:p.skip,take:p.take,orderBy:[{updatedAt:"desc"},{id:"asc"}]}),
-    db.supportTicket.count({where})
+    db.supportTicket.count({where}),
+    count({status:"OPEN"}),
+    actor?count({status:"IN_PROGRESS",assigneeId:actor}):Promise.resolve(0),
+    actor?count({status:"IN_PROGRESS",assigneeId:{not:actor},AND:[{assigneeId:{not:null}}]}):Promise.resolve(0),
+    count({status:"RESOLVED",...(role==="ADMIN"?{}:{assigneeId:actor})}),
+    role==="ADMIN"?count({refundRequest:{is:{status:"PENDING_APPROVAL"}}}):Promise.resolve(null),
+    count({status:{in:["OPEN","IN_PROGRESS"]},priority:"HIGH"})
   ]);
-  return {items:items.map(item=>present(item,actor,role)),total,page:p.page,pageSize:p.pageSize,canReviewRefunds:role==="ADMIN"};
+  return {items:items.map(item=>present(item,actor,role)),total,page:p.page,pageSize:p.pageSize,canReviewRefunds:role==="ADMIN",summary:{open,mine,others,resolved,approvals,urgent}};
 }
 async function createSupport(db,actor,input,role="ADMIN"){
   access(role);
@@ -105,7 +120,7 @@ async function updateSupport(db,actor,id,input,role="ADMIN"){
   if(Object.hasOwn(body,"description"))data.description=textField(body.description,"Descrição",3,5000);
   if(Object.hasOwn(body,"status"))data.status=enumValue(body.status,statuses,"Status");
   if(Object.hasOwn(body,"priority"))data.priority=enumValue(body.priority,priorities,"Prioridade");
-  if(Object.hasOwn(body,"studentResponse"))data.studentResponse=textField(body.studentResponse,"Resposta ao cliente",3,4000);
+  const legacyReply=Object.hasOwn(body,"studentResponse")?textField(body.studentResponse,"Resposta ao cliente",3,4000):null;
   return transact(db,async tx=>{
     const current=await tx.supportTicket.findFirst({where:{id,subject:{is:subjects}},select:{id:true,subjectId:true,status:true,priority:true,assigneeId:true,source:true,studentResponse:true,refundRequest:{select:{status:true}}}});
     if(!current)throw fail("Chamado não encontrado.",404);
@@ -113,9 +128,18 @@ async function updateSupport(db,actor,id,input,role="ADMIN"){
     const studentCreated=["STUDENT","ACCOUNT_ACCESS"].includes(current.source);
     if(studentCreated&&(Object.hasOwn(body,"title")||Object.hasOwn(body,"description")))throw fail("A mensagem original do aluno é protegida. Use o campo de resposta.",409);
     if(!studentCreated&&Object.hasOwn(body,"studentResponse"))throw fail("Este atendimento não foi aberto pelo aluno.",409);
-    if(studentCreated&&data.status==="RESOLVED"&&!data.studentResponse&&!current.studentResponse)throw fail("Informe o retorno ao aluno antes de concluir.",409);
     if(current.status!=="IN_PROGRESS"||current.assigneeId!==actor)throw fail("Somente o responsável pode editar um chamado pendente.",403);
     await activeAgent(tx,actor);
+    if(studentCreated&&data.status==="RESOLVED"&&!legacyReply&&!current.studentResponse){
+      const previous=await tx.supportMessage.findFirst({where:{ticketId:id,authorType:"STAFF"},select:{id:true}});
+      if(!previous)throw fail("Informe o retorno ao aluno antes de concluir.",409);
+    }
+    // Older clients may still PATCH studentResponse. Append it rather than
+    // overwriting the original legacy response or any conversation message.
+    if(legacyReply){
+      const message=await tx.supportMessage.create({data:{ticketId:id,authorId:actor,authorType:"STAFF",body:legacyReply},select:{id:true}});
+      await audit(tx,actor,"STAFF_REPLY_SUPPORT_TICKET",id,{messageId:message.id,subjectId:current.subjectId});
+    }
     if(data.status==="OPEN"){data.assigneeId=null;data.assignedAt=null;data.assigneeNameSnapshot=null;}
     const item=await tx.supportTicket.update({where:{id},data,select});
     await audit(tx,actor,"UPDATE_SUPPORT_TICKET",id,{subjectId:current.subjectId,fields:Object.keys(body),before:{status:current.status,priority:current.priority},after:{status:item.status,priority:item.priority}});

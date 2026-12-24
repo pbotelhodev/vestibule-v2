@@ -426,9 +426,30 @@ model SupportTicket {
   updatedAt DateTime @updatedAt
   subject Student @relation(fields: [subjectId], references: [id], onDelete: Restrict)
   refundRequest RefundRequest?
+  messages SupportMessage[]
   @@index([status, createdAt])
   @@index([subjectId])
   @@index([assigneeId, status])
+}
+
+// Public support thread history. Author IDs remain immutable snapshots; they
+// are not exposed to students or deleted with a former staff member.
+enum SupportMessageAuthor {
+  STUDENT
+  STAFF
+}
+
+model SupportMessage {
+  id String @id @default(uuid())
+  ticketId String
+  authorId String
+  authorType SupportMessageAuthor
+  body String
+  createdAt DateTime @default(now())
+  ticket SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId, createdAt, id])
+  @@index([ticketId, authorType])
 }
 
 enum SimulationReviewStatus {
