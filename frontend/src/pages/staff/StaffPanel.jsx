@@ -5,7 +5,7 @@ import { accountStatusReasons } from "../../services/accountStatusReasons";
 import { createElement, useEffect, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import {
-  Activity, ArrowLeft, ArrowRight, ArrowUpRight, BadgeCheck, Building2, Check,
+  Activity, ArrowRight, ArrowUpRight, BadgeCheck, Building2, Check,
   ChevronLeft, ChevronRight, CircleHelp, ClipboardList, Copy, FileText, LayoutDashboard, LoaderCircle,
   LogOut, Megaphone, Pencil, Plus, Search, ShieldCheck, TicketPercent, Users, UserRound,
   Wallet, X, Menu, BookOpenCheck,
@@ -1101,7 +1101,7 @@ export default function StaffPanel(){
       <div className={(mobileMenu?"block":"hidden")+" border-t border-slate-100 px-4 pb-4 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:border-t-0 lg:px-4 lg:pb-3"}>
         <nav aria-label="Navegação da gestão" className="flex-1 space-y-5 overflow-y-auto py-2 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-200">{availableGroups.map(group=><div key={group.label}><p className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-[.14em] text-slate-400">{group.label}</p><div className="space-y-1">{group.tabs.map(({id,label,Icon})=><button key={id} type="button" aria-current={tab===id?"page":undefined} onClick={()=>onTab(id)} className={"group flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[13px] font-semibold transition focus-visible:outline-2 focus-visible:outline-teal-600 "+(tab===id?"bg-[#E9F7F4] text-[#087E76]":"text-slate-600 hover:bg-slate-50 hover:text-teal-800")}>{createElement(Icon,{className:"size-[17px] flex-none "+(tab===id?"text-teal-700":"text-slate-400 group-hover:text-teal-700")})}<span className="min-w-0 flex-1">{label}</span>{tab===id&&<span className="h-2 w-1.5 rounded-full bg-[#087E76]"/>}</button>)}</div></div>)}</nav>
         <div className="mt-3 border-t border-slate-100 pt-3">{membership.includes("ADMIN")&&<button type="button" aria-current={tab==="profile"?"page":undefined} onClick={()=>onTab("profile")} className={"mb-1 flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-semibold transition "+(tab==="profile"?"bg-[#E9F7F4] text-[#087E76]":"text-slate-500 hover:bg-slate-50 hover:text-teal-800")}><UserRound className="size-4"/>Meu perfil</button>}
-            <Link to="/student" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-500 transition hover:bg-slate-50 hover:text-teal-800"><ArrowLeft className="size-4"/>Área do aluno</Link><button type="button" onClick={logout} disabled={loggingOut} className="mt-1 flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-slate-500 transition hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50"><LogOut className="size-4"/>{loggingOut?"Encerrando…":"Sair do painel"}</button></div>
+            <button type="button" onClick={logout} disabled={loggingOut} className="mt-1 flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-slate-500 transition hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50"><LogOut className="size-4"/>{loggingOut?"Encerrando…":"Sair do painel"}</button></div>
       </div>
     </aside>
     <div className="lg:ml-[270px]">
