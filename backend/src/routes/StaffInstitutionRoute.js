@@ -1,5 +1,6 @@
 const router=require("express").Router();
 const {requireStaffRole}=require("../middlewares/staffIdentity");
+const {hasStaffRole}=require("../services/staffRoles");
 const service=require("../services/StaffInstitutionService");
 const db=()=>require("../db/prisma");
 const staffOnly=requireStaffRole("ADMIN","SALES");
@@ -8,15 +9,20 @@ const handle=fn=>async(req,res,next)=>{
   try{await fn(req,res);}
   catch(error){if(error.status)return res.status(error.status).json({message:error.message,error:error.message});next(error);}
 };
+const institutionChange=(action,details,direct)=>handle(async(req,res)=>{
+  if(hasStaffRole(req.staff,"ADMIN"))return direct(req,res);
+  const {queueInstitutionChange}=require("../services/StaffInstitutionApprovalService");
+  return res.status(202).json(await queueInstitutionChange(db(),req.staff,action,{institutionId:req.params.id,...details(req)}));
+});
 const base="/institutions/:id";
 router.get(base+"/detail",staffOnly,handle(async(req,res)=>res.json(await service.getDetail(db(),req.staff,req.params.id))));
 router.get(base+"/students",staffOnly,handle(async(req,res)=>res.json(await service.listStudents(db(),req.staff,req.params.id,req.query))));
 router.get(base+"/simulations",staffOnly,handle(async(req,res)=>res.json(await service.listSimulations(db(),req.staff,req.params.id,req.query))));
 router.get(base+"/catalog",staffOnly,handle(async(req,res)=>res.json(await service.listCatalog(db(),req.staff,req.params.id,req.query))));
 router.get(base+"/team",staffOnly,handle(async(req,res)=>res.json(await service.listTeam(db(),req.staff,req.params.id,req.query))));
-router.patch(base+"/profile",staffOnly,handle(async(req,res)=>res.json(await service.updateProfile(db(),req.staff,req.params.id,req.body))));
-router.post(base+"/team",staffOnly,handle(async(req,res)=>res.status(201).json(await service.createTeamMember(db(),req.staff,req.params.id,req.body))));
-router.patch(base+"/team/:memberId",staffOnly,handle(async(req,res)=>res.json(await service.updateTeamMember(db(),req.staff,req.params.id,req.params.memberId,req.body))));
-router.post(base+"/simulations",staffOnly,handle(async(req,res)=>res.status(201).json(await service.assignSimulation(db(),req.staff,req.params.id,req.body))));
-router.delete(base+"/simulations/:simulationId",staffOnly,handle(async(req,res)=>res.json(await service.unassignSimulation(db(),req.staff,req.params.id,req.params.simulationId))));
+router.patch(base+"/profile",staffOnly,institutionChange("UPDATE_PROFILE",req=>({resourceId:null,payload:req.body}),async(req,res)=>res.json(await service.updateProfile(db(),req.staff,req.params.id,req.body))));
+router.post(base+"/team",staffOnly,institutionChange("CREATE_TEAM",req=>({resourceId:null,payload:req.body}),async(req,res)=>res.status(201).json(await service.createTeamMember(db(),req.staff,req.params.id,req.body))));
+router.patch(base+"/team/:memberId",staffOnly,institutionChange("UPDATE_TEAM",req=>({resourceId:req.params.memberId,payload:req.body}),async(req,res)=>res.json(await service.updateTeamMember(db(),req.staff,req.params.id,req.params.memberId,req.body))));
+router.post(base+"/simulations",staffOnly,institutionChange("ASSIGN_SIMULATION",req=>({resourceId:null,payload:req.body}),async(req,res)=>res.status(201).json(await service.assignSimulation(db(),req.staff,req.params.id,req.body))));
+router.delete(base+"/simulations/:simulationId",staffOnly,institutionChange("UNASSIGN_SIMULATION",req=>({resourceId:req.params.simulationId,payload:{}}),async(req,res)=>res.json(await service.unassignSimulation(db(),req.staff,req.params.id,req.params.simulationId))));
 module.exports=router;

@@ -1,4 +1,5 @@
 import { createElement, useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   ArrowLeft, ArrowRight, BookOpenCheck, Building2, CalendarDays, CheckCircle2,
   ChevronLeft, ChevronRight, ClipboardList, Copy, GraduationCap, LoaderCircle,
@@ -27,6 +28,8 @@ const tabs = [
 ];
 const clean = value => String(value??"").trim();
 const optional = value => clean(value)||null;
+const queuedNotice="Solicitação enviada para aprovação. Os dados oficiais permanecem até a análise administrativa.";
+const institutionWriteNotice=(response,saved)=>response?.data?.queued?queuedNotice:saved;
 const errorText = error => error?.response?.data?.message || error?.response?.data?.error || "Não foi possível concluir a operação. Tente novamente.";
 const money = cents => cents != null && Number.isFinite(Number(cents)) ? (Number(cents)/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"}):"—";
 const count = value => value != null && Number.isFinite(Number(value)) ? Number(value).toLocaleString("pt-BR"):"—";
@@ -148,7 +151,7 @@ function ContactEditor({profile,path,onClose,onSaved}) {
   const [cnpj,setCnpj]=useState(profile?.cnpj||""),[city,setCity]=useState(profile?.city||""),[phone,setPhone]=useState(profile?.phone||""),[responsibleName,setResponsibleName]=useState(profile?.responsibleName||"");
   const [busy,setBusy]=useState(false),[error,setError]=useState("");
   async function submit(event){event.preventDefault();if(busy)return;setBusy(true);setError("");
-    try {await api.patch(path+"/profile",{cnpj:optional(cnpj),city:optional(city),phone:optional(phone),responsibleName:optional(responsibleName)});onSaved("Dados institucionais atualizados.");}
+    try {const response=await api.patch(path+"/profile",{cnpj:optional(cnpj),city:optional(city),phone:optional(phone),responsibleName:optional(responsibleName)});onSaved(institutionWriteNotice(response,"Dados institucionais atualizados."));}
     catch(e){setError(errorText(e));}finally{setBusy(false);}
   }
   return <Dialog title="Editar dados institucionais" subtitle="Atualize as informações de contato e identificação da instituição." onClose={onClose} busy={busy}><form onSubmit={submit} className="p-5 sm:p-6">
@@ -174,8 +177,8 @@ function ContractEditor({profile,path,staffRole,onClose,onSaved}) {
     if(planStatus==="ACTIVE"&&(!seats||!billingCycle||price===null||!startsAt||!endsAt)){setError("Para registrar um contrato ativo, informe capacidade, modalidade, valor e datas de início e término.");return;}
     setBusy(true);
     try{
-      await api.patch(path+"/profile",{seatLimit:seats,billingCycle:billingCycle||null,pricePerStudentCents:price,planStatus,planStartsAt:startsAt?startsAt:null,planEndsAt:endsAt?endsAt:null,moduleIds});
-      onSaved("Dados do contrato atualizados.");
+      const response=await api.patch(path+"/profile",{seatLimit:seats,billingCycle:billingCycle||null,pricePerStudentCents:price,planStatus,planStartsAt:startsAt?startsAt:null,planEndsAt:endsAt?endsAt:null,moduleIds});
+      onSaved(institutionWriteNotice(response,"Dados do contrato atualizados."));
     }catch(e){setError(errorText(e));}finally{setBusy(false);}
   }
   return <Dialog title={staffRole==="ADMIN"?"Editar registro de contrato":"Preparar proposta de contrato"} subtitle="Este registro é administrativo. Ele não gera cobrança nem ativa acesso pago." onClose={onClose} busy={busy}><form onSubmit={submit} className="p-5 sm:p-6">
@@ -197,8 +200,8 @@ function TeamEditor({item,path,onClose,onSaved}) {
   async function submit(event){event.preventDefault();if(busy)return;setBusy(true);setError("");
     try{
       const data={name:clean(name),email:optional(email),phone:optional(phone),role,active};
-      if(create)await api.post(path+"/team",data);else await api.patch(path+"/team/"+encodeURIComponent(item.id),data);
-      onSaved(create?"Pessoa cadastrada na equipe.":"Dados da equipe atualizados.");
+      const response=create?await api.post(path+"/team",data):await api.patch(path+"/team/"+encodeURIComponent(item.id),data);
+      onSaved(institutionWriteNotice(response,create?"Pessoa cadastrada na equipe.":"Dados da equipe atualizados."));
     }catch(e){setError(errorText(e));}finally{setBusy(false);}
   }
   return <Dialog title={create?"Cadastrar integrante da equipe":"Editar integrante"} subtitle="Cadastre professores e responsáveis como contatos da instituição, sem criar uma conta de acesso ao sistema." onClose={onClose} busy={busy}><form onSubmit={submit} className="p-5 sm:p-6"><div className="grid gap-4 sm:grid-cols-2">
@@ -214,7 +217,7 @@ function CatalogDialog({path,onClose,onSaved}) {
   const list=usePagedResource(path+"/catalog",revision);
   async function assign(item){
     if(busy)return;setBusy(item.id);setError("");setSuccess("");
-    try{await api.post(path+"/simulations",{simulationId:item.id});setSuccess("Simulado vinculado: "+item.title);setRevision(n=>n+1);onSaved("Simulado associado à instituição.");}
+    try{const response=await api.post(path+"/simulations",{simulationId:item.id});setSuccess(institutionWriteNotice(response,"Simulado vinculado: "+item.title));setRevision(n=>n+1);onSaved(institutionWriteNotice(response,"Simulado associado à instituição."));}
     catch(e){setError(errorText(e));}finally{setBusy(null);}
   }
   return <Dialog title="Vincular simulado do catálogo" subtitle="Selecione uma prova publicada para registrar nesta instituição. Isso não modifica planos nem libera acesso automaticamente." onClose={onClose} busy={!!busy}><div className="p-5 sm:p-6">
@@ -257,7 +260,7 @@ function Students({path,revision,staffRole}){
 function Simulations({path,revision,onChanged}) {
   const list=usePagedResource(path+"/simulations",revision);
   const [catalog,setCatalog]=useState(false),[removal,setRemoval]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState("");
-  async function remove(){if(!removal||busy)return;setBusy(true);setError("");try{await api.delete(path+"/simulations/"+encodeURIComponent(removal.id));setRemoval(null);onChanged("Associação removida. O histórico de tentativas foi preservado.");}catch(e){setError(errorText(e));}finally{setBusy(false);}}
+  async function remove(){if(!removal||busy)return;setBusy(true);setError("");try{const response=await api.delete(path+"/simulations/"+encodeURIComponent(removal.id));setRemoval(null);onChanged(institutionWriteNotice(response,"Associação removida. O histórico de tentativas foi preservado."));}catch(e){setError(errorText(e));}finally{setBusy(false);}}
   return <section className={card}><SectionTitle title="Simulados da instituição" subtitle="Acompanhe os simulados vinculados e aqueles realizados pelos alunos." action={<button type="button" className={primary} onClick={()=>setCatalog(true)}><Plus className="size-4"/>Vincular simulado</button>}/><SearchBar resource={list} placeholder="Título ou código"/>
     <div className="mt-5"><ResourceState resource={list} empty={<Empty Icon={ClipboardList} title={list.query?"Nenhum simulado encontrado":"Nenhum simulado registrado"} subtitle={list.query?"Tente outro termo de pesquisa.":"Vincule um simulado publicado ou acompanhe as provas assim que forem realizadas."} action={!list.query&&<button type="button" className={secondary} onClick={()=>setCatalog(true)}><Plus className="size-4"/>Vincular simulado</button>}/>}>{items=><Table columns={["Simulado","Plano","Vínculo","Tentativas","Ações"]} rows={items.map(item=><tr key={item.id}><td className={td}><p className="font-semibold text-slate-900">{item.title||"—"}</p><p className="mt-1 text-xs text-slate-500">{item.subject||"—"} · {item.published?"Publicado":"Não publicado"}</p></td><td className={td}><Badge value={item.requiredPlan}/></td><td className={td}><Badge value={item.assigned?"ACTIVE":"NOT_CONFIGURED"} label={item.assigned?"Vinculado":"Histórico"}/>{item.assignedAt&&<p className="mt-1 text-xs text-slate-500">{fmtDate(item.assignedAt)}</p>}</td><td className={td+" tabular-nums"}>{count(item.attemptCount)}</td><td className={td}>{item.assigned?<button type="button" className={secondary+" text-xs"} onClick={()=>{setError("");setRemoval(item);}}>Desvincular</button>:<span className="text-xs text-slate-400">—</span>}</td></tr>)}/>}</ResourceState></div>
     {catalog&&<CatalogDialog path={path} onClose={()=>setCatalog(false)} onSaved={onChanged}/>}
@@ -315,6 +318,7 @@ function InstitutionContent({institutionId,staffRole,onBack}) {
         </div>
       </header>
       <nav aria-label="Seções da instituição" className="flex gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm">{tabs.map(({id,label,Icon})=><button type="button" key={id} aria-current={tab===id?"page":undefined} onClick={()=>selectTab(id)} className={"inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-lg px-3.5 py-2.5 text-xs font-semibold transition sm:text-sm "+(tab===id?"bg-teal-50 text-teal-800":"text-slate-500 hover:bg-slate-50 hover:text-slate-800")}>{createElement(Icon,{className:"size-4"})}{label}</button>)}</nav>
+      {staffRole==="SALES"&&<div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-100 bg-teal-50/70 px-4 py-3 text-xs leading-relaxed text-teal-900"><span>Alterações institucionais propostas pelo Comercial dependem de aprovação administrativa antes de serem aplicadas.</span><Link className="font-bold underline underline-offset-2" to="/staff?view=institution-approvals">Minhas solicitações</Link></div>}
       {notice&&<Notice success>{notice}</Notice>}
       {loading&&<p role="status" className="flex items-center gap-2 text-xs text-slate-500"><LoaderCircle className="size-3.5 animate-spin"/>Atualizando dados da instituição...</p>}
       {tab==="overview"&&<Overview institution={institution} profile={profile} stats={stats} onTab={selectTab} onEdit={()=>setEditor("contact")}/>}

@@ -47,6 +47,7 @@ app.use("/api/staff",
   require("./routes/StaffCollaboratorMetricsRoute"),
   require("./routes/StaffSupportRoute"),
   require("./routes/StaffInstitutionRoute"),
+  require("./routes/StaffInstitutionApprovalRoute"),
   require("./routes/StaffCommissionRoute"),
   require("./routes/StaffSimulationRoute")
 );

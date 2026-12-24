@@ -13,14 +13,19 @@ const handle=fn=>async(req,res,next)=>{
   try{await fn(req,res);}
   catch(error){if(error.status)return res.status(error.status).json({error:error.message,message:error.message});next(error);}
 };
+const institutionChange=(action,details,direct)=>handle(async(req,res)=>{
+  if(hasStaffRole(req.staff,"ADMIN"))return direct(req,res);
+  const {queueInstitutionChange}=require("../services/StaffInstitutionApprovalService");
+  return res.status(202).json(await queueInstitutionChange(db(),req.staff,action,details(req)));
+});
 router.get("/overview",guard("ADMIN","SALES","AFFILIATE","CONTENT"),handle(async(req,res)=>res.json(await service.overview(db(),req.staff))));
 router.get("/users",commercial,handle(async(req,res)=>res.json(await service.users(db(),req.query))));
 router.post("/users",commercial,handle(async(req,res)=>res.status(201).json({item:await service.createUser(db(),req.user.id,req.body,operationRole(req.staff))})));
 router.patch("/users/:id",commercial,handle(async(req,res)=>res.json({item:await service.updateUser(db(),req.user.id,req.params.id,req.body,operationRole(req.staff))})));
 router.get("/institutions",commercial,handle(async(req,res)=>res.json(await service.institutions(db(),req.query))));
-router.post("/institutions",commercial,handle(async(req,res)=>res.status(201).json({item:await service.createInstitution(db(),req.user.id,req.body)})));
-router.patch("/institutions/:id",commercial,handle(async(req,res)=>res.json({item:await service.updateInstitution(db(),req.user.id,req.params.id,req.body)})));
-router.patch("/leads/:id",commercial,handle(async(req,res)=>res.json({item:await service.updateLead(db(),req.user.id,req.params.id,req.body)})));
+router.post("/institutions",commercial,institutionChange("CREATE_INSTITUTION",req=>({institutionId:null,resourceId:null,payload:req.body}),async(req,res)=>res.status(201).json({item:await service.createInstitution(db(),req.user.id,req.body)})));
+router.patch("/institutions/:id",commercial,institutionChange("UPDATE_INSTITUTION",req=>({institutionId:req.params.id,resourceId:null,payload:req.body}),async(req,res)=>res.json({item:await service.updateInstitution(db(),req.user.id,req.params.id,req.body)})));
+router.patch("/leads/:id",commercial,institutionChange("UPDATE_LEAD",req=>({institutionId:null,resourceId:req.params.id,payload:req.body}),async(req,res)=>res.json({item:await service.updateLead(db(),req.user.id,req.params.id,req.body)})));
 router.get("/attempts",admin,handle(async(req,res)=>res.json(await service.attempts(db(),req.query))));
 router.get("/collaborators",admin,handle(async(req,res)=>res.json(await service.collaborators(db(),req.query))));
 router.post("/collaborators",admin,handle(async(req,res)=>res.status(201).json({item:await service.grantCollaborator(db(),req.user.id,req.body)})));
