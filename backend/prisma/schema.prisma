@@ -296,6 +296,7 @@ model CouponRedemption {
   sellerId String
   buyerId String
   paymentRef String @unique
+  paymentMethod String?
   promoCode String
   plan Plan
   billing String
@@ -308,6 +309,7 @@ model CouponRedemption {
   buyer Student @relation(fields: [buyerId], references: [id])
   @@index([sellerId, createdAt])
   @@index([buyerId])
+  @@index([buyerId, billing, paymentMethod, createdAt])
 }
 enum InstitutionPlanStatus {
   NOT_CONFIGURED

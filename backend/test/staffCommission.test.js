@@ -1,7 +1,7 @@
 const {test}=require("node:test");
 const assert=require("node:assert/strict");
 const service=require("../src/services/StaffCommissionService");
-const purchase={paymentRef:"sandbox:verified-payment-1",buyerId:"buyer",sellerId:"seller",promoCode:" vendedor_1 ",plan:"premium",billing:"monthly",paidCents:4265};
+const purchase={paymentRef:"sandbox:verified-payment-1",buyerId:"buyer",sellerId:"seller",promoCode:" vendedor_1 ",plan:"premium",billing:"monthly",paidCents:4265,paymentMethod:"card"};
 
 test("calculates commission from actual paid cents using integer basis points",()=>{
   assert.equal(service.calculateCommissionCents(4265,1000),427);
@@ -17,6 +17,7 @@ function mockLedger(){
   const tx={
     couponRedemption:{
       findUnique:async({where})=>rows.get(where.paymentRef)||null,
+      findFirst:async({where})=>[...rows.values()].find(row=>row.buyerId===where.buyerId&&row.billing===where.billing&&(typeof where.paymentMethod==="string"?row.paymentMethod===where.paymentMethod:where.paymentMethod.in.includes(row.paymentMethod)))||null,
       create:async({data})=>{creates++;const row={...data,id:"record",createdAt:new Date()};rows.set(data.paymentRef,row);return row;},
       updateMany:async({where,data})=>{const row=rows.get(where.paymentRef);if(!row||row.status!==where.status)return {count:0};rows.set(row.paymentRef,{...row,...data});return {count:1};}
     },
@@ -130,4 +131,28 @@ test("commission access honors a secondary affiliate role, revocation and author
   await assert.rejects(service.listCommissions({}, {...mixed,roles:[]}, {}, true),{status:403});
   db.staffAccess.findUnique=async()=>({...mixed,roles:["CONTENT"],student:{status:"ACTIVE"}});
   await assert.rejects(service.listCommissions(db,mixed,{},true),{status:403});
+});
+
+test("automatic Pix only earns acquisition commission once, including transaction replay and reactivation",async()=>{
+  const db=mockLedger();
+  const first={...purchase,paymentMethod:"pix_automatic"};
+  assert.equal((await service.recordConfirmedRedemption(db,first)).commissionCents,427);
+  assert.equal((await service.recordConfirmedRedemption(db,first)).commissionCents,427);
+  for(const [i,paymentMethod] of ["pix_automatic","card","pix","pix_automatic"].entries()){
+    const row=await service.recordConfirmedRedemption(db,{...first,paymentMethod,paymentRef:"new:"+i});
+    assert.equal(row.commissionCents,0);
+    assert.equal(row.commissionBps,0);
+    assert.equal(row.status,"CONFIRMED");
+  }
+  await assert.rejects(service.recordConfirmedRedemption(db,{...first,paymentRef:"new:other",promoCode:"EXTRA"}),{status:409});
+  await service.markRefundedRedemption(db,first.paymentRef);
+  assert.equal((await service.recordConfirmedRedemption(db,{...first,paymentRef:"new:refund"})).commissionCents,0);
+});
+test("monthly card earns recurring commission until automatic Pix; subsequent payment never resets acquisition",async()=>{
+  const db=mockLedger();
+  assert.equal((await service.recordConfirmedRedemption(db,purchase)).commissionCents,427);
+  assert.equal((await service.recordConfirmedRedemption(db,{...purchase,paymentRef:"card2"})).commissionCents,427);
+  assert.equal((await service.recordConfirmedRedemption(db,{...purchase,paymentRef:"pix1",paymentMethod:"pix_automatic"})).commissionCents,0);
+  assert.equal((await service.recordConfirmedRedemption(db,{...purchase,paymentRef:"card3"})).commissionCents,0);
+  for(const paymentMethod of [undefined,"unknown"])await assert.rejects(service.recordConfirmedRedemption(db,{...purchase,paymentRef:"bad",paymentMethod}),{status:400});
 });

@@ -1,4 +1,4 @@
-const { normalizePromoCode }=require("./CheckoutQuoteService");
+const { normalizePromoCode, findMonthlyCoupon }=require("./CheckoutQuoteService");
 const {hasStaffRole}=require("./staffRoles");
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
 const maxCents=2147483647; // Prisma Int limits.
@@ -12,18 +12,19 @@ function calculateCommissionCents(paidCents,commissionBps){
 
 function readConfirmedPayment(input){
   if(!input||typeof input!=="object"||Array.isArray(input))throw fail("Pagamento inválido.");
-  const {paymentRef,buyerId,sellerId,paidCents,billing}=input;
+  const {paymentRef,buyerId,sellerId,paidCents,billing,paymentMethod}=input;
   // These fields must come from trusted server-side payment intent data, never from browser payloads.
   const promoCode=normalizePromoCode(input.promoCode);
   const plan=typeof input.plan==="string"?input.plan.toUpperCase():null;
   if(!cleanId(paymentRef,240)||!cleanId(buyerId)||!cleanId(sellerId)||buyerId===sellerId||
     !promoCode||!["PRO","PREMIUM"].includes(plan)||!["monthly","annual"].includes(billing)||
+    !["card","pix","pix_automatic"].includes(paymentMethod)||(paymentMethod==="pix_automatic"&&billing!=="monthly")||
     !intIn(paidCents,1,maxCents))throw fail("Dados de pagamento confirmado inválidos.");
-  return {paymentRef,buyerId,sellerId,promoCode,plan,billing,paidCents};
+  return {paymentRef,buyerId,sellerId,promoCode,plan,billing,paidCents,paymentMethod};
 }
 
 function samePayment(previous,data){
-  for(const key of ["paymentRef","buyerId","sellerId","promoCode","plan","billing","paidCents"]){
+  for(const key of ["paymentRef","buyerId","sellerId","promoCode","plan","billing","paidCents","paymentMethod"]){
     if(previous[key]!==data[key])throw fail("A referência já está vinculada a outro pagamento.",409);
   }
   return previous;
@@ -32,7 +33,7 @@ function samePayment(previous,data){
 /**
  * INTERNAL integration point for a later, authenticated and verified payment webhook.
  * Caller must verify payment status, amount and the server-owned original attribution,
- * using resolveCouponSeller at payment creation. paymentRef must be unique across providers.
+ * using resolveCheckoutAttribution at payment creation. paymentRef must be unique across providers.
  * It is deliberately not exposed as a route. Checkout quotes never call this function.
  * The current commission rate is snapshotted on the first confirmed payment, not on retries.
  * We retain the originally attributed seller ID/code even if the code is later renamed,
@@ -46,18 +47,28 @@ async function recordConfirmedRedemption(db,confirmedPayment){
     const seller=await tx.staffAccess.findUnique({where:{studentId:data.sellerId},select:{studentId:true,commissionBps:true}});
     const buyer=await tx.student.findUnique({where:{id:data.buyerId},select:{id:true,role:true}});
     if(!seller||!buyer||buyer.role!=="STUDENT")throw fail("Atribuição do pagamento não encontrada.",404);
-    const commissionBps=seller.commissionBps;
+    const recurring=data.billing==="monthly";
+    const original=recurring?await findMonthlyCoupon(tx,data.buyerId):null;
+    if(original&&(original.sellerId!==data.sellerId||original.promoCode!==data.promoCode))throw fail("Cupom recorrente já vinculado ao cliente.",409);
+    // Once a discounted automatic Pix has been paid, switching mandates or
+    // payment methods must never generate another acquisition commission.
+    const previousPix=original?await tx.couponRedemption.findFirst({
+      where:{buyerId:data.buyerId,billing:"monthly",paymentMethod:"pix_automatic"},
+      select:{id:true}
+    }):null;
+    const suppressCommission=recurring&&Boolean(previousPix|| (original&&data.paymentMethod==="pix_automatic"));
+    const commissionBps=suppressCommission?0:seller.commissionBps;
     const commissionCents=calculateCommissionCents(data.paidCents,commissionBps);
     return tx.couponRedemption.create({data:{...data,commissionBps,commissionCents,status:"CONFIRMED"}});
   };
   // Idempotent on duplicate provider notification, including concurrent delivery.
-  for(let attempt=0;attempt<2;attempt++){
+  for(let attempt=0;attempt<4;attempt++){
     try{return await db.$transaction(record,{isolationLevel:"Serializable"});}
     catch(error){
       if(error.code==="P2002"||error.code==="P2034"){
         const previous=await db.couponRedemption.findUnique({where:{paymentRef:data.paymentRef}});
         if(previous)return samePayment(previous,data);
-        if(error.code==="P2034"&&attempt===0)continue;
+        if(error.code==="P2034"&&attempt<3)continue;
         throw fail("Conflito ao registrar pagamento confirmado. Tente novamente.",409);
       }
       throw error;

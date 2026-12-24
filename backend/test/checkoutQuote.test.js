@@ -2,7 +2,7 @@ const {test}=require("node:test");
 const assert=require("node:assert/strict");
 const {checkoutQuote,resolveCouponSeller}=require("../src/services/CheckoutQuoteService");
 const user={id:"buyer",status:"ACTIVE"};
-const db={staffAccess:{findFirst:async query=>{
+const db={couponRedemption:{findFirst:async()=>null},staffAccess:{findFirst:async query=>{
   const where=query.where;
   assert.deepEqual(where.roles,{has:"AFFILIATE"}); assert.equal(where.removedAt,null);
   assert.equal(where.active,true);
@@ -26,4 +26,22 @@ test("unavailable seller, invalid plan/body, inactive buyer and self-referral re
   await assert.rejects(checkoutQuote(db,{plan:["pro"],billing:"annual",code:"VENDEDOR_1"},user),{statusCode:400});
   await assert.rejects(checkoutQuote(db,{plan:"pro",billing:"annual",code:"VENDEDOR_1"},null),{statusCode:401});
   await assert.rejects(checkoutQuote(db,{plan:"pro",billing:"annual",code:"VENDEDOR_1"},{id:"seller",status:"ACTIVE"}),{statusCode:400});
+});
+
+test("monthly coupon retains discount after cancellation, reactivation or payment method switch",async()=>{
+  const stored={couponRedemption:{findFirst:async({where})=>{
+    assert.equal(where.buyerId,"buyer");
+    assert.equal(where.billing,"monthly");
+    return {sellerId:"seller",promoCode:"OLD_CODE",paymentMethod:"pix_automatic"};
+  }},staffAccess:{findFirst:async()=>{throw Error("original coupon no longer needs an active seller");}}};
+  for(const paymentMethod of ["card","pix_automatic","pix"]){
+    const quote=await checkoutQuote(stored,{plan:"premium",billing:"monthly",paymentMethod,code:"OTHER"},user);
+    assert.equal(quote.code,"OLD_CODE");
+    assert.equal(quote.retained,true);
+    assert.equal(quote.recurring,true);
+    assert.equal(quote.discountedTotalCents,4265);
+  }
+  assert.equal(await checkoutQuote(stored,{plan:"premium",billing:"annual",paymentMethod:"card"},user),null);
+  assert.equal(await checkoutQuote(db,{plan:"premium",billing:"monthly",paymentMethod:"card"},user),null);
+  await assert.rejects(checkoutQuote(db,{plan:"premium",billing:"annual",paymentMethod:"pix_automatic",code:"VENDEDOR_1"},user),{statusCode:400});
 });
