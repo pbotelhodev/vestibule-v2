@@ -4,6 +4,7 @@ import { ArrowRight, ArrowUpRight, BookOpenCheck, Clock3, Target, BarChart3, His
 import { getStudentResults } from "../../../services/dashboard/callDashboard";
 import { getSimulations, getAttemptOverview } from "../../../services/simulations/serviceSimulations";
 import { getStudentRanking } from "../../../services/performace/servicesPerformace";
+import ReviewQueue from "../../../components/student/dashboard/ReviewQueue";
 import CardSkeleton from "../../../components/ui/CardSkeleton";
 
 const themes = {
@@ -160,6 +161,8 @@ export default function StudentDashboard() {
   const theme = themes[plan];
   const [state,setState] = useState({data:null,simulations:[],overview:null,ranking:null,resultError:false,catalogError:false,rankingError:false,loading:true});
   const [retry,setRetry] = useState(0);
+  const [tab,setTab] = useState("overview");
+  const [reviewCount,setReviewCount] = useState(null);
   useEffect(()=>{
     let active=true; setState({data:null,simulations:[],overview:null,ranking:null,resultError:false,catalogError:false,rankingError:false,loading:true});
     Promise.allSettled([getStudentResults(),getSimulations(),getAttemptOverview(), plan==="premium" ? getStudentRanking() : Promise.resolve(null)]).then(([results,catalog,overview,ranking])=>{
@@ -178,11 +181,15 @@ export default function StudentDashboard() {
       <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,#e2e8f0_1px,transparent_1px),linear-gradient(to_bottom,#e2e8f0_1px,transparent_1px)] bg-size-[56px_56px] opacity-25"/>
       <div className="relative grid gap-4 lg:grid-cols-[minmax(0,1fr)_17rem] lg:items-center 2xl:grid-cols-[minmax(0,1fr)_20rem]"><div><p className={"text-xs font-bold uppercase tracking-[.18em] "+theme.color}>{plan==="premium"?"Preparação premium":plan==="pro"?"Seu espaço Pro":"Seu espaço de estudos"}</p><h1 className="mt-3 max-w-3xl text-3xl font-bold leading-tight tracking-tight text-blue-950 sm:text-4xl">Olá, {student.nickname?.trim() || student.name?.split(" ")[0] || "estudante"}.<span className={"mt-1 block "+theme.color}>{theme.headline}</span></h1><p className="mt-4 max-w-2xl text-sm leading-6 text-slate-600 sm:text-base">{theme.tagline}</p><div className="mt-5 flex flex-col gap-2 sm:flex-row sm:flex-wrap"><Button to="/student/simulados" theme={theme}>Explorar simulados <ArrowRight className="size-4"/></Button><Button to="/student/desempenho" theme={theme} secondary>Ver desempenho</Button></div></div><Quota quota={quota} plan={plan} theme={theme}/></div>
     </header>
+    {plan==="premium" && <nav aria-label="Dashboard Premium" className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-sm"><button type="button" aria-pressed={tab==="overview"} onClick={()=>setTab("overview")} className={"rounded-lg px-4 py-2.5 text-sm font-semibold transition "+(tab==="overview"?"bg-teal-700 text-white":"text-slate-600 hover:bg-teal-50")}>Visão geral</button><button type="button" aria-pressed={tab==="review"} onClick={()=>setTab("review")} className={"rounded-lg px-4 py-2.5 text-sm font-semibold transition "+(tab==="review"?"bg-teal-700 text-white":"text-slate-600 hover:bg-teal-50")}>Questões para revisão {reviewCount != null && <span className="ml-1 inline-flex min-w-6 justify-center rounded-full bg-white/25 px-2 py-0.5 text-xs ring-1 ring-teal-300">{reviewCount}</span>}</button></nav>}
+    {plan==="premium" && <div hidden={tab!=="review"}><ReviewQueue key={student.id} studentId={student.id} onCountChange={setReviewCount}/></div>}
+    {(plan!=="premium" || tab!=="review") && <>
     {(resultError||catalogError)&&<div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"><span>Parte dos dados não pôde ser carregada. Nenhum valor foi estimado.</span><button onClick={()=>setRetry(x=>x+1)} className="font-bold underline" type="button">Tentar novamente</button></div>}
     <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">{metrics.map(({label,value,Icon})=><article key={label} className="flex min-w-0 items-center gap-2.5 rounded-xl border border-slate-200 bg-white p-3 shadow-sm shadow-slate-900/5 sm:gap-3 sm:p-4"><Icon aria-hidden="true" className={"hidden size-5 shrink-0 sm:block "+theme.color}/><div className="min-w-0"><strong className="block text-xl font-bold tabular-nums tracking-tight text-blue-950 sm:text-2xl">{value}</strong><p className="mt-1 text-xs font-medium leading-5 text-slate-500">{label}</p></div></article>)}</div>
     {plan==="free" ? <><HistoryCards data={data} theme={theme} plan={plan} error={resultError}/><Simulations simulations={simulations} overview={overview} data={data} plan={plan} theme={theme} failed={catalogError}/></> : <>
-      {plan==="premium" && <div className="space-y-4"><div className="grid gap-3 lg:grid-cols-3"><Goal student={student} data={data} theme={theme}/><div className="contents"><EssayCard theme={theme}/><RankingCard theme={theme} ranking={ranking} error={rankingError}/></div></div><Priorities recommendations={data?.recommendations} theme={theme}/></div>}
+      {plan==="premium" && <div className="space-y-4"><div className="grid items-start gap-3 lg:grid-cols-[1fr_1fr]"><div className="grid gap-3"><Goal student={student} data={data} theme={theme}/><section className={box}><div className="flex items-center justify-between gap-4"><div><h2 className="font-bold text-blue-950">Questões para revisão</h2><p className="mt-2 text-sm text-slate-500">{reviewCount == null ? "Consulte sua fila de questões marcadas." : reviewCount===0 ? "Nenhuma questão pendente." : reviewCount+" "+(reviewCount===1?"questão pendente":"questões pendentes")}</p></div><button type="button" onClick={()=>setTab("review")} className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border border-teal-200 px-3 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-50">Revisar <ArrowRight className="size-4"/></button></div></section></div><div className="grid gap-3"><EssayCard theme={theme}/><RankingCard theme={theme} ranking={ranking} error={rankingError}/></div></div><Priorities recommendations={data?.recommendations} theme={theme}/></div>}
       <MonthComparison monthly={data?.monthly} theme={theme}/><Subjects subjects={data?.subjectsPerformance} theme={theme}/><Simulations simulations={simulations} overview={overview} data={data} plan={plan} theme={theme} failed={catalogError}/><HistoryCards data={data} theme={theme} plan={plan} error={resultError}/>
+    </>}
     </>}
   </section>;
 }

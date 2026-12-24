@@ -150,7 +150,7 @@ const createAttempt = async (publicId, data, authenticatedStudent) => {
     return {
       questionId: question.id,
       alternativeId,
-      markedForReview: review[question.id] === true,
+      markedForReview: access.plan === "premium" && review[question.id] === true,
     };
   });
 

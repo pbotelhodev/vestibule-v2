@@ -18,7 +18,8 @@ import {
   Sparkles,
 } from "lucide-react";
 
-import { useNavigate } from "react-router-dom";
+import { useEffect } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 
 /* ======================================================
    IDENTIDADE VISUAL DOS PLANOS
@@ -124,6 +125,13 @@ const StudentSimulationResultContent = ({
   result,
 }) => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const focusQuestion = searchParams.get("questao");
+  useEffect(() => {
+    if (!focusQuestion || !result) return;
+    const target = document.getElementById("correction-"+focusQuestion);
+    if (target) target.scrollIntoView({block:"center", behavior:"instant"});
+  }, [focusQuestion,result]);
 
   /* Plano do estudante */
   const studentPlan = result?.plan ?? student?.planActive?.toLowerCase() ?? "free";
@@ -673,7 +681,8 @@ const StudentSimulationResultContent = ({
               return (
                 <article
                   key={question.id}
-                  className="flex min-w-0 flex-col rounded-lg border border-slate-200 bg-white p-3.5"
+                  id={"correction-"+question.id}
+                  className={"flex min-w-0 flex-col rounded-lg border bg-white p-3.5 "+(focusQuestion===question.id?"border-teal-400 ring-2 ring-teal-100":"border-slate-200")}
                 >
                   {/* Identificação da questão */}
                   <div className="flex flex-wrap items-center gap-2">

@@ -46,6 +46,15 @@ app.get("/api/student/ranking", require("./middlewares/attemptIdentity"), async 
   catch (error) { next(error); }
 });
 
+app.get("/api/student/review-queue", require("./middlewares/attemptIdentity"), async (req,res,next) => {
+  try { res.json({ questions: await require("./services/reviewQueue").listReviewQueue(require("./db/prisma"), req.user) }); }
+  catch (error) { if (error.status) return res.status(error.status).json({ error: error.message }); next(error); }
+});
+app.patch("/api/student/review-queue/:id", require("./middlewares/attemptIdentity"), async (req,res,next) => {
+  try { await require("./services/reviewQueue").markReviewed(require("./db/prisma"), req.user, req.params.id); res.sendStatus(204); }
+  catch (error) { if (error.status) return res.status(error.status).json({ error: error.message }); next(error); }
+});
+
 /* Rotas dos simulados */
 app.get("/api/simulations/attempt-summary",
   require("./middlewares/attemptIdentity"),

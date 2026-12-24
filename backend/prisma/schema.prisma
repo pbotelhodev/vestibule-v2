@@ -171,6 +171,7 @@ model AttemptAnswer {
   questionId      String
   alternativeId   String?
   markedForReview Boolean     @default(false)
+  reviewedAt      DateTime?
 
   attempt         Attempt     @relation(fields: [attemptId], references: [id])
   question        Question    @relation(fields: [questionId], references: [id])
