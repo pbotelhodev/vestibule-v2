@@ -5,6 +5,7 @@ import Header from "../../components/ui/Header";
 import Footer from "../../components/ui/Footer";
 import HeroMockup from "../../components/ui/HeroMockup";
 import previewIcon from "../../assets/vestibule-icon-green.png";
+import desktopPreview from "../../assets/dashboard-desktop.png";
 
 /* Icons */
 import { ChevronRight, Building2, GraduationCap, School, Check, ChevronDown, ArrowRight, ArrowUpRight, LayoutDashboard, ClipboardList, ChartNoAxesColumnIncreasing, Trophy, UserRound, BookOpenCheck, Target, BarChart3, Clock3, Sparkles, Monitor, Tablet, Smartphone, Menu, LogOut, FilePenLine } from "lucide-react";
@@ -39,7 +40,7 @@ function DashboardPreview() {
   return <figure className="mx-auto w-full max-w-[860px]">
     <div className="mb-3 flex justify-center"><div role="group" aria-label="Escolha o dispositivo para visualizar" className="inline-flex flex-wrap justify-center gap-1 rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm">{devices.map(({key,label,Icon})=><button type="button" key={key} onClick={()=>setSelected(key)} aria-pressed={mode===key} className={"inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-teal-500 sm:px-4 sm:text-sm "+(mode===key?"bg-teal-50 text-teal-800 ring-1 ring-teal-200":"text-slate-600 hover:bg-slate-50")}><Icon className="size-4"/>{label}</button>)}</div></div>
     <div ref={frameRef} className="relative mx-auto w-full overflow-hidden rounded-2xl ring-1 ring-slate-200 shadow-sm" style={{maxWidth:w,aspectRatio:w+"/"+h}}>
-      <div className="absolute top-0 left-0 flex origin-top-left flex-col bg-white" style={{width:w,height:h,transform:"scale("+scale+")"}}>
+      {desktop ? <img src={desktopPreview} alt="Painel Premium do Vestibule no computador" className="absolute inset-0 h-full w-full object-contain" width={1920} height={1080}/> : <div className="absolute top-0 left-0 flex origin-top-left flex-col bg-white" style={{width:w,height:h,transform:"scale("+scale+")"}}>
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2.5 sm:px-4"><div aria-hidden="true" className="flex shrink-0 items-center gap-1.5"><span className="size-2 rounded-full bg-rose-300"/><span className="size-2 rounded-full bg-amber-300"/><span className="size-2 rounded-full bg-emerald-300"/></div><span className="truncate text-xs font-semibold text-slate-600">Vestibule · Área do aluno</span><span className="shrink-0 rounded-full border border-teal-200 bg-teal-50 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-teal-800">Demo</span></div>
         <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
           {!mobile&&<aside aria-label="Prévia do menu" className="flex w-14 shrink-0 flex-col border-r border-slate-200 bg-white"><div className="grid h-10 shrink-0 place-items-center border-b border-slate-100"><img src={previewIcon} alt="Vestibule" className="size-7 object-contain"/></div><div className="grid min-w-0 grid-cols-1 gap-0.5 px-1 py-1">{nav.map(({Icon,label},i)=><div key={label} title={label} aria-label={label} className={"flex h-9 min-w-0 flex-col items-center justify-center gap-0.5 overflow-hidden rounded-lg "+(i===0?"bg-teal-50 text-teal-800":"text-slate-500")}><Icon className="size-4"/><span className="block max-w-full text-center text-[8px] leading-3 font-semibold">{label}</span></div>)}</div><div className="mt-auto flex h-8 shrink-0 flex-col items-center justify-center gap-0.5 border-t border-slate-100 text-slate-500"><LogOut className="size-4"/><span className="text-[10px] font-semibold">Sair</span></div></aside>}
@@ -57,7 +58,7 @@ function DashboardPreview() {
           </div>
         </div>
       </div>
-    </div>
+    }</div>
     <figcaption className="sr-only">Prévia ilustrativa com dados demonstrativos. Proporções reais de cada dispositivo.</figcaption>
   </figure>;
 }
