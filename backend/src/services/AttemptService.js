@@ -618,23 +618,19 @@ const getSimulationAttempts = async (publicId, authenticatedStudent, database = 
 
   const simulation = await database.simulation.findUnique({
     where: { publicId },
-    select: { id: true, ownerInstitutionId:true,requiredPlan:true, _count: { select: { questions:true } } },
+    select: { id: true, ownerInstitutionId:true,requiredPlan:true,published:true,reviewStatus:true,deletedAt:true, _count: { select: { questions:true } } },
   });
 
   if (!simulation||options.personalOnly&&simulation.ownerInstitutionId) {
     throw createError("Simulado não encontrado.", 404);
   }
 
-  const attempts = await database.attempt.findMany({
-    where: {
-      simulationId: simulation.id,
-      studentId: access.studentId,
-      deletedAt:null,
-      ...(options.personalOnly?{institutionId:null}:{}),
-    },
-    orderBy: {
-      finishedAt: "desc",
-    },
+  const where={simulationId:simulation.id,studentId:access.studentId,deletedAt:null,...(options.personalOnly?{institutionId:null}:{})};
+  const query=options.query,paged=query?.pageSize!=null,page=Math.max(1,Math.min(100000,Number.parseInt(query?.page,10)||1)),pageSize=[30,50,100].includes(Number(query?.pageSize))?Number(query.pageSize):30;
+  const attempts=await database.attempt.findMany({
+    where,
+    ...(paged?{skip:(page-1)*pageSize,take:pageSize}:{}),
+    orderBy:[{finishedAt:"desc"},{id:"desc"}],
     select: {
       id: true,
       startedAt: true,
@@ -647,12 +643,18 @@ const getSimulationAttempts = async (publicId, authenticatedStudent, database = 
     const historicalPolicy=await institutionSimulationPolicy(database,access.student);
     if(!(await simulationEntitlement(database,historicalPolicy,simulation)).allowed)throw createError("Simulado não encontrado.",404);
   }
-  return attempts.map(({answers,...attempt})=>{
+  const items=attempts.map(({answers,...attempt})=>{
     const totalQuestions=simulation._count.questions;
     const correctAnswers=answers.filter(answer=>answer.alternative?.isCorrect===true).length;
     const percentage=totalQuestions>0?Number((correctAnswers/totalQuestions*100).toFixed(2)):0;
     return {...attempt,totalQuestions,correctAnswers,percentage};
   });
+  if(!paged)return items;
+  const total=await database.attempt.count({where});
+  const quota=await getQuota(database,access);
+  const entitlement=simulation.published&&simulation.reviewStatus==="APPROVED"&&!simulation.deletedAt?await simulationEntitlement(database,await personalOnlyPolicy(database,access.student),simulation):{allowed:false,institutionId:null};
+  const attemptAccess=simulationAttemptAccess({plan:access.plan,quota,count:total,simulation,entitlement});
+  return {items,total,page,pageSize,attemptAccess:{...attemptAccess,plan:access.plan}};
 };
 
 /* ======================================================

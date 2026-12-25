@@ -10,7 +10,7 @@ const getStudentResults = async (student) => {
     getQuota(db, { studentId: student.id, plan }, now),
     db.attempt.findMany({
       where: { studentId: student.id, deletedAt:null, institutionId:null },
-      orderBy: { registeredAt: "desc" },
+      orderBy: [{registeredAt:"desc"},{id:"desc"}],
       select: {
         id: true, startedAt: true, finishedAt: true, registeredAt: true,
         simulation: { select: { publicId: true, title: true } },
@@ -19,7 +19,7 @@ const getStudentResults = async (student) => {
     }),
   ]);
   const summary = summarize(attempts);
-  const simulationsHistory = attempts.slice(0,50).map(attempt => {
+  const simulationsHistory = attempts.slice(0,30).map(attempt => {
     const hit = attempt.answers.filter(a => a.alternative?.isCorrect).length;
     const percentage = percent(hit,attempt.answers.length) ?? 0;
     return { id:attempt.id, publicId:attempt.simulation.publicId, title:attempt.simulation.title, finishedAt:attempt.finishedAt, percentage, score:percentage * 10 };
@@ -34,4 +34,11 @@ const getStudentResults = async (student) => {
   };
 };
 
-module.exports = { getStudentResults };
+async function getStudentHistoryPage(student,query={},database=db){
+ const page=Math.max(1,Math.min(100000,Number.parseInt(query.page,10)||1)),pageSize=[30,50,100].includes(Number(query.pageSize))?Number(query.pageSize):30;
+ const where={studentId:student.id,deletedAt:null,institutionId:null};
+ const [attempts,total]=await Promise.all([database.attempt.findMany({where,skip:(page-1)*pageSize,take:pageSize,orderBy:[{registeredAt:"desc"},{id:"desc"}],select:{id:true,finishedAt:true,simulation:{select:{publicId:true,title:true}},answers:{select:{alternative:{select:{isCorrect:true}}}}}}),database.attempt.count({where})]);
+ const items=attempts.map(attempt=>{const hit=attempt.answers.filter(a=>a.alternative?.isCorrect).length;const percentage=percent(hit,attempt.answers.length)??0;return {id:attempt.id,publicId:attempt.simulation.publicId,title:attempt.simulation.title,finishedAt:attempt.finishedAt,percentage,score:percentage*10};});
+ return {items,total,page,pageSize};
+}
+module.exports = { getStudentResults, getStudentHistoryPage };

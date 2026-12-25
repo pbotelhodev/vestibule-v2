@@ -99,6 +99,10 @@ app.use("/api/staff",
   require("./routes/EmailChangeRoute").staff,
   require("./routes/AttemptRemovalRoute").staff
 );
+app.get("/api/student/results/history",require("./middlewares/attemptIdentity"),async(req,res,next)=>{
+ try{res.json(await require("./services/StudentResultsService").getStudentHistoryPage(req.user,req.query));}
+ catch(error){if(error.status||error.statusCode)return res.status(error.status||error.statusCode).json({message:error.message});next(error);}
+});
 app.get("/api/student/results", require("./middlewares/attemptIdentity"), async (req,res,next) => {
   try { res.json({ results: await require("./services/StudentResultsService").getStudentResults(req.user) }); }
   catch (error) { next(error); }

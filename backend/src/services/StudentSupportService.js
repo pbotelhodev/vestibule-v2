@@ -23,13 +23,16 @@ async function assertStudent(db,actor){if(!actor)throw fail("Sessão inválida."
 async function assertStaff(db,staff,role){if(!staff?.active||staff.removedAt||!staff.studentId||!hasStaffRole(staff,role))throw fail("Acesso não autorizado.",403);const row=await db.staffAccess.findUnique({where:{studentId:staff.studentId},select:{active:true,removedAt:true,roles:true,role:true,student:{select:{status:true}}}});if(!row?.active||row.removedAt||row.student?.status!=="ACTIVE"||!hasStaffRole(row,role))throw fail("Acesso não autorizado.",403);}
 const audit=(db,actor,action,targetId,details)=>db.staffAudit.create({data:{actorStudentId:actor,action,targetType:"SUPPORT_TICKET",targetId,details}});
 const invoiceWhere=actor=>({accountId:actor,status:"CONFIRMED",billing:{in:["monthly","annual"]},paidAt:{not:null},refundRequest:{is:null}});
-async function listOwnSupport(db,actor,now=new Date()){
+async function listOwnSupport(db,actor,now=new Date(),query={}){
  await assertStudent(db,actor);
- const [items,invoices]=await Promise.all([
-  db.supportTicket.findMany({where:{subjectId:actor,createdBy:actor,source:{in:["STUDENT","REFUND","ACCOUNT_ACCESS"]}},select:studentTicket,take:50,orderBy:[{updatedAt:"desc"},{id:"asc"}]}),
-  db.billingInvoice.findMany({where:{...invoiceWhere(actor),paidAt:{gte:new Date(+now-32*86400000),lte:now}},select:publicInvoice,orderBy:{paidAt:"desc"},take:100})
+ const page=Math.max(1,Math.min(100000,Number.parseInt(query.page,10)||1)),pageSize=[30,50,100].includes(Number(query.pageSize))?Number(query.pageSize):30;
+ const where={subjectId:actor,createdBy:actor,source:{in:["STUDENT","REFUND","ACCOUNT_ACCESS"]}};
+ const [items,invoices,total]=await Promise.all([
+  db.supportTicket.findMany({where,select:studentTicket,skip:(page-1)*pageSize,take:pageSize,orderBy:[{updatedAt:"desc"},{id:"asc"}]}),
+  db.billingInvoice.findMany({where:{...invoiceWhere(actor),paidAt:{gte:new Date(+now-32*86400000),lte:now}},select:publicInvoice,orderBy:{paidAt:"desc"},take:100}),
+  query.pageSize!=null?db.supportTicket.count({where}):Promise.resolve(null)
  ]);
- return {items,eligibleInvoices:invoices.filter(x=>eligibleInvoice(x,now))};
+ return {items,total:total??items.length,page,pageSize,eligibleInvoices:invoices.filter(x=>eligibleInvoice(x,now))};
 }
 async function createOwnTicket(db,actor,input){
  const body=fields(input,["title","description"]);

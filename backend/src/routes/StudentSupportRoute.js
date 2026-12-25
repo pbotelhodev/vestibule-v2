@@ -7,7 +7,7 @@ const db=()=>require("../db/prisma");
 const limit=rateLimit({windowMs:15*60*1000,limit:12,standardHeaders:"draft-7",legacyHeaders:false,keyGenerator:req=>req.user.id,message:{message:"Muitas solicitações. Aguarde alguns minutos."}});
 const replyLimit=rateLimit({windowMs:15*60*1000,limit:60,standardHeaders:"draft-7",legacyHeaders:false,keyGenerator:req=>req.user.id,message:{message:"Muitas respostas. Aguarde alguns minutos."}});
 const run=fn=>async(req,res,next)=>{res.set("Cache-Control","no-store");try{await fn(req,res)}catch(e){if(e.status)return res.status(e.status).json({message:e.message});next(e)}};
-router.get("/",identity,run(async(req,res)=>res.json(await svc.listOwnSupport(db(),req.user.id))));
+router.get("/",identity,run(async(req,res)=>res.json(await svc.listOwnSupport(db(),req.user.id,new Date(),req.query))));
 router.post("/",identity,limit,run(async(req,res)=>res.status(201).json({item:await svc.createOwnTicket(db(),req.user.id,req.body)})));
 router.post("/refund",identity,limit,run(async(req,res)=>res.status(201).json({item:await svc.createOwnRefund(db(),req.user.id,req.body)})));
 router.post("/refund/:id/contest",identity,limit,run(async(req,res)=>res.json({item:await svc.contestOwnRefund(db(),req.user.id,req.params.id,req.body)})));

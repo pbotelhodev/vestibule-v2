@@ -1,3 +1,6 @@
+import api from "../../../services/api";
+import {useInfiniteList} from "../../../services/useInfiniteList";
+import InfiniteListFooter from "../../../components/ui/InfiniteListFooter";
 import { useEffect, useState } from "react";
 import { useParams, useOutletContext, Link } from "react-router-dom";
 import {
@@ -18,8 +21,6 @@ import CardSkeleton from "../../../components/ui/CardSkeleton";
 import TicketProtocol from "../../../components/ui/TicketProtocol";
 import {
   getAttemptResult,
-  getSimulationAttempts,
-  getAttemptOverview,
 } from "../../../services/simulations/serviceSimulations";
 
 const planAccent = {
@@ -44,8 +45,8 @@ const StudentSimulationResult = () => {
   const theme = planAccent[student?.planActive?.toLowerCase()] ?? planAccent.free;
 
   const [result, setResult] = useState(null);
-  const [attempts, setAttempts] = useState([]);
-  const [attemptAccess, setAttemptAccess] = useState(null);
+  const list=useInfiniteList({api,path:!attemptId&&studentId?'/simulations/'+encodeURIComponent(simulationId)+'/attempts':null,errorText:e=>e.response?.status===404?"not-found":"load"});
+  const attempts=list.items,attemptAccess=list.data?.attemptAccess;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [retry, setRetry] = useState(0);
@@ -56,23 +57,11 @@ const StudentSimulationResult = () => {
       setLoading(true);
       setError(null);
       setResult(null);
-      setAttempts([]);
-      setAttemptAccess(null);
       try {
         if (!studentId) throw new Error("Estudante não identificado");
         if (attemptId) {
           const data = await getAttemptResult(simulationId, attemptId);
           if (active) setResult(data);
-        } else {
-          const data = await getSimulationAttempts(simulationId);
-          if (active) setAttempts(data);
-          // O histórico continua acessível mesmo se a consulta de limites falhar.
-          try {
-            const overview = await getAttemptOverview();
-            if (active) setAttemptAccess(overview);
-          } catch (error) {
-            console.error("Erro ao consultar limite de tentativas:", error);
-          }
         }
       } catch (error) {
         console.error("Erro ao carregar resultado:", error);
@@ -85,10 +74,11 @@ const StudentSimulationResult = () => {
     return () => { active = false; };
   }, [simulationId, attemptId, studentId, student?.planActive, retry]);
 
-  if (loading) return <CardSkeleton layout={attemptId ? "result" : "history"} count={6} />;
+  const activeError=attemptId?error:list.error;
+  if (attemptId?loading:list.loading) return <CardSkeleton layout={attemptId ? "result" : "history"} count={6} />;
 
-  if (error || (attemptId && !result)) {
-    const notFound = error === "not-found" || !error;
+  if (activeError || (attemptId && !result)) {
+    const notFound = activeError === "not-found" || !activeError;
     return (
       <SimulationStateCard
         icon={notFound ? FileSearch : RotateCcw}
@@ -101,7 +91,7 @@ const StudentSimulationResult = () => {
             <History className="size-4" /> Ver histórico
           </Link>
         ) : !notFound ? (
-          <button type="button" onClick={() => setRetry(value => value + 1)} className={`inline-flex min-h-10 items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white transition ${theme.button}`}>
+          <button type="button" onClick={() => attemptId?setRetry(value => value + 1):list.retry()} className={`inline-flex min-h-10 items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white transition ${theme.button}`}>
             <RotateCcw className="size-4" /> Tentar novamente
           </button>
         ) : null}
@@ -110,7 +100,7 @@ const StudentSimulationResult = () => {
   }
 
   if (!attemptId) {
-    const canRetry = attempts.length > 0 && attemptAccess?.plan === "premium" && attemptAccess?.canStart?.[simulationId] === true && attemptAccess?.perSimulation?.[simulationId]?.canRetry !== false;
+    const canRetry = attempts.length > 0 && attemptAccess?.plan === "premium" && attemptAccess?.canStart === true && attemptAccess?.canRetry === true;
     return (
       <section className="mx-auto w-full max-w-5xl space-y-4 px-2 py-3 sm:px-3">
         <header className="student-editorial-header flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4 shadow-sm sm:p-5">
@@ -126,7 +116,7 @@ const StudentSimulationResult = () => {
           </div>
           <div className="flex flex-wrap items-center gap-2">
           <span className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold ${theme.soft}`}>
-            <History className="size-4" /> {attempts.length} {attempts.length === 1 ? "tentativa registrada" : "tentativas registradas"}
+            <History className="size-4" /> {list.total} {list.total === 1 ? "tentativa registrada" : "tentativas registradas"}
           </span>
           {canRetry && <Link to={`/student/simulados/${simulationId}`} className={`inline-flex min-h-10 items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-white transition ${theme.button}`}><RotateCcw className="size-4" /> Refazer simulado</Link>}
           </div>
@@ -148,7 +138,7 @@ const StudentSimulationResult = () => {
                   <div className={`grid size-10 place-items-center rounded-lg border ${theme.soft}`}><BookOpenCheck className="size-5" strokeWidth={1.7} /></div>
                   {index === 0 && <span className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${theme.soft}`}>Mais recente</span>}
                 </div>
-                <h2 className="mt-4 text-base font-bold text-blue-950">Tentativa {attempts.length - index}</h2>
+                <h2 className="mt-4 text-base font-bold text-blue-950">Tentativa {list.total - index}</h2>
                 <div className={"mt-3 flex flex-wrap items-end justify-between gap-2 rounded-lg border px-3 py-3 "+theme.soft}>
                   <div><p className="text-xs font-semibold">Resultado</p><strong className="mt-1 block text-2xl font-bold tabular-nums">{Number.isFinite(attempt.percentage)?attempt.percentage.toLocaleString("pt-BR",{maximumFractionDigits:2})+"%":"—"}</strong></div>
                   <p className="text-xs font-semibold">{Number.isInteger(attempt.correctAnswers)?attempt.correctAnswers+" de "+attempt.totalQuestions+" acertos":"Resultado indisponível"}</p>
@@ -165,6 +155,7 @@ const StudentSimulationResult = () => {
             ))}
           </div>
         )}
+        <InfiniteListFooter list={list}/>
       </section>
     );
   }

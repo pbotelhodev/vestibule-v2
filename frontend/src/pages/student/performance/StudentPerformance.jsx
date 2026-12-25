@@ -1,3 +1,6 @@
+import api from "../../../services/api";
+import {useInfiniteList} from "../../../services/useInfiniteList";
+import InfiniteListFooter from "../../../components/ui/InfiniteListFooter";
 import { ArrowDownRight, ArrowRight, ArrowUpRight, BarChart3, BookOpen, CalendarDays, ChevronRight, RefreshCw, Sparkles, Target } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
@@ -104,18 +107,20 @@ function Summary({ subjects, data, theme, paid }) {
   </aside>;
 }
 
-function History({ history, theme, paid }) {
+function History({ list, theme, paid }) {
+  const history=list.items;
   return <article className={card}>
     {paid && <span className="text-xs font-bold uppercase tracking-[.2em]" style={{color:theme.dark}}>Análise {theme.name}</span>}
     <h2 className={`${heading} ${paid ? "mt-2" : ""}`}>Histórico dos últimos resultados</h2>
     <p className="mt-1 text-sm leading-6 text-slate-500">Acompanhe os últimos simulados e perceba a evolução do seu desempenho.</p>
-    {!history.length ? <div className="mt-6"><EmptyState theme={theme} title="Nenhum resultado ainda">Conclua um simulado para começar a construir seu histórico.</EmptyState></div> :
+    {list.loading ? <div role="status" className="mt-6 text-sm text-slate-500">Carregando histórico...</div> : list.error ? <p role="alert" className="mt-5 text-sm text-rose-700">{list.error} <button onClick={list.retry} className="underline">Tentar novamente</button></p> : !history.length ? <div className="mt-6"><EmptyState theme={theme} title="Nenhum resultado ainda">Conclua um simulado para começar a construir seu histórico.</EmptyState></div> :
       <div className="mt-5 grid max-h-[34rem] auto-rows-max gap-3 overflow-y-auto overscroll-contain pr-1 sm:grid-cols-2 lg:grid-cols-3 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-200">
         {history.map((item,i) => <article key={item.id ?? i} className="flex flex-col rounded-3xl border bg-white p-4 transition hover:-translate-y-0.5 hover:shadow-md" style={{borderColor:theme.border}}>
           <div className=""><h3 className="line-clamp-2 text-sm font-bold leading-5 text-blue-950">{item.title}</h3><p className="mt-1 text-xs font-medium text-slate-500">{formatDate(item.finishedAt)}</p></div>
           <div className="mt-3"><p className="text-xs font-bold text-slate-500">Acertos</p><strong className="mt-1 block text-2xl font-bold text-blue-950">{formatPercent(item.percentage)}</strong><div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full" style={{width:`${clamp(item.percentage)}%`,backgroundColor:theme.color}}/></div></div>
           {item.publicId && <Link to={`${simulationsPath}/${item.publicId}/${item.id || "resultado"}`} className="mt-3 inline-flex items-center gap-1 self-start text-xs font-bold" style={{color:theme.dark}}>Ver resultado <ChevronRight className="size-4"/></Link>}
         </article>)}
+        <div className="col-span-full"><InfiniteListFooter list={list}/></div>
       </div>}
   </article>;
 }
@@ -165,14 +170,14 @@ export default function StudentPerformance() {
     getStudentResults().then((result) => { if (active) { setData(result);setError(false); } }).catch(() => {if (active) setError(true);});
     return () => {active = false;};
   }, [student?.id, currentPlan, revision]);
-  const history = Array.isArray(data?.simulationsHistory) ? data.simulationsHistory : [];
+  const historyList=useInfiniteList({api,path:student?.id?"/student/results/history":null,params:{studentId:student?.id,revision},errorText:()=>"Não foi possível carregar o histórico."});
   const subjects = Array.isArray(data?.subjectsPerformance) ? data.subjectsPerformance : [];
   const recommendations = Array.isArray(data?.recommendations) ? data.recommendations : [];
   return <div className="relative mx-auto flex w-full max-w-450 flex-col gap-4 px-3 py-3 sm:px-5 sm:py-4 lg:px-6 xl:gap-5 xl:px-6 xl:py-5 2xl:px-8 2xl:py-7 min-[2200px]:max-w-495 min-[2200px]:px-10">
     <header className="student-editorial-header flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-5 sm:p-6"><div><p className="text-xs font-semibold student-editorial-accent">Análise de estudos · {theme.name}</p><h1 className="mt-2 text-3xl font-extrabold student-editorial-title">Seu desempenho</h1><p className="mt-1 text-sm student-editorial-copy">Cada questão respondida mostra um pouco mais da sua evolução.</p></div><Link to={simulationsPath} className={`inline-flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-bold text-white ${theme.button}`}>Explorar simulados <ArrowRight className="size-4" /></Link></header>
     {error ? <div className={card}><h2 className={heading}>Não conseguimos carregar os resultados.</h2><p className="mt-1 text-sm text-slate-600">Tente novamente em instantes.</p><button className="mt-4 flex items-center gap-2 text-sm font-bold" style={{color:theme.dark}} onClick={() => {setError(false);setRevision(n=>n+1);}}><RefreshCw className="size-4" /> Tentar novamente</button></div> : !data ? <CardSkeleton layout="performance" /> : <>
       <section className={sideGrid.replace("items-start", "items-stretch")}><SubjectsSection subjects={subjects} data={data} theme={theme} paid={rank >= planRank.pro}/><Summary subjects={subjects} data={data} theme={theme} paid={rank >= planRank.pro}/></section>
-      <section className={rank >= planRank.pro ? sideGrid.replace("items-start", "items-stretch") : ""}><History history={history} theme={theme} paid={rank >= planRank.pro}/>{rank >= planRank.pro && <MonthlySection monthly={data.monthly} theme={theme}/>}</section>
+      <section className={rank >= planRank.pro ? sideGrid.replace("items-start", "items-stretch") : ""}><History list={historyList} theme={theme} paid={rank >= planRank.pro}/>{rank >= planRank.pro && <MonthlySection monthly={data.monthly} theme={theme}/>}</section>
       {rank === planRank.premium && <Recommendations recommendations={recommendations} theme={theme}/>}
       {rank === planRank.free && <Upgrade to="pro" />}
       {rank === planRank.pro && <Upgrade to="premium" />}

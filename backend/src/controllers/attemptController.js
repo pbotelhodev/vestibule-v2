@@ -86,7 +86,7 @@ const listAttempts = async (req, res) => {
       });
     }
 
-    const attempts = await getSimulationAttempts(publicId, student,undefined,{personalOnly:true});
+    const attempts = await getSimulationAttempts(publicId, student,undefined,{personalOnly:true,query:req.query});
 
     return res.status(200).json(attempts);
   } catch (error) {
