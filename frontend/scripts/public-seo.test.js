@@ -1,0 +1,43 @@
+import fs from "node:fs";
+import path from "node:path";
+import assert from "node:assert/strict";
+import { publicPage, PUBLIC_PAGES, SITE_ORIGIN } from "../src/services/publicSeo.js";
+
+const output=path.resolve(process.argv[2] || "dist");
+const read=(name)=>fs.readFileSync(path.join(output,name),"utf8");
+const pages=Object.keys(PUBLIC_PAGES);
+const seen=new Set();
+for(const slug of pages) {
+  const page=publicPage(slug);
+  const html=read(slug==="/"?"index.html":`seo-pages/${slug.slice(1)}.html`);
+  const title=html.match(/<title>([^<]+)<\/title>/)?.[1];
+  assert(title && !seen.has(title),slug+": título ausente/duplicado");
+  seen.add(title);
+  assert.equal(html.match(/rel="canonical"/g)?.length,1);
+  assert(html.includes(`href="${page.url}"`));
+  assert(html.includes('name="robots" content="index, follow'));
+  assert(html.includes('property="og:image"'));
+  assert(html.match(/<h1>.+?<\/h1>/));
+  assert(html.includes('id="root"><main'));
+  const ld=JSON.parse(html.match(/<script type="application\/ld\+json" id="public-seo-schema">(.+?)<\/script>/)[1]);
+  assert.deepEqual(ld["@graph"].map(x=>x["@type"]),["Organization","WebSite","WebPage"]);
+  assert.equal(ld["@graph"][2].url,page.url);
+}
+const links=[...read("sitemap.xml").matchAll(/<loc>(.*?)<\/loc>/g)].map(x=>x[1]);
+assert.deepEqual(links,pages.map(x=>SITE_ORIGIN+x));
+assert(read("app-shell.html").includes('name="robots" content="noindex, nofollow"'));
+assert(!read("app-shell.html").includes('rel="canonical"'));
+assert(!read("app-shell.html").includes('id="root"><main'));
+assert(read("robots.txt").includes("User-agent: OAI-SearchBot"));
+assert(read("robots-private.txt").includes("Disallow: /"));
+const cfg=JSON.parse(fs.readFileSync(new URL("../vercel.json", import.meta.url),"utf8").replace(/^\uFEFF/,""));
+const [otherHost,privatePath]=cfg.routes;
+assert(otherHost.headers["X-Robots-Tag"].startsWith("noindex"));
+assert(privatePath.headers["X-Robots-Tag"].startsWith("noindex"));
+for(const slug of pages)assert(!new RegExp(privatePath.src).test(slug));
+for(const slug of ["/login","/student","/student/dashboard","/staff/login","/aluno","/instituicao","/checkout/premium","/credenciais/recuperar","/nada","/seo-pages/sobre.html"])assert(new RegExp(privatePath.src).test(slug));
+const hostPattern = new RegExp(otherHost.missing[0].value);
+assert(hostPattern.test("vestibule.com.br"));
+for(const host of ["escola.vestibule.com.br","vestibule.vercel.app","vestibule.com.br.example.com"])assert(!hostPattern.test(host));
+assert(fs.statSync(path.join(output,"og-vestibule.png")).size>1000);
+console.log(`SEO: ${pages.length} páginas públicas únicas, canonical, dados estruturados, sitemap e rotas privadas/tenant verificados.`);

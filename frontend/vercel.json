@@ -1,8 +1,71 @@
 {
-  "rewrites": [
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "routes": [
     {
-      "source": "/(.*)",
-      "destination": "/index.html"
+      "src": "^/.*$",
+      "missing": [
+        {
+          "type": "host",
+          "value": "^vestibule\\.com\\.br$"
+        }
+      ],
+      "headers": {
+        "X-Robots-Tag": "noindex, nofollow"
+      },
+      "continue": true
+    },
+    {
+      "src": "^/(?!$|(?:enterprise|planos|sobre|ajuda|contato|termos-e-privacidade)/?$|assets/|brand-icon\\.png$|og-vestibule\\.png$|robots\\.txt$|sitemap\\.xml$|llms\\.txt$).*",
+      "headers": {
+        "X-Robots-Tag": "noindex, nofollow"
+      },
+      "continue": true
+    },
+    {
+      "src": "^/robots\\.txt$",
+      "missing": [
+        {
+          "type": "host",
+          "value": "^vestibule\\.com\\.br$"
+        }
+      ],
+      "dest": "/robots-private.txt"
+    },
+    {
+      "src": "^/(?:sitemap\\.xml|llms\\.txt)$",
+      "missing": [
+        {
+          "type": "host",
+          "value": "^vestibule\\.com\\.br$"
+        }
+      ],
+      "dest": "/robots-private.txt",
+      "status": 404
+    },
+    {
+      "src": "^/(?:enterprise|planos|sobre|ajuda|contato|termos-e-privacidade)?/?$",
+      "missing": [
+        {
+          "type": "host",
+          "value": "^vestibule\\.com\\.br$"
+        }
+      ],
+      "dest": "/app-shell.html"
+    },
+    {
+      "src": "^/$",
+      "dest": "/index.html"
+    },
+    {
+      "src": "^/(enterprise|planos|sobre|ajuda|contato|termos-e-privacidade)/?$",
+      "dest": "/seo-pages/$1.html"
+    },
+    {
+      "handle": "filesystem"
+    },
+    {
+      "src": "^/.*$",
+      "dest": "/app-shell.html"
     }
   ]
 }
