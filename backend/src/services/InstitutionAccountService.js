@@ -82,7 +82,8 @@ function validateRequest(input,current){
  if(!reason||reason.length>500||/[\p{Cc}\p{Cf}]/u.test(reason.replace(/\r?\n/g,"")))throw fail("Informe o motivo do aditivo com até 500 caracteres.");
  return {seatLimit:current.seatLimit??null,moduleIds:next,requestReason:reason};
 }
-const safeRequest=row=>({id:row.id,status:row.status,payload:{seatLimit:row.payload.seatLimit,moduleIds:row.payload.moduleIds,requestReason:row.payload.requestReason},reason:row.reason,createdAt:row.createdAt,reviewedAt:row.reviewedAt,approvedProfile:row.status==="APPROVED"&&row.result?.profile?Object.fromEntries(terms.map(k=>[k,row.result.profile[k]])):null});
+function addendumContact(ctx,profile){return {school:{name:ctx.institution.name,code:ctx.institution.institutionCode,email:ctx.institution.email||null,cnpj:profile?.cnpj||null,city:profile?.city||null,responsibleName:profile?.responsibleName||null,phone:profile?.phone||null},requester:{name:ctx.member.name,role:ctx.member.isMaster?"MASTER":ctx.member.role,email:ctx.member.email||null,phone:ctx.member.phone||null}};}
+const safeRequest=row=>({id:row.id,status:row.status,payload:{seatLimit:row.payload.seatLimit,moduleIds:row.payload.moduleIds,requestReason:row.payload.requestReason},reason:row.reason,createdAt:row.createdAt,reviewedAt:row.reviewedAt,contact:row.before?.contact??null,approvedProfile:row.status==="APPROVED"&&row.result?.profile?Object.fromEntries(terms.map(k=>[k,row.result.profile[k]])):null});
 async function listAddenda(db,actor,query={}){
  const page=typeof query.page==="string"&&/^\d+$/.test(query.page)?Number(query.page):query.page==null?1:query.page;
  if(!Number.isSafeInteger(page)||page<1||page>100000)throw fail("Página inválida.");
@@ -95,11 +96,11 @@ async function listAddenda(db,actor,query={}){
 async function requestAddendum(db,actor,input){
  return transaction(db,async tx=>{
   const ctx=await live(tx,actor),id=ctx.institution.id;
-  const profile=await tx.institutionProfile.findUnique({where:{institutionId:id},select:selectTerms});
+  const profile=await tx.institutionProfile.findUnique({where:{institutionId:id},select:selectProfile});
   const payload=validateRequest(input,profile);
   const existing=await tx.institutionChangeRequest.findFirst({where:{action:ACTION,institutionId:id,status:"PENDING"},select:{id:true}});
   if(existing)throw fail("Já existe um aditivo pendente para esta instituição.",409);
-  const row=await tx.institutionChangeRequest.create({data:{action:ACTION,institutionId:id,requestedBy:ctx.member.id,payload,before:serialize({institution:{id,name:ctx.institution.name},requester:{id:ctx.member.id,name:ctx.member.name,role:ctx.member.role},profile}),status:"PENDING"},select:selectRequest});
+  const row=await tx.institutionChangeRequest.create({data:{action:ACTION,institutionId:id,requestedBy:ctx.member.id,payload,before:serialize({institution:{id,name:ctx.institution.name},requester:{id:ctx.member.id,name:ctx.member.name,role:ctx.member.role},profile:Object.fromEntries(terms.map(k=>[k,profile[k]])),contact:addendumContact(ctx,profile)}),status:"PENDING"},select:selectRequest});
   await audit(tx,ctx,"INSTITUTION_ADDENDUM_REQUESTED",row.id,{seatLimit:payload.seatLimit,moduleIds:payload.moduleIds});
   return {request:safeRequest(row)};
  });
@@ -118,4 +119,4 @@ async function applyAddendum(tx,row,staff,input){
  const bound={$transaction:async fn=>fn(tx)};
  return updateProfile(bound,staff,id,{moduleIds:payload.moduleIds,pricePerStudentCents:body.pricePerStudentCents});
 }
-module.exports={ACTION,getAccount,updateContact,changeCode,listAddenda,requestAddendum,applyAddendum,validateRequest,effectiveModules,normalizeContact};
+module.exports={ACTION,getAccount,updateContact,changeCode,listAddenda,requestAddendum,applyAddendum,validateRequest,effectiveModules,normalizeContact,addendumContact};

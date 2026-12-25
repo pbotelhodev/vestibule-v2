@@ -94,18 +94,29 @@ test("role middleware denies teachers on management and cross-tenant mismatches"
  requireInstitutionRole("MANAGER")({member:{role:"MANAGER",institutionId:"a",active:true},institution:{id:"b",status:"ACTIVE"}},res,()=>called=true);
  assert.equal(called,false);
 });
-test("manager creates teacher with subjects, may not create manager or modify admin or other tenant; access edits revoke sessions",async()=>{
- const f=fixture();
+test("only master delegates roles and access edits revoke sessions",async()=>{
+ const f=fixture();f.admin.isMaster=true;f.manager.isMaster=false;f.teacher.isMaster=false;
  const payload={name:"Nova professora",email:"new@example.invalid",phone:"31999999999",role:"TEACHER",subjects:["MATEMATICA"],password:"Password123"};
  await assert.rejects(people.createTeamMember(f.db,f.manager,{...payload,role:"MANAGER",subjects:[]}),{status:403});
- await assert.rejects(people.createTeamMember(f.db,f.manager,{...payload,subjects:[]}),{status:400});
- const {item}=await people.createTeamMember(f.db,f.manager,payload);assert.equal(item.institutionId,"school-a");assert.equal(item.passwordHash,undefined);assert.equal(item.hasCredentials,true);
- await assert.rejects(people.updateTeamMember(f.db,f.manager,"teacher-b",{active:false}),{status:404});
- await assert.rejects(people.updateTeamMember(f.db,f.manager,"admin-a",{active:false}),{status:403});
+ await assert.rejects(people.createTeamMember(f.db,f.manager,payload),{status:403});
+ await assert.rejects(people.createTeamMember(f.db,f.admin,{...payload,subjects:[]}),{status:400});
+ const {item}=await people.createTeamMember(f.db,f.admin,payload);assert.equal(item.institutionId,"school-a");assert.equal(item.passwordHash,undefined);assert.equal(item.hasCredentials,true);
+ await assert.rejects(people.updateTeamMember(f.db,f.admin,"teacher-b",{active:false}),{status:404});
  await assert.rejects(people.updateTeamMember(f.db,f.manager,"teacher-a",{role:"MANAGER",subjects:[]}),{status:403});
- await assert.rejects(people.updateTeamMember(f.db,f.manager,"teacher-a",{email:"changed@example.invalid"}),{status:400});
- await people.updateTeamMember(f.db,f.manager,"teacher-a",{subjects:["FISICA"],active:false});
+ await assert.rejects(people.updateTeamMember(f.db,f.admin,"admin-a",{active:false}),{status:403});
+ await assert.rejects(people.updateTeamMember(f.db,f.admin,"teacher-a",{email:"changed@example.invalid"}),{status:400});
+ await people.updateTeamMember(f.db,f.admin,"teacher-a",{subjects:["FISICA"],active:false});
  assert.equal(f.teacher.active,false);assert.ok(f.calls.some(([k,w])=>k==="session.delete"&&w.memberId==="teacher-a"));
+});
+test("master avatar always follows institution logo, personal details are scoped to own account",async()=>{
+ const f=fixture();f.admin.isMaster=true;f.manager.isMaster=false;f.teacher.isMaster=false;f.admin.avatarUrl="/old-avatar";f.manager.avatarUrl="/personal-avatar";
+ const master=await auth.contextFor(f.db,f.admin.id,"school-a");assert.equal(master.member.avatarUrl,f.profile.logoUrl);assert.equal(master.permissions.canDelegateRoles,true);
+ const team=await people.listTeam(f.db,f.admin);assert.equal(team.items.find(item=>item.id===f.admin.id).avatarUrl,f.profile.logoUrl);assert.equal(team.items.find(item=>item.id===f.manager.id).avatarUrl,"/personal-avatar");
+ assert.equal((await auth.contextFor(f.db,f.manager.id,"school-a")).permissions.canDelegateRoles,false);
+ await assert.rejects(people.updateOwnProfile(f.db,f.admin,{name:"Do not rename"}),{status:403});
+ await people.updateOwnProfile(f.db,f.admin,{phone:"(38) 99999-0000"});assert.equal(f.admin.phone,"38999990000");
+ const edited=await people.updateOwnProfile(f.db,f.manager,{name:"Novo nome",phone:"(31) 98888-7777"});assert.equal(edited.item.name,"Novo nome");assert.equal(edited.item.phone,"31988887777");assert.equal(edited.item.role,"MANAGER");
+ await assert.rejects(people.updateOwnProfile(f.db,f.manager,{role:"ADMIN"}),{status:400});
 });
 test("new student enrollment only creates new identity, allows enrollment above forecast and enforces role, teacher sees no private contact fields",async()=>{
  const f=fixture();const data={name:"Nova estudante",email:"new-student@example.invalid",password:"Password123"};

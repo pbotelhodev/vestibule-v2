@@ -399,6 +399,7 @@ model InstitutionTeamMember {
   subjects Subject[] @default([])
   avatarUrl String?
   sessions InstitutionSession[]
+  emailChange InstitutionMemberEmailChange?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   institution Student @relation(fields: [institutionId], references: [id], onDelete: Restrict)
@@ -743,6 +744,20 @@ model InstitutionPasswordReset {
   usedAt DateTime?
   updatedAt DateTime @updatedAt
   @@index([institutionId, expiresAt])
+}
+
+model InstitutionMemberEmailChange {
+  id String @id @default(uuid())
+  memberId String @unique
+  member InstitutionTeamMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  institutionId String
+  currentEmail String
+  newEmail String
+  passwordFingerprint String
+  tokenHash String @unique
+  expiresAt DateTime
+  completedAt DateTime?
+  updatedAt DateTime @updatedAt
 }
 
 model InstitutionSession {

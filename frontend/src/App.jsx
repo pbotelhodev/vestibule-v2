@@ -16,6 +16,7 @@ import ErrorPage from "./pages/landing/ErrorPage";
 import LoginPage from "./pages/landing/Login";
 import SigUpPage from "./pages/landing/SignUp";
 import ForgetPass from "./pages/landing/ForgetPass";
+import InstitutionMemberEmailConfirm from "./pages/institution/InstitutionMemberEmailConfirm";
 import EmailChange from "./pages/landing/EmailChange";
 import Enterprise from "./pages/landing/Enterprise";
 import Plans from "./pages/landing/Plans";
@@ -58,6 +59,7 @@ export default function App() {
     <Route element={<GuestOnly/>}><Route path="/login" element={<InstitutionTenantLogin key="tenant-student" mode="student"/>}/><Route path="/signup" element={<SigUpPage/>}/></Route>
     <Route path="/credenciais/recuperar" element={<ForgetPass/>}/>
     <Route path="/credenciais/trocar-email" element={<EmailChange/>}/>
+    <Route path="/credenciais/trocar-email-institucional" element={<InstitutionMemberEmailConfirm/>}/>
     <Route path="/aluno/*" element={<SchoolStudentPortal/>}/>
     <Route path="/instituicao/login" element={<InstitutionTenantLogin key="tenant-staff" mode="staff"/>}/>
     <Route path="/instituicao/*" element={<Suspense fallback={<Loading/>}><InstitutionPortal/></Suspense>}/>

@@ -29,9 +29,9 @@ function normalizeCode(value){
  if(!/^[a-z0-9_-]{3,64}$/.test(code))throw fail("Instituição, e-mail ou senha inválidos.",401);
  return code;
 }
-function publicMember(member){
+function publicMember(member,logoUrl=null){
  const {passwordHash,...safe}=member;
- return {...safe,subjects:Array.isArray(safe.subjects)?safe.subjects:[],hasCredentials:typeof passwordHash==="string"&&!!passwordHash};
+ return {...safe,...(safe.isMaster?{name:"Conta master",avatarUrl:logoUrl||null}:{}),subjects:Array.isArray(safe.subjects)?safe.subjects:[],hasCredentials:typeof passwordHash==="string"&&!!passwordHash};
 }
 function isEligible(member){
  return !!member&&member.active===true&&ROLES.includes(member.role)&&typeof member.email==="string"&&!!member.passwordHash;
@@ -53,9 +53,9 @@ function publicInstitution(school,contract){
  return {id:school.id,name:school.name,email:school.email,institutionCode:school.institutionCode,status:school.status,brandColor:contract.brandColor,logoUrl:contract.logoUrl};
 }
 function permissionsFor(member,contract){
- const manager=["ADMIN","MANAGER"].includes(member.role),admin=member.role==="ADMIN";
+ const manager=["ADMIN","MANAGER"].includes(member.role),master=member.role==="ADMIN"&&member.isMaster===true;
  const own=contract.active&&["OWN","BOTH"].includes(simulationSource(contract.moduleIds));
- return {canManageTeam:manager,canManageStudents:manager,canEnrollStudents:manager&&(contract.active||contract.planStatus==="PROPOSED"),canManageManagers:admin,canViewStudents:manager||contract.active,canManageBranding:manager,contractActive:contract.active,canManageSimulations:own&&(manager||member.subjects?.length>0),canPublishSimulations:own&&manager};
+ return {canManageTeam:manager,canManageStudents:manager,canEnrollStudents:manager&&(contract.active||contract.planStatus==="PROPOSED"),canManageManagers:master,canDelegateRoles:master,canViewStudents:manager||contract.active,canManageBranding:manager,contractActive:contract.active,canManageSimulations:own&&(manager||member.subjects?.length>0),canPublishSimulations:own&&manager};
 }
 async function resolveSchool(db,institutionId){
  const institution=await db.student.findFirst({where:{id:institutionId,...allowedSchool},select:schoolSelect});
@@ -70,7 +70,7 @@ async function contextFor(db,memberId,institutionId,now=new Date()){
  const school=await resolveSchool(db,member.institutionId);
  if(!school)return null;
  const profile=await db.institutionProfile.findUnique({where:{institutionId:school.id},select:contractSelect});
- const contract=publicContract(profile??{institutionId:school.id},now),safeMember=publicMember(member);
+ const contract=publicContract(profile??{institutionId:school.id},now),safeMember=publicMember(member,contract.logoUrl);
  // Teachers need resource availability, not the institution billing terms.
  const visibleContract=member.role==="TEACHER"?{...contract,seatLimit:null,billingCycle:null,pricePerStudentCents:null}:contract;
  return {member:safeMember,institution:publicInstitution(school,contract),contract:visibleContract,permissions:permissionsFor(safeMember,contract)};

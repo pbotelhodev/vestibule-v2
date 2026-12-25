@@ -45,6 +45,11 @@ test("institutional logos require square dimensions, other uploads retain their 
  const valid=await store.write(dataUrl,{kind:"logo",scope:"institution",ownerId:"manager",tenantId:"school-a"});
  assert.equal(valid.meta.width,valid.meta.height);
 });
+test("master profile photo is the school logo and personal avatar changes are forbidden",async()=>{
+ const master={...actor("ADMIN"),member:{...actor("ADMIN").member,isMaster:true}};
+ await assert.rejects(uploadMedia({},master,"avatar",dataUrl,{}),{status:403});
+ await assert.rejects(clearMedia({},master,"avatar"),{status:403});
+});
 test("persistent opaque files and metadata stay in typed folders; reject traversal and symlink root",async t=>{
  const {root,store}=await workspace(t);
  const saved=await store.write(dataUrl,scope());

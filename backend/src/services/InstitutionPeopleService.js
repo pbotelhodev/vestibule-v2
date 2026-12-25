@@ -61,7 +61,7 @@ function subjectsValue(value,role){
 function roleValue(value){if(!["TEACHER","MANAGER"].includes(value))throw fail("Escolha professor ou gestor.");return value;}
 function boolValue(value){if(typeof value!=="boolean")throw fail("Situação inválida.");return value;}
 function mayManageRole(ctx,role){
- assertManager(ctx);return role==="TEACHER"||role==="MANAGER"&&ctx.member.role==="ADMIN";
+ assertManager(ctx);return ctx.member.role==="ADMIN"&&ctx.member.isMaster===true&&["TEACHER","MANAGER"].includes(role);
 }
 const institutionStudentWhere=ctx=>({role:"STUDENT",status:{not:"DELETED"},deletedAt:null,studentType:"INSTITUTIONAL",institutionCode:{equals:ctx.institution.institutionCode,mode:"insensitive"},membershipApplications:{some:{institutionId:ctx.institution.id,status:"APPROVED"}}});
 const {billableStudentWhere,billingProjection}=require("./institutionBilling");
@@ -95,7 +95,7 @@ async function listTeam(db,actor,query={}){
   const ctx=await live(tx,actor);assertManager(ctx);
   const where={institutionId:ctx.institution.id,...(p.search?{OR:[{name:contains(p.search)},{email:contains(p.search)}]}:{})};
   const [rows,total]=await Promise.all([tx.institutionTeamMember.findMany({where,select:memberSelect,skip:p.skip,take:p.take,orderBy:[{isMaster:"desc"},{active:"desc"},{name:"asc"},{id:"asc"}]}),tx.institutionTeamMember.count({where})]);
-  return paginate(rows.map(publicMember),total,p);
+  return paginate(rows.map(row=>publicMember(row,ctx.institution.logoUrl)),total,p);
  });
 }
 async function duplicateTeamEmail(tx,institutionId,email,exceptId){
@@ -120,6 +120,7 @@ async function createTeamMember(db,actor,input){
 async function updateTeamMember(db,actor,id,input){
  assertId(id);const body=pick(input,["name","email","phone","role","subjects","password","active"],{requireFields:true});
  assertManager({member:actor});
+ if(actor.isMaster!==true||actor.role!=="ADMIN")throw fail("Apenas o master pode delegar funções.",403);
  const data={};
  if(Object.hasOwn(body,"name"))data.name=textValue(body.name,"o nome",180,true);
  if(Object.hasOwn(body,"email"))data.email=normalizeEmail(body.email);
@@ -128,7 +129,7 @@ async function updateTeamMember(db,actor,id,input){
  if(Object.hasOwn(body,"active"))data.active=boolValue(body.active);
  if(Object.hasOwn(body,"password"))data.passwordHash=await bcrypt.hash(assertPassword(body.password),12);
  return transaction(db,async tx=>{
-  const ctx=await live(tx,actor);assertManager(ctx);
+  const ctx=await live(tx,actor);assertManager(ctx);if(ctx.member.isMaster!==true||ctx.member.role!=="ADMIN")throw fail("Apenas o master pode delegar funções.",403);
   const old=await tx.institutionTeamMember.findFirst({where:{id,institutionId:ctx.institution.id},select:memberSelect});
   if(!old)throw fail("Pessoa não encontrada nesta instituição.",404);
   const nextRole=data.role??old.role;
@@ -147,6 +148,20 @@ async function updateTeamMember(db,actor,id,input){
   if(accessChanged)await tx.institutionSession.deleteMany({where:{memberId:id}});
   await audit(tx,ctx,"UPDATE_PORTAL_TEAM_MEMBER","INSTITUTION_TEAM_MEMBER",id,{fields:Object.keys(changes).map(k=>k==="passwordHash"?"password":k),role:item.role,active:item.active,revokedSessions:accessChanged});
   return {item:publicMember(item)};
+ });
+}
+async function updateOwnProfile(db,actor,input){
+ const body=pick(input,["name","phone"],{requireFields:true}),data={};
+ if(Object.hasOwn(body,"name"))data.name=textValue(body.name,"o nome",180,true);
+ if(Object.hasOwn(body,"phone"))data.phone=phoneValue(body.phone);
+ return transaction(db,async tx=>{
+  const ctx=await live(tx,actor);
+  if(ctx.member.isMaster===true&&Object.hasOwn(data,"name"))throw fail("O nome do master é institucional e não pode ser alterado neste perfil.",403);
+  const changed=await tx.institutionTeamMember.updateMany({where:{id:ctx.member.id,institutionId:ctx.institution.id,active:true,isMaster:ctx.member.isMaster===true},data});
+  if(changed.count!==1)throw fail("Perfil indisponível.",409);
+  const saved=await tx.institutionTeamMember.findFirst({where:{id:ctx.member.id,institutionId:ctx.institution.id},select:memberSelect});
+  await audit(tx,ctx,"UPDATE_OWN_INSTITUTION_PROFILE","INSTITUTION_TEAM_MEMBER",ctx.member.id,{fields:Object.keys(data)});
+  return {item:publicMember(saved)};
  });
 }
 async function listStudents(db,actor,query={}){
@@ -265,4 +280,4 @@ async function setPlatformMemberCredentials(db,staff,institutionId,id,input){
   return {item:publicMember(item)};
  });
 }
-module.exports={overview,listTeam,createTeamMember,updateTeamMember,listStudents,createStudent,listMemberships,reviewMembership,unlinkStudent,studentDetail,getPlatformMemberCredentials,setPlatformMemberCredentials,subjectsValue,institutionStudentWhere};
+module.exports={overview,listTeam,updateOwnProfile,createTeamMember,updateTeamMember,listStudents,createStudent,listMemberships,reviewMembership,unlinkStudent,studentDetail,getPlatformMemberCredentials,setPlatformMemberCredentials,subjectsValue,institutionStudentWhere};

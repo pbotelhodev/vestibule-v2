@@ -3,6 +3,7 @@ import {Check,ChevronLeft,ChevronRight,FilePlus2,RefreshCw,ShieldCheck} from "lu
 import {institutionApi,institutionError,clearInstitutionSession} from "./institutionAuth";
 import {institutionPageUrl} from "../../services/institutionHost";
 import {Badge,Field,Notice,PageTitle,SectionTitle,field,panel,primary,secondary} from "./InstitutionUI";
+import {formatCnpj,formatPhone} from "../../services/formatters";
 import {dateLabel,moneyLabel} from "./institutionTheme";
 import {contractedModuleLabels,moduleLabels,selectedSources,sourceIds,sourceLabels,selectModule,selectSource} from "../../services/institutionContract";
 
@@ -60,10 +61,12 @@ export function InstitutionAccount(){
   </div>}
  </div>;
 }
-export function InstitutionAddenda({contract,refresh}){
+export function InstitutionAddenda({contract,institution,member,refresh}){
  const current=explicitModules(contract.moduleIds);
  const [modules,setModules]=useState(current),[reason,setReason]=useState("");
  const [page,setPage]=useState(1),[revision,setRevision]=useState(0),[response,setResponse]=useState({page:0,revision:-1,data:null,error:""});
+ const [schoolContact,setSchoolContact]=useState(null);
+ useEffect(()=>{let active=true;institutionApi.get("/institution/account").then(({data})=>{if(active)setSchoolContact(data.contact);}).catch(()=>{});return()=>{active=false;};},[institution?.id]);
  const [busy,setBusy]=useState(false),[feedback,setFeedback]=useState(null);
  const loading=response.page!==page||response.revision!==revision,data=loading?null:response.data;
  useEffect(()=>{const controller=new AbortController();institutionApi.get("/institution/contract-addenda",{signal:controller.signal,params:{page}}).then(({data})=>{if(!controller.signal.aborted)setResponse({page,revision,data,error:""});}).catch(e=>{if(!controller.signal.aborted)setResponse({page,revision,data:null,error:institutionError(e)});});return()=>controller.abort();},[page,revision]);
@@ -96,7 +99,7 @@ export function InstitutionAddenda({contract,refresh}){
       {id==="simulados"&&modules.includes(id)&&<div className="mt-3 space-y-2 border-t border-slate-100 pl-7 pt-3">{sourceIds.map(source=><label key={source} className="flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" className="size-3.5 accent-[var(--inst-primary)]" checked={selectedSources(modules).includes(source)} onChange={()=>toggle(source)} disabled={current.includes(source)||disabled}/>{sourceLabels[source]} {current.includes(source)&&<span className="ml-auto text-[10px] text-slate-500">Contratado</span>}</label>)}</div>}
      </div>)}
     </fieldset>
-    <Field label="Motivo da alteração"><textarea className={field+" min-h-24 resize-y"} maxLength={500} required disabled={disabled} value={reason} onChange={e=>setReason(e.target.value)} placeholder="Ex.: precisamos ampliar o acervo de simulados e liberar redação."/></Field>
+    <section className="rounded-xl border border-slate-200 bg-slate-50 p-4"><h3 className="text-sm font-bold text-slate-800">Dados de contato para a proposta</h3><p className="mt-1 text-xs leading-5 text-slate-500">O comercial receberá os dados registrados abaixo. Atualize seu perfil ou os dados da instituição caso necessário.</p><div className="mt-3 grid gap-3 sm:grid-cols-2"><div className="min-w-0 space-y-1.5"><p className="text-xs font-bold text-slate-700">Instituição</p><p className="break-words text-sm font-semibold">{institution?.name}</p><p className="break-all text-xs text-slate-600">{institution?.email||"E-mail não informado"}</p><p className="text-xs text-slate-600">{schoolContact?.phone?formatPhone(schoolContact.phone):"Telefone não informado"}</p><p className="text-xs text-slate-600">{schoolContact?.cnpj?formatCnpj(schoolContact.cnpj):"CNPJ não informado"}</p>{schoolContact?.city&&<p className="text-xs text-slate-600">{schoolContact.city}</p>}{schoolContact?.responsibleName&&<p className="text-xs text-slate-600">Responsável: {schoolContact.responsibleName}</p>}</div><div className="min-w-0 space-y-1.5"><p className="text-xs font-bold text-slate-700">Solicitante</p><p className="break-words text-sm font-semibold">{member?.name}</p><p className="break-all text-xs text-slate-600">{member?.email||"E-mail não informado"}</p><p className="text-xs text-slate-600">{member?.phone?formatPhone(member.phone):"Telefone não informado"}</p></div></div></section><Field label="Motivo da alteração"><textarea className={field+" min-h-24 resize-y"} maxLength={500} required disabled={disabled} value={reason} onChange={e=>setReason(e.target.value)} placeholder="Ex.: precisamos ampliar o acervo de simulados e liberar redação."/></Field>
     <p className="rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-600">A solicitação será analisada pelo comercial. O preço final será negociado e confirmado pelo administrador; o contrato só será alterado após a aprovação. Não há cobrança automática.</p>
     {feedback&&<Notice success={feedback.success}>{feedback.message}</Notice>}
     <button type="submit" className={primary} disabled={disabled||!changed||!reason.trim()}><FilePlus2 size={16}/>{busy?"Enviando…":"Solicitar aditivo"}</button>

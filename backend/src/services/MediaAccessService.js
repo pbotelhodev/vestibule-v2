@@ -36,6 +36,7 @@ async function uploadMedia(db,actor,kind,dataUrl,store=defaultStore){
   }else throw fail("Sem permissão para enviar imagens de simulados.");
  }
  if(kind==="logo"&&(scope!=="institution"||!["ADMIN","MANAGER"].includes(actor.member?.role)))throw fail("Apenas a gestão da instituição pode alterar o logotipo.");
+ if(kind==="avatar"&&scope==="institution"&&actor.member?.isMaster===true)throw fail("A foto do master é a logo da instituição. Edite em Identidade visual.");
  if(kind==="avatar"&&!["student","staff","institution"].includes(scope))throw fail("Sem permissão para enviar foto.");
  const saved=await store.write(dataUrl,{kind,scope,ownerId:actor.id,tenantId});
  const url=saved.url;
@@ -57,6 +58,7 @@ async function clearMedia(db,actor,kind){
   if(actor.scope!=="institution"||!["ADMIN","MANAGER"].includes(actor.member?.role))throw fail("Apenas a gestão da instituição pode alterar o logotipo.");
   await db.institutionProfile.updateMany({where:{institutionId:actor.tenantId},data:{logoUrl:null}});
  }else if(kind==="avatar"){
+  if(actor.scope==="institution"&&actor.member?.isMaster===true)throw fail("A foto do master é a logo da instituição. Edite em Identidade visual.");
   if(actor.scope==="student")await db.student.update({where:{id:actor.id},data:{avatarUrl:null},select:{id:true}});
   else if(actor.scope==="staff")await db.staffAccess.update({where:{studentId:actor.id},data:{avatarUrl:null},select:{studentId:true}});
   else if(actor.scope==="institution")await db.institutionTeamMember.updateMany({where:{id:actor.id,institutionId:actor.tenantId},data:{avatarUrl:null}});
