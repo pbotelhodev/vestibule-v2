@@ -45,6 +45,7 @@ app.get("/api/tenant/:code",require("express-rate-limit").rateLimit({windowMs:60
 app.get("/api/tenant/:code/logo",require("express-rate-limit").rateLimit({windowMs:60_000,limit:120,standardHeaders:"draft-7",legacyHeaders:false}),async(req,res,next)=>{
  try{const code=String(req.params.code).toLowerCase();if(req.tenantCode&&req.tenantCode!==code)return res.sendStatus(404);const data=await publicTenantLogo(require("./db/prisma"),code);if(!data)return res.sendStatus(404);res.set("Cache-Control","no-store");res.set("Cross-Origin-Resource-Policy","cross-origin");res.set("Content-Type",data.mime);res.set("Content-Disposition","inline");res.set("X-Content-Type-Options","nosniff");res.end(data.buffer);}catch(e){next(e);}
 });
+app.use((req,res,next)=>{if(!req.tenantCode&&/^\/api\/(?:institution(?:-auth)?|school-student|student\/school)(?:\/|$)/.test(req.path))return res.status(403).json({message:"Acesse pelo endereço da sua instituição."});next();});
 app.use((req,res,next)=>{if(req.tenantCode&&/^\/api\/staff(?:-auth)?(?:\/|$)/.test(req.path))return res.status(403).json({message:"Utilize o domínio principal da Vestibule para acesso da equipe."});next();});
 
 // Authenticate before the larger, route-specific evidence JSON parser.

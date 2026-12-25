@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {tenantFromHostname,tenantUrl} from "./institutionHost.js";
+import {tenantFromHostname,tenantUrl,institutionPageUrl,mainSiteUrl} from "./institutionHost.js";
 test("domain uses only the assigned canonical institutional code",()=>{
  assert.equal(tenantFromHostname("colegiofoco.vestibule.com.br"),"colegiofoco");
  assert.equal(tenantFromHostname("colegiofoco.localhost",true),"colegiofoco");
@@ -8,4 +8,15 @@ test("domain uses only the assigned canonical institutional code",()=>{
  for(const h of ["www.vestibule.com.br","vestibule.com.br","api.vestibule.com.br","prefix.colegio.vestibule.com.br","colegio.vestibule.com.br.evil.test","a_b.vestibule.com.br"])assert.equal(tenantFromHostname(h),null);
  assert.equal(tenantUrl("elpidiofonseca"),"https://elpidiofonseca.vestibule.com.br");
  assert.equal(tenantUrl("api"),null);assert.equal(tenantUrl("a/b"),null);
+});
+
+test("institution and personal portals use separate canonical origins",()=>{
+ const local={hostname:"localhost",port:"5173"};const school={hostname:"colegiofoco.localhost",port:"5173"};
+ assert.equal(institutionPageUrl("ColegioFoco","/instituicao/login",local,true),"http://colegiofoco.localhost:5173/instituicao/login");
+ assert.equal(institutionPageUrl("colegiofoco","/aluno",local,false),"https://colegiofoco.vestibule.com.br/aluno");
+ assert.equal(mainSiteUrl("/student/dashboard?individual=1",school,true),"http://localhost:5173/student/dashboard?individual=1");
+ assert.equal(mainSiteUrl("/student/dashboard?individual=1",school,false),"https://vestibule.com.br/student/dashboard?individual=1");
+ assert.equal(institutionPageUrl("colegiofoco","/student/dashboard",local,true),null);
+ assert.equal(institutionPageUrl("api","/aluno",local,true),null);
+ assert.equal(institutionPageUrl("bad.example","/aluno",local,true),null);
 });

@@ -1,10 +1,11 @@
-import { Link, Outlet, Navigate, useLocation } from "react-router-dom";
+import { Outlet, Navigate, useLocation } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { getMe } from "../../services/authServices";
 import { getSessionToken, clearSessionToken } from "../../services/authSession";
 import CardSkeleton from "../../components/ui/CardSkeleton";
-import {currentTenantCode} from "../../services/institutionHost";
-import {hasInstitutionLink,personalSpaceEnabled} from "../../services/studentSpace";
+import {institutionPageUrl} from "../../services/institutionHost";
+import ExternalRedirect from "../../components/ui/ExternalRedirect";
+import {hasInstitutionLink,personalSpaceEnabled,enterPersonalSpace} from "../../services/studentSpace";
 
 import PanelAside from "../../components/student/panelAside/StudentPanelAside";
 import BrandMotionLines from "../../components/ui/BrandMotionLines";
@@ -87,6 +88,8 @@ const StudentPanel = () => {
     return () => { delete root.dataset.studentPlan; };
   }, [student?.planActive]);
 
+  useEffect(()=>{if(new URLSearchParams(location.search).get("individual")==="1")enterPersonalSpace();},[location.search]);
+
   if (loading) return (
     <main className="min-h-dvh bg-slate-50 px-4 py-6 md:pl-24 md:pr-6">
       <div aria-hidden="true" className="fixed inset-y-0 left-0 hidden w-20 border-r border-slate-200 bg-white p-3 md:block"><div className="mx-auto size-10 rounded-xl bg-slate-100" /><div className="mt-8 space-y-4">{Array.from({length:5},(_,i)=><div key={i} className="h-12 rounded-lg bg-slate-100 motion-safe:animate-pulse" />)}</div></div>
@@ -102,8 +105,10 @@ const StudentPanel = () => {
       </div>
     </main>
   );
-  if (!student) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
-  if ((hasInstitutionLink(student)||currentTenantCode())&&!personalSpaceEnabled()) return <Navigate to="/aluno" replace/>;
+  if (!student) return <Navigate to="/login" replace state={{ from: location.pathname+location.search }} />;
+  const explicitIndividual=new URLSearchParams(location.search).get("individual")==="1";
+  const schoolUrl=hasInstitutionLink(student)?institutionPageUrl(student.institutionCode,"/aluno"):null;
+  if(schoolUrl&&!explicitIndividual&&!personalSpaceEnabled())return <ExternalRedirect url={schoolUrl}/>;
   const personalStudent={...student,institutionBranding:null};
 
   return (
@@ -117,7 +122,7 @@ const StudentPanel = () => {
       {/* Conteúdo rolável */}
       <section className="relative min-h-dvh px-4 py-4 pt-20 md:pl-24 md:pt-4 lg:pr-8 xl:pl-28 2xl:px-10 2xl:pl-32">
         <div className="mx-auto w-full max-w-7xl 2xl:max-w-430">
-          {(hasInstitutionLink(student)||currentTenantCode())&&<div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm"><span className="font-semibold text-slate-700">Vestibule individual · estudos pessoais</span><Link to="/aluno" className="font-semibold text-teal-700 hover:underline">Voltar à área da escola</Link></div>}
+          {schoolUrl&&<div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm"><span className="font-semibold text-slate-700">Vestibule individual · estudos pessoais</span><a href={schoolUrl} className="font-semibold text-teal-700 hover:underline">Voltar à área da escola</a></div>}
           <Outlet context={{ student:personalStudent, setStudent }} />
         </div>
       </section>

@@ -3,7 +3,9 @@ import Loading from "./components/ui/Loading";
 import { Routes, Route, Navigate } from "react-router-dom";
 import RouteScroll from "./components/ui/RouteScroll";
 import GuestOnly from "./components/ui/GuestOnly";
-import {currentTenantCode} from "./services/institutionHost";
+import {currentTenantCode,mainSiteUrl} from "./services/institutionHost";
+import ExternalRedirect from "./components/ui/ExternalRedirect";
+import InstitutionEntry from "./pages/institution/InstitutionEntry";
 import InstitutionTenantLogin from "./pages/institution/InstitutionTenantLogin";
 import SchoolStudentPortal from "./pages/institution/SchoolStudentPortal";
 import InstitutionTenantShell,{InstitutionTenantHome} from "./pages/institution/InstitutionTenantShell";
@@ -20,7 +22,7 @@ import Plans from "./pages/landing/Plans";
 import Checkout from "./pages/landing/Checkout";
 import StaffPanel from "./pages/staff/StaffPanel";
 import StaffLogin from "./pages/staff/StaffLogin";
-const InstitutionLogin=lazy(()=>import("./pages/institution/InstitutionLogin"));
+
 const InstitutionPortal=lazy(()=>import("./pages/institution/InstitutionPortal"));
 /* Sobre */
 /* Contato */
@@ -51,14 +53,25 @@ import StudentSimulationResult from "./pages/student/simulations/StudentSimulati
 
 export default function App() {
   const tenant=currentTenantCode();
+  if(tenant)return <InstitutionTenantShell code={tenant}><RouteScroll/><Routes>
+    <Route path="/" element={<InstitutionTenantHome/>}/>
+    <Route element={<GuestOnly/>}><Route path="/login" element={<InstitutionTenantLogin key="tenant-student" mode="student"/>}/><Route path="/signup" element={<SigUpPage/>}/></Route>
+    <Route path="/credenciais/recuperar" element={<ForgetPass/>}/>
+    <Route path="/credenciais/trocar-email" element={<EmailChange/>}/>
+    <Route path="/aluno/*" element={<SchoolStudentPortal/>}/>
+    <Route path="/instituicao/login" element={<InstitutionTenantLogin key="tenant-staff" mode="staff"/>}/>
+    <Route path="/instituicao/*" element={<Suspense fallback={<Loading/>}><InstitutionPortal/></Suspense>}/>
+    <Route path="/student/*" element={<ExternalRedirect url={mainSiteUrl("/student/dashboard?individual=1")}/>}/>
+    <Route path="*" element={<Navigate to="/" replace/>}/>
+  </Routes></InstitutionTenantShell>;
   const routes=(
     <>
     <RouteScroll />
     <Routes>
       {/* Landing Page */}
-      <Route path="/" element={tenant?<InstitutionTenantHome/>:<LandingHome />} />
+      <Route path="/" element={<LandingHome />} />
       <Route element={<GuestOnly />}>
-        <Route path="/login" element={tenant?<InstitutionTenantLogin key="tenant-student" mode="student"/>:<LoginPage />} />
+        <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SigUpPage />} />
       </Route>
       <Route path="/credenciais/recuperar" element={<ForgetPass />} />
@@ -70,7 +83,8 @@ export default function App() {
       <Route path="/faq" element={<Navigate to="/#perguntas" replace />} />
 
       {/* ============= Student ============= */}
-      <Route path="/aluno/*" element={<SchoolStudentPortal/>}/>
+      <Route path="/encontrar-escola" element={<InstitutionEntry path="/signup"/>}/>
+      <Route path="/aluno/*" element={<InstitutionEntry path="/aluno"/>}/>
       <Route path="/student" element={<StudentPanel />}>
         {/* Dashboard */}
         <Route index element={<Navigate to="/student/dashboard" replace />} />
@@ -105,10 +119,10 @@ export default function App() {
         <Route path="*" element={<ErrorPage inPanel />} />
       </Route>
 
-      <Route path="/instituicao/login" element={tenant?<InstitutionTenantLogin key="tenant-staff" mode="staff"/>:<Suspense fallback={<Loading/>}><InstitutionLogin /></Suspense>} />
-      <Route path="/instituicao/*" element={<Suspense fallback={<Loading/>}><InstitutionPortal /></Suspense>} />
-      <Route path="/staff/login" element={tenant?<Navigate to="/" replace/>:<StaffLogin />} />
-      <Route path="/staff" element={tenant?<Navigate to="/" replace/>:<StaffPanel />} />
+      <Route path="/instituicao/login" element={<InstitutionEntry path="/instituicao/login"/>} />
+      <Route path="/instituicao/*" element={<InstitutionEntry path="/instituicao/login"/>} />
+      <Route path="/staff/login" element={<StaffLogin />} />
+      <Route path="/staff" element={<StaffPanel />} />
       <Route path="/admin" element={<Navigate to="/staff" replace />} />
 
       {/* ============= Teacher ============= */}
@@ -120,5 +134,5 @@ export default function App() {
     </Routes>
     </>
   );
-  return tenant?<InstitutionTenantShell code={tenant}>{routes}</InstitutionTenantShell>:routes;
+  return routes;
 }

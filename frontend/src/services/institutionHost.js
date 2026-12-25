@@ -8,3 +8,14 @@ export function tenantFromHostname(hostname,dev=false){
 }
 export const currentTenantCode=()=>tenantFromHostname(window.location.hostname,import.meta.env.DEV);
 export const tenantUrl=code=>tenantFromHostname(String(code)+".vestibule.com.br")===code?"https://"+code+".vestibule.com.br":null;
+
+export function institutionPageUrl(code,path="/",location=globalThis.location,dev=import.meta.env?.DEV){
+ const slug=String(code??"").trim().toLowerCase();
+ if(!tenantUrl(slug)||!/^\/(?:aluno(?:\/|$)|instituicao(?:\/|$)|login$|signup$|$)/.test(path)||path.includes("\\")||Array.from(path).some(ch=>ch.charCodeAt(0)<32))return null;
+ const local=dev&&(["localhost","127.0.0.1","[::1]"].includes(location?.hostname)||location?.hostname?.endsWith(".localhost"));
+ return (local?"http://"+slug+".localhost:"+(location.port||"5173"):"https://"+slug+".vestibule.com.br")+path;
+}
+export function mainSiteUrl(path="/",location=globalThis.location,dev=import.meta.env?.DEV){
+ const local=dev&&(["localhost","127.0.0.1","[::1]"].includes(location?.hostname)||location?.hostname?.endsWith(".localhost"));
+ return (local?"http://localhost:"+(location.port||"5173"):"https://vestibule.com.br")+path;
+}

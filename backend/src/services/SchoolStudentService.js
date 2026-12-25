@@ -27,12 +27,13 @@ async function schoolContext(db,student,tenantCode=null){
 }
 async function overview(db,student,tenantCode){
  const ctx=await schoolContext(db,student,tenantCode);
- if(ctx.status!=="APPROVED")return {...ctx,summary:summarize([]),history:[],subjects:[],catalog:[]};
+ const visible={status:ctx.status,school:ctx.school,learningAvailable:ctx.contractActive&&ctx.source!=="NONE",reportsAvailable:ctx.modules.includes("relatorios")};
+ if(ctx.status!=="APPROVED")return {...visible,summary:summarize([]),history:[],subjects:[],catalog:[]};
  const attempts=await db.attempt.findMany({where:{studentId:student.id,institutionId:ctx.school.id,deletedAt:null},orderBy:[{registeredAt:"desc"},{id:"desc"}],select:{id:true,startedAt:true,finishedAt:true,registeredAt:true,simulation:{select:{id:true,publicId:true,title:true,subject:true}},answers:{select:{alternative:{select:{isCorrect:true}},question:{select:{id:true,subject:true,topic:true}}}}}});
  const completed=new Set(attempts.map(row=>row.simulation.id));
  const catalog=ctx.contractActive&&ctx.source!=="NONE"?(await findSimulationCatalog(db,student,{schoolOnly:true})).map(row=>({id:row.publicId,title:row.title,description:row.description,subject:row.subject,questions:row.questions?.length??0,timePerQuestionsSecond:row.timePerQuestionsSecond,origin:row.privateSchoolExam?"Instituição":"Vestibule · acervo da escola",completed:completed.has(row.id)})):[];
  const history=attempts.slice(0,100).map(row=>({id:row.id,publicId:row.simulation.publicId,title:row.simulation.title,subject:row.simulation.subject,finishedAt:row.finishedAt,percentage:percent(row.answers.filter(a=>a.alternative?.isCorrect).length,row.answers.length)??0}));
- return {...ctx,summary:summarize(attempts),subjects:ctx.modules.includes("relatorios")?subjectsPerformance(attempts):[],history,catalog};
+ return {...visible,summary:summarize(attempts),subjects:ctx.modules.includes("relatorios")?subjectsPerformance(attempts):[],history,catalog};
 }
 async function schoolExam(db,student,tenantCode,publicId){
  const ctx=await schoolContext(db,student,tenantCode);

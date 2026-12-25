@@ -33,3 +33,12 @@ test("proposal or expired contract gives no school access while personal plan st
   assert.equal((await simulationEntitlement(db,personalOnlyPolicy(db,student),globalExam)).allowed,true);
  }
 });
+
+test("student overview exposes availability rather than commercial contract information",async()=>{
+ const {overview}=require("../src/services/SchoolStudentService");
+ const db={student:{findMany:async()=>[{id:"school-id",name:"Test school",institutionCode:"school",status:"ACTIVE",deletedAt:null}]},institutionMembershipRequest:{findFirst:async()=>({id:"link"})},institutionProfile:{findUnique:async()=>({...profile,planStatus:"PROPOSED",monthlyPriceCents:1590,brandColor:"teal"})},attempt:{findMany:async()=>[]}};
+ const result=await overview(db,student,"school");
+ assert.equal(result.status,"APPROVED");assert.equal(result.learningAvailable,false);assert.equal(result.reportsAvailable,false);
+ for(const field of ["contractActive","moduleIds","modules","source","planStatus","planStartsAt","planEndsAt","monthlyPriceCents"])assert.equal(Object.hasOwn(result,field),false,field);
+ assert.deepEqual(result.catalog,[]);
+});

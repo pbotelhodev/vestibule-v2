@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import Loading from "./Loading";
+import {currentTenantCode} from "../../services/institutionHost";
 import { getMe } from "../../services/authServices";
 import { getSessionToken, clearSessionToken } from "../../services/authSession";
 import { checkoutReturnFrom, postAuthDestination } from "../../services/checkout";
@@ -15,10 +16,10 @@ export default function GuestOnly() {
   useEffect(() => {
     let active = true;
     if (!getSessionToken()) {
-      setStatus("guest");
-      return;
+      queueMicrotask(()=>{if(active)setStatus("guest");});
+      return()=>{active=false;};
     }
-    setStatus("checking");
+    queueMicrotask(()=>{if(active)setStatus("checking");});
     getMe().then(() => {
       if (active) setStatus(getSessionToken() ? "verified" : "guest");
     }).catch(error => {
@@ -32,7 +33,7 @@ export default function GuestOnly() {
   }, [retry, location.key]);
 
   if (status === "checking") return <Loading/>;
-  if (status === "verified") return <Navigate replace to={postAuthDestination(checkoutReturnFrom(location) || location.state?.from)}/>;
+  if (status === "verified") return <Navigate replace to={currentTenantCode()?"/aluno":postAuthDestination(checkoutReturnFrom(location) || location.state?.from)}/>;
   if (status === "error") return <main className="grid min-h-dvh place-items-center bg-[#f7faf9] p-5"><div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm"><h1 className="text-lg font-bold text-[#102b3b]">Não foi possível verificar sua sessão</h1><p className="mt-2 text-sm text-slate-600">Confira a conexão e tente novamente. Sua sessão não foi encerrada.</p><button type="button" onClick={()=>setRetry(value=>value+1)} className="mt-5 rounded-xl bg-[#087E76] px-4 py-3 text-sm font-bold text-white hover:bg-teal-800">Tentar novamente</button></div></main>;
   return <Outlet/>;
 }

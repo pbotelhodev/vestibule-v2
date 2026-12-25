@@ -7,7 +7,7 @@ import Alert from "../../components/ui/Alert";
 import AccountAccessNotice from "../landing/AccountAccessNotice";
 import {loginStudent} from "../../services/authServices";
 import {clearPersonalSpace} from "../../services/studentSpace";
-import {checkoutAuthPath,checkoutReturnFrom,postAuthDestination} from "../../services/checkout";
+
 import {getInstitutionToken,institutionLogin,institutionError} from "./institutionAuth";
 import {useInstitutionTenant} from "./institutionTenantContext";
 import InstitutionLoginMode from "./InstitutionLoginMode";
@@ -16,13 +16,13 @@ const input="mt-2 block min-h-12 w-full rounded-xl border border-slate-300 bg-wh
 
 export default function InstitutionTenantLogin({mode}){
  const tenant=useInstitutionTenant(),navigate=useNavigate(),location=useLocation(),student=mode==="student";
- const checkoutReturn=checkoutReturnFrom(location);
+
  const [email,setEmail]=useState(location.state?.email??""),[password,setPassword]=useState(""),[show,setShow]=useState(false),[busy,setBusy]=useState(false),[alert,setAlert]=useState(location.state?.alert??null),[access,setAccess]=useState(null);
  useEffect(()=>{document.title=(tenant?.name||"Instituição")+" | Entrar";if(!student&&getInstitutionToken())navigate("/instituicao",{replace:true});},[tenant?.name,student,navigate]);
  async function submit(e){
   e.preventDefault();if(busy||!tenant)return;setBusy(true);setAlert(null);setAccess(null);
   try{
-   if(student){await loginStudent({email,password});clearPersonalSpace();navigate(checkoutReturn?postAuthDestination(checkoutReturn):"/aluno",{replace:true});}
+   if(student){await loginStudent({email,password});clearPersonalSpace();navigate("/aluno",{replace:true});}
    else{await institutionLogin({code:tenant.code,email:email.trim().toLowerCase(),password});navigate("/instituicao",{replace:true});}
    setPassword("");
   }catch(error){
@@ -50,7 +50,7 @@ export default function InstitutionTenantLogin({mode}){
      <div><div className="flex min-h-5 items-center justify-between gap-2"><label htmlFor="tenant-login-password" className="text-sm font-semibold text-slate-800">Senha</label>{student?<Link to="/credenciais/recuperar" className="text-xs font-semibold text-[var(--inst-primary)] hover:underline sm:text-sm">Esqueci minha senha</Link>:<span className="text-xs text-slate-500 sm:text-sm">Use seu acesso da escola</span>}</div><div className="relative"><input id="tenant-login-password" className={input+" pr-12"} type={show?"text":"password"} autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)} placeholder="Sua senha"/><button type="button" onClick={()=>setShow(v=>!v)} aria-label={show?"Ocultar senha":"Mostrar senha"} aria-pressed={show} className="absolute inset-y-0 right-1 grid w-10 cursor-pointer place-items-center rounded-lg text-slate-500 hover:text-[var(--inst-primary)]">{show?<EyeOff size={20}/>:<Eye size={20}/>}</button></div></div>
      <button type="submit" disabled={busy} className="flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--inst-primary)] px-4 text-[15px] font-bold text-white transition hover:bg-[var(--inst-muted)] disabled:cursor-wait disabled:opacity-70">{busy?"Entrando…":student?"Entrar como aluno":"Entrar como colaborador"}<ArrowRight size={16}/></button>
     </form>}
-    <div className="mt-4 flex min-h-[92px] sm:min-h-[64px] items-center rounded-xl border border-slate-100 bg-slate-50 px-4 py-3 text-sm leading-5 text-slate-600">{student?<p>Novo aluno? <Link to={checkoutAuthPath("signup",checkoutReturn)} className="font-semibold text-[var(--inst-primary)] hover:underline">Crie sua conta e solicite vínculo.</Link></p>:<p>Sem acesso? Procure o master ou administrador da sua instituição para obter suas credenciais.</p>}</div>
+    <div className="mt-4 flex min-h-[92px] sm:min-h-[64px] items-center rounded-xl border border-slate-100 bg-slate-50 px-4 py-3 text-sm leading-5 text-slate-600">{student?<p>Novo aluno? <Link to="/signup" className="font-semibold text-[var(--inst-primary)] hover:underline">Crie sua conta e solicite vínculo.</Link></p>:<p>Sem acesso? Procure o master ou administrador da sua instituição para obter suas credenciais.</p>}</div>
    </div>
    <footer className="mx-auto w-full max-w-[460px] border-t border-slate-100 pt-3 text-center text-xs text-slate-400 sm:text-left">Vestibule • Ambiente institucional seguro</footer>
   </section>
