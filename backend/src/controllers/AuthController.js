@@ -4,7 +4,7 @@ function handleError(res, error) {
   if (!error.statusCode) console.error("Erro de autenticação:", error.code || error.name);
   const message = error.statusCode ? error.message : "Não foi possível concluir a operação.";
   res.set("Cache-Control","no-store");
-  return res.status(error.statusCode || 500).json({ message, ...(error.accountAccess?{accountAccess:error.accountAccess}:{}) });
+  return res.status(error.statusCode || 500).json({ message, ...(error.accountAccess?{accountAccess:error.accountAccess}:{}),...(error.schoolCode?{schoolCode:error.schoolCode}:{}) });
 }
 exports.register = async (req, res) => {
   try { const student = await registerStudent(req.tenantCode?{...req.body,institutionCode:req.tenantCode}:req.body); return res.status(201).json({ student }); }

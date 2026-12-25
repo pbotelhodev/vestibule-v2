@@ -105,12 +105,12 @@ app.get("/api/student/results", require("./middlewares/attemptIdentity"), async 
 });
 
 app.get("/api/student/ranking", require("./middlewares/attemptIdentity"), async (req,res,next) => {
-  try { res.json(await require("./services/studentRanking").getStudentRanking(require("./db/prisma"), req.user)); }
+  try { res.json(await require("./services/studentRanking").getStudentRanking(require("./db/prisma"), req.user,new Date(),req.query)); }
   catch (error) { next(error); }
 });
 
 app.get("/api/student/review-queue", require("./middlewares/attemptIdentity"), async (req,res,next) => {
-  try { res.json({ questions: await require("./services/reviewQueue").listReviewQueue(require("./db/prisma"), req.user) }); }
+  try { const service=require("./services/reviewQueue"),db=require("./db/prisma"); res.json(req.query?.pageSize?await service.listReviewQueuePage(db,req.user,req.query):{questions:await service.listReviewQueue(db,req.user)}); }
   catch (error) { if (error.status) return res.status(error.status).json({ error: error.message }); next(error); }
 });
 app.patch("/api/student/review-queue/:id", require("./middlewares/attemptIdentity"), async (req,res,next) => {

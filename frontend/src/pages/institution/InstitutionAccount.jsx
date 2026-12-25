@@ -1,5 +1,7 @@
+import { useInfiniteList } from "../../services/useInfiniteList";
+import InfiniteListFooter from "../../components/ui/InfiniteListFooter";
 import {useEffect,useState} from "react";
-import {Check,ChevronLeft,ChevronRight,FilePlus2,RefreshCw,ShieldCheck} from "lucide-react";
+import {Check,FilePlus2,RefreshCw,ShieldCheck} from "lucide-react";
 import {institutionApi,institutionError,clearInstitutionSession} from "./institutionAuth";
 import {institutionPageUrl} from "../../services/institutionHost";
 import {Badge,Field,Notice,PageTitle,SectionTitle,field,panel,primary,secondary} from "./InstitutionUI";
@@ -64,19 +66,18 @@ export function InstitutionAccount(){
 export function InstitutionAddenda({contract,institution,member,refresh}){
  const current=explicitModules(contract.moduleIds);
  const [modules,setModules]=useState(current),[reason,setReason]=useState("");
- const [page,setPage]=useState(1),[revision,setRevision]=useState(0),[response,setResponse]=useState({page:0,revision:-1,data:null,error:""});
  const [schoolContact,setSchoolContact]=useState(null);
  useEffect(()=>{let active=true;institutionApi.get("/institution/account").then(({data})=>{if(active)setSchoolContact(data.contact);}).catch(()=>{});return()=>{active=false;};},[institution?.id]);
  const [busy,setBusy]=useState(false),[feedback,setFeedback]=useState(null);
- const loading=response.page!==page||response.revision!==revision,data=loading?null:response.data;
- useEffect(()=>{const controller=new AbortController();institutionApi.get("/institution/contract-addenda",{signal:controller.signal,params:{page}}).then(({data})=>{if(!controller.signal.aborted)setResponse({page,revision,data,error:""});}).catch(e=>{if(!controller.signal.aborted)setResponse({page,revision,data:null,error:institutionError(e)});});return()=>controller.abort();},[page,revision]);
+ const list=useInfiniteList({api:institutionApi,path:"/institution/contract-addenda",errorText:institutionError});
+ const {loading,data}=list,response=list;
  const pending=(data?.pending||0)>0,disabled=loading||!!response.error||pending||!contract.active||busy;
  const changed=modules.some(id=>!current.includes(id));
  function toggle(id){
   if(current.includes(id))return;
   setModules(previous=>sourceIds.includes(id)?selectSource(previous,id):selectModule(previous,id));
  }
- function reload(){setPage(1);setRevision(n=>n+1);refresh?.();}
+ function reload(){list.reload();refresh?.();}
  async function submit(e){
   e.preventDefault();if(disabled||!changed)return;setFeedback(null);
   if(!reason.trim()){setFeedback({message:"Informe o motivo do aditivo."});return;}
@@ -89,7 +90,6 @@ export function InstitutionAddenda({contract,institution,member,refresh}){
   }catch(e){setFeedback({message:institutionError(e)});if(e.response?.status===409)reload();}
   finally{setBusy(false);}
  }
- const last=Math.max(1,Math.ceil((data?.total||0)/(data?.pageSize||20)));
  return <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,.85fr)]">
   <section className={panel}><SectionTitle title="Solicitar aditivo de contrato" subtitle="Adicione recursos ao seu plano vigente. A quantidade de alunos não exige aditivo." action={<FilePlus2 className="size-5 text-[var(--inst-muted)]"/>}/>
    {!contract.active?<p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-800">Para ajustar um contrato sem vigência, entre em contato com o comercial.</p>:pending?<p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-800">Há uma solicitação pendente. Aguarde a análise antes de enviar outro aditivo.</p>:null}
@@ -106,7 +106,7 @@ export function InstitutionAddenda({contract,institution,member,refresh}){
    </form>
   </section>
   <section className={panel}><SectionTitle title="Histórico de aditivos" subtitle="Acompanhe solicitações enviadas e respostas." action={<button className={secondary+" !min-h-8 !px-2"} type="button" disabled={loading} onClick={reload} aria-label="Atualizar solicitações"><RefreshCw size={15}/></button>}/>
-   {loading?<div role="status" className="h-28 animate-pulse rounded-xl bg-slate-100"/>:response.error?<Notice>{response.error} <button type="button" className="font-semibold underline" onClick={reload}>Tentar novamente</button></Notice>:!data?.items?.length?<div className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">Nenhum aditivo solicitado.</div>:<div className="space-y-3">{data.items.map(item=><article key={item.id} className="rounded-xl border border-slate-200 p-3.5"><div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold text-slate-500">{dateLabel(item.createdAt)}</span><Badge value={item.status}/></div><p className="mt-1 text-xs leading-5 text-slate-600">{contractedModuleLabels(item.payload.moduleIds).join(" • ")||"Nenhum recurso"}</p><p className="mt-3 whitespace-pre-wrap break-words text-xs leading-5 text-slate-500">{item.payload.requestReason}</p>{item.reason&&<p className="mt-3 rounded-lg bg-rose-50 p-2.5 text-xs leading-5 text-rose-800"><strong>Motivo da decisão:</strong> {item.reason}</p>}{item.approvedProfile&&<p className="mt-3 rounded-lg bg-[var(--inst-light)] p-2.5 text-xs font-semibold text-[var(--inst-muted)]">Valor mensal por aluno aprovado: {moneyLabel(item.approvedProfile.pricePerStudentCents)}</p>}</article>)}{last>1&&<div className="flex justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-500"><button type="button" className={secondary} disabled={page<=1} onClick={()=>setPage(n=>n-1)}><ChevronLeft size={15}/></button><span className="self-center">Página {page} de {last}</span><button type="button" className={secondary} disabled={page>=last} onClick={()=>setPage(n=>n+1)}><ChevronRight size={15}/></button></div>}</div>}
+   {loading?<div role="status" className="h-28 animate-pulse rounded-xl bg-slate-100"/>:response.error?<Notice>{response.error} <button type="button" className="font-semibold underline" onClick={reload}>Tentar novamente</button></Notice>:!data?.items?.length?<div className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">Nenhum aditivo solicitado.</div>:<div className="space-y-3">{data.items.map(item=><article key={item.id} className="rounded-xl border border-slate-200 p-3.5"><div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold text-slate-500">{dateLabel(item.createdAt)}</span><Badge value={item.status}/></div><p className="mt-1 text-xs leading-5 text-slate-600">{contractedModuleLabels(item.payload.moduleIds).join(" • ")||"Nenhum recurso"}</p><p className="mt-3 whitespace-pre-wrap break-words text-xs leading-5 text-slate-500">{item.payload.requestReason}</p>{item.reason&&<p className="mt-3 rounded-lg bg-rose-50 p-2.5 text-xs leading-5 text-rose-800"><strong>Motivo da decisão:</strong> {item.reason}</p>}{item.approvedProfile&&<p className="mt-3 rounded-lg bg-[var(--inst-light)] p-2.5 text-xs font-semibold text-[var(--inst-muted)]">Valor mensal por aluno aprovado: {moneyLabel(item.approvedProfile.pricePerStudentCents)}</p>}</article>)}<InfiniteListFooter list={list} buttonClass={secondary}/></div>}
   </section>
  </div>;
 }

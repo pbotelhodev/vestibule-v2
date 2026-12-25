@@ -42,7 +42,7 @@ async function staffRequests(db,staff,query={}){
  guard(staff);const admin=hasStaffRole(staff,"ADMIN");
  const state=typeof query.status==="string"?query.status:"ALL";
  if(state!=="ALL"&&!statuses.includes(state))throw fail("Status inválido.");
- const page=Math.max(1,Math.min(100000,Number.parseInt(query.page,10)||1)),pageSize=20;
+ const page=Math.max(1,Math.min(100000,Number.parseInt(query.page,10)||1)),pageSize=[30,50,100].includes(Number(query.pageSize))?Number(query.pageSize):20;
  const scope=admin?{}:{OR:[{status:"REQUESTED"},{forwardedBy:staff.studentId}]};
  const where={...scope,...(state==="ALL"?{}:{status:state})};
  const [rows,total]=await Promise.all([db.attemptRemovalRequest.findMany({where,orderBy:[{createdAt:"desc"},{id:"desc"}],skip:(page-1)*pageSize,take:pageSize}),db.attemptRemovalRequest.count({where})]);

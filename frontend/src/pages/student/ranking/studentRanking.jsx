@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import api from "../../../services/api";
+import { useInfiniteList } from "../../../services/useInfiniteList";
+import InfiniteListFooter from "../../../components/ui/InfiniteListFooter";
 import { Link, useOutletContext } from "react-router-dom";
 import { Trophy, ArrowRight, Users, Target, RefreshCw } from "lucide-react";
 import MediaImage from "../../../components/ui/MediaImage";
 import CardSkeleton from "../../../components/ui/CardSkeleton";
-import { getStudentRanking, planThemes, formatPercent } from "../../../services/performace/servicesPerformace";
+import { planThemes, formatPercent } from "../../../services/performace/servicesPerformace";
 
 const card = "rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm shadow-slate-950/[.025]";
 const rankStyle = {1: "bg-amber-100 text-amber-800 ring-amber-200",2: "bg-slate-100 text-slate-700 ring-slate-200",3:"bg-orange-100 text-orange-800 ring-orange-200"};
@@ -36,17 +38,10 @@ export default function StudentRanking() {
     pro: "1 mês de Premium grátis",
     premium: "mais 1 mês de Premium grátis",
   }[plan];
-  const [data,setData] = useState(null);
-  const [error,setError] = useState(false);
-  const [revision,setRevision] = useState(0);
-  useEffect(() => {
-    let active = true;
-    if (!student?.id) return;
-    getStudentRanking().then(result => {if (active) {setData(result);setError(false);}}).catch(() => {if(active)setError(true);});
-    return () => {active=false;};
-  }, [student?.id, revision]);
-  const ranking = Array.isArray(data?.ranking) ? data.ranking : [];
-  const myEntry = ranking.find(entry => entry.isCurrentStudent);
+  const list=useInfiniteList({api,path:student?.id?'/student/ranking':null,errorText:()=>"Não foi possível consultar o ranking.",rowKeys:['ranking']});
+  const {data,error,retry}=list;
+  const ranking=Array.isArray(data?.ranking)?data.ranking:[];
+  const myEntry=data?.myEntry||ranking.find(entry=>entry.isCurrentStudent);
   const rank = typeof data?.myRank === "object" ? data?.myRank?.rank : data?.myRank;
 
   return <div className="mx-auto w-full max-w-450 space-y-4 pb-10 md:space-y-5">
@@ -67,7 +62,7 @@ export default function StudentRanking() {
       </div>
       <p className="shrink-0 text-xs leading-relaxed text-slate-500 sm:max-w-40 sm:text-right">Benefício liberado após o fechamento e a conferência do ranking mensal.</p>
     </section>}
-    {error ? <section className={card}><h2 className="font-bold text-slate-900">Não foi possível carregar o ranking.</h2><p className="mt-1 text-sm text-slate-500">Tente novamente em instantes.</p><button className="mt-4 flex items-center gap-2 text-sm font-bold" style={{color:theme.dark}} onClick={() => {setError(false);setRevision(n=>n+1);}}><RefreshCw className="size-4" /> Tentar novamente</button></section> : !data ? <CardSkeleton layout="ranking" /> : <>
+    {error ? <section className={card}><h2 className="font-bold text-slate-900">Não foi possível carregar o ranking.</h2><p className="mt-1 text-sm text-slate-500">Tente novamente em instantes.</p><button className="mt-4 flex items-center gap-2 text-sm font-bold" style={{color:theme.dark}} onClick={retry}><RefreshCw className="size-4" /> Tentar novamente</button></section> : !data ? <CardSkeleton layout="ranking" /> : <>
       <section className="grid gap-6 rounded-3xl border bg-white p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(300px,0.85fr)]" style={{borderColor:theme.border}}>
         <div className="flex min-w-0 items-start gap-4">
           <div className="grid size-14 shrink-0 place-items-center rounded-2xl" style={{backgroundColor:theme.tint,color:theme.dark}}><Trophy className="size-7" aria-hidden="true"/></div>
@@ -85,7 +80,7 @@ export default function StudentRanking() {
       {!ranking.length ? <section className={card}><div className="flex flex-col items-center rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 p-10 text-center"><Trophy className="size-9" style={{color:theme.dark}}/><h2 className="mt-4 font-bold text-slate-900">O pódio ainda está vazio</h2><p className="mt-1 max-w-sm text-sm text-slate-500">Assim que os primeiros resultados deste mês forem registrados, a classificação aparecerá aqui.</p><Link to="/student/simulados" className="mt-4 text-sm font-bold" style={{color:theme.dark}}>Fazer um simulado →</Link></div></section> : <>
         <section className={card}><h2 className="mb-1 text-lg font-bold text-slate-900">Destaques do mês</h2><p className="mb-5 text-sm text-slate-500">Os primeiros colocados na classificação.</p><Podium ranking={ranking} theme={theme}/></section>
         <section className={card}>
-          <div className="mb-5 flex items-center justify-between gap-3"><div><h2 className="text-lg font-bold text-slate-900">Classificação geral</h2><p className="mt-1 text-sm text-slate-500">A posição é atualizada a partir dos resultados registrados.</p></div><span className="flex shrink-0 items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600"><Users className="size-4" /> {ranking.length} participantes</span></div>
+          <div className="mb-5 flex items-center justify-between gap-3"><div><h2 className="text-lg font-bold text-slate-900">Classificação geral</h2><p className="mt-1 text-sm text-slate-500">A posição é atualizada a partir dos resultados registrados.</p></div><span className="flex shrink-0 items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600"><Users className="size-4" /> {list.total} participantes</span></div>
           <div className="space-y-2">
             {ranking.map((entry, index) => <article key={`${entry.rank}-${entry.displayName}-${index}`} className="grid grid-cols-[auto_1fr_auto] items-center gap-3 rounded-2xl border p-3 sm:gap-5 sm:p-4" style={entry.isCurrentStudent ? {borderColor:theme.color,backgroundColor:theme.tint} : {borderColor:"#E2E8F0"}}>
               <span className="w-8 text-center text-sm font-bold text-slate-600">{entry.rank}º</span>
@@ -94,6 +89,7 @@ export default function StudentRanking() {
               </div><div className="text-right"><p className="text-sm font-bold tabular-nums text-slate-900">{formatPercent(entry.accuracy)}</p><p className="mt-1 text-xs text-slate-500">{entry.totalCorrect} acertos · {entry.attempts} sim.</p></div>
             </article>)}
           </div>
+          <InfiniteListFooter list={list}/>
         </section>
       </>}
       <aside className={card}><div className="flex items-start gap-3"><Target className="mt-1 size-5 shrink-0" style={{color:theme.dark}}/><div><h2 className="font-bold text-slate-900">Como funciona o ranking?</h2><p className="mt-1 text-sm leading-relaxed text-slate-600">{data.methodology || "Apenas a melhor tentativa de cada simulado neste mês conta. As posições são definidas pela média percentual de acertos nos simulados distintos. Médias iguais compartilham a posição, independentemente da quantidade de acertos ou tentativas."}</p><p className="mt-2 text-xs leading-relaxed text-slate-500">O ranking mostra os nomes de exibição e as fotos de perfil dos participantes, quando cadastradas. O ranking não equivale à classificação oficial de nenhum vestibular.</p></div></div></aside>

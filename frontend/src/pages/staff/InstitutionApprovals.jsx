@@ -1,10 +1,11 @@
+import { useInfiniteList } from "../../services/useInfiniteList";
+import InfiniteListFooter from "../../components/ui/InfiniteListFooter";
 import {formatCnpj,formatPhone} from "../../services/formatters";
 import {contractedModuleLabels} from "../../services/institutionContract";
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, CircleAlert, Eye, EyeOff, LoaderCircle, RefreshCw, Search, X } from "lucide-react";
+import { Check, CircleAlert, Eye, EyeOff, LoaderCircle, RefreshCw, Search, X } from "lucide-react";
 import { staffApi as api } from "../../services/staffAuth";
 
-const PAGE_SIZE=15;
 const panel="min-w-0 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm shadow-slate-900/[.035] sm:p-6";
 const field="min-h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15";
 const primary="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#087E76] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#06655f] disabled:cursor-not-allowed disabled:opacity-50";
@@ -138,25 +139,18 @@ function Dialog({request,busy,onClose,children}){
 
 export default function InstitutionApprovals({staffRole,historyOnly=false}){
  const isAdmin=staffRole==="ADMIN";
- const [status,setStatus]=useState(historyOnly?"APPROVED":"PENDING"),[query,setQuery]=useState(""),[search,setSearch]=useState(""),[page,setPage]=useState(1),[version,setVersion]=useState(0);
- const [response,setResponse]=useState({key:null,data:null,error:""});
+ const [status,setStatus]=useState(historyOnly?"APPROVED":"PENDING"),[query,setQuery]=useState(""),[search,setSearch]=useState("");
  const [selected,setSelected]=useState(null),[detailVersion,setDetailVersion]=useState(0),[detail,setDetail]=useState({key:null,request:null,error:""});
  const [price,setPrice]=useState(""),[termsConfirmed,setTermsConfirmed]=useState(false);
  const [working,setWorking]=useState(""),[actionError,setActionError]=useState(""),[conflict,setConflict]=useState(false),[rejecting,setRejecting]=useState(false),[reason,setReason]=useState(""),[notice,setNotice]=useState(""),[reveal,setReveal]=useState(false);
- const key=JSON.stringify([status,search,page,version]),loading=response.key!==key,data=loading?null:response.data,error=loading?"":response.error;
+ const list=useInfiniteList({api,path:historyOnly?"/staff/institution-approvals/approved-addenda":"/staff/institution-approvals",params:{...(!historyOnly&&status!=="ALL"?{status}:{}),...(search?{search}:{})},errorText});
+ const {loading,data,error,page,setPage,reload:setVersion}=list;
  const selectedId=selected?.id??null,detailKey=selectedId+":"+detailVersion,detailLoading=Boolean(selectedId)&&detail.key!==detailKey;
  const current=detail.key===detailKey&&detail.request?detail.request:selected;
  const canDecide=isAdmin&&!historyOnly&&!detailLoading&&!detail.error&&current?.status==="PENDING";
  const unknown=current?comparison(current).unknown:true,addendum=current?.action==="CONTRACT_ADDENDUM";
  const enteredPrice=/^\d{1,7}(?:[.,]\d{1,2})?$/.test(price.trim())?Math.round(Number(price.trim().replace(",","."))*100):null;
  const validPrice=enteredPrice!=null&&enteredPrice>=0&&enteredPrice<=100000000;
- useEffect(()=>{
-  const controller=new AbortController();
-  api.get(historyOnly?"/staff/institution-approvals/approved-addenda":"/staff/institution-approvals",{signal:controller.signal,params:{page,pageSize:PAGE_SIZE,...(!historyOnly&&status!=="ALL"?{status}:{}),...(search?{search}:{})}}).then(({data:result})=>{
-   if(controller.signal.aborted)return;const last=Math.max(1,Math.ceil(Number(result?.total||0)/Number(result?.pageSize||PAGE_SIZE)));if(page>last){setPage(last);return;}setResponse({key,data:result,error:""});
-  }).catch(e=>{if(!controller.signal.aborted)setResponse({key,data:null,error:errorText(e)});});
-  return()=>controller.abort();
- },[status,search,page,key,historyOnly]);
  useEffect(()=>{
   if(!selectedId)return;
   const controller=new AbortController();
@@ -171,7 +165,6 @@ export default function InstitutionApprovals({staffRole,historyOnly=false}){
  const changeStatus=next=>{if(next!==status){setStatus(next);setPage(1)}};
  const searchSubmit=event=>{event.preventDefault();const value=clean(query);if(search===value&&page===1)refresh();else{setSearch(value);setPage(1)}};
  const clearSearch=()=>{setQuery("");setSearch("");setPage(1);refresh()};
- const maxPage=Math.max(1,Math.ceil(Number(data?.total||0)/Number(data?.pageSize||PAGE_SIZE)));
  async function decide(action){
   if(!canDecide||working)return;
   if(action==="approve"&&unknown){setActionError("Revise os dados exibidos antes de aprovar.");return;}
@@ -227,7 +220,7 @@ export default function InstitutionApprovals({staffRole,historyOnly=false}){
           </tr>)}</tbody>
         </table>
       </div>:<div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-5 py-8 text-center"><p className="text-sm leading-relaxed text-slate-500">{historyOnly?"Nenhum aditivo aprovado encontrado.":status==="PENDING"?"Nenhuma solicitação pendente.":"Nenhum registro encontrado."}</p></div>}
-    {!loading&&!error&&data&&<footer className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4"><span className="text-xs font-medium text-slate-500">{data.total??0} registro(s) · página {page} de {maxPage}</span><div className="flex gap-2"><button type="button" aria-label="Página anterior" className={secondary} disabled={page<=1} onClick={()=>setPage(n=>n-1)}><ChevronLeft className="size-4"/></button><button type="button" aria-label="Próxima página" className={secondary} disabled={page>=maxPage} onClick={()=>setPage(n=>n+1)}><ChevronRight className="size-4"/></button></div></footer>}
+    {!loading&&!error&&data&&<InfiniteListFooter list={list} buttonClass={secondary}/>}
   </section>
   {selected&&current&&<Dialog request={current} busy={Boolean(working)} onClose={close}><div className="space-y-5 p-5 sm:p-6">
     <div className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm sm:grid-cols-2"><div><p className="text-xs font-semibold text-slate-500">Solicitante</p><p className="mt-1 font-medium text-slate-900">{current.requesterName||(addendum?"Gestor da instituição":isAdmin?"Colaborador":"Minha conta")}</p></div><div><p className="text-xs font-semibold text-slate-500">Enviado em</p><p className="mt-1 font-medium text-slate-900">{fmtDate(current.createdAt)}</p></div>{resourceText(current)&&<div><p className="text-xs font-semibold text-slate-500">Registro relacionado</p><p className="mt-1 break-words text-slate-900">{resourceText(current)}</p></div>}{current.reviewedAt&&<div><p className="text-xs font-semibold text-slate-500">Decisão</p><p className="mt-1 font-medium text-slate-900">{requestStatus(current)} em {fmtDate(current.reviewedAt)}</p>{current.reviewerName&&<p className="mt-1 text-xs text-slate-500">Por {current.reviewerName}</p>}</div>}</div>

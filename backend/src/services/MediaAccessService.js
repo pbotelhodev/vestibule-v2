@@ -86,6 +86,13 @@ async function canReadMedia(db,actor,meta,simulationId){
    if(actor.scope!=="staff"||actor.id!==meta.ownerId&&!hasStaffRole(actor.staff,"ADMIN"))return false;
    return currentRef(await db.staffAccess.findUnique({where:{studentId:meta.ownerId},select:{avatarUrl:true}}),"avatarUrl",url);
   }
+  if(actor.scope==="student"&&await approvedStudentTenant(db,actor.student,meta.tenantId)){
+   const profile=await db.institutionProfile.findUnique({where:{institutionId:meta.tenantId},select:{planStatus:true,planStartsAt:true,planEndsAt:true,moduleIds:true}});
+   if(!activeContract(profile)||!["OWN","BOTH"].includes(simulationSource(profile.moduleIds)))return false;
+   const member=await db.institutionTeamMember.findFirst({where:{id:meta.ownerId,institutionId:meta.tenantId,active:true,isMaster:false},select:{id:true,avatarUrl:true}});
+   if(!currentRef(member,"avatarUrl",url))return false;
+   return Boolean(await db.simulation.findFirst({where:{ownerInstitutionId:meta.tenantId,createdByInstitutionMemberId:meta.ownerId,published:true,reviewStatus:"APPROVED",deletedAt:null},select:{id:true}}));
+  }
   if(actor.scope!=="institution"||actor.tenantId!==meta.tenantId)return false;
   return currentRef(await db.institutionTeamMember.findFirst({where:{id:meta.ownerId,institutionId:meta.tenantId,active:true},select:{avatarUrl:true}}),"avatarUrl",url);
  }

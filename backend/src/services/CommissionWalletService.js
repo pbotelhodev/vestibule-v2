@@ -54,13 +54,13 @@ async function requestPayout(db,staff,now=new Date()){
 }
 async function adminWallets(db,staff,query={},now=new Date()){
  guard(staff,"ADMIN");
- const p=Number(query.page??1),search=typeof query.search==="string"?query.search.trim().slice(0,100):"";
+ const p=Number(query.page??1),pageSize=[30,50,100].includes(Number(query.pageSize))?Number(query.pageSize):25,search=typeof query.search==="string"?query.search.trim().slice(0,100):"";
  if(!Number.isSafeInteger(p)||p<1||p>100000)throw fail("Página inválida.");
  return db.$transaction(async tx=>{
   const where={couponRedemptions:{some:{commissionCents:{gt:0}}},...(search?{OR:[{username:{contains:search,mode:"insensitive"}},{displayName:{contains:search,mode:"insensitive"}},{student:{is:{name:{contains:search,mode:"insensitive"}}}}]}:{})};
-  const [sellers,total]=await Promise.all([tx.staffAccess.findMany({where,select:{studentId:true,username:true,displayName:true,student:{select:{name:true}}},orderBy:{studentId:"asc"},skip:(p-1)*25,take:25}),tx.staffAccess.count({where})]);
+  const [sellers,total]=await Promise.all([tx.staffAccess.findMany({where,select:{studentId:true,username:true,displayName:true,student:{select:{name:true}}},orderBy:{studentId:"asc"},skip:(p-1)*pageSize,take:pageSize}),tx.staffAccess.count({where})]);
   const items=await Promise.all(sellers.map(async s=>({sellerId:s.studentId,name:s.displayName||s.student.name,username:s.username,...await quote(tx,s.studentId,now),history:await tx.commissionPayout.findMany({where:{sellerId:s.studentId},select:{...selectPayout,settlementRef:true},orderBy:{cycle:"desc"},take:12})})));
-  return {items,total,page:p,pageSize:25,cycle:period(now).cycle};
+  return {items,total,page:p,pageSize,cycle:period(now).cycle};
  },{isolationLevel:"RepeatableRead"});
 }
 async function settlePayout(db,staff,sellerId,input,now=new Date()){

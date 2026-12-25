@@ -1,6 +1,8 @@
+import { useInfiniteList } from "../../services/useInfiniteList";
+import InfiniteListFooter from "../../components/ui/InfiniteListFooter";
 import {AttemptRemovalRequests} from "./AttemptManagement";
 import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, Eye, LoaderCircle, Pencil, Plus, RefreshCw, Search, UserCheck, X } from "lucide-react";
+import { Eye, LoaderCircle, Pencil, Plus, RefreshCw, Search, UserCheck, X } from "lucide-react";
 import { staffApi as api } from "../../services/staffAuth";
 import RefundTicketForm from "./RefundTicketForm";
 import TicketProtocol from "../../components/ui/TicketProtocol";
@@ -77,11 +79,12 @@ function TicketForm({ticket,onClose,onSaved}){
     </form></section></div>;
 }
 export default function SupportPage(){
-  const [query,setQuery]=useState(""),[search,setSearch]=useState(""),[status,setStatus]=useState("DASHBOARD"),[globalProtocol,setGlobalProtocol]=useState(false),[page,setPage]=useState(1),[version,setVersion]=useState(0),[response,setResponse]=useState(null),[editor,setEditor]=useState(null),[message,setMessage]=useState(""),[actionError,setActionError]=useState(""),[claiming,setClaiming]=useState(null);
-  const key=JSON.stringify([search,status,page,version,globalProtocol]);
-  useEffect(()=>{let alive=true;api.get("/staff/support",{params:{search,...(globalProtocol?{}:queueViews[status].params),page,pageSize:20}}).then(r=>{if(alive){if(!r.data.canReviewRefunds&&!["OPEN","MINE","RESOLVED","ATTEMPT_REQUESTS"].includes(status)){setStatus("OPEN");setPage(1);}const max=Math.max(1,Math.ceil((r.data.total||0)/(r.data.pageSize||20)));if(page>max){setPage(max);return;}setResponse({key,data:r.data,error:""});}}).catch(e=>{if(alive)setResponse({key,data:null,error:errorText(e)});});return()=>{alive=false;};},[key,search,status,page,globalProtocol]);
-  const loading=response?.key!==key,error=!loading?response.error:"",data=!loading?response.data:null;
-  const totalPages=Math.max(1,Math.ceil((data?.total||0)/(data?.pageSize||20)));
+  const [query,setQuery]=useState(""),[search,setSearch]=useState(""),[status,setStatus]=useState("DASHBOARD"),[globalProtocol,setGlobalProtocol]=useState(false),[version,setVersion]=useState(0),[editor,setEditor]=useState(null),[message,setMessage]=useState(""),[actionError,setActionError]=useState(""),[claiming,setClaiming]=useState(null);
+  const list=useInfiniteList({api,path:"/staff/support",params:{search,...(globalProtocol?{}:queueViews[status].params),version},errorText});
+  const {loading,error,data,setPage}=list;
+  const [lastData,setLastData]=useState(null);
+  useEffect(()=>{if(data){setLastData(data);if(!data.canReviewRefunds&&!["OPEN","MINE","RESOLVED","ATTEMPT_REQUESTS"].includes(status))setStatus("OPEN");}},[data,status]);
+  const response={data:data||lastData};
   function switchStatus(next){setGlobalProtocol(false);setStatus(next);setPage(1);setMessage("");setActionError("");setVersion(v=>v+1);}
   async function claim(item){
     if(claiming)return;setClaiming(item.id);setActionError("");setMessage("");
@@ -129,7 +132,7 @@ export default function SupportPage(){
           <td className="col-span-2 block border-t border-slate-100 pt-2 lg:table-cell lg:border-0 lg:px-4 lg:py-4"><div className="flex flex-wrap gap-2">{item.status==="OPEN"&&(!item.refundRequest||item.canClaimRefund)&&<button type="button" className={primary+" !min-h-10 !px-3"} disabled={!!claiming} onClick={()=>claim(item)}>{claiming===item.id?<LoaderCircle className="size-4 animate-spin"/>:<UserCheck className="size-4"/>}Assumir</button>}<button type="button" className={secondary} onClick={()=>{setEditor(item);setMessage("");}}>{item.canEdit?<Pencil className="size-3.5"/>:<Eye className="size-3.5"/>}{item.canSubmitRefund?"Analisar estorno":item.canReviewRefund?"Decidir estorno":item.canEdit?"Editar":"Ver"}</button></div></td>
         </tr>)}</tbody></table></div>{data.items.some(item=>item.reopenedAt)&&<p className="mt-3 text-xs text-slate-500"><strong className="text-amber-600">*</strong> Chamado devolvido à fila porque o responsável foi excluído ou perdeu acesso.</p>}</>:
         <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-5 py-8 text-center text-sm text-slate-500">Nenhum chamado nesta etapa.</div>}
-      {!loading&&!error&&data&&<div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4"><p className="text-xs font-medium text-slate-500">{data.total??0} registro(s) · página {page} de {totalPages}</p><div className="flex gap-2"><button type="button" className={secondary} aria-label="Página anterior" disabled={page<=1} onClick={()=>setPage(v=>v-1)}><ChevronLeft className="size-4"/></button><button type="button" className={secondary} aria-label="Próxima página" disabled={page>=totalPages} onClick={()=>setPage(v=>v+1)}><ChevronRight className="size-4"/></button></div></div>}
+      {!loading&&!error&&data&&<InfiniteListFooter list={list} buttonClass={secondary}/>}
     </section>}
     {editor&&(editor.refundRequest?<RefundTicketForm key={editor.id} ticket={editor} isAdmin={!!response?.data?.canReviewRefunds} claiming={!!claiming} claimError={actionError} onClaim={()=>claim(editor)} onClose={()=>setEditor(null)} onSaved={(msg,next)=>{setEditor(null);if(next)switchStatus(next);setMessage(msg);setVersion(v=>v+1);}}/>:<TicketForm key={editor.id||"new"} ticket={editor.create?null:editor} onClose={()=>setEditor(null)} onSaved={(msg,next)=>{setEditor(null);if(next)switchStatus(next);setMessage(msg);setVersion(v=>v+1);}}/>)}
   </>;

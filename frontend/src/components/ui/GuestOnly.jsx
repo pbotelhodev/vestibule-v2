@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import Loading from "./Loading";
 import {currentTenantCode} from "../../services/institutionHost";
+import {hasInstitutionLink} from "../../services/studentSpace";
 import { getMe } from "../../services/authServices";
 import { getSessionToken, clearSessionToken } from "../../services/authSession";
 import { checkoutReturnFrom, postAuthDestination } from "../../services/checkout";
@@ -20,7 +21,8 @@ export default function GuestOnly() {
       return()=>{active=false;};
     }
     queueMicrotask(()=>{if(active)setStatus("checking");});
-    getMe().then(() => {
+    getMe().then(student => {
+      if(active&&!currentTenantCode()&&hasInstitutionLink(student)){clearSessionToken();setStatus("guest");return;}
       if (active) setStatus(getSessionToken() ? "verified" : "guest");
     }).catch(error => {
       if (!active) return;

@@ -7,6 +7,7 @@ const roles=requireInstitutionRole("ADMIN","MANAGER","TEACHER"),manager=requireI
 const handle=(fn,status=200)=>async(req,res,next)=>{res.set("Cache-Control","no-store");try{res.status(status).json(await fn(req));}catch(error){if(error.status)return res.status(error.status).json({message:error.message});next(error);}};
 const limit=rateLimit({windowMs:10*60*1000,limit:60,standardHeaders:"draft-7",legacyHeaders:false,keyGenerator:req=>req.member?.id||"institution",message:{message:"Muitas alterações. Aguarde alguns minutos."}});
 router.get("/overview",roles,handle(req=>svc.overview(db(),req.member)));
+router.get("/dashboard",manager,handle(req=>require("../services/InstitutionDashboardService").dashboard(db(),req.member)));
 router.patch("/profile",roles,limit,handle(req=>svc.updateOwnProfile(db(),req.member,req.body)));
 router.get("/team",manager,handle(req=>svc.listTeam(db(),req.member,req.query)));
 router.get("/team/:id",manager,handle(req=>svc.teamMemberDetail(db(),req.member,req.params.id)));

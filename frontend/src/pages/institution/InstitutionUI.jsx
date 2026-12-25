@@ -1,8 +1,10 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createElement, useEffect, useRef, useState } from "react";
-import { ArrowLeft, AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, Inbox, LoaderCircle, RefreshCw, Search, X } from "lucide-react";
+import { ArrowLeft, AlertCircle, CheckCircle2, Inbox, LoaderCircle, RefreshCw, Search, X } from "lucide-react";
+import { useInfiniteList } from "../../services/useInfiniteList";
+import InfiniteListFooter from "../../components/ui/InfiniteListFooter";
 import { institutionApi, institutionError } from "./institutionAuth";
-import { countLabel, statusLabels } from "./institutionTheme";
+import { statusLabels } from "./institutionTheme";
 
 export const field="mt-1.5 block min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 outline-none transition placeholder:font-normal placeholder:text-slate-400 hover:border-slate-300 focus:border-[var(--inst-primary)] focus:ring-2 focus:ring-[var(--inst-border)] disabled:bg-slate-50 disabled:text-slate-400 [&[readonly]]:bg-slate-100 [&[readonly]]:border-slate-200 [&[readonly]]:text-slate-500 [&[readonly]]:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed";
 export const primary="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--inst-primary)] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--inst-primary)] disabled:cursor-not-allowed disabled:opacity-50";
@@ -32,16 +34,10 @@ export function Dialog({title,subtitle,onClose,busy=false,children,wide=false}){
 }
 export function Actions({onClose,busy,children,label="Salvar",disabled=false}){return <div className="mt-5 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-4"><button type="button" disabled={busy} className={secondary} onClick={onClose}>Cancelar</button><button type="submit" disabled={busy||disabled} className={primary}>{busy?<LoaderCircle className="size-4 animate-spin"/>:children}{busy?"Salvando…":label}</button></div>;}
 export function useResource(path,extra={},searchKey="search",nestedKey=null){
-  const [page,setPage]=useState(1),[search,setSearch]=useState(""),[draft,setDraft]=useState(""),[rev,setRev]=useState(0),[result,setResult]=useState({key:null,data:null,error:""});
-  const query=JSON.stringify({...extra,page,pageSize:20,[searchKey]:search});
-  const key=JSON.stringify([path,query,rev]);
-  useEffect(()=>{if(!path)return;let active=true;institutionApi.get(path,{params:JSON.parse(query)}).then(({data})=>{if(active)setResult({key,data,error:""});}).catch(e=>{if(active)setResult({key,data:null,error:institutionError(e)});});return()=>{active=false;};},[path,query,key]);
-  const data=result.key===key?result.data:null;
-  const records=nestedKey?data?.[nestedKey]:data;
-  const total=Number(records?.total??0);
-  const pages=Math.max(1,Math.ceil(total/(Number(records?.pageSize)||20)));
-  return {data,items:records?.items??[],total,page,pages,loading:!!path&&result.key!==key,error:result.key===key?result.error:"",draft,setDraft,submitSearch:()=>{setPage(1);setSearch(draft.trim());setRev(x=>x+1);},setPage,reload:()=>setRev(x=>x+1)};
+ const [search,setSearch]=useState(""),[draft,setDraft]=useState("");
+ const list=useInfiniteList({api:institutionApi,path,params:{...extra,[searchKey]:search},errorText:institutionError,nestedKey});
+ return {...list,draft,setDraft,submitSearch:()=>{setSearch(draft.trim());list.reload();}};
 }
 export function SearchBar({resource,placeholder="Buscar…"}){return <form className="flex min-w-0 flex-wrap items-center gap-2 sm:flex-nowrap" onSubmit={e=>{e.preventDefault();resource.submitSearch();}}><label className="relative min-w-32 flex-1"><Search className="absolute left-3.5 top-3.5 size-4 text-slate-400"/><span className="sr-only">{placeholder}</span><input value={resource.draft} onChange={e=>resource.setDraft(e.target.value)} className={field+" !mt-0 pl-10"} placeholder={placeholder} type="search"/></label><button className={primary} type="submit">Buscar</button><button title="Atualizar" aria-label="Atualizar" className={secondary+" !min-h-11 !px-3"} type="button" onClick={resource.reload} disabled={resource.loading}><RefreshCw className={"size-4 "+(resource.loading?"animate-spin":"")}/></button></form>;}
-export function Pager({resource}){return <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 text-xs text-slate-500"><span>{countLabel(resource.total)} registro(s) · página {resource.page} de {resource.pages}</span><div className="flex gap-2"><button disabled={resource.page<=1||resource.loading} onClick={()=>resource.setPage(x=>Math.max(1,x-1))} className={secondary+" !min-h-9 !px-3"} type="button" aria-label="Página anterior"><ChevronLeft size={16}/></button><button disabled={resource.page>=resource.pages||resource.loading} onClick={()=>resource.setPage(x=>x+1)} className={secondary+" !min-h-9 !px-3"} type="button" aria-label="Próxima página"><ChevronRight size={16}/></button></div></div>;}
+export function Pager({resource}){return <InfiniteListFooter list={resource} buttonClass={secondary}/>;}
 export function ResourceState({resource,empty,children}){if(resource.loading)return <Loading/>;if(resource.error)return <Notice>{resource.error} <button type="button" className="font-semibold underline" onClick={resource.reload}>Tentar novamente</button></Notice>;if(!resource.items.length)return empty||<Empty/>;return <>{children(resource.items)}<Pager resource={resource}/></>;}

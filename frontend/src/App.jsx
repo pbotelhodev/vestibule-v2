@@ -3,7 +3,7 @@ import Loading from "./components/ui/Loading";
 import { Routes, Route, Navigate } from "react-router-dom";
 import RouteScroll from "./components/ui/RouteScroll";
 import GuestOnly from "./components/ui/GuestOnly";
-import {currentTenantCode,mainSiteUrl} from "./services/institutionHost";
+import {currentTenantCode} from "./services/institutionHost";
 import ExternalRedirect from "./components/ui/ExternalRedirect";
 import InstitutionEntry from "./pages/institution/InstitutionEntry";
 import InstitutionTenantLogin from "./pages/institution/InstitutionTenantLogin";
@@ -63,7 +63,7 @@ export default function App() {
     <Route path="/aluno/*" element={<SchoolStudentPortal/>}/>
     <Route path="/instituicao/login" element={<InstitutionTenantLogin key="tenant-staff" mode="staff"/>}/>
     <Route path="/instituicao/*" element={<Suspense fallback={<Loading/>}><InstitutionPortal/></Suspense>}/>
-    <Route path="/student/*" element={<ExternalRedirect url={mainSiteUrl("/student/dashboard?individual=1")}/>}/>
+    <Route path="/student/*" element={<Navigate to="/aluno" replace/>}/>
     <Route path="*" element={<Navigate to="/" replace/>}/>
   </Routes></InstitutionTenantShell>;
   const routes=(

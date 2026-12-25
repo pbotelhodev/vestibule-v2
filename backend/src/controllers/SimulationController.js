@@ -1,10 +1,10 @@
-const { findSimulationCatalog, findSimulationExam } = require(
+const { findSimulationCatalog, findPersonalCatalogPage, findSimulationExam } = require(
   `../services/SimulationService`,
 );
 
 const listSimulations = async (req, res) => {
   try {
-    const listedSimulations = await findSimulationCatalog(undefined,req.user,{personalOnly:true});
+    const listedSimulations = req.query.pageSize ? await findPersonalCatalogPage(undefined,req.user,req.query) : await findSimulationCatalog(undefined,req.user,{personalOnly:true});
     return res.status(200).json(listedSimulations);
   } catch (error) {
     return res.status(500).json({

@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
+import { useInfiniteList } from "../../services/useInfiniteList";
+import InfiniteListFooter from "../../components/ui/InfiniteListFooter";
+import { useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronLeft, ChevronRight, LoaderCircle, RefreshCw, RotateCcw, Search, Trash2, X } from "lucide-react";
+import { Check, LoaderCircle, RefreshCw, RotateCcw, Search, Trash2, X } from "lucide-react";
 import PermanentDeleteButton from "./PermanentDeleteButton";
 import { staffApi as api } from "../../services/staffAuth";
 
@@ -40,13 +42,11 @@ export function InstitutionRemovalAction({institution,staffRole,onChanged}){
  return <><button type="button" title={admin?"Enviar instituição à lixeira":"Solicitar exclusão da instituição"} className={danger} onClick={()=>setOpen(true)}><Trash2 className="size-3.5"/>{admin?"Excluir":"Solicitar exclusão"}</button>{open&&<Modal title={admin?"Mover instituição para a lixeira?":"Solicitar exclusão da instituição?"} body={admin?("A conta de "+institution.name+" será desativada, mas alunos, contratos, código, financeiro e demais vínculos serão preservados para eventual restauração."):("A solicitação sobre "+institution.name+" será enviada ao administrador; a instituição continuará disponível até a decisão.")} requireReason={!admin} submitLabel={admin?"Mover para lixeira":"Solicitar exclusão"} onClose={()=>setOpen(false)} dangerAction onSubmit={async reason=>{const res=await api.post("/staff/institution-removals/"+encodeURIComponent(institution.id),{reason:reason||undefined});onChanged?.(res.data.queued?"Solicitação enviada para aprovação.":"Instituição movida para a lixeira.");}}/>}</>;
 }
 function useList(path,filters={}){
- const [input,setInput]=useState(""),[search,setSearch]=useState(""),[page,setPage]=useState(1),[revision,setRevision]=useState(0),[state,setState]=useState(null);
- const params=JSON.stringify({...filters,search,page,pageSize:20}),key=JSON.stringify([path,params,revision]);
- useEffect(()=>{let alive=true;api.get(path,{params:JSON.parse(params)}).then(r=>{if(alive)setState({key,data:r.data})}).catch(e=>{if(alive)setState({key,error:errorText(e)})});return ()=>{alive=false}},[path,params,key]);
- return {input,setInput,search:()=>{setSearch(input.trim());setPage(1)},page,setPage,reload:()=>setRevision(v=>v+1),data:state?.key===key?state.data:null,error:state?.key===key?state.error:null,loading:state?.key!==key};
+ const [input,setInput]=useState(""),[search,setSearch]=useState("");
+ const list=useInfiniteList({api,path,params:{...filters,search},errorText});
+ return {...list,input,setInput,search:()=>{setSearch(input.trim());list.reload();}};
 }
 function ListFrame({title,list,controls,notice,headers,children,empty}){
- const pages=Math.max(1,Math.ceil((list.data?.total||0)/20));
  return <section className={panel}>
   <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
    <div className="min-w-0 flex-1"><h2 className="font-semibold text-[#17332f]">{title}</h2><p className="mt-1 text-xs text-slate-500">{list.data?.total??"—"} registro(s)</p></div>
@@ -63,7 +63,7 @@ function ListFrame({title,list,controls,notice,headers,children,empty}){
   {list.loading?<div role="status" className="flex min-h-28 items-center justify-center gap-2 rounded-xl bg-slate-50/70 p-5 text-sm text-slate-500"><LoaderCircle className="size-4 animate-spin text-teal-700"/>Carregando dados…</div>:list.error?<p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{list.error}<button className="ml-2 font-bold underline" onClick={list.reload}>Tentar novamente</button></p>:list.data?.items?.length?
     <div className="w-full overflow-x-auto rounded-xl border border-slate-100"><table className="w-full min-w-155 border-collapse text-left text-sm"><thead className="bg-[#f5f9f8]"><tr className="border-b border-slate-100 text-[11px] font-semibold uppercase tracking-[.09em] text-slate-500">{headers.map(header=><th scope="col" key={header} className="whitespace-nowrap px-4 py-3.5">{header}</th>)}</tr></thead><tbody>{children}</tbody></table></div>:
     <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-5 py-8 text-center"><p className="text-sm leading-relaxed text-slate-500">{empty}</p></div>}
-  {!list.loading&&!list.error&&list.data&&<footer className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4"><span className="text-xs font-medium text-slate-500">{list.data?.total??0} registro(s) · página {list.page} de {pages}</span><div className="flex gap-2"><button aria-label="Página anterior" className={secondary} disabled={list.page<=1} onClick={()=>list.setPage(p=>p-1)}><ChevronLeft className="size-4"/></button><button aria-label="Próxima página" className={secondary} disabled={list.page>=pages} onClick={()=>list.setPage(p=>p+1)}><ChevronRight className="size-4"/></button></div></footer>}
+  {!list.loading&&!list.error&&list.data&&<InfiniteListFooter list={list} buttonClass={secondary}/>}
  </section>;
 }
 function InstitutionName({institution}){return <><p className="font-semibold text-[#17332f]">{institution?.name||"—"}</p>{institution?.email&&<p className="mt-1 text-xs text-slate-500">{institution.email}</p>}</>}

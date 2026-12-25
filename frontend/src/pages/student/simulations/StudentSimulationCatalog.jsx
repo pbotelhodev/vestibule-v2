@@ -1,66 +1,14 @@
-/* Tools */
 import { useOutletContext } from "react-router-dom";
-import { useEffect, useState } from "react";
-
-/* Components */
+import { useEffect,useState } from "react";
 import StudentSimulationCatalogContent from "../../../components/student/simulations/StudentSimulationCatalogContent";
-import CardSkeleton from "../../../components/ui/CardSkeleton";
+import api from "../../../services/api";
+import {useInfiniteList} from "../../../services/useInfiniteList";
 
-/* Import Service */
-import { getSimulations, getAttemptOverview } from "../../../services/simulations/serviceSimulations";
-
-const StudentSimulationCatalog = () => {
-  const { student } = useOutletContext();
-  /* State */
-  const [simulations, setSimulations] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [attemptError, setAttemptError] = useState(false);
-  const [quota, setQuota] = useState(null);
-
-  /* Effects */
-
-  useEffect(() => {
-    setLoading(true);
-    const loadSimulations = async () => {
-      try {
-        const data = await getSimulations();
-        try {
-          const overview = await getAttemptOverview();
-          setQuota(overview);
-          setSimulations(data.map(simulation => ({
-            ...simulation,
-            ...overview.perSimulation?.[simulation.publicId],
-            attemptsUsed: overview.counts[simulation.publicId] ?? 0,
-            canStart: overview.canStart[simulation.publicId] ?? false,
-            monthlyBlocked: overview.perSimulation?.[simulation.publicId]?.blockedReason === 'FREE_LIMIT' || (!overview.perSimulation && !simulation.institutional && overview.plan === 'free' && overview.remaining === 0),
-            attemptPlan: overview.plan,
-            alreadyDone: (overview.counts[simulation.publicId] ?? 0) > 0,
-          })));
-        } catch (error) {
-          console.error("Erro ao carregar o histórico de tentativas", error);
-          setAttemptError(true);
-          setSimulations(data);
-        }
-      } catch (error) {
-        console.error("Erro ao buscar os simulados", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadSimulations();
-  }, [student?.planActive]);
-
-  if (loading) {
-    return <CardSkeleton layout="catalog" count={8} />;
-  }
-
-  return (
-    <>
-      {attemptError && <p className="mb-3 text-sm text-red-600">Não foi possível consultar o histórico de tentativas.</p>}
-      <StudentSimulationCatalogContent student={student} simulations={simulations} quota={quota} />
-    </>
-  );
+const StudentSimulationCatalog=()=>{
+  const {student}=useOutletContext();
+  const [query,setQuery]=useState(''),[search,setSearch]=useState(''),[status,setStatus]=useState('all');
+  useEffect(()=>{const timer=setTimeout(()=>setSearch(query.trim()),250);return()=>clearTimeout(timer);},[query]);
+  const list=useInfiniteList({api,path:'/simulations',params:{search,status},errorText:e=>e.response?.data?.error||'Não foi possível carregar os simulados.'});
+  return <StudentSimulationCatalogContent student={student} simulations={list.items||[]} quota={list.data?.quota} counts={list.data?.counts} list={list} query={query} setQuery={setQuery} activeFilter={status} setActiveFilter={setStatus}/>;
 };
-
 export default StudentSimulationCatalog;

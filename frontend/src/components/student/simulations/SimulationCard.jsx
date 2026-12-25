@@ -187,7 +187,7 @@ const SimulationCard = ({ simulation, studentPlan, preview = false }) => {
       ? "text-slate-400"
       : subjectIconColor[subject] || subjectIconColor.geral;
 
-  const quantQuestions = simulation?.questions?.length || 0;
+  const quantQuestions = simulation?.questionCount ?? simulation?.questions?.length ?? 0;
 
   const duration = timePerQuestions(
     simulation?.timePerQuestionsSecond,

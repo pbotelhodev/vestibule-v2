@@ -1,6 +1,7 @@
 import BrandMotionLines from "../../ui/BrandMotionLines";
 import FreeAttemptOptions from "../dashboard/FreeAttemptOptions";
-import { useState } from "react";
+import InfiniteListFooter, { InfinitePageSize } from "../../ui/InfiniteListFooter";
+import CardSkeleton from "../../ui/CardSkeleton";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowRight,
@@ -14,14 +15,12 @@ import {
 
 import { planThemesSimulation } from "../../../services/simulations/planTheme";
 import SimulationCard from "./SimulationCard";
-import { getSimulationStatus, matchesSimulationSearch } from "../../../services/simulations/simulationStatus";
 
-const StudentSimulationCatalogContent = ({ student, simulations = [], quota }) => {
+
+const StudentSimulationCatalogContent = ({ student, simulations = [], quota, counts = {all:0,available:0,done:0,locked:0}, list, query, setQuery, activeFilter, setActiveFilter }) => {
   const navigate = useNavigate();
   const { hash } = useLocation();
   const planKey = quota?.plan ?? simulations.find(s => s.attemptPlan)?.attemptPlan ?? student?.planActive?.toLowerCase() ?? "free";
-  const [query, setQuery] = useState("");
-  const [activeFilter, setActiveFilter] = useState("all");
 
   const currentPlan = planThemesSimulation[planKey] ? planKey : "free";
 
@@ -33,12 +32,7 @@ const StudentSimulationCatalogContent = ({ student, simulations = [], quota }) =
     { id: "done", label: "Finalizados" },
     ...(currentPlan !== "premium" ? [{ id: "locked", label: "Bloqueados" }] : []),
   ];
-  const byStatus = status => simulations.filter(simulation => getSimulationStatus(simulation, currentPlan) === status);
-  const counts = { all: simulations.length, available: byStatus("available").length, done: byStatus("done").length, locked: byStatus("locked").length };
-  const visibleSimulations = simulations.filter(simulation =>
-    (selectedFilter === "all" || getSimulationStatus(simulation, currentPlan) === selectedFilter) &&
-    matchesSimulationSearch(simulation, query)
-  );
+  const visibleSimulations = simulations;
   const resetSearch = () => { setQuery(""); setActiveFilter("all"); };
   const hasInstitutional = simulations.some(simulation=>simulation.institutional===true);
   const hasQuotaBlockedPersonal = simulations.some(simulation=>!simulation.institutional&&simulation.monthlyBlocked);
@@ -168,9 +162,10 @@ const StudentSimulationCatalogContent = ({ student, simulations = [], quota }) =
           </div>
         </div>
 
-        <p className="mt-3 text-xs font-medium text-slate-500" role="status" aria-live="polite">{visibleSimulations.length} {visibleSimulations.length === 1 ? "simulado encontrado" : "simulados encontrados"}</p>
+        <div className="flex items-center justify-end pt-3"><InfinitePageSize list={list}/></div>
+        <p className="mt-3 text-xs font-medium text-slate-500" role="status" aria-live="polite">{list.total} {list.total === 1 ? "simulado encontrado" : "simulados encontrados"}</p>
         <div className="mt-4">
-          {visibleSimulations.length > 0 ? (
+          {list.loading ? <CardSkeleton layout="catalog" count={4}/> : list.error ? <div role="alert" className="text-sm text-rose-700">{list.error} <button type="button" className="underline" onClick={list.retry}>Tentar novamente</button></div> : visibleSimulations.length > 0 ? (
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
               {visibleSimulations.map((simulation) => (
                 <SimulationCard
@@ -197,12 +192,13 @@ const StudentSimulationCatalogContent = ({ student, simulations = [], quota }) =
               </h3>
 
               <p className="mt-2 max-w-sm text-sm leading-6 text-slate-500">
-                {simulations.length ? "Tente outro termo ou altere os filtros para encontrar a prova." : "Ainda não há simulados publicados no catálogo."}
+                {counts.all ? "Tente outro termo ou altere os filtros para encontrar a prova." : "Ainda não há simulados publicados no catálogo."}
               </p>
-              {simulations.length > 0 && <button type="button" onClick={resetSearch} className={`mt-4 inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-semibold transition ${theme.filter}`}><X className="size-4" /> Limpar pesquisa e filtros</button>}
+              {counts.all > 0 && <button type="button" onClick={resetSearch} className={`mt-4 inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-semibold transition ${theme.filter}`}><X className="size-4" /> Limpar pesquisa e filtros</button>}
             </div>
           )}
         </div>
+        {!list.loading&&!list.error&&<InfiniteListFooter list={list} showPageSize={false}/>}
       </section>
 
       {/* Upgrade */}

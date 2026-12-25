@@ -85,12 +85,13 @@ function validateRequest(input,current){
 function addendumContact(ctx,profile){return {school:{name:ctx.institution.name,code:ctx.institution.institutionCode,email:ctx.institution.email||null,cnpj:profile?.cnpj||null,city:profile?.city||null,responsibleName:profile?.responsibleName||null,phone:profile?.phone||null},requester:{name:ctx.member.name,role:ctx.member.isMaster?"MASTER":ctx.member.role,email:ctx.member.email||null,phone:ctx.member.phone||null}};}
 const safeRequest=row=>({id:row.id,status:row.status,payload:{seatLimit:row.payload.seatLimit,moduleIds:row.payload.moduleIds,requestReason:row.payload.requestReason},reason:row.reason,createdAt:row.createdAt,reviewedAt:row.reviewedAt,contact:row.before?.contact??null,approvedProfile:row.status==="APPROVED"&&row.result?.profile?Object.fromEntries(terms.map(k=>[k,row.result.profile[k]])):null});
 async function listAddenda(db,actor,query={}){
+ const pageSize=[30,50,100].includes(Number(query.pageSize))?Number(query.pageSize):20;
  const page=typeof query.page==="string"&&/^\d+$/.test(query.page)?Number(query.page):query.page==null?1:query.page;
  if(!Number.isSafeInteger(page)||page<1||page>100000)throw fail("Página inválida.");
  return transaction(db,async tx=>{
   const ctx=await live(tx,actor),where={action:ACTION,institutionId:ctx.institution.id};
-  const [items,total,pending]=await Promise.all([tx.institutionChangeRequest.findMany({where,select:selectRequest,take:20,skip:(page-1)*20,orderBy:[{createdAt:"desc"},{id:"desc"}]}),tx.institutionChangeRequest.count({where}),tx.institutionChangeRequest.count({where:{...where,status:"PENDING"}})]);
-  return {items:items.map(safeRequest),total,page,pageSize:20,pending};
+  const [items,total,pending]=await Promise.all([tx.institutionChangeRequest.findMany({where,select:selectRequest,take:pageSize,skip:(page-1)*pageSize,orderBy:[{createdAt:"desc"},{id:"desc"}]}),tx.institutionChangeRequest.count({where}),tx.institutionChangeRequest.count({where:{...where,status:"PENDING"}})]);
+  return {items:items.map(safeRequest),total,page,pageSize,pending};
  },"RepeatableRead");
 }
 async function requestAddendum(db,actor,input){

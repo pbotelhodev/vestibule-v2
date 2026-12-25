@@ -1,3 +1,5 @@
+import { useInfiniteList } from "../../services/useInfiniteList";
+import InfiniteListFooter from "../../components/ui/InfiniteListFooter";
 import {institutionPageUrl} from "../../services/institutionHost";
 import InstitutionExamPreview from "./InstitutionExamPreview";
 import InstitutionCredentialsDialog from "./InstitutionCredentialsDialog";
@@ -10,7 +12,7 @@ import { createElement, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowLeft, ArrowRight, BookOpenCheck, Building2, CalendarDays, CheckCircle2,
-  ChevronLeft, ChevronRight, ClipboardList, Copy, GraduationCap, LoaderCircle,
+  ClipboardList, Copy, GraduationCap, LoaderCircle,
   Mail, MapPin, Pencil, Phone, Plus, Search, ShieldCheck, Users, UserRound, Wallet, X
 } from "lucide-react";
 import { staffApi as api } from "../../services/staffAuth";
@@ -21,7 +23,6 @@ const primary = "inline-flex min-h-11 cursor-pointer items-center justify-center
 const secondary = "inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-45";
 const th = "whitespace-nowrap px-4 py-3.5 text-left text-[11px] font-semibold uppercase tracking-[.09em] text-slate-500";
 const td = "px-4 py-4 text-sm text-slate-700 align-middle";
-const PAGE_SIZE = 10;
 const statuses = {ACTIVE:"Ativo",PENDING:"Pendente",SUSPENDED:"Suspenso",NOT_CONFIGURED:"Não configurado",PROPOSED:"Proposta",ENDED:"Encerrado",CANCELLED:"Cancelado",EXPIRED:"Expirado"};
 const planNames = {FREE:"Free",PRO:"Pro",PREMIUM:"Premium"};
 const teamRoles = {TEACHER:"Professor",MANAGER:"Gestor",ADMIN:"Administrador institucional"};
@@ -112,26 +113,10 @@ function SectionTitle({title,subtitle,action}) {
   return <header className="mb-5 flex flex-wrap items-start justify-between gap-3"><div><h2 className="font-semibold text-[#17332f]">{title}</h2>{subtitle&&<p className="mt-1 text-xs leading-relaxed text-slate-500">{subtitle}</p>}</div>{action}</header>;
 }
 
-function usePagedResource(path,revision=0) {
-  const [draft,setDraft]=useState(""),[query,setQuery]=useState(""),[page,setPage]=useState(1);
-  const [response,setResponse]=useState({key:null,data:null,error:""}),[retry,setRetry]=useState(0);
-  const key=JSON.stringify([path,query,page,revision,retry]);
-  const loading=response.key!==key;
-  const data=loading?null:response.data,error=loading?"":response.error;
-  useEffect(()=>{
-    const abort=new AbortController();
-    api.get(path,{params:{page,pageSize:PAGE_SIZE,...(query?{search:query}:{})},signal:abort.signal})
-      .then(({data:result})=>{
-        if(abort.signal.aborted)return;
-        const lastPage=Math.max(1,Math.ceil(Number(result?.total||0)/Number(result?.pageSize||PAGE_SIZE)));
-        if(page>lastPage){setPage(lastPage);return;}
-        setResponse({key,data:result,error:""});
-      })
-      .catch(e=>{if(!abort.signal.aborted)setResponse({key,data:null,error:errorText(e)});});
-    return ()=>abort.abort();
-  },[path,query,page,key]);
-  const maxPage=Math.max(1,Math.ceil(Number(data?.total||0)/Number(data?.pageSize||PAGE_SIZE)));
-  return {draft,setDraft,query,page,setPage,data,loading,error,retry:()=>setRetry(n=>n+1),search:()=>{setPage(1);setQuery(clean(draft));},clear:()=>{setPage(1);setDraft("");setQuery("");},maxPage};
+function usePagedResource(path,revision=0){
+ const [draft,setDraft]=useState(""),[query,setQuery]=useState("");
+ const list=useInfiniteList({api,path,params:{revision,...(query?{search:query}:{})},errorText});
+ return {...list,draft,setDraft,query,search:()=>{setQuery(clean(draft));list.reload();},clear:()=>{setDraft("");setQuery("");list.reload();}};
 }
 function SearchBar({resource,placeholder}) {
   return <form className="flex w-full min-w-0 max-w-md flex-wrap items-center gap-2" onSubmit={event=>{event.preventDefault();resource.search();}}>
@@ -139,11 +124,7 @@ function SearchBar({resource,placeholder}) {
     <button type="submit" className={primary} disabled={resource.loading}>Buscar</button>
   </form>;
 }
-function Pager({resource}){
-  const total=Number(resource.data?.total||0);
-  if(resource.loading||resource.error||!resource.data) return null;
-  return <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4"><span className="text-xs font-medium text-slate-500">{count(total)} registro(s) · página {resource.page} de {resource.maxPage}</span><div className="flex gap-2"><button type="button" aria-label="Página anterior" className={secondary} disabled={resource.loading||resource.page<=1} onClick={()=>resource.setPage(n=>Math.max(1,n-1))}><ChevronLeft className="size-4"/></button><button type="button" aria-label="Próxima página" className={secondary} disabled={resource.loading||resource.page>=resource.maxPage} onClick={()=>resource.setPage(n=>n+1)}><ChevronRight className="size-4"/></button></div></div>;
-}
+function Pager({resource}){return <InfiniteListFooter list={resource} buttonClass={secondary}/>;}
 function ResourceState({resource,empty,children}) {
   if(resource.loading) return <Loading/>;
   if(resource.error) return <><Notice>{resource.error}</Notice><button type="button" onClick={resource.retry} className={secondary}>Tentar novamente</button></>;

@@ -8,6 +8,7 @@ import Logo from "../../components/ui/Logo";
 import { loginStudent } from "../../services/authServices";
 import InstitutionLoginMode from "../institution/InstitutionLoginMode";
 import {useInstitutionTenant} from "../institution/institutionTenantContext";
+import {institutionPageUrl} from "../../services/institutionHost";
 import AccountAccessNotice from "./AccountAccessNotice";
 import { postAuthDestination, checkoutReturnFrom, checkoutAuthPath } from "../../services/checkout";
 
@@ -37,6 +38,8 @@ export default function LoginPage() {
       await loginStudent({ email, password });
       navigate(postAuthDestination(checkoutReturn || location.state?.from), { replace: true });
     } catch (error) {
+      const schoolCode=error.response?.data?.schoolCode;
+      if(!tenant&&schoolCode){const url=institutionPageUrl(schoolCode,"/login");if(url){window.location.replace(url);return;}}
       const access=error.response?.data?.accountAccess;
       if(error.response?.status===403&&["PENDING","SUSPENDED"].includes(access?.status)&&typeof access.supportToken==="string"){
         setPassword("");setAccountAccess(access);

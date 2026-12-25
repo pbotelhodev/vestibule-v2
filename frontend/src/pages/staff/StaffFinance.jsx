@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
+import { useInfiniteList } from "../../services/useInfiniteList";
+import InfiniteListFooter from "../../components/ui/InfiniteListFooter";
+import { useState } from "react";
 import {
   ArrowUpRight,
-  ChevronLeft,
-  ChevronRight,
   RefreshCw,
   Search,
 } from "lucide-react";
@@ -288,36 +288,15 @@ const blankMessages = {
 
 export default function StaffFinance() {
   const [view, setView] = useState("all");
-  const [page, setPage] = useState(1);
   const [input, setInput] = useState("");
   const [search, setSearch] = useState("");
-  const [version, setVersion] = useState(0);
-  const [result, setResult] = useState(null);
   const [section, setSection] = useState("overview");
   const [movement, setMovement] = useState(null);
   const [notice, setNotice] = useState("");
-  const key = JSON.stringify([view, page, search, version]);
-  useEffect(() => {
-    let active = true;
-    api.get("/staff/finance", { params: { view, page, pageSize: 20, search } })
-      .then(r => { if (active) setResult({ key, data: r.data }); })
-      .catch(e => {
-        if (active) setResult(previous => ({
-          key,
-          error: e.response?.data?.message || "Não foi possível carregar os dados financeiros.",
-          snapshot: previous?.data || previous?.snapshot,
-        }));
-      });
-    return () => { active = false; };
-  }, [key, view, page, search]);
-
-  const loading = result?.key !== key;
-  const data = loading || result?.error ? null : result?.data;
-  const snapshot = data || result?.data || result?.snapshot;
-  const error = !loading && result?.error;
-  const commission = commissionViews.includes(view);
-  const last = Math.max(1, Math.ceil((data?.total || 0) / (data?.pageSize || 20)));
-  const refresh = () => setVersion(n => n + 1);
+  const list=useInfiniteList({api,path:"/staff/finance",params:{view,search},errorText:e=>e.response?.data?.message||"Não foi possível carregar os dados financeiros."});
+  const {loading,data,error,page,setPage,reload:refresh}=list;
+  const snapshot=data;
+  const commission=commissionViews.includes(view);
   const change = value => { setView(value); setPage(1); setNotice(""); };
   const selectIndicator = value => {
     setSection(commissionViews.includes(value) ? "commissions" : "payments");
@@ -406,13 +385,7 @@ export default function StaffFinance() {
               </div>
             )}
             {!loading && !error && data && (
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
-                <span className="text-xs font-medium text-slate-500">{number(data.total)} registro(s) · página {page} de {last}</span>
-                <div className="flex gap-2">
-                  <button type="button" className={btn} disabled={page <= 1} onClick={() => setPage(n => n - 1)} aria-label="Página anterior"><ChevronLeft className="size-4"/></button>
-                  <button type="button" className={btn} disabled={page >= last} onClick={() => setPage(n => n + 1)} aria-label="Próxima página"><ChevronRight className="size-4"/></button>
-                </div>
-              </div>
+              <InfiniteListFooter list={list} buttonClass={btn}/>
             )}
           </section>}
           <p className="mt-3 text-xs leading-5 text-slate-500">Receitas consideram somente valores confirmados, não descontam comissões, tarifas ou tributos. Planos vigentes e valores contratados não representam receitas por si só.</p>

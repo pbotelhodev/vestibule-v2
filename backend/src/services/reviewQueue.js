@@ -12,10 +12,12 @@ const pendingWhere = user => ({
   attempt: { studentId: user.id, deletedAt:null, institutionId:null, finishedAt: { lte: new Date() } }
 });
 
-const listReviewQueue = async (db, user) => {
+const listReviewQueue = async (db, user, query = {}) => {
   assertPremium(user);
+  const page=Math.max(1,Math.min(100000,Number.parseInt(query.page,10)||1)),pageSize=[30,50,100].includes(Number(query.pageSize))?Number(query.pageSize):30;
   const answers = await db.attemptAnswer.findMany({
     where: pendingWhere(user),
+    ...(query.pageSize!=null?{skip:(page-1)*pageSize,take:pageSize}:{}),
     orderBy: [{ attempt: { finishedAt: "desc" } }, { question: { order: "asc" } }, { id: "asc" }],
     select: {
       id: true,
@@ -23,12 +25,13 @@ const listReviewQueue = async (db, user) => {
       question: { select: { id: true, order: true, subject: true, topic: true, statement: true } },
     },
   });
-  return answers.map(({id, attempt, question}) => ({
+  const questions=answers.map(({id, attempt, question}) => ({
     id, attemptId: attempt.id, finishedAt: attempt.finishedAt,
     simulationId: attempt.simulation.publicId, simulationTitle: attempt.simulation.title,
     questionId: question.id, order: question.order, subject: question.subject, topic: question.topic,
     excerpt: question.statement.slice(0, 480),
   }));
+  return query.pageSize!=null?{questions,total:await db.attemptAnswer.count({where:pendingWhere(user)}),page,pageSize}:questions;
 };
 
 const markReviewed = async (db, user, id) => {
@@ -46,4 +49,5 @@ const markReviewed = async (db, user, id) => {
     if (!existing?.reviewedAt) throw err("Questão não encontrada na sua fila.", 404);
   }
 };
-module.exports = { listReviewQueue, markReviewed };
+const listReviewQueuePage=(db,user,query)=>listReviewQueue(db,user,{...query,pageSize:query.pageSize||30});
+module.exports = { listReviewQueue, listReviewQueuePage, markReviewed };

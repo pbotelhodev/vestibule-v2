@@ -26,6 +26,28 @@ const findSimulationCatalog=async(database=db,student,options={})=>{
  });
  return Promise.all(simulations.map(row=>publicExam(database,policy,row)));
 };
+// Server-backed catalog: a filtered slice and aggregate counts, not an all-record response.
+async function findPersonalCatalogPage(database=db,student,query={}) {
+ const page=Math.max(1,Math.min(100000,Number.parseInt(query.page,10)||1));
+ const pageSize=[30,50,100].includes(Number(query.pageSize))?Number(query.pageSize):30;
+ const policy=await personalOnlyPolicy(database,student),plan=effectivePlan(student),quota=await getQuota(database,{studentId:student.id,plan});
+ const attemptWhere={studentId:student.id,deletedAt:null,institutionId:null};
+ const done={attempts:{some:attemptWhere}},notDone={attempts:{none:attemptWhere}};
+ const eligiblePlans=plan==='premium'?['FREE','PRO','PREMIUM']:plan==='pro'?['FREE','PRO']:['FREE'];
+ const available=quota.remaining===0?{id:{in:[]}}:{AND:[notDone,{requiredPlan:{in:eligiblePlans}}]};
+ const locked=quota.remaining===0?notDone:{AND:[notDone,{requiredPlan:{notIn:eligiblePlans}}]};
+ const subjects=['GERAL','MATEMATICA','PORTUGUES','FISICA','QUIMICA','BIOLOGIA','FILOSOFIA','SOCIOLOGIA','TECNOLOGIA','INGLES','ESPANHOL','HISTORIA','GEOGRAFIA'];
+ const normalized=value=>String(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
+ const words=String(query.search||'').trim().slice(0,120).split(/\s+/).filter(Boolean);
+ const search=words.map(term=>({OR:[...['title','description','publicId'].map(field=>({[field]:{contains:term,mode:'insensitive'}})),{subject:{in:subjects.filter(v=>v.includes(normalized(term)))}}]}));
+ const base=scopeFor(policy),where={AND:[base,...search,...(query.status==='done'?[done]:query.status==='available'?[available]:query.status==='locked'?[locked]:[])]};
+ const [rows,total,all,availableCount,doneCount,lockedCount]=await Promise.all([
+  database.simulation.findMany({where,skip:(page-1)*pageSize,take:pageSize,orderBy:[{reviewedAt:{sort:'desc',nulls:'last'}},{createdAt:'desc'},{id:'asc'}],select:{id:true,publicId:true,title:true,description:true,published:true,ownerInstitutionId:true,createdAt:true,updatedAt:true,timePerQuestionsSecond:true,totalTimeSeconds:true,requiredPlan:true,subject:true,_count:{select:{questions:true,attempts:{where:attemptWhere}}}}}),
+  database.simulation.count({where}),database.simulation.count({where:base}),database.simulation.count({where:{AND:[base,available]}}),database.simulation.count({where:{AND:[base,done]}}),database.simulation.count({where:{AND:[base,locked]}})
+ ]);
+ const items=rows.map(({_count,ownerInstitutionId,...row})=>{const access=simulationAttemptAccess({plan,quota,count:_count.attempts,simulation:{...row,ownerInstitutionId},entitlement:{allowed:true,institutionId:null}});return {...row,...access,questionCount:_count.questions,attemptsUsed:_count.attempts,alreadyDone:_count.attempts>0,attemptPlan:plan,monthlyBlocked:access.blockedReason==='FREE_LIMIT'};});
+ return {items,total,page,pageSize,counts:{all,available:availableCount,done:doneCount,locked:lockedCount},quota:{...quota,plan}};
+}
 const findSimulationExam=async(publicId,student,database=db,options={})=>{
  const policy=await (options.schoolOnly?schoolOnlyPolicy:options.personalOnly?personalOnlyPolicy:institutionSimulationPolicy)(database,student),scope=scopeFor(policy);
  const metadata=await database.simulation.findFirst({
@@ -55,4 +77,4 @@ const findSimulationExam=async(publicId,student,database=db,options={})=>{
  });
  return exam?{...info,...exam}:null;
 };
-module.exports={findSimulationCatalog,findSimulationExam,scopeFor,linkageSelect};
+module.exports={findPersonalCatalogPage,findSimulationCatalog,findSimulationExam,scopeFor,linkageSelect};

@@ -1,3 +1,5 @@
+import { useInfiniteList } from "../../services/useInfiniteList";
+import InfiniteListFooter from "../../components/ui/InfiniteListFooter";
 import InstitutionContractModules from "./InstitutionContractModules";
 import MediaImage from "../../components/ui/MediaImage";
 import { InstitutionRemovalAction, InstitutionRemovalRequests, InstitutionTrash } from "./InstitutionRemoval";
@@ -8,12 +10,38 @@ import { accountStatusReasons } from "../../services/accountStatusReasons";
 import { createElement, useEffect, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import {
-  Activity, ArrowRight, ArrowUpRight, BadgeCheck, Building2, Check,
-  ChevronLeft, ChevronRight, CircleHelp, ClipboardList, Copy, FileText, LayoutDashboard, LoaderCircle,
-  LogOut, Megaphone, Pencil, Plus, Search, ShieldCheck, TicketPercent, Users, UserRound,
-  Wallet, X, Menu, BookOpenCheck,
+  Activity,
+  ArrowRight,
+  ArrowUpRight,
+  BadgeCheck,
+  Building2,
+  Check,
+  ChevronRight,
+  CircleHelp,
+  ClipboardList,
+  Copy,
+  FileText,
+  LayoutDashboard,
+  LoaderCircle,
+  LogOut,
+  Megaphone,
+  Pencil,
+  Plus,
+  Search,
+  ShieldCheck,
+  TicketPercent,
+  Users,
+  UserRound,
+  Wallet,
+  X,
+  Menu,
+  BookOpenCheck,
 } from "lucide-react";
-import { staffApi as api, getStaffSessionToken, staffLogout } from "../../services/staffAuth";
+import {
+  staffApi as api,
+  getStaffSessionToken,
+  staffLogout,
+} from "../../services/staffAuth";
 import StaffSimulations from "./StaffSimulations";
 import AttemptManagement from "./AttemptManagement";
 import StaffFinance from "./StaffFinance";
@@ -29,140 +57,564 @@ import BrandMotionLines from "../../components/ui/BrandMotionLines";
 import VestibuleLogo from "../../assets/vestibule-logo-green.png";
 import { digitsOnly, formatCnpj, formatPhone } from "../../services/formatters";
 
-const panel = "min-w-0 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm shadow-slate-900/[.035] sm:p-6";
-const field = "w-full min-w-0 min-h-11 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 outline-none transition placeholder:font-normal placeholder:text-slate-400 hover:border-slate-300 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15 disabled:bg-slate-50 disabled:text-slate-500";
-const primary = "inline-flex cursor-pointer min-h-11 items-center justify-center gap-2 rounded-xl bg-[#087E76] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#06655f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50";
-const secondary = "inline-flex cursor-pointer min-h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-40";
-const roles = {ADMIN:"Administrador", SALES:"Comercial", AFFILIATE:"Divulgador", CONTENT:"Conteúdo"};
-const statuses = {ACTIVE:"Ativo",PENDING:"Pendente",SUSPENDED:"Suspenso",PENDING_CONTACT:"Aguardando contato",CONTACTED:"Contatado",CLOSED:"Encerrado",CONFIRMED:"Confirmado",REFUNDED:"Estornado"};
-const plans = {FREE:"Free",PRO:"Pro",PREMIUM:"Premium"};
-const staffMembership=staff=>Array.isArray(staff?.roles)&&staff.roles.length?staff.roles.filter(r=>roles[r]):(roles[staff?.role]?[staff.role]:[]);
-const roleLabel=staff=>staffMembership(staff).map(r=>roles[r]).join(" · ")||"Colaborador";
-const staffOperationRole=staff=>staffMembership(staff).includes("ADMIN")?"ADMIN":staffMembership(staff).includes("SALES")?"SALES":staffMembership(staff)[0]||"";
+const panel =
+  "min-w-0 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm shadow-slate-900/[.035] sm:p-6";
+const field =
+  "w-full min-w-0 min-h-11 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 outline-none transition placeholder:font-normal placeholder:text-slate-400 hover:border-slate-300 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15 disabled:bg-slate-50 disabled:text-slate-500";
+const primary =
+  "inline-flex cursor-pointer min-h-11 items-center justify-center gap-2 rounded-xl bg-[#087E76] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#06655f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50";
+const secondary =
+  "inline-flex cursor-pointer min-h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-40";
+const roles = {
+  ADMIN: "Administrador",
+  SALES: "Comercial",
+  AFFILIATE: "Divulgador",
+  CONTENT: "Conteúdo",
+};
+const statuses = {
+  ACTIVE: "Ativo",
+  PENDING: "Pendente",
+  SUSPENDED: "Suspenso",
+  PENDING_CONTACT: "Aguardando contato",
+  CONTACTED: "Contatado",
+  CLOSED: "Encerrado",
+  CONFIRMED: "Confirmado",
+  REFUNDED: "Estornado",
+};
+const plans = { FREE: "Free", PRO: "Pro", PREMIUM: "Premium" };
+const staffMembership = (staff) =>
+  Array.isArray(staff?.roles) && staff.roles.length
+    ? staff.roles.filter((r) => roles[r])
+    : roles[staff?.role]
+      ? [staff.role]
+      : [];
+const roleLabel = (staff) =>
+  staffMembership(staff)
+    .map((r) => roles[r])
+    .join(" · ") || "Colaborador";
+const staffOperationRole = (staff) =>
+  staffMembership(staff).includes("ADMIN")
+    ? "ADMIN"
+    : staffMembership(staff).includes("SALES")
+      ? "SALES"
+      : staffMembership(staff)[0] || "";
 const groups = [
-  { label:"Principal", tabs:[{id:"overview",label:"Visão geral",Icon:LayoutDashboard,roles:["ADMIN","CONTENT","SALES"]}] },
-  { label:"Gestão", tabs:[
-    {id:"users",label:"Usuários",Icon:Users,roles:["ADMIN","SALES"]},
-    {id:"institutions",label:"Instituições",Icon:Building2,roles:["ADMIN","SALES"]},
-    {id:"support",label:"Chamados",Icon:CircleHelp,roles:["ADMIN","SALES"]},
-    {id:"simulations",label:"Simulados",Icon:ClipboardList,roles:["ADMIN","CONTENT"]},
+  {
+    label: "Principal",
+    tabs: [
+      {
+        id: "overview",
+        label: "Visão geral",
+        Icon: LayoutDashboard,
+        roles: ["ADMIN", "CONTENT", "SALES"],
+      },
+    ],
+  },
+  {
+    label: "Gestão",
+    tabs: [
+      {
+        id: "users",
+        label: "Usuários",
+        Icon: Users,
+        roles: ["ADMIN", "SALES"],
+      },
+      {
+        id: "institutions",
+        label: "Instituições",
+        Icon: Building2,
+        roles: ["ADMIN", "SALES"],
+      },
+      {
+        id: "support",
+        label: "Chamados",
+        Icon: CircleHelp,
+        roles: ["ADMIN", "SALES"],
+      },
+      {
+        id: "simulations",
+        label: "Simulados",
+        Icon: ClipboardList,
+        roles: ["ADMIN", "CONTENT"],
+      },
 
-  ]},
-  { label:"Equipe", tabs:[
-    {id:"collaborators",label:"Colaboradores",Icon:Users,roles:["ADMIN"]},
-    {id:"commercial",label:"Comercial",Icon:UserRound,roles:["ADMIN"]},
-    {id:"affiliates",label:"Divulgadores",Icon:Megaphone,roles:["ADMIN"]},
-    {id:"content",label:"Equipe de conteúdo",Icon:BookOpenCheck,roles:["ADMIN"]},
-  ]},
-  { label:"Financeiro", tabs:[
-    {id:"finance",label:"Visão financeira",Icon:Wallet,roles:["ADMIN"]},
-    {id:"commissions",label:"Cupons e comissões",Icon:Wallet,roles:["ADMIN"]},
-    {id:"my-sales",label:"Meu cupom e ganhos",Icon:TicketPercent,roles:["AFFILIATE"]},
-  ]},
-  { label:"Sistema", tabs:[{id:"audit",label:"Auditoria",Icon:FileText,roles:["ADMIN"]}] }
+    ],
+  },
+  {
+    label: "Equipe",
+    tabs: [
+      {
+        id: "collaborators",
+        label: "Colaboradores",
+        Icon: Users,
+        roles: ["ADMIN"],
+      },
+      {
+        id: "commercial",
+        label: "Comercial",
+        Icon: UserRound,
+        roles: ["ADMIN"],
+      },
+      {
+        id: "affiliates",
+        label: "Divulgadores",
+        Icon: Megaphone,
+        roles: ["ADMIN"],
+      },
+      {
+        id: "content",
+        label: "Equipe de conteúdo",
+        Icon: BookOpenCheck,
+        roles: ["ADMIN"],
+      },
+    ],
+  },
+  {
+    label: "Financeiro",
+    tabs: [
+      {
+        id: "finance",
+        label: "Visão financeira",
+        Icon: Wallet,
+        roles: ["ADMIN"],
+      },
+      {
+        id: "commissions",
+        label: "Cupons e comissões",
+        Icon: Wallet,
+        roles: ["ADMIN"],
+      },
+      {
+        id: "my-sales",
+        label: "Meu cupom e ganhos",
+        Icon: TicketPercent,
+        roles: ["AFFILIATE"],
+      },
+    ],
+  },
+  {
+    label: "Sistema",
+    tabs: [
+      { id: "audit", label: "Auditoria", Icon: FileText, roles: ["ADMIN"] },
+    ],
+  },
 ];
-const fmtDate = value => {
+const fmtDate = (value) => {
   if (!value) return "—";
   const d = new Date(value);
-  return Number.isNaN(+d) ? "—" : d.toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short",timeZone:"America/Sao_Paulo"});
+  return Number.isNaN(+d)
+    ? "—"
+    : d.toLocaleString("pt-BR", {
+        dateStyle: "short",
+        timeStyle: "short",
+        timeZone: "America/Sao_Paulo",
+      });
 };
-const fmtMoney = value => Number.isFinite(Number(value)) && value != null ? (Number(value)/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"}) : "—";
-const fmtRate = value => value == null ? "—" : (Number(value)/100).toLocaleString("pt-BR",{maximumFractionDigits:2})+"%";
-const clean = v => String(v??"").trim();
-const initialLetters = name => clean(name).split(/\s+/).filter(Boolean).slice(0,2).map(v=>v[0].toUpperCase()).join("")||"V";
-const errText = e => typeof e?.response?.data?.message === "string" ? e.response.data.message : typeof e?.response?.data?.error === "string"?e.response.data.error:"Não foi possível concluir a solicitação. Tente novamente.";
-function Badge({value}) {
-  const color = ["ACTIVE","CONTACTED","CONFIRMED","PREMIUM",true].includes(value)?"bg-teal-50 text-teal-800":
-    ["SUSPENDED","REFUNDED",false].includes(value)?"bg-rose-50 text-rose-800":
-    ["PENDING","PENDING_CONTACT"].includes(value)?"bg-amber-50 text-amber-800":
-    value==="PRO"?"bg-blue-50 text-blue-700":value==="FREE"?"bg-violet-50 text-violet-700":
-    "bg-slate-100 text-slate-700";
-  return <span className={"inline-flex whitespace-nowrap items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold "+color}>{typeof value==="boolean"?(value?"Ativo":"Inativo"):statuses[value]||roles[value]||plans[value]||value||"—"}</span>;
+const fmtMoney = (value) =>
+  Number.isFinite(Number(value)) && value != null
+    ? (Number(value) / 100).toLocaleString("pt-BR", {
+        style: "currency",
+        currency: "BRL",
+      })
+    : "—";
+const fmtRate = (value) =>
+  value == null
+    ? "—"
+    : (Number(value) / 100).toLocaleString("pt-BR", {
+        maximumFractionDigits: 2,
+      }) + "%";
+const clean = (v) => String(v ?? "").trim();
+const initialLetters = (name) =>
+  clean(name)
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((v) => v[0].toUpperCase())
+    .join("") || "V";
+const errText = (e) =>
+  typeof e?.response?.data?.message === "string"
+    ? e.response.data.message
+    : typeof e?.response?.data?.error === "string"
+      ? e.response.data.error
+      : "Não foi possível concluir a solicitação. Tente novamente.";
+function Badge({ value }) {
+  const color = ["ACTIVE", "CONTACTED", "CONFIRMED", "PREMIUM", true].includes(
+    value,
+  )
+    ? "bg-teal-50 text-teal-800"
+    : ["SUSPENDED", "REFUNDED", false].includes(value)
+      ? "bg-rose-50 text-rose-800"
+      : ["PENDING", "PENDING_CONTACT"].includes(value)
+        ? "bg-amber-50 text-amber-800"
+        : value === "PRO"
+          ? "bg-blue-50 text-blue-700"
+          : value === "FREE"
+            ? "bg-violet-50 text-violet-700"
+            : "bg-slate-100 text-slate-700";
+  return (
+    <span
+      className={
+        "inline-flex whitespace-nowrap items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold " +
+        color
+      }
+    >
+      {typeof value === "boolean"
+        ? value
+          ? "Ativo"
+          : "Inativo"
+        : statuses[value] || roles[value] || plans[value] || value || "—"}
+    </span>
+  );
 }
-function Header({title,subtitle,children}) {
-  return <header className="mb-6 flex flex-wrap items-end justify-between gap-4"><div className="min-w-0"><h1 className="text-[clamp(1.65rem,3vw,2.25rem)] font-semibold leading-tight tracking-[-.04em] text-[#17332f]">{title}</h1>{subtitle&&<p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-500">{subtitle}</p>}</div>{children}</header>;
+function Header({ title, subtitle, children }) {
+  return (
+    <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+      <div className="min-w-0">
+        <h1 className="text-[clamp(1.65rem,3vw,2.25rem)] font-semibold leading-tight tracking-[-.04em] text-[#17332f]">
+          {title}
+        </h1>
+        {subtitle && (
+          <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-500">
+            {subtitle}
+          </p>
+        )}
+      </div>
+      {children}
+    </header>
+  );
 }
-function Notice({kind="error",children}) {
-  return <div role={kind==="error"?"alert":"status"} className={"my-3 rounded-xl border px-4 py-3 text-sm leading-relaxed "+(kind==="error"?"border-rose-200 bg-rose-50 text-rose-800":"border-teal-200 bg-teal-50 text-teal-900")}>{children}</div>;
+function Notice({ kind = "error", children }) {
+  return (
+    <div
+      role={kind === "error" ? "alert" : "status"}
+      className={
+        "my-3 rounded-xl border px-4 py-3 text-sm leading-relaxed " +
+        (kind === "error"
+          ? "border-rose-200 bg-rose-50 text-rose-800"
+          : "border-teal-200 bg-teal-50 text-teal-900")
+      }
+    >
+      {children}
+    </div>
+  );
 }
-function Empty({children}) {
-  return <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-5 py-8 text-center"><p className="text-sm leading-relaxed text-slate-500">{children}</p></div>;
+function Empty({ children }) {
+  return (
+    <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-5 py-8 text-center">
+      <p className="text-sm leading-relaxed text-slate-500">{children}</p>
+    </div>
+  );
 }
 function Busy() {
-  return <div role="status" className="flex min-h-28 items-center justify-center gap-2 rounded-xl bg-slate-50/70 p-5 text-sm text-slate-500"><LoaderCircle className="size-4 animate-spin text-teal-700"/>Carregando dados…</div>;
+  return (
+    <div
+      role="status"
+      className="flex min-h-28 items-center justify-center gap-2 rounded-xl bg-slate-50/70 p-5 text-sm text-slate-500"
+    >
+      <LoaderCircle className="size-4 animate-spin text-teal-700" />
+      Carregando dados…
+    </div>
+  );
 }
-function useRequest(path,params) {
-  const [result,setResult]=useState(null),[version,setVersion]=useState(0);
-  const query=JSON.stringify(params||{});
-  const requestKey=JSON.stringify([path,query,version]);
-  useEffect(()=>{
-    let alive=true;
-    api.get(path,{params:JSON.parse(query)}).then(r=>{if(alive)setResult({key:requestKey,data:r.data,error:""});}).catch(e=>{if(alive)setResult({key:requestKey,data:null,error:errText(e)});});
-    return ()=>{alive=false;};
-  },[path,query,requestKey]);
-  const current=result?.key===requestKey;
-  return {data:current?result.data:null,loading:!current,error:current?result.error:"",reload:()=>setVersion(n=>n+1)};
+function useRequest(path, params) {
+  const [result, setResult] = useState(null),
+    [version, setVersion] = useState(0);
+  const query = JSON.stringify(params || {});
+  const requestKey = JSON.stringify([path, query, version]);
+  useEffect(() => {
+    let alive = true;
+    api
+      .get(path, { params: JSON.parse(query) })
+      .then((r) => {
+        if (alive) setResult({ key: requestKey, data: r.data, error: "" });
+      })
+      .catch((e) => {
+        if (alive)
+          setResult({ key: requestKey, data: null, error: errText(e) });
+      });
+    return () => {
+      alive = false;
+    };
+  }, [path, query, requestKey]);
+  const current = result?.key === requestKey;
+  return {
+    data: current ? result.data : null,
+    loading: !current,
+    error: current ? result.error : "",
+    reload: () => setVersion((n) => n + 1),
+  };
 }
-function useList(path,filters={}) {
-  const [input,setInput]=useState(""),[query,setQuery]=useState(""),[page,setPage]=useState(1);
-  const request=useRequest(path,{...filters,search:query,...(path==="/staff/audit"?{query}:{}),page,pageSize:20});
-  return {...request,input,setInput,page,query,setPage,search:()=>{setQuery(input.trim());setPage(1);},clear:()=>{setInput("");setQuery("");setPage(1);}};
+function useList(path, filters = {}) {
+  const [input,setInput]=useState(""),[query,setQuery]=useState("");
+  const list=useInfiniteList({api,path,params:{...filters,search:query,...(path==="/staff/audit"?{query}:{})},errorText:errText,rowKeys:path==="/staff/institutions"?["items","leads"]:["items"]});
+  return {...list,input,setInput,query,search:()=>{setQuery(input.trim());list.reload();},clear:()=>{setInput("");setQuery("");list.reload();}};
 }
-function SearchBar({list,placeholder}) {
-  return <form onSubmit={e=>{e.preventDefault();list.search();}} className="flex min-w-0 flex-wrap items-center gap-2">
-    <label className="relative min-w-[160px] flex-1"><span className="sr-only">Pesquisa</span><Search className="pointer-events-none absolute left-3.5 top-3.5 size-4 text-slate-400"/><input type="search" className={field+" pl-10"} value={list.input} placeholder={placeholder} onChange={e=>list.setInput(e.target.value)}/></label>
-    <button className={primary}>Buscar</button>{(list.input||list.query)&&<button type="button" className={secondary} onClick={list.clear}>Limpar</button>}
-  </form>;
+function SearchBar({ list, placeholder }) {
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        list.search();
+      }}
+      className="flex min-w-0 flex-wrap items-center gap-2"
+    >
+      <label className="relative min-w-40 flex-1">
+        <span className="sr-only">Pesquisa</span>
+        <Search className="pointer-events-none absolute left-3.5 top-3.5 size-4 text-slate-400" />
+        <input
+          type="search"
+          className={field + " pl-10"}
+          value={list.input}
+          placeholder={placeholder}
+          onChange={(e) => list.setInput(e.target.value)}
+        />
+      </label>
+      <button className={primary}>Buscar</button>
+      {(list.input || list.query) && (
+        <button type="button" className={secondary} onClick={list.clear}>
+          Limpar
+        </button>
+      )}
+    </form>
+  );
 }
-function Pager({list,total=list.data?.total}) {
-  const max=Math.max(1,Math.ceil((total||0)/(Number(list.data?.pageSize)||20)));
-  return <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4"><span className="text-xs font-medium text-slate-500">{total??0} registro(s) · página {list.page} de {max}</span><div className="flex gap-2"><button className={secondary} type="button" aria-label="Página anterior" disabled={list.page<=1||list.loading} onClick={()=>list.setPage(p=>p-1)}><ChevronLeft className="size-4"/></button><button className={secondary} type="button" aria-label="Próxima página" disabled={list.page>=max||list.loading} onClick={()=>list.setPage(p=>p+1)}><ChevronRight className="size-4"/></button></div></div>;
+function Pager({list,total=list.data?.total,lead=false}) {
+ return <InfiniteListFooter list={list} total={total} loaded={(lead?list.data?.leads:list.data?.items)?.length??0} buttonClass={secondary}/>;
 }
-function ListState({list,children}) {
-  if(list.loading)return <Busy/>;
-  if(list.error)return <Notice>{list.error} <button type="button" onClick={list.reload} className="font-bold underline">Tentar novamente</button></Notice>;
+function ListState({ list, children }) {
+  if (list.loading) return <Busy />;
+  if (list.error)
+    return (
+      <Notice>
+        {list.error}{" "}
+        <button
+          type="button"
+          onClick={list.reload}
+          className="font-bold underline"
+        >
+          Tentar novamente
+        </button>
+      </Notice>
+    );
   return children;
 }
-function Table({columns,items,render,keyFn=x=>x.id,empty="Nenhum registro encontrado."}) {
-  if(!items?.length)return <Empty>{empty}</Empty>;
-  return <div className="w-full overflow-x-auto rounded-xl border border-slate-100"><table className="w-full min-w-[620px] border-collapse text-left text-sm"><thead className="bg-[#f5f9f8]"><tr className="border-b border-slate-100 text-[11px] font-semibold uppercase tracking-[.09em] text-slate-500">{columns.map(c=><th scope="col" key={c} className="whitespace-nowrap px-4 py-3.5">{c}</th>)}</tr></thead><tbody>{items.map(x=><tr key={keyFn(x)} className="border-b border-slate-100 align-middle last:border-0 hover:bg-slate-50/60">{render(x)}</tr>)}</tbody></table></div>;
+function Table({
+  columns,
+  items,
+  render,
+  keyFn = (x) => x.id,
+  empty = "Nenhum registro encontrado.",
+}) {
+  if (!items?.length) return <Empty>{empty}</Empty>;
+  return (
+    <div className="w-full overflow-x-auto rounded-xl border border-slate-100">
+      <table className="w-full min-w-155 border-collapse text-left text-sm">
+        <thead className="bg-[#f5f9f8]">
+          <tr className="border-b border-slate-100 text-[11px] font-semibold uppercase tracking-[.09em] text-slate-500">
+            {columns.map((c) => (
+              <th scope="col" key={c} className="whitespace-nowrap px-4 py-3.5">
+                {c}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((x) => (
+            <tr
+              key={keyFn(x)}
+              className="border-b border-slate-100 align-middle last:border-0 hover:bg-slate-50/60"
+            >
+              {render(x)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 }
-const td="px-4 py-4 text-slate-700";
-function person(x){return x?.student??x?.user??x??{};}
-function Avatar({name,small=false}){
-  return <span aria-hidden="true" className={(small?"size-9 text-xs":"size-10 text-sm")+" grid flex-none place-items-center rounded-full border border-teal-100 bg-gradient-to-br from-teal-50 to-emerald-100 font-bold text-teal-800"}>{initialLetters(name)}</span>;
+const td = "px-4 py-4 text-slate-700";
+function person(x) {
+  return x?.student ?? x?.user ?? x ?? {};
 }
-function Person({value}){
-  const x=person(value);
-  return <div className="flex min-w-44 items-center gap-3"><Avatar small name={x.name}/><div className="min-w-0"><p className="font-semibold text-slate-900">{x.name||"—"}</p><p className="mt-1 break-all text-xs text-slate-500">{x.email?.endsWith(".invalid")?"Conta interna":x.email||"—"}</p></div></div>;
+function Avatar({ name, small = false }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={
+        (small ? "size-9 text-xs" : "size-10 text-sm") +
+        " grid flex-none place-items-center rounded-full border border-teal-100 bg-linear-to-br from-teal-50 to-emerald-100 font-bold text-teal-800"
+      }
+    >
+      {initialLetters(name)}
+    </span>
+  );
 }
-function Label({label,children,span=false}){
-  return <label className={"min-w-0 text-sm font-semibold text-slate-700 "+(span?"sm:col-span-2":"")}>{label}<div className="mt-1.5">{children}</div></label>;
+function Person({ value }) {
+  const x = person(value);
+  return (
+    <div className="flex min-w-44 items-center gap-3">
+      <Avatar small name={x.name} />
+      <div className="min-w-0">
+        <p className="font-semibold text-slate-900">{x.name || "—"}</p>
+        <p className="mt-1 break-all text-xs text-slate-500">
+          {x.email?.endsWith(".invalid") ? "Conta interna" : x.email || "—"}
+        </p>
+      </div>
+    </div>
+  );
 }
-function FormModal({title,subtitle,onClose,children}){
-  useEffect(()=>{
-    const onKey=e=>{if(e.key==="Escape")onClose();};
-    const prev=document.body.style.overflow; document.body.style.overflow="hidden";
-    document.addEventListener("keydown",onKey);
-    return()=>{document.body.style.overflow=prev;document.removeEventListener("keydown",onKey);};
-  },[onClose]);
-  return <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/40 p-0 backdrop-blur-[2px] sm:items-center sm:p-5" onMouseDown={e=>{if(e.target===e.currentTarget)onClose();}}><section role="dialog" aria-modal="true" aria-labelledby="staff-form-title" className="w-full max-w-[660px] max-h-[92dvh] overflow-y-auto rounded-t-2xl border border-slate-200 bg-white shadow-2xl sm:rounded-2xl">
-    <header className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-slate-100 bg-white p-5 sm:p-6"><div><h2 id="staff-form-title" className="text-xl font-semibold tracking-tight text-[#17332f]">{title}</h2>{subtitle&&<p className="mt-1 text-sm leading-relaxed text-slate-500">{subtitle}</p>}</div><button type="button" className={secondary+" !min-h-9 !px-2.5"} onClick={onClose} aria-label="Fechar formulário"><X className="size-4"/></button></header>
-    {children}
-  </section></div>;
+function Label({ label, children, span = false }) {
+  return (
+    <label
+      className={
+        "min-w-0 text-sm font-semibold text-slate-700 " +
+        (span ? "sm:col-span-2" : "")
+      }
+    >
+      {label}
+      <div className="mt-1.5">{children}</div>
+    </label>
+  );
 }
-function FormActions({onClose,busy,create,update="Salvar alterações",createLabel="Cadastrar"}) {
-  return <footer className="mt-6 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-4"><button type="button" className={secondary} disabled={busy} onClick={onClose}>Cancelar</button><button className={primary} disabled={busy}>{busy?<><LoaderCircle className="size-4 animate-spin"/>Salvando…</>:create?createLabel:update}</button></footer>;
+function FormModal({ title, subtitle, onClose, children }) {
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === "Escape") onClose();
+    };
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [onClose]);
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/40 p-0 backdrop-blur-[2px] sm:items-center sm:p-5"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="staff-form-title"
+        className="w-full max-w-165 max-h-[92dvh] overflow-y-auto rounded-t-2xl border border-slate-200 bg-white shadow-2xl sm:rounded-2xl"
+      >
+        <header className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-slate-100 bg-white p-5 sm:p-6">
+          <div>
+            <h2
+              id="staff-form-title"
+              className="text-xl font-semibold tracking-tight text-[#17332f]"
+            >
+              {title}
+            </h2>
+            {subtitle && (
+              <p className="mt-1 text-sm leading-relaxed text-slate-500">
+                {subtitle}
+              </p>
+            )}
+          </div>
+          <button
+            type="button"
+            className={secondary + " min-h-9! px-2.5!"}
+            onClick={onClose}
+            aria-label="Fechar formulário"
+          >
+            <X className="size-4" />
+          </button>
+        </header>
+        {children}
+      </section>
+    </div>
+  );
 }
-function StatGrid({items}){
-  if(!items.length)return null;
-  const columnCount=items.length===1?"grid-cols-1":items.length===2?"grid-cols-2":items.length===10?"grid-cols-2 xl:grid-cols-5":items.length%3===0?"grid-cols-2 xl:grid-cols-3":"grid-cols-2 xl:grid-cols-4";
-  return <div className={"grid gap-3 sm:gap-4 "+columnCount}>{items.map((item,index)=>{
-    const Tag=item.onClick?"button":"article";
-    return <Tag key={item.label} {...(item.onClick?{type:"button",onClick:item.onClick}:{})} className={"group min-w-0 rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm shadow-slate-900/[.03] transition sm:p-5 "+(item.onClick?"cursor-pointer hover:border-teal-300 hover:shadow-md":"")+(items.length>1&&items.length%2===1&&index===items.length-1?" col-span-2 xl:col-span-1":"")}>
-      <div className="flex items-center justify-between gap-2"><p className="text-xs font-semibold text-slate-500 sm:text-sm">{item.label}</p>{item.Icon&&<item.Icon className="size-[17px] shrink-0 text-teal-700"/>}</div><strong className="mt-3 block break-words text-2xl font-semibold tracking-[-.045em] text-[#17332f] sm:text-[1.8rem]">{item.value}</strong>{item.note&&<p className="mt-2 text-xs leading-relaxed text-slate-500">{item.note}</p>}
-    </Tag>;
-  })}</div>;
+function FormActions({
+  onClose,
+  busy,
+  create,
+  update = "Salvar alterações",
+  createLabel = "Cadastrar",
+}) {
+  return (
+    <footer className="mt-6 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-4">
+      <button
+        type="button"
+        className={secondary}
+        disabled={busy}
+        onClick={onClose}
+      >
+        Cancelar
+      </button>
+      <button className={primary} disabled={busy}>
+        {busy ? (
+          <>
+            <LoaderCircle className="size-4 animate-spin" />
+            Salvando…
+          </>
+        ) : create ? (
+          createLabel
+        ) : (
+          update
+        )}
+      </button>
+    </footer>
+  );
+}
+function StatGrid({ items }) {
+  if (!items.length) return null;
+  const columnCount =
+    items.length === 1
+      ? "grid-cols-1"
+      : items.length === 2
+        ? "grid-cols-2"
+        : items.length === 10
+          ? "grid-cols-2 xl:grid-cols-5"
+          : items.length % 3 === 0
+            ? "grid-cols-2 xl:grid-cols-3"
+            : "grid-cols-2 xl:grid-cols-4";
+  return (
+    <div className={"grid gap-3 sm:gap-4 " + columnCount}>
+      {items.map((item, index) => {
+        const Tag = item.onClick ? "button" : "article";
+        return (
+          <Tag
+            key={item.label}
+            {...(item.onClick ? { type: "button", onClick: item.onClick } : {})}
+            className={
+              "group min-w-0 rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm shadow-slate-900/3 transition sm:p-5 " +
+              (item.onClick
+                ? "cursor-pointer hover:border-teal-300 hover:shadow-md"
+                : "") +
+              (items.length > 1 &&
+              items.length % 2 === 1 &&
+              index === items.length - 1
+                ? " col-span-2 xl:col-span-1"
+                : "")
+            }
+          >
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-slate-500 sm:text-sm">
+                {item.label}
+              </p>
+              {item.Icon && (
+                <item.Icon className="size-[17px] shrink-0 text-teal-700" />
+              )}
+            </div>
+            <strong className="mt-3 block break-words text-2xl font-semibold tracking-[-.045em] text-[#17332f] sm:text-[1.8rem]">
+              {item.value}
+            </strong>
+            {item.note && (
+              <p className="mt-2 text-xs leading-relaxed text-slate-500">
+                {item.note}
+              </p>
+            )}
+          </Tag>
+        );
+      })}
+    </div>
+  );
 }
 function PendingInstitutionApprovals({ admin, onOpen }) {
   const q = useRequest("/staff/institution-approvals", {
@@ -202,20 +654,201 @@ function PendingInstitutionApprovals({ admin, onOpen }) {
     </section>
   );
 }
-function Overview({staff,onTab}){
-  const q=useRequest("/staff/overview");
-  const membership=staffMembership(staff),all=membership.includes("ADMIN"),commercial=membership.includes("SALES"),content=membership.includes("CONTENT"),earning=membership.includes("AFFILIATE");
-  const names=[
-    ["users","Usuários",Users,"users"],["institutions","Instituições",Building2,"institutions"],["leads","Solicitações",UserRound,"institutions"],["simulations","Simulados",ClipboardList,"simulations"],["published","Publicados",BadgeCheck,"simulations"],["attempts","Tentativas",Activity,"attempts"],["collaborators","Colaboradores",Users,"collaborators"],["sales","Comerciais",UserRound,"commercial"],["affiliates","Divulgadores",Megaphone,"affiliates"],["content","Conteúdo",BookOpenCheck,"content"],["openSupport","Chamados em aberto",CircleHelp,"support"]
+function Overview({ staff, onTab }) {
+  const q = useRequest("/staff/overview");
+  const membership = staffMembership(staff),
+    all = membership.includes("ADMIN"),
+    commercial = membership.includes("SALES"),
+    content = membership.includes("CONTENT"),
+    earning = membership.includes("AFFILIATE");
+  const names = [
+    ["users", "Usuários", Users, "users"],
+    ["institutions", "Instituições", Building2, "institutions"],
+    ["leads", "Solicitações", UserRound, "institutions"],
+    ["simulations", "Simulados", ClipboardList, "simulations"],
+    ["published", "Publicados", BadgeCheck, "simulations"],
+    ["attempts", "Tentativas", Activity, "attempts"],
+    ["collaborators", "Colaboradores", Users, "collaborators"],
+    ["sales", "Comerciais", UserRound, "commercial"],
+    ["affiliates", "Divulgadores", Megaphone, "affiliates"],
+    ["content", "Conteúdo", BookOpenCheck, "content"],
+    ["openSupport", "Chamados em aberto", CircleHelp, "support"],
   ];
-  const actions=all?[["Novo usuário","Cadastre um aluno e configure o acesso.","users",Users],["Cadastrar instituição","Gerencie instituições e solicitações.","institutions",Building2],["Gerenciar colaboradores","Atribua uma ou mais funções à sua equipe.","collaborators",Users],["Novo simulado","Organize as avaliações da plataforma.","simulations",ClipboardList],["Chamados","Consulte e registre atendimentos.","support",CircleHelp],["Comissões","Acompanhe os pagamentos confirmados.","commissions",Wallet]]:[...(commercial?[["Instituições","Gerencie a operação institucional.","institutions",Building2],["Usuários","Consulte e cadastre estudantes.","users",Users],["Chamados","Organize os atendimentos.","support",CircleHelp]]:[]),...(content?[["Simulados","Crie e acompanhe as avaliações.","simulations",ClipboardList]]:[]),...(earning?[["Meu cupom","Consulte conversões e comissões.","my-sales",TicketPercent]]:[])];
-  return <>
-    <Header title={"Olá, "+((staff.displayName||staff.student?.name)?.split(" ")[0]||staff.username||"colaborador")+"."} subtitle="Aqui está o panorama da sua operação no Vestibule."/>
-    <section className="relative isolate overflow-hidden rounded-[24px] bg-[#073D3B] p-7 text-white shadow-md shadow-teal-950/10 sm:p-9"><BrandMotionLines dark className="opacity-90"/><div className="relative max-w-xl"><div className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-semibold text-teal-100"><span className="size-1.5 rounded-full bg-[#9DEBDD]"/>{roleLabel(staff)}</div><h2 className="text-[clamp(1.75rem,4vw,2.7rem)] font-semibold leading-[1.05] tracking-[-.055em]">{all?<>O controle da operação<br/>em <span className="text-[#9DEBDD]">um único lugar.</span></>:commercial?<>Conexões que viram<br/><span className="text-[#9DEBDD]">oportunidades.</span></>:<>Conteúdo que gera<br/><span className="text-[#9DEBDD]">evolução.</span></>}</h2><p className="mt-4 max-w-md text-sm leading-relaxed text-teal-50/75">{all?"Acompanhe usuários, instituições, colaboradores e avaliações com dados da plataforma.":commercial?"Atenda estudantes e instituições e acompanhe solicitações comerciais e chamados.":"Organize o catálogo de avaliações e acompanhe as publicações."}</p></div></section>
-    <section className="mt-7"><h2 className="mb-3 text-base font-semibold tracking-tight text-[#17332f]">Números da operação</h2><ListState list={q}><StatGrid items={names.filter(([key])=>typeof q.data?.totals?.[key]==="number").map(([key,label,Icon,tab])=>({label,Icon,value:Number(q.data.totals[key]).toLocaleString("pt-BR"),onClick:()=>onTab(tab)}))}/></ListState></section>
-    {(all||commercial)&&<PendingInstitutionApprovals admin={all} onOpen={()=>onTab("institution-approvals")}/>}
-    <section className={panel+" mt-6"}><h2 className="text-base font-semibold text-[#17332f]">Atalhos de gestão</h2><div className="mt-4 grid gap-3 sm:grid-cols-2">{actions.map(([title,description,tab,Icon])=><button key={title} type="button" onClick={()=>onTab(tab)} className="group flex cursor-pointer items-center gap-3 rounded-xl border border-slate-100 p-3.5 text-left transition hover:border-teal-200 hover:bg-teal-50/50">{createElement(Icon,{className:"size-5 flex-none text-teal-700"})}<span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-slate-800">{title}</span><span className="mt-1 block text-xs leading-relaxed text-slate-500">{description}</span></span><ArrowUpRight className="size-4 shrink-0 text-slate-400 transition group-hover:text-teal-700"/></button>)}</div></section>
-  </>;
+  const actions = all
+    ? [
+        [
+          "Novo usuário",
+          "Cadastre um aluno e configure o acesso.",
+          "users",
+          Users,
+        ],
+        [
+          "Cadastrar instituição",
+          "Gerencie instituições e solicitações.",
+          "institutions",
+          Building2,
+        ],
+        [
+          "Gerenciar colaboradores",
+          "Atribua uma ou mais funções à sua equipe.",
+          "collaborators",
+          Users,
+        ],
+        [
+          "Novo simulado",
+          "Organize as avaliações da plataforma.",
+          "simulations",
+          ClipboardList,
+        ],
+        [
+          "Chamados",
+          "Consulte e registre atendimentos.",
+          "support",
+          CircleHelp,
+        ],
+        [
+          "Comissões",
+          "Acompanhe os pagamentos confirmados.",
+          "commissions",
+          Wallet,
+        ],
+      ]
+    : [
+        ...(commercial
+          ? [
+              [
+                "Instituições",
+                "Gerencie a operação institucional.",
+                "institutions",
+                Building2,
+              ],
+              ["Usuários", "Consulte e cadastre estudantes.", "users", Users],
+              ["Chamados", "Organize os atendimentos.", "support", CircleHelp],
+            ]
+          : []),
+        ...(content
+          ? [
+              [
+                "Simulados",
+                "Crie e acompanhe as avaliações.",
+                "simulations",
+                ClipboardList,
+              ],
+            ]
+          : []),
+        ...(earning
+          ? [
+              [
+                "Meu cupom",
+                "Consulte conversões e comissões.",
+                "my-sales",
+                TicketPercent,
+              ],
+            ]
+          : []),
+      ];
+  return (
+    <>
+      <Header
+        title={
+          "Olá, " +
+          ((staff.displayName||staff.student?.name)?.split(" ")[0] ||
+            staff.username ||
+            "colaborador") +
+          "."
+        }
+        subtitle="Aqui está o panorama da sua operação no Vestibule."
+      />
+      <section className="relative isolate overflow-hidden rounded-[24px] bg-[#073D3B] p-7 text-white shadow-md shadow-teal-950/10 sm:p-9">
+        <BrandMotionLines dark className="opacity-90" />
+        <div className="relative max-w-xl">
+          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-semibold text-teal-100">
+            <span className="size-1.5 rounded-full bg-[#9DEBDD]" />
+            {roleLabel(staff)}
+          </div>
+          <h2 className="text-[clamp(1.75rem,4vw,2.7rem)] font-semibold leading-[1.05] tracking-[-.055em]">
+            {all ? (
+              <>
+                O controle da operação
+                <br />
+                em <span className="text-[#9DEBDD]">um único lugar.</span>
+              </>
+            ) : commercial ? (
+              <>
+                Conexões que viram
+                <br />
+                <span className="text-[#9DEBDD]">oportunidades.</span>
+              </>
+            ) : (
+              <>
+                Conteúdo que gera
+                <br />
+                <span className="text-[#9DEBDD]">evolução.</span>
+              </>
+            )}
+          </h2>
+          <p className="mt-4 max-w-md text-sm leading-relaxed text-teal-50/75">
+            {all
+              ? "Acompanhe usuários, instituições, colaboradores e avaliações com dados da plataforma."
+              : commercial
+                ? "Atenda estudantes e instituições e acompanhe solicitações comerciais e chamados."
+                : "Organize o catálogo de avaliações e acompanhe as publicações."}
+          </p>
+        </div>
+      </section>
+      <section className="mt-7">
+        <h2 className="mb-3 text-base font-semibold tracking-tight text-[#17332f]">
+          Números da operação
+        </h2>
+        <ListState list={q}>
+          <StatGrid
+            items={names
+              .filter(([key]) => typeof q.data?.totals?.[key] === "number")
+              .map(([key, label, Icon, tab]) => ({
+                label,
+                Icon,
+                value: Number(q.data.totals[key]).toLocaleString("pt-BR"),
+                onClick: () => onTab(tab),
+              }))}
+          />
+        </ListState>
+      </section>
+      {(all || commercial) && (
+        <PendingInstitutionApprovals
+          admin={all}
+          onOpen={() => onTab("institution-approvals")}
+        />
+      )}
+      <section className={panel + " mt-6"}>
+        <h2 className="text-base font-semibold text-[#17332f]">
+          Atalhos de gestão
+        </h2>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          {actions.map(([title, description, tab, Icon]) => (
+            <button
+              key={title}
+              type="button"
+              onClick={() => onTab(tab)}
+              className="group flex cursor-pointer items-center gap-3 rounded-xl border border-slate-100 p-3.5 text-left transition hover:border-teal-200 hover:bg-teal-50/50"
+            >
+              {createElement(Icon, {
+                className: "size-5 flex-none text-teal-700",
+              })}
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-slate-800">
+                  {title}
+                </span>
+                <span className="mt-1 block text-xs leading-relaxed text-slate-500">
+                  {description}
+                </span>
+              </span>
+              <ArrowUpRight className="size-4 shrink-0 text-slate-400 transition group-hover:text-teal-700" />
+            </button>
+          ))}
+        </div>
+      </section>
+    </>
+  );
 }
 function UserEditor({ user, staffRole, onClose, onSaved }) {
   const create = !user,
@@ -496,14 +1129,18 @@ function UsersView({ staffRole }) {
     </>
   );
 }
-function parseInstitutionPrice(value){
-  const raw=clean(value).replace(/^R\$\s*/i,"");
-  if(!raw)return null;
-  const normalized=/^\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?$/.test(raw)?raw.replace(/\./g,"").replace(",","."):raw.replace(",",".");
-  if(!/^\d+(?:\.\d{1,2})?$/.test(normalized))return NaN;
-  const [integer,decimal=""]=normalized.split(".");
-  const cents=Number(integer)*100+Number(decimal.padEnd(2,"0"));
-  return Number.isSafeInteger(cents)&&cents>=0&&cents<=100000000?cents:NaN;
+function parseInstitutionPrice(value) {
+  const raw = clean(value).replace(/^R\$\s*/i, "");
+  if (!raw) return null;
+  const normalized = /^\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?$/.test(raw)
+    ? raw.replace(/\./g, "").replace(",", ".")
+    : raw.replace(",", ".");
+  if (!/^\d+(?:\.\d{1,2})?$/.test(normalized)) return NaN;
+  const [integer, decimal = ""] = normalized.split(".");
+  const cents = Number(integer) * 100 + Number(decimal.padEnd(2, "0"));
+  return Number.isSafeInteger(cents) && cents >= 0 && cents <= 100000000
+    ? cents
+    : NaN;
 }
 function InstitutionEditor({ item, lead, staffRole, onSaved, onClose }) {
   const create = !item;
@@ -1019,7 +1656,7 @@ function Institutions({ staffRole, onOpen, initialSection="institutions" }) {
                   </>
                 )}
               />
-              <Pager list={list} total={list.data?.leadsTotal} />
+              <Pager list={list} total={list.data?.leadsTotal} lead />
             </>
           )}
         </ListState>
@@ -1046,70 +1683,537 @@ function Institutions({ staffRole, onOpen, initialSection="institutions" }) {
 function Attempts({navigation}) {
   return <><Header title="Simulados" subtitle="Gerencie o acervo, aprove publicações e acompanhe as tentativas dos alunos."/>{navigation}<AttemptManagement/></>;
 }
-function Audit(){
-  const list=useList("/staff/audit");
-  return <><Header title="Auditoria" subtitle="Acompanhe o histórico das ações administrativas registradas pelo servidor."/><section className={panel}>
+function Audit() {
+  const list = useList("/staff/audit");
+  return (
+    <>
+      <Header
+        title="Auditoria"
+        subtitle="Acompanhe o histórico das ações administrativas registradas pelo servidor."
+      />
+      <section className={panel}>
         <div className="mb-5 flex flex-wrap items-center justify-between gap-4"><div className="min-w-0 flex-1"><h2 className="font-semibold text-[#17332f]">Histórico de ações</h2><p className="mt-1 text-xs text-slate-500">{list.data?.total??"—"} registro(s)</p></div><div className="w-full min-w-0 sm:max-w-md"><SearchBar list={list} placeholder="Pesquisar ação ou alvo"/></div></div>
-        <ListState list={list}><Table columns={["Data","Colaborador","Ação","Alvo"]} items={list.data?.items} render={a=><><td className={td+" whitespace-nowrap text-xs"}>{fmtDate(a.createdAt)}</td><td className={td}>{a.actorName||a.actorStudentId||"—"}</td><td className={td}><strong className="font-semibold">{a.action||"—"}</strong></td><td className={td}><p>{a.targetType||"—"}</p><p className="mt-1 break-all text-xs text-slate-500">{a.targetId||"—"}</p></td></>}/><Pager list={list}/></ListState></section></>;
+        <ListState list={list}>
+          <Table
+            columns={["Data", "Colaborador", "Ação", "Alvo"]}
+            items={list.data?.items}
+            render={(a) => (
+              <>
+                <td className={td + " whitespace-nowrap text-xs"}>
+                  {fmtDate(a.createdAt)}
+                </td>
+                <td className={td}>{a.actorName || a.actorStudentId || "—"}</td>
+                <td className={td}>
+                  <strong className="font-semibold">{a.action || "—"}</strong>
+                </td>
+                <td className={td}>
+                  <p>{a.targetType || "—"}</p>
+                  <p className="mt-1 break-all text-xs text-slate-500">
+                    {a.targetId || "—"}
+                  </p>
+                </td>
+              </>
+            )}
+          />
+          <Pager list={list} />
+        </ListState>
+      </section>
+    </>
+  );
 }
-function Commissions({isAdmin}){
-  const list=useList(isAdmin?"/staff/commissions":"/staff/commissions/me"),[copied,setCopied]=useState("");
-  const totals=list.data?.totals,coupon=list.data?.coupon;
-  async function copy(){try{await navigator.clipboard.writeText(coupon.code);setCopied("Cupom copiado!");}catch{setCopied("Selecione e copie o código manualmente.");}}
-  const stats=totals?[{label:"Conversões confirmadas",value:Number(totals.confirmedCount||0).toLocaleString("pt-BR"),Icon:Check},{label:"Vendas confirmadas",value:fmtMoney(totals.paidCents),Icon:Activity},{label:"Comissões apuradas",value:fmtMoney(totals.commissionCents),Icon:Wallet},...(isAdmin?[]:[{label:"Sua taxa atual",value:fmtRate(coupon?.commissionBps),Icon:TicketPercent}])]:[];
-  return <><Header title={isAdmin?"Cupons e comissões":"Meu cupom e ganhos"} subtitle={isAdmin?"Acompanhe vendas confirmadas atribuídas aos colaboradores e as comissões apuradas.":"Acompanhe seus clientes, vendas confirmadas e sua comissão por cupom."}/>
-    <ListState list={list}>{!isAdmin&&<section className="relative isolate mb-6 overflow-hidden rounded-2xl bg-[#073D3B] p-5 text-white sm:p-6"><BrandMotionLines dark/><div className="relative"><div className="text-xs font-semibold text-[#9DEBDD]">Código exclusivo · 5% de desconto ao cliente</div><h2 className="mt-4 text-[clamp(1.75rem,4vw,2.8rem)] font-semibold tracking-[-.035em]">{coupon?.code||"Cupom não cadastrado"}</h2><div className="mt-4 flex flex-wrap gap-3">{coupon?.code&&<><button type="button" className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl bg-white px-4 text-sm font-semibold text-[#073D3B] hover:bg-teal-50" onClick={copy}><Copy className="size-4"/>Copiar cupom</button><span className="inline-flex items-center rounded-full border border-white/15 bg-white/10 px-3 text-xs font-semibold">{coupon.active?"Ativo":"Inativo"}</span></>}</div>{copied&&<p role="status" className="mt-3 text-xs text-teal-100">{copied}</p>}</div></section>}
-    {!isAdmin&&<CommissionWallet/>}
-    <section className="mb-6"><h2 className="mb-3 text-base font-semibold text-[#17332f]">Resumo de conversões</h2><StatGrid items={stats}/></section><section className={panel}><div className="mb-5 flex flex-wrap justify-between gap-4"><div><h2 className="font-semibold text-[#17332f]">{isAdmin?"Histórico de conversões":"Clientes e conversões"}</h2><p className="mt-1 text-xs text-slate-500">{list.data?.total??"—"} registro(s) · Somente pagamentos confirmados geram comissão.</p></div>{isAdmin&&<div className="w-full min-w-0 sm:max-w-md"><SearchBar list={list} placeholder="Buscar por colaborador, cupom ou cliente"/></div>}</div>
-      <Table columns={[...(isAdmin?["Colaborador"]:[]),"Cliente","Cupom","Plano","Venda","Comissão","Data"]} items={list.data?.items} empty="Nenhum pagamento confirmado com cupom até agora. Quando houver uma venda confirmada, ela será registrada aqui." render={row=><>{isAdmin&&<td className={td}><p className="font-semibold">{row.seller?.name||row.seller?.username||"—"}</p><p className="mt-1 text-xs text-slate-500">{row.seller?.username||""}</p></td>}<td className={td}><Person value={row.buyer}/></td><td className={td}><code className="rounded-md bg-teal-50 px-2 py-1 text-xs font-semibold text-teal-800">{row.promoCode||"—"}</code></td><td className={td}><Badge value={row.plan}/><p className="mt-1 text-xs text-slate-500">{row.billing==="annual"?"Anual":row.billing==="monthly"?"Mensal":row.billing||""}</p></td><td className={td+" whitespace-nowrap"}>{fmtMoney(row.paidCents)}</td><td className={td+" whitespace-nowrap"}><strong className="text-teal-800">{fmtMoney(row.commissionCents)}</strong><p className="mt-1 text-xs text-slate-500">{fmtRate(row.commissionBps)}</p></td><td className={td+" whitespace-nowrap text-xs"}>{fmtDate(row.createdAt)}</td></>}/><Pager list={list}/></section><p className="mt-4 text-xs leading-relaxed text-slate-500">Os valores indicam comissão apurada, não comprovante de repasse. Estornos não entram nos totais. O histórico depende da integração de pagamentos.</p></ListState></>;
+function Commissions({ isAdmin }) {
+  const list = useList(
+      isAdmin ? "/staff/commissions" : "/staff/commissions/me",
+    ),
+    [copied, setCopied] = useState("");
+  const totals = list.data?.totals,
+    coupon = list.data?.coupon;
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(coupon.code);
+      setCopied("Cupom copiado!");
+    } catch {
+      setCopied("Selecione e copie o código manualmente.");
+    }
+  }
+  const stats = totals
+    ? [
+        {
+          label: "Conversões confirmadas",
+          value: Number(totals.confirmedCount || 0).toLocaleString("pt-BR"),
+          Icon: Check,
+        },
+        {
+          label: "Vendas confirmadas",
+          value: fmtMoney(totals.paidCents),
+          Icon: Activity,
+        },
+        {
+          label: "Comissões apuradas",
+          value: fmtMoney(totals.commissionCents),
+          Icon: Wallet,
+        },
+        ...(isAdmin
+          ? []
+          : [
+              {
+                label: "Sua taxa atual",
+                value: fmtRate(coupon?.commissionBps),
+                Icon: TicketPercent,
+              },
+            ]),
+      ]
+    : [];
+  return (
+    <>
+      <Header
+        title={isAdmin ? "Cupons e comissões" : "Meu cupom e ganhos"}
+        subtitle={
+          isAdmin
+            ? "Acompanhe vendas confirmadas atribuídas aos colaboradores e as comissões apuradas."
+            : "Acompanhe seus clientes, vendas confirmadas e sua comissão por cupom."
+        }
+      />
+      <ListState list={list}>
+        {!isAdmin && (
+          <section className="relative isolate mb-6 overflow-hidden rounded-2xl bg-[#073D3B] p-5 text-white sm:p-6">
+            <BrandMotionLines dark />
+            <div className="relative">
+              <div className="text-xs font-semibold text-[#9DEBDD]">
+                Código exclusivo · 5% de desconto ao cliente
+              </div>
+              <h2 className="mt-4 text-[clamp(1.75rem,4vw,2.8rem)] font-semibold tracking-[-.035em]">
+                {coupon?.code || "Cupom não cadastrado"}
+              </h2>
+              <div className="mt-4 flex flex-wrap gap-3">
+                {coupon?.code && (
+                  <>
+                    <button
+                      type="button"
+                      className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl bg-white px-4 text-sm font-semibold text-[#073D3B] hover:bg-teal-50"
+                      onClick={copy}
+                    >
+                      <Copy className="size-4" />
+                      Copiar cupom
+                    </button>
+                    <span className="inline-flex items-center rounded-full border border-white/15 bg-white/10 px-3 text-xs font-semibold">
+                      {coupon.active ? "Ativo" : "Inativo"}
+                    </span>
+                  </>
+                )}
+              </div>
+              {copied && (
+                <p role="status" className="mt-3 text-xs text-teal-100">
+                  {copied}
+                </p>
+              )}
+            </div>
+          </section>
+        )}
+        {!isAdmin&&<CommissionWallet/>}
+        <section className="mb-6"><h2 className="mb-3 text-base font-semibold text-[#17332f]">Resumo de conversões</h2><StatGrid items={stats}/></section>
+        <section className={panel}>
+          <div className="mb-5 flex flex-wrap justify-between gap-4">
+            <div>
+              <h2 className="font-semibold text-[#17332f]">
+                {isAdmin ? "Histórico de conversões" : "Clientes e conversões"}
+              </h2>
+              <p className="mt-1 text-xs text-slate-500">
+                {list.data?.total??"—"} registro(s) · Somente pagamentos confirmados geram comissão.
+              </p>
+            </div>
+            {isAdmin && (
+              <div className="w-full min-w-0 sm:max-w-md">
+                <SearchBar
+                  list={list}
+                  placeholder="Buscar por colaborador, cupom ou cliente"
+                />
+              </div>
+            )}
+          </div>
+          <Table
+            columns={[
+              ...(isAdmin ? ["Colaborador"] : []),
+              "Cliente",
+              "Cupom",
+              "Plano",
+              "Venda",
+              "Comissão",
+              "Data",
+            ]}
+            items={list.data?.items}
+            empty="Nenhum pagamento confirmado com cupom até agora. Quando houver uma venda confirmada, ela será registrada aqui."
+            render={(row) => (
+              <>
+                {isAdmin && (
+                  <td className={td}>
+                    <p className="font-semibold">
+                      {row.seller?.name || row.seller?.username || "—"}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      {row.seller?.username || ""}
+                    </p>
+                  </td>
+                )}
+                <td className={td}>
+                  <Person value={row.buyer} />
+                </td>
+                <td className={td}>
+                  <code className="rounded-md bg-teal-50 px-2 py-1 text-xs font-semibold text-teal-800">
+                    {row.promoCode || "—"}
+                  </code>
+                </td>
+                <td className={td}>
+                  <Badge value={row.plan} />
+                  <p className="mt-1 text-xs text-slate-500">
+                    {row.billing === "annual"
+                      ? "Anual"
+                      : row.billing === "monthly"
+                        ? "Mensal"
+                        : row.billing || ""}
+                  </p>
+                </td>
+                <td className={td + " whitespace-nowrap"}>
+                  {fmtMoney(row.paidCents)}
+                </td>
+                <td className={td + " whitespace-nowrap"}>
+                  <strong className="text-teal-800">
+                    {fmtMoney(row.commissionCents)}
+                  </strong>
+                  <p className="mt-1 text-xs text-slate-500">
+                    {fmtRate(row.commissionBps)}
+                  </p>
+                </td>
+                <td className={td + " whitespace-nowrap text-xs"}>
+                  {fmtDate(row.createdAt)}
+                </td>
+              </>
+            )}
+          />
+          <Pager list={list} />
+        </section>
+        <p className="mt-4 text-xs leading-relaxed text-slate-500">
+          Os valores indicam comissão apurada, não comprovante de repasse.
+          Estornos não entram nos totais. O histórico depende da integração de
+          pagamentos.
+        </p>
+      </ListState>
+    </>
+  );
 }
-export default function StaffPanel(){
-  const [staff,setStaff]=useState(null),[status,setStatus]=useState(()=>getStaffSessionToken()?"loading":"login"),[retry,setRetry]=useState(0),[mobileMenu,setMobileMenu]=useState(false),[loggingOut,setLoggingOut]=useState(false);
-  const [params,setParams]=useSearchParams();
-  const requested=params.get("view")==="institution-approvals"?"institutions":params.get("view")==="attempts"?"simulations":params.get("view"),institutionId=requested==="institutions"?params.get("institution"):null;
-  useEffect(()=>{
-    let alive=true;
-    const expire=()=>{if(alive)setStatus("login");};
-    window.addEventListener("vestibule:staff-session-expired",expire);
-    if(!getStaffSessionToken()){expire();return()=>window.removeEventListener("vestibule:staff-session-expired",expire);}
+export default function StaffPanel() {
+  const [staff, setStaff] = useState(null),
+    [status, setStatus] = useState(() =>
+      getStaffSessionToken() ? "loading" : "login",
+    ),
+    [retry, setRetry] = useState(0),
+    [mobileMenu, setMobileMenu] = useState(false),
+    [loggingOut, setLoggingOut] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const requested=params.get("view")==="institution-approvals"?"institutions":params.get("view")==="attempts"?"simulations":params.get("view"),
+    institutionId =
+      requested === "institutions" ? params.get("institution") : null;
+  useEffect(() => {
+    let alive = true;
+    const expire = () => {
+      if (alive) setStatus("login");
+    };
+    window.addEventListener("vestibule:staff-session-expired", expire);
+    if (!getStaffSessionToken()) {
+      expire();
+      return () =>
+        window.removeEventListener("vestibule:staff-session-expired", expire);
+    }
     setStatus("loading");
-    api.get("/staff/me").then(r=>{if(!alive)return;const s=r.data?.staff;if(!s?.active||!staffMembership(s).length){setStatus("denied");return;}setStaff(s);setStatus("ready");}).catch(e=>{if(alive)setStatus(e.response?.status===401?"login":e.response?.status===403?"denied":"error");});
-    return()=>{alive=false;window.removeEventListener("vestibule:staff-session-expired",expire);};
-  },[retry]);
-  const membership=staffMembership(staff),effectiveRole=staffOperationRole(staff);
-  const availableGroups=groups.map(group=>({...group,tabs:group.tabs.filter(t=>t.roles.some(r=>membership.includes(r)))})).filter(g=>g.tabs.length);
-  const available=availableGroups.flatMap(g=>g.tabs);
-  const tab=requested==="profile"&&membership.length>0?"profile":available.some(t=>t.id===requested)?requested:available[0]?.id;
-  useEffect(()=>{
-    const name=tab==="profile"?"Meu perfil":available.find(t=>t.id===tab)?.label;
-    if(name)document.title=name+" | Vestibule";
-    window.scrollTo(0,0);
-  },[tab,institutionId]); // eslint-disable-line react-hooks/exhaustive-deps
-  const onTab=id=>{
+    api
+      .get("/staff/me")
+      .then((r) => {
+        if (!alive) return;
+        const s = r.data?.staff;
+        if (!s?.active || !staffMembership(s).length) {
+          setStatus("denied");
+          return;
+        }
+        setStaff(s);
+        setStatus("ready");
+      })
+      .catch((e) => {
+        if (alive)
+          setStatus(
+            e.response?.status === 401
+              ? "login"
+              : e.response?.status === 403
+                ? "denied"
+                : "error",
+          );
+      });
+    return () => {
+      alive = false;
+      window.removeEventListener("vestibule:staff-session-expired", expire);
+    };
+  }, [retry]);
+  const membership = staffMembership(staff),
+    effectiveRole = staffOperationRole(staff);
+  const availableGroups = groups
+    .map((group) => ({
+      ...group,
+      tabs: group.tabs.filter((t) =>
+        t.roles.some((r) => membership.includes(r)),
+      ),
+    }))
+    .filter((g) => g.tabs.length);
+  const available = availableGroups.flatMap((g) => g.tabs);
+  const tab=requested==="profile"&&membership.length>0?"profile":available.some((t) => t.id === requested)
+    ? requested
+    : available[0]?.id;
+  useEffect(() => {
+    const name=tab==="profile"?"Meu perfil":available.find((t) => t.id === tab)?.label;
+    if (name) document.title = name + " | Vestibule";
+    window.scrollTo(0, 0);
+  }, [tab, institutionId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const onTab = (id) => {
     if(id==="profile"&&membership.length>0){setParams({view:"profile"});setMobileMenu(false);return;}
-    if(id==="attempts"&&membership.includes("ADMIN")){setParams({view:"simulations",section:"attempts"});setMobileMenu(false);return;}if(id==="institution-approvals"&&available.some(t=>t.id==="institutions")){setParams({view:"institutions",section:"approvals"});setMobileMenu(false);return;}if(available.some(t=>t.id===id)){setParams({view:id});setMobileMenu(false);}};
-  async function logout(){if(loggingOut)return;setLoggingOut(true);try{await staffLogout();}finally{setStatus("login");setLoggingOut(false);}}
-  if(status==="login")return <Navigate to="/staff/login" replace/>;
-  if(status!=="ready")return <main className="grid min-h-dvh place-items-center bg-[#f7faf9] p-5"><div className={panel+" w-full max-w-md text-center"}><img src={VestibuleLogo} className="mx-auto h-12 w-auto max-w-full object-contain" alt="Vestibule"/>{status==="loading"?<div className="mt-5"><Busy/></div>:<><h1 className="mt-5 text-xl font-semibold text-[#17332f]">{status==="denied"?"Acesso não autorizado":"Não foi possível verificar seu acesso"}</h1><p className="mt-2 text-sm leading-relaxed text-slate-500">{status==="denied"?"Esta área é exclusiva para colaboradores autorizados.":"Verifique sua conexão e tente novamente."}</p><div className="mt-5 flex flex-wrap justify-center gap-2"><button className={secondary} type="button" onClick={logout}>Trocar usuário</button>{status==="error"&&<button type="button" onClick={()=>setRetry(n=>n+1)} className={primary}>Tentar novamente</button>}</div></>}</div></main>;
+    if(id==="attempts"&&membership.includes("ADMIN")){setParams({view:"simulations",section:"attempts"});setMobileMenu(false);return;}
+    if(id==="institution-approvals"&&available.some(t=>t.id==="institutions")){setParams({view:"institutions",section:"approvals"});setMobileMenu(false);return;}
+    if (available.some((t) => t.id === id)) {
+      setParams({ view: id });
+      setMobileMenu(false);
+    }
+  };
+  async function logout() {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await staffLogout();
+    } finally {
+      setStatus("login");
+      setLoggingOut(false);
+    }
+  }
+  if (status === "login") return <Navigate to="/staff/login" replace />;
+  if (status !== "ready")
+    return (
+      <main className="grid min-h-dvh place-items-center bg-[#f7faf9] p-5">
+        <div className={panel + " w-full max-w-md text-center"}>
+          <img
+            src={VestibuleLogo}
+            className="mx-auto h-12 w-auto max-w-full object-contain"
+            alt="Vestibule"
+          />
+          {status === "loading" ? (
+            <div className="mt-5">
+              <Busy />
+            </div>
+          ) : (
+            <>
+              <h1 className="mt-5 text-xl font-semibold text-[#17332f]">
+                {status === "denied"
+                  ? "Acesso não autorizado"
+                  : "Não foi possível verificar seu acesso"}
+              </h1>
+              <p className="mt-2 text-sm leading-relaxed text-slate-500">
+                {status === "denied"
+                  ? "Esta área é exclusiva para colaboradores autorizados."
+                  : "Verifique sua conexão e tente novamente."}
+              </p>
+              <div className="mt-5 flex flex-wrap justify-center gap-2">
+                <button className={secondary} type="button" onClick={logout}>
+                  Trocar usuário
+                </button>
+                {status === "error" && (
+                  <button
+                    type="button"
+                    onClick={() => setRetry((n) => n + 1)}
+                    className={primary}
+                  >
+                    Tentar novamente
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      </main>
+    );
   const simulationSection=membership.includes("ADMIN")&&(params.get("section")==="attempts"||params.get("view")==="attempts")?"attempts":"simulations";
   const simulationNavigation=membership.includes("ADMIN")?<nav aria-label="Seções de simulados" className="mb-5 flex w-fit max-w-full flex-wrap gap-1 rounded-xl bg-slate-100 p-1">{[["simulations","Simulados"],["attempts","Tentativas"]].map(([id,label])=><button key={id} type="button" aria-pressed={id===simulationSection} onClick={()=>setParams({view:"simulations",section:id})} className={"cursor-pointer rounded-lg px-4 py-2.5 text-sm font-semibold transition "+(id===simulationSection?"bg-white text-teal-800 shadow-sm":"text-slate-600 hover:text-teal-800")}>{label}</button>)}</nav>:null;
-  const contents={
-    overview:<Overview staff={staff} onTab={onTab}/>,users:<UsersView staffRole={effectiveRole}/>,institutions:<><div className={institutionId?"hidden":""}><Institutions staffRole={effectiveRole} initialSection={params.get("section")==="approvals"||params.get("view")==="institution-approvals"?"approvals":"institutions"} onOpen={id=>setParams({view:"institutions",institution:id})}/></div>{institutionId&&<InstitutionDetail key={institutionId} institutionId={institutionId} staffRole={effectiveRole} onBack={()=>setParams({view:"institutions"})}/>}</>,support:<SupportPage/>,
-    collaborators:<StaffCollaborators key="all"/>,commercial:<StaffCollaborators key="SALES" area="SALES" onManage={()=>onTab("collaborators")}/>,affiliates:<StaffCollaborators key="AFFILIATE" area="AFFILIATE" onManage={()=>onTab("collaborators")}/>,content:<StaffCollaborators key="CONTENT" area="CONTENT" onManage={()=>onTab("collaborators")}/>,
-    simulations:simulationSection==="attempts"?<Attempts navigation={simulationNavigation}/>:<StaffSimulations staff={staff} role={staff.role} navigation={simulationNavigation}/>,finance:<StaffFinance/>,commissions:<Commissions isAdmin/>,"my-sales":<Commissions isAdmin={false}/>,audit:<Audit/>,profile:membership.length>0?<StaffProfile staff={staff} onSaved={setStaff}/>:null,};
-  const fullName=staff.displayName || staff.student?.name||staff.username||"Colaborador",tabLabel=tab==="profile"?"Meu perfil":available.find(t=>t.id===tab)?.label||"Gestão";
-  return <main className="min-h-dvh bg-[#f7faf9] text-slate-900">
-    <aside className="z-30 border-b border-slate-200/90 bg-white lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:w-[270px] lg:flex-col lg:border-b-0 lg:border-r">
-      <div className="flex min-h-[84px] items-center justify-between gap-3 px-5 py-4 lg:px-6"><Link to="/staff" onClick={()=>setMobileMenu(false)} aria-label="Vestibule, visão geral" className="flex items-center"><img src={VestibuleLogo} alt="Vestibule" className="h-12 w-auto max-w-[205px] object-contain sm:h-14 lg:h-16 lg:max-w-[218px]"/></Link><button aria-label={mobileMenu?"Fechar menu":"Abrir menu"} aria-expanded={mobileMenu} onClick={()=>setMobileMenu(v=>!v)} type="button" className={secondary+" lg:hidden"}>{mobileMenu?<X className="size-5"/>:<Menu className="size-5"/>}</button></div>
-      <div className={(mobileMenu?"block":"hidden")+" border-t border-slate-100 px-4 pb-4 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:border-t-0 lg:px-4 lg:pb-3"}>
-        <nav aria-label="Navegação da gestão" className="flex-1 space-y-5 overflow-y-auto py-2 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-200">{availableGroups.map(group=><div key={group.label}><p className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-[.14em] text-slate-400">{group.label}</p><div className="space-y-1">{group.tabs.map(({id,label,Icon})=><button key={id} type="button" aria-current={tab===id?"page":undefined} onClick={()=>onTab(id)} className={"group flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[13px] font-semibold transition focus-visible:outline-2 focus-visible:outline-teal-600 "+(tab===id?"bg-[#E9F7F4] text-[#087E76]":"text-slate-600 hover:bg-slate-50 hover:text-teal-800")}>{createElement(Icon,{className:"size-[17px] flex-none "+(tab===id?"text-teal-700":"text-slate-400 group-hover:text-teal-700")})}<span className="min-w-0 flex-1">{label}</span>{tab===id&&<span className="h-2 w-1.5 rounded-full bg-[#087E76]"/>}</button>)}</div></div>)}</nav>
-        <div className="mt-3 border-t border-slate-100 pt-3">{membership.length>0&&<button type="button" aria-current={tab==="profile"?"page":undefined} onClick={()=>onTab("profile")} className={"mb-1 flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-semibold transition "+(tab==="profile"?"bg-[#E9F7F4] text-[#087E76]":"text-slate-500 hover:bg-slate-50 hover:text-teal-800")}><UserRound className="size-4"/>Meu perfil</button>}
-            <button type="button" onClick={logout} disabled={loggingOut} className="mt-1 flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-slate-500 transition hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50"><LogOut className="size-4"/>{loggingOut?"Encerrando…":"Sair do painel"}</button></div>
+  const contents = {
+    overview: <Overview staff={staff} onTab={onTab} />,
+    users: <UsersView staffRole={effectiveRole} />,
+
+    institutions: (
+      <>
+        <div className={institutionId ? "hidden" : ""}>
+          <Institutions
+            staffRole={effectiveRole}
+            onOpen={(id) =>
+              setParams({ view: "institutions", institution: id })
+            }
+          />
+        </div>
+        {institutionId && (
+          <InstitutionDetail
+            key={institutionId}
+            institutionId={institutionId}
+            staffRole={effectiveRole}
+            onBack={() => setParams({ view: "institutions" })}
+          />
+        )}
+      </>
+    ),
+    support: <SupportPage />,
+    collaborators: <StaffCollaborators key="all" />,
+    commercial: (
+      <StaffCollaborators
+        key="SALES"
+        area="SALES"
+        onManage={() => onTab("collaborators")}
+      />
+    ),
+    affiliates: (
+      <StaffCollaborators
+        key="AFFILIATE"
+        area="AFFILIATE"
+        onManage={() => onTab("collaborators")}
+      />
+    ),
+    content: (
+      <StaffCollaborators
+        key="CONTENT"
+        area="CONTENT"
+        onManage={() => onTab("collaborators")}
+      />
+    ),
+    simulations:simulationSection==="attempts"?<Attempts navigation={simulationNavigation}/>:<StaffSimulations staff={staff} role={staff.role} navigation={simulationNavigation}/>,
+    finance: <StaffFinance />,
+    commissions: <Commissions isAdmin />,
+    "my-sales": <Commissions isAdmin={false} />,
+    audit:<Audit/>,profile:membership.length>0?<StaffProfile staff={staff} onSaved={setStaff}/>:null,
+  };
+  const fullName=staff.displayName || staff.student?.name || staff.username || "Colaborador",
+    tabLabel=tab==="profile"?"Meu perfil":available.find((t) => t.id === tab)?.label || "Gestão";
+  return (
+    <main className="min-h-dvh bg-[#f7faf9] text-slate-900">
+      <aside className="z-30 border-b border-slate-200/90 bg-white lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:w-[270px] lg:flex-col lg:border-b-0 lg:border-r">
+        <div className="flex min-h-[84px] items-center justify-between gap-3 px-5 py-4 lg:px-6">
+          <Link
+            to="/staff"
+            onClick={() => setMobileMenu(false)}
+            aria-label="Vestibule, visão geral"
+            className="flex items-center"
+          >
+            <img
+              src={VestibuleLogo}
+              alt="Vestibule"
+              className="h-12 w-auto max-w-[205px] object-contain sm:h-14 lg:h-16 lg:max-w-[218px]"
+            />
+          </Link>
+          <button
+            aria-label={mobileMenu ? "Fechar menu" : "Abrir menu"}
+            aria-expanded={mobileMenu}
+            onClick={() => setMobileMenu((v) => !v)}
+            type="button"
+            className={secondary + " lg:hidden"}
+          >
+            {mobileMenu ? (
+              <X className="size-5" />
+            ) : (
+              <Menu className="size-5" />
+            )}
+          </button>
+        </div>
+        <div
+          className={
+            (mobileMenu ? "block" : "hidden") +
+            " border-t border-slate-100 px-4 pb-4 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:border-t-0 lg:px-4 lg:pb-3"
+          }
+        >
+          <nav
+            aria-label="Navegação da gestão"
+            className="flex-1 space-y-5 overflow-y-auto py-2 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-200"
+          >
+            {availableGroups.map((group) => (
+              <div key={group.label}>
+                <p className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-[.14em] text-slate-400">
+                  {group.label}
+                </p>
+                <div className="space-y-1">
+                  {group.tabs.map(({ id, label, Icon }) => (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-current={tab === id ? "page" : undefined}
+                      onClick={() => onTab(id)}
+                      className={
+                        "group flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[13px] font-semibold transition focus-visible:outline-2 focus-visible:outline-teal-600 " +
+                        (tab === id
+                          ? "bg-[#E9F7F4] text-[#087E76]"
+                          : "text-slate-600 hover:bg-slate-50 hover:text-teal-800")
+                      }
+                    >
+                      {createElement(Icon, {
+                        className:
+                          "size-[17px] flex-none " +
+                          (tab === id
+                            ? "text-teal-700"
+                            : "text-slate-400 group-hover:text-teal-700"),
+                      })}
+                      <span className="min-w-0 flex-1">{label}</span>
+                      {tab === id && (
+                        <span className="h-2 w-1.5 rounded-full bg-[#087E76]" />
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </nav>
+          <div className="mt-3 border-t border-slate-100 pt-3">
+            {membership.length>0&&<button type="button" aria-current={tab==="profile"?"page":undefined} onClick={()=>onTab("profile")} className={"mb-1 flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-semibold transition "+(tab==="profile"?"bg-[#E9F7F4] text-[#087E76]":"text-slate-500 hover:bg-slate-50 hover:text-teal-800")}><UserRound className="size-4"/>Meu perfil</button>}
+
+            <button
+              type="button"
+              onClick={logout}
+              disabled={loggingOut}
+              className="mt-1 flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-slate-500 transition hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50"
+            >
+              <LogOut className="size-4" />
+              {loggingOut ? "Encerrando…" : "Sair do painel"}
+            </button>
+          </div>
+        </div>
+      </aside>
+      <div className="lg:ml-[270px]">
+        <header className="border-b border-slate-200/80 bg-white px-5 py-3.5 md:px-8 lg:px-10">
+          <div className="mx-auto flex max-w-[1500px] items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-2 text-xs font-medium text-slate-400 sm:text-sm">
+              <span className="hidden sm:inline">Gestão</span>
+              <ChevronRight className="hidden size-3.5 sm:block" />
+              <span className="truncate font-semibold text-[#17332f]">
+                {tabLabel}
+              </span>
+            </div>
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="hidden text-right sm:block">
+                <p className="max-w-[220px] truncate text-xs font-semibold text-slate-800">
+                  {fullName}
+                </p>
+                <p className="mt-0.5 text-[11px] font-medium text-teal-700">
+                  {roleLabel(staff)}
+                </p>
+              </div>
+              {membership.length>0?<button type="button" onClick={()=>onTab("profile")} title="Meu perfil" aria-label="Meu perfil" className="cursor-pointer rounded-full transition hover:ring-2 hover:ring-teal-300 focus-visible:outline-2 focus-visible:outline-teal-700">{staff.avatarUrl?<MediaImage src={staff.avatarUrl} context="staff" api={api} alt={fullName} className="size-10 rounded-full border border-teal-100 object-cover" loading="eager" fallback={<Avatar name={fullName}/>}/>:<Avatar name={fullName}/> }</button>:(staff.avatarUrl?<MediaImage src={staff.avatarUrl} context="staff" api={api} alt={fullName} className="size-10 rounded-full border border-teal-100 object-cover" loading="eager" fallback={<Avatar name={fullName}/>}/>:<Avatar name={fullName}/>) }
+            </div>
+          </div>
+        </header>
+        <section
+          key={tab}
+          className="mx-auto max-w-[1500px] p-5 md:p-8 lg:p-10"
+        >
+          {membership.includes("AFFILIATE")&&tab!=="my-sales"&&<CommissionRefundNotice onOpen={()=>onTab("my-sales")}/>}
+        {contents[tab]}
+        </section>
       </div>
-    </aside>
-    <div className="lg:ml-[270px]">
-      <header className="border-b border-slate-200/80 bg-white px-5 py-3.5 md:px-8 lg:px-10"><div className="mx-auto flex max-w-[1500px] items-center justify-between gap-3"><div className="flex min-w-0 items-center gap-2 text-xs font-medium text-slate-400 sm:text-sm"><span className="hidden sm:inline">Gestão</span><ChevronRight className="hidden size-3.5 sm:block"/><span className="truncate font-semibold text-[#17332f]">{tabLabel}</span></div><div className="flex min-w-0 items-center gap-3"><div className="hidden text-right sm:block"><p className="max-w-[220px] truncate text-xs font-semibold text-slate-800">{fullName}</p><p className="mt-0.5 text-[11px] font-medium text-teal-700">{roleLabel(staff)}</p></div>{membership.length>0?<button type="button" onClick={()=>onTab("profile")} title="Meu perfil" aria-label="Meu perfil" className="cursor-pointer rounded-full transition hover:ring-2 hover:ring-teal-300 focus-visible:outline-2 focus-visible:outline-teal-700">{staff.avatarUrl?<MediaImage src={staff.avatarUrl} context="staff" api={api} alt={fullName} className="size-10 rounded-full border border-teal-100 object-cover" loading="eager" fallback={<Avatar name={fullName}/>}/>:<Avatar name={fullName}/> }</button>:(staff.avatarUrl?<MediaImage src={staff.avatarUrl} context="staff" api={api} alt={fullName} className="size-10 rounded-full border border-teal-100 object-cover" loading="eager" fallback={<Avatar name={fullName}/>}/>:<Avatar name={fullName}/>) }</div></div></header>
-      <section key={tab} className="mx-auto max-w-[1500px] p-5 md:p-8 lg:p-10">{membership.includes("AFFILIATE")&&tab!=="my-sales"&&<CommissionRefundNotice onOpen={()=>onTab("my-sales")}/>}{contents[tab]}</section>
-    </div>
-  </main>;
+    </main>
+  );
 }
