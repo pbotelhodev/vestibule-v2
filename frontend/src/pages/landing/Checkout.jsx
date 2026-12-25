@@ -27,7 +27,7 @@ const card = "min-w-0 bg-white";
 const pendingCouponKey = "vestibule:pending-coupon";
 const readPendingCoupon = () => {try{return sessionStorage.getItem(pendingCouponKey)||""}catch{return ""}};
 const persistCoupon = code => {try{if(code)sessionStorage.setItem(pendingCouponKey,code);else sessionStorage.removeItem(pendingCouponKey)}catch{/* storage not available */}};
-const summaryAction = "mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#9DEBDD] px-4 text-sm font-bold text-[#073D3B] transition hover:bg-[#BCF5EB] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-200 disabled:opacity-50 disabled:hover:bg-[#9DEBDD]";
+const summaryAction = "mt-5 lg:mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#9DEBDD] px-4 text-sm font-bold text-[#073D3B] transition hover:bg-[#BCF5EB] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-200 disabled:opacity-50 disabled:hover:bg-[#9DEBDD]";
 function PaymentModal({ open, onClose, plan, method, pricing, mode, upgradeQuote }) {
   const dialog = useRef(null);
   useEffect(() => {
@@ -181,28 +181,29 @@ export default function Checkout() {
   const Icon = selectedPlan.Icon;
 
   return (
-    <main className="min-h-dvh bg-white text-slate-950">
+    <main className="flex min-h-dvh flex-col bg-white text-slate-950">
       <header className="border-b border-slate-100 bg-white">
-        <div className="mx-auto grid min-h-18 max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 sm:px-8">
+        <div className="mx-auto grid min-h-18 lg:min-h-16 max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 sm:px-8">
           <Link to={referralPlansPath(requestedCoupon)} className="inline-flex w-fit items-center gap-2 rounded-lg px-2 py-2 text-sm font-semibold text-slate-600 transition hover:bg-teal-50 hover:text-teal-800"><ArrowLeft className="size-4"/><span className="hidden sm:inline">Voltar aos planos</span></Link>
           <div className="flex justify-center [&_img]:h-auto [&_img]:max-h-10 [&_img]:max-w-35"><Logo variant="teal"/></div>
           <div className="justify-self-end flex items-center gap-1 text-xs font-semibold text-slate-500"><LockKeyhole className="size-4 text-teal-700"/><span className="hidden sm:inline">Assinatura segura</span></div>
         </div>
       </header>
-      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-8 sm:py-8">
-        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h1 className="text-3xl font-extrabold tracking-[-.045em] text-[#102b3b] sm:text-[42px] sm:leading-tight">{presentation.title}</h1>
-            <p className="mt-2 text-sm leading-6 text-slate-600">{presentation.description}</p>
-          </div>
-          <Link to={referralPlansPath(requestedCoupon)} className={"text-sm font-semibold hover:underline "+theme.accent}>Alterar plano <ArrowRight className="ml-1 inline size-4"/></Link>
-        </div>
+      <div className="mx-auto my-auto w-full max-w-7xl px-4 py-6 sm:px-8 sm:py-8 lg:py-4">
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.12fr)_minmax(0,.88fr)] lg:gap-8">
-          <section ref={accountSection} className={card+" flex scroll-mt-4 flex-col justify-start border-t border-slate-200 pt-6 lg:pt-7"}>
+          <div className="min-w-0">
+            <div className="mb-5 lg:mb-3">
+              <h1 className="text-3xl font-extrabold tracking-[-.045em] text-[#102b3b] sm:text-[42px] sm:leading-tight lg:text-[36px]">{presentation.title}</h1>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 lg:flex-nowrap lg:items-start">
+                <p className="max-w-xl text-sm leading-6 text-slate-600 lg:leading-5">{presentation.description}</p>
+                <Link to={referralPlansPath(requestedCoupon)} className={"shrink-0 text-sm font-semibold hover:underline "+theme.accent}>Alterar plano <ArrowRight className="ml-1 inline size-4"/></Link>
+              </div>
+            </div>
+            <section ref={accountSection} className={card+" flex scroll-mt-4 flex-col justify-start border-t border-slate-200 pt-6 lg:pt-3"}>
             <h2 className="text-xl font-bold tracking-tight text-[#102b3b]">Sua conta</h2>
             {status === "loading" ? <div aria-label="Carregando conta" className="mt-4 space-y-3 motion-safe:animate-pulse"><div className="h-4 w-3/5 rounded bg-slate-100"/><div className="h-4 w-4/5 rounded bg-slate-100"/></div> :
               status === "error" ? <div className="mt-4 rounded-xl border border-amber-100 bg-amber-50 p-4 text-sm text-amber-900">Não foi possível verificar sua conta. <button onClick={()=>setRetry(n=>n+1)} type="button" className="font-semibold underline">Tentar novamente</button></div> :
-              status === "restricted" ? <div className="mt-4 rounded-xl border border-amber-100 bg-amber-50 p-4 text-sm text-amber-900">Esta assinatura precisa de uma conta individual. <button type="button" onClick={switchAccount} className="font-bold underline">Trocar conta</button></div> : status === "ready" ? <div className="mt-4 rounded-xl border border-slate-200 bg-[#f7fbfa] p-4">
+              status === "restricted" ? <div className="mt-4 rounded-xl border border-amber-100 bg-amber-50 p-4 text-sm text-amber-900">Esta assinatura precisa de uma conta individual. <button type="button" onClick={switchAccount} className="font-bold underline">Trocar conta</button></div> : status === "ready" ? <div className="mt-4 rounded-xl border border-slate-200 bg-[#f7fbfa] p-4 lg:mt-3 lg:p-3">
                 <div className="flex items-start justify-between gap-3"><div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-2"><div className="min-w-0"><p className="break-words font-semibold text-blue-950">{student.name}</p><p className="mt-1 break-all text-sm text-slate-600">{student.email}</p></div><div>{student.phone&&<p className="text-sm text-slate-600">{formatPhone(student.phone)}</p>}<p className="mt-1 text-xs font-medium text-slate-500">Plano atual: <span className="capitalize text-slate-900">{student.planActive}</span></p></div></div>{accountComplete&&<CheckCircle2 className={"size-5 shrink-0 "+theme.accent} aria-label="Dados completos"/>}</div>
                 {missing.includes("email") && <p role="alert" className="mt-3 text-sm text-amber-800">Confira seu e-mail cadastrado antes de continuar.</p>}
                 {(missing.includes("phone") || missing.includes("name") || editingPhone) ? (
@@ -241,14 +242,14 @@ export default function Checkout() {
             </section>}
             {renewing && <p className="mt-4 text-sm leading-6 text-teal-800">Seu próximo ano começa após o término do período contratado, sem perder os dias restantes.</p>}
             {premiumToPro && <div className="mt-4 rounded-xl border border-teal-100 bg-teal-50 p-4 text-sm leading-6 text-teal-900"><p className="font-semibold">Seu Premium continua ativo até o fim do período já pago.</p><p>Ao contratar o Pro, o novo período começa após o término do Premium, sem perder os benefícios restantes.</p>{expiry && <p className="mt-1 font-medium">Vigência atual até {expiry.date}.</p>}</div>}
-            <div className="my-5 border-t border-slate-200"/>
+            <div className="my-5 border-t border-slate-200 lg:my-2.5"/>
             <fieldset className="min-w-0">
               <legend className="text-xl font-bold tracking-tight text-[#102b3b]">Periodicidade</legend>
               <p className="mt-2 text-sm text-slate-500">{renewing ? "Renovação por mais 12 meses, com dois meses de desconto." : "Escolha o ciclo da sua assinatura."}</p>
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:mt-2">
                 {(renewing ? ["annual"] : ["monthly", "annual"]).map(cycle => {
                   const quote = individualBilling(plan, cycle);
-                  return <label key={cycle} className={"flex cursor-pointer flex-col gap-3 rounded-xl border p-4 transition "+(billing===cycle ? theme.active : "border-slate-200 bg-white hover:bg-slate-50")}>
+                  return <label key={cycle} className={"flex cursor-pointer flex-col gap-3 rounded-xl border p-4 transition lg:gap-2 lg:p-2.5 "+(billing===cycle ? theme.active : "border-slate-200 bg-white hover:bg-slate-50")}>
                     <span className="flex items-center justify-between gap-2">
                       <span className="text-sm font-bold text-blue-950">{quote.annual ? "Anual" : "Mensal"}</span>
                       <input type="radio" name="billingCycle" value={cycle} checked={billing===cycle} onChange={()=>changeSelection(cycle,method)} className="size-4 shrink-0 accent-teal-700"/>
@@ -259,7 +260,7 @@ export default function Checkout() {
                 })}
               </div>
             </fieldset>
-            <div className="my-5 border-t border-slate-200"/>
+            <div className="my-5 border-t border-slate-200 lg:my-2.5"/>
             <fieldset className="flex-1 min-w-0">
               <legend className="text-xl font-bold tracking-tight text-[#102b3b]">Forma de pagamento</legend>
               <p className="mt-2 text-sm text-slate-500">Selecione como prefere pagar.</p>
@@ -272,11 +273,12 @@ export default function Checkout() {
                   </label>
                 ))}
               </div>
-              <p className="mt-4 flex items-start gap-2 text-xs leading-5 text-slate-500"><LockKeyhole className="mt-0.5 size-3.5 shrink-0"/> Os dados do cartão serão tratados exclusivamente pelo provedor de pagamentos.</p>
+              <p className="mt-4 flex items-start gap-2 text-xs leading-5 text-slate-500 lg:mt-2"><LockKeyhole className="mt-0.5 size-3.5 shrink-0"/> Os dados do cartão serão tratados exclusivamente pelo provedor de pagamentos.</p>
             </fieldset>
             {plan==="pro"&&<div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-200 bg-teal-50/70 p-4"><div className="min-w-0 flex-1 text-left"><p className="text-sm font-bold text-[#073D3B]">Vá ainda mais longe com o Premium</p><p className="mt-1 text-xs leading-5 text-slate-600">Redação com IA quando disponível, revisão inteligente e liberdade para refazer simulados.</p></div><Link to={withReferral(checkoutPath("premium",billing,method),requestedCoupon)} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1 rounded-lg bg-[#087E76] px-3 text-xs font-bold text-white hover:bg-[#076961]">Ver Premium <ArrowRight className="size-3.5"/></Link></div>}
-          </section>
-          <aside className="relative isolate flex min-w-0 flex-col overflow-hidden rounded-3xl lg:sticky lg:top-6 bg-[#073D3B] p-5 text-white sm:p-6 lg:p-7">
+            </section>
+          </div>
+          <aside className="relative isolate flex min-w-0 flex-col overflow-hidden rounded-3xl lg:sticky lg:top-5 bg-[#073D3B] p-5 text-white sm:p-6 lg:p-5 xl:p-6">
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
               <div className="absolute -right-[42%] -top-[25%] aspect-square w-[96%] rotate-[-20deg] rounded-[44%] border border-white/10 bg-[#115853]/65"/>
               <svg viewBox="0 0 400 200" fill="none" className="absolute right-0 top-0 h-44 w-72 opacity-30">
@@ -287,17 +289,17 @@ export default function Checkout() {
               <span className="text-sm font-semibold text-teal-50/75">Resumo da assinatura</span>
               <Icon className="size-6 text-[#9DEBDD]" aria-hidden="true"/>
             </div>
-            <div className="mt-6">
-              <h2 className="text-3xl font-bold leading-tight tracking-[-.04em] sm:text-4xl">Vestibule <span className="text-[#9DEBDD]">{selectedPlan.name}</span></h2>
-              <p className="mt-3 max-w-sm text-sm leading-6 text-teal-50/80">{selectedPlan.description}</p>
+            <div className="mt-6 lg:mt-4">
+              <h2 className="text-3xl font-bold leading-tight tracking-[-.04em] sm:text-4xl lg:text-[34px]">Vestibule <span className="text-[#9DEBDD]">{selectedPlan.name}</span></h2>
+              <p className="mt-3 max-w-sm text-sm leading-6 text-teal-50/80 lg:mt-2 lg:leading-5">{selectedPlan.description}</p>
             </div>
-            <ul className="my-4 grid gap-2.5 border-t border-white/15 pt-4 sm:grid-cols-2 lg:grid-cols-1 text-sm leading-5 text-teal-50/90">
+            <ul className="my-4 grid gap-2.5 border-t border-white/15 pt-4 sm:grid-cols-2 lg:grid-cols-1 lg:my-3 lg:gap-2 lg:pt-3 text-sm leading-5 text-teal-50/90">
               {selectedPlan.features.map(feature=><li key={feature} className="flex items-start gap-3"><Check className="mt-0.5 size-4 shrink-0 text-[#9DEBDD]" aria-hidden="true"/>{feature}</li>)}
             </ul>
-            <div className="mt-auto border-t border-white/15 pt-4">
+            <div className="mt-auto border-t border-white/15 pt-4 lg:pt-3">
               <div className="flex items-baseline justify-between gap-3 text-sm text-teal-50/75"><span>Assinatura {pricing.annual ? "anual" : "mensal"}</span><span>{selectedPlan.price}/mês</span></div>
               {pricing.annual && <div className="mt-3 flex items-center justify-between gap-3 text-sm font-semibold text-[#9DEBDD]"><span>Desconto de 2 mensalidades</span><span>− {money(pricing.savings)}</span></div>}
-              <div className="mt-5 border-t border-white/15 pt-4">
+              <div className="mt-5 border-t border-white/15 pt-4 lg:mt-3 lg:pt-3">
                 <label htmlFor="checkout-coupon" className="text-sm font-semibold text-teal-50">Cupom de desconto</label>
                 <div className="mt-2 flex gap-2">
                   <input id="checkout-coupon" value={couponRetained ? pricing.couponCode : couponInput} disabled={couponRetained} onChange={e=>setCouponInput(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();applyCoupon()}}} maxLength={64} autoComplete="off" placeholder="Código do vendedor" className="min-w-0 flex-1 rounded-xl border border-white/25 bg-white/10 px-3 py-2.5 text-sm uppercase text-white outline-none placeholder:normal-case placeholder:text-teal-50/65 focus:border-teal-200"/>
@@ -308,7 +310,7 @@ export default function Checkout() {
               </div>
               {requestedCoupon&&!pricing.couponDiscount&&!couponCurrent?.error&&status==="guest"&&<div className="mt-3 rounded-xl border border-white/20 bg-white/10 p-3 text-xs leading-5 text-teal-50"><Sparkles className="mr-1 inline size-4 text-[#9DEBDD]"/> Indicação recebida! Seu cupom está pronto para ser validado ao entrar.</div>}
               {pricing.couponDiscount>0 && <div role="status" className="coupon-success mt-4 rounded-2xl border border-[#9DEBDD]/45 bg-[#9DEBDD]/15 p-4 text-teal-50"><div className="flex items-center gap-2 text-sm font-bold text-[#9DEBDD]"><Sparkles className="size-5 shrink-0"/> Você desbloqueou 5% de desconto!</div><p className="mt-2 text-xs leading-5 text-teal-50/90">Cupom <strong className="break-all">{pricing.couponCode}</strong> aplicado. Você economiza <strong>{money(pricing.couponDiscount)}</strong> {pricing.annual?"nesta assinatura anual":"nesta mensalidade"}.</p></div>}
-              <div className={"relative mt-4 "+(pricing.couponDiscount>0?"coupon-price":"")} aria-live="polite">
+              <div className={"relative mt-4 lg:mt-3 "+(pricing.couponDiscount>0?"coupon-price":"")} aria-live="polite">
                 {pricing.couponDiscount>0&&<span key={pricing.couponCode} aria-hidden="true" className="coupon-fireworks"><Rocket/><Sparkles/><Rocket/><Sparkles/><Rocket/></span>}
                 {annualUpgrade && upgradeQuote ? <>
                   <p className="text-xs font-semibold text-teal-50/75">Premium anual</p>
@@ -331,7 +333,7 @@ export default function Checkout() {
 
               <button type="button" disabled={!accountComplete || savingContact || couponPending || Boolean(couponCurrent?.error)} onClick={()=>setPaymentNotice(true)} className={summaryAction}>{status === "ready" && !accountComplete ? "Complete seus dados" : actionLabel}<ArrowRight className="size-4"/></button>}
 
-              <p className="mt-3 text-center text-xs leading-5 text-teal-50/70">{renewing ? "A extensão só será registrada após confirmar o pagamento e o período vigente." : premiumToPro ? "A nova assinatura depende da confirmação do pagamento e começa ao fim do Premium vigente." : "Seu plano só será ativado após a confirmação do pagamento."}</p>
+              <p className="mt-3 text-center text-xs leading-5 text-teal-50/70 lg:mt-2">{renewing ? "A extensão só será registrada após confirmar o pagamento e o período vigente." : premiumToPro ? "A nova assinatura depende da confirmação do pagamento e começa ao fim do Premium vigente." : "Seu plano só será ativado após a confirmação do pagamento."}</p>
             </div>
           </aside>
         </div>
