@@ -113,6 +113,25 @@ async function listSimulations(db,actor,query={}){
  for(const group of groups)if(REVIEW_STATES.includes(group.reviewStatus))stats[group.reviewStatus]=group._count._all;
  return {items,total,page:p.page,pageSize:p.pageSize,stats};
 }
+
+const BANK_SUBJECTS=new Set(["GERAL","MATEMATICA","PORTUGUES","FISICA","QUIMICA","BIOLOGIA","FILOSOFIA","SOCIOLOGIA","TECNOLOGIA","INGLES","ESPANHOL","HISTORIA","GEOGRAFIA"]);
+function bankWhere(actor,{subject,search,topic,excludeSimulationId}={}){
+ requireWrite(actor);
+ if(!actor.contract.moduleIds.includes("questoes"))throw fail("O banco de questões não está habilitado.",403);
+ const assigned=leader(actor)?null:actor.member.subjects??[];
+ if(subject&&(!BANK_SUBJECTS.has(subject)||assigned&&!assigned.includes(subject)))throw fail("Matéria não autorizada.",403);
+ const source={ownerInstitutionId:actor.institution.id,deletedAt:null,...(excludeSimulationId?{id:{not:excludeSimulationId}}:{}),OR:[{published:true,reviewStatus:"APPROVED"},{createdByInstitutionMemberId:actor.member.id,reviewStatus:{in:["DRAFT","REJECTED","APPROVED"]}}]};
+ return {simulation:source,...(subject?{subject}:assigned?{subject:{in:assigned}}:{}),...(topic?{topic:{contains:topic,mode:"insensitive"}}:{}),...(search?{OR:[{statement:{contains:search,mode:"insensitive"}},{topic:{contains:search,mode:"insensitive"}},{simulation:{title:{contains:search,mode:"insensitive"}}}]}:{})};
+}
+async function listQuestionBank(db,actor,query={}){
+ const p=paginated(query),search=textQuery(query),subject=query.subject||undefined,topic=query.topic??"",excludeSimulationId=query.excludeSimulationId||undefined;
+ if(typeof topic!=="string"||topic.length>200||excludeSimulationId&&(typeof excludeSimulationId!=="string"||excludeSimulationId.length>120))throw fail("Filtros inválidos.");
+ const where=bankWhere(actor,{subject,search,topic:topic.trim(),excludeSimulationId});
+ const select={id:true,order:true,subject:true,topic:true,statement:true,statementAfterImage:true,imageUrl:true,imageAlt:true,imageCaption:true,alternatives:{orderBy:{letter:"asc"},select:{letter:true,text:true,isCorrect:true,imageUrl:true,imageCaption:true}},simulation:{select:{id:true,title:true,references:true}}};
+ const [rows,total]=await db.$transaction([db.question.findMany({where,select,orderBy:[{createdAt:"desc"},{id:"asc"}],skip:p.skip,take:p.take}),db.question.count({where})]);
+ const items=rows.map(({simulation,...question})=>({...question,sourceSimulationId:simulation.id,sourceTitle:simulation.title,references:(Array.isArray(simulation.references)?simulation.references:[]).filter(n=>n.from<=question.order&&(n.to==null||n.to>=question.order)).map(({title,text,imageUrl,imageAlt,from,to})=>({title,text,imageUrl,imageAlt,from,to}))}));
+ return {items,total,page:p.page,pageSize:p.pageSize};
+}
 async function getSimulation(db,actor,id){
  guard(actor);return {simulation:await getDirect(db,actor,id)};
 }
@@ -226,4 +245,4 @@ async function listResults(db,actor,id,query={}){
  });
  return {items,total,page:p.page,pageSize:p.pageSize,summary:{attempts:total,totalQuestions,correctAnswers,averagePercentage:totalQuestions?Number((correctAnswers/totalQuestions*100).toFixed(2)):0}};
 }
-module.exports={listSimulations,getSimulation,createSimulation,updateSimulation,submitSimulation,approveSimulation,rejectSimulation,archiveSimulation,restoreSimulation,listResults,teacherScope,validateTeacherSubjects,requireWrite};
+module.exports={listQuestionBank,bankWhere,listSimulations,getSimulation,createSimulation,updateSimulation,submitSimulation,approveSimulation,rejectSimulation,archiveSimulation,restoreSimulation,listResults,teacherScope,validateTeacherSubjects,requireWrite};

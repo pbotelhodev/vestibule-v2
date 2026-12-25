@@ -116,7 +116,15 @@ async function canReadMedia(db,actor,meta,simulationId){
   if(["ADMIN","MANAGER"].includes(actor.member.role)||actor.id===meta.ownerId)return true;
   if(actor.member.role!=="TEACHER"||typeof simulationId!=="string"||!simulationId||simulationId.length>120)return false;
   const own=await db.simulation.findFirst({where:{OR:[{id:simulationId},{publicId:simulationId}],ownerInstitutionId:actor.tenantId,createdByInstitutionMemberId:actor.id,subject:{in:actor.member.subjects||[]},questions:{every:{subject:{in:actor.member.subjects||[]}}},deletedAt:null},select:{references:true,questions:{select:{imageUrl:true,alternatives:{select:{imageUrl:true}}}}}});
-  return Boolean(own&&simulationImageUrls(own).includes(url));
+  if(own&&simulationImageUrls(own).includes(url))return true;
+  // A contracted question bank allows authorized teachers to preview only images
+  // of questions in their assigned subjects from published exams in this school.
+  const profile=await db.institutionProfile.findUnique({where:{institutionId:actor.tenantId},select:{moduleIds:true,planStatus:true,planStartsAt:true,planEndsAt:true}});
+  if(!activeContract(profile)||!profile.moduleIds?.includes("questoes")||!["OWN","BOTH"].includes(simulationSource(profile.moduleIds))||!actor.member.subjects?.length)return false;
+  const shared=await db.simulation.findFirst({where:{OR:[{id:simulationId},{publicId:simulationId}],ownerInstitutionId:actor.tenantId,published:true,reviewStatus:"APPROVED",deletedAt:null},select:{references:true,questions:{where:{subject:{in:actor.member.subjects}},select:{order:true,imageUrl:true,alternatives:{select:{imageUrl:true}}}}}});
+  if(!shared)return false;
+  const references=(Array.isArray(shared.references)?shared.references:[]).filter(note=>shared.questions.some(q=>note.from<=q.order&&(note.to==null||note.to>=q.order)));
+  return simulationImageUrls({questions:shared.questions,references}).includes(url);
  }
  if(actor.scope!=="student"||typeof simulationId!=="string"||!simulationId||simulationId.length>120)return false;
  const sim=await db.simulation.findFirst({where:{OR:[{id:simulationId},{publicId:simulationId}]},select:{id:true,publicId:true,ownerInstitutionId:true,references:true,questions:{select:{imageUrl:true,alternatives:{select:{imageUrl:true}}}}}});

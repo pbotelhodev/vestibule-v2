@@ -153,3 +153,23 @@ test("media router places identity before JSON upload parser and never exposes a
  assert.deepEqual(routes,["/avatar","/avatar","/exam","/:id"]);
  assert.throws(()=>actorFromRequest("institution",{member:{id:"a",institutionId:"one"},institution:{id:"two"}}),{status:401});
 });
+
+test("question bank previews only images from approved same-school questions in assigned subjects",async()=>{
+ const meta={kind:"exam",scope:"institution",tenantId:"school-a",ownerId:"colleague",id:"bank-image"};
+ const profile={...contract(),moduleIds:[...contract().moduleIds,"questoes"]};
+ const teacher=actor("TEACHER","school-a","another");
+ let available=true;
+ const db={institutionProfile:{findUnique:async()=>profile},simulation:{findFirst:async({where,select})=>{
+  if(where.createdByInstitutionMemberId)return null;
+  assert.equal(where.ownerInstitutionId,"school-a");assert.equal(where.reviewStatus,"APPROVED");assert.equal(where.published,true);
+  assert.deepEqual(select.questions.where.subject.in,["MATEMATICA"]);
+  return {questions:available?[{order:2,imageUrl:"/api/media/bank-image",alternatives:[]}]:[],references:[{from:3,to:4,imageUrl:"/api/media/blocked-note"}]};
+ }}};
+ assert.equal(await canReadMedia(db,teacher,meta,"source"),true);
+ assert.equal(await canReadMedia(db,teacher,{...meta,id:"blocked-note"},"source"),false);
+ assert.equal(await canReadMedia(db,{...teacher,tenantId:"school-b"},meta,"source"),false);
+ profile.moduleIds=contract().moduleIds;
+ assert.equal(await canReadMedia(db,teacher,meta,"source"),false);
+ profile.moduleIds.push("questoes");available=false;
+ assert.equal(await canReadMedia(db,teacher,meta,"source"),false);
+});

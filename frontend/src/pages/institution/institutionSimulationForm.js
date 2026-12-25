@@ -35,3 +35,18 @@ export function validateExam(form,needsQuestions,allowed){
 }
 export const isArchived=s=>!!s?.deletedAt||s?.reviewStatus==="TRASH";
 export const reviewLabel=s=>isArchived(s)?"TRASH":s.reviewStatus;
+
+export function copyBankQuestions(items,offset=0){
+ const questions=[],references=[];
+ for(const item of items){
+  const index=offset+questions.length+1;
+  const {id,order,sourceTitle,references:notes,alternatives,...data}=item;
+  const questionKey=uid();
+  questions.push({...data,key:questionKey,statementAfterImage:data.statementAfterImage??"",imageUrl:data.imageUrl??"",imageAlt:data.imageAlt??"",imageCaption:data.imageCaption??"",alternatives:alternatives.map(a=>({...a,key:uid(),text:a.text??"",imageUrl:a.imageUrl??"",imageCaption:a.imageCaption??""}))});
+  for(const note of notes??[]){
+   const {from,to,...content}=note;
+   references.push({...content,title:content.title??"",text:content.text??"",imageUrl:content.imageUrl??"",imageAlt:content.imageAlt??"",from:index,to:index,key:uid(),bankQuestionKey:questionKey,sourceSimulationId:item.sourceSimulationId});
+  }
+ }
+ return {questions,references};
+}

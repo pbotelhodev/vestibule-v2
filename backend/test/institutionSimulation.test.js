@@ -76,3 +76,19 @@ test("teacher chooses a fixed exam duration or calculated per-question duration"
  db.setAttempts(1);
  await assert.rejects(()=>schoolExams.updateSimulation(db,actor(manager),simulation.id,{totalTimeSeconds:900,published:true}),{status:409});
 });
+
+test("question bank requires contract, school ownership and teacher subject, copies notes for the chosen question",async()=>{
+ const ctx={...actor(teacher),contract:{...profile,moduleIds:[...profile.moduleIds,"questoes"]}};
+ assert.throws(()=>schoolExams.bankWhere(actor(teacher)),{status:403});
+ assert.throws(()=>schoolExams.bankWhere(ctx,{subject:"FISICA"}),{status:403});
+ const query=schoolExams.bankWhere(ctx,{subject:"MATEMATICA",topic:"Aritm",search:"2",excludeSimulationId:"current"});
+ assert.equal(query.simulation.ownerInstitutionId,school.id);assert.equal(query.simulation.deletedAt,null);assert.equal(query.simulation.id.not,"current");
+ assert.deepEqual(query.simulation.OR[0],{published:true,reviewStatus:"APPROVED"});
+ assert.equal(query.simulation.OR[1].createdByInstitutionMemberId,teacher.id);
+ let actual;const row={id:"q",order:3,subject:"MATEMATICA",topic:"Aritmética",statement:"1 + 1?",alternatives:[{text:"2",isCorrect:true}],simulation:{id:"source",title:"Prova",references:[{from:1,to:2,text:"irrelevant"},{from:3,to:null,text:"current"}]}};
+ const db={question:{findMany:async({where})=>{actual=where;return [row]},count:async()=>1},$transaction:async values=>Promise.all(values)};
+ const result=await schoolExams.listQuestionBank(db,ctx,{subject:"MATEMATICA",query:"2",topic:"Aritm"});
+ assert.equal(actual.simulation.ownerInstitutionId,school.id);
+ assert.equal(result.total,1);assert.equal(result.items[0].sourceSimulationId,"source");assert.equal(result.items[0].references.length,1);assert.equal(result.items[0].references[0].text,"current");
+ assert.equal(result.items[0].alternatives[0].isCorrect,true);
+});

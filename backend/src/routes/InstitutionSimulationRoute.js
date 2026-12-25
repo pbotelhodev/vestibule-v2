@@ -15,6 +15,7 @@ function createInstitutionSimulationRouter(database=null,roleMiddleware=requireI
   try{res.status(status).json(await fn(req));}
   catch(error){if(error.status||error.statusCode)return res.status(error.status||error.statusCode).json({message:error.message,error:error.message});next(error);}
  };
+ router.get("/question-bank",roles,handle(req=>service.listQuestionBank(db(),actor(req),req.query)));
  router.get("/simulations",roles,handle(req=>service.listSimulations(db(),actor(req),req.query)));
  router.post("/simulations",roles,limit,handle(req=>service.createSimulation(db(),actor(req),req.body),201));
  router.get("/simulations/:id",roles,handle(req=>service.getSimulation(db(),actor(req),req.params.id)));
