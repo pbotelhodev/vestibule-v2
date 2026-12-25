@@ -13,6 +13,8 @@ router.post("/institution-password-reset/confirm",authLimit,async(req,res,next)=
 router.post("/account-support", authLimit, auth.openAccessTicket);
 router.get("/me", identity, auth.me);
 router.get("/institution-accounts",identity,auth.institutionAccounts);
+router.post("/institution-accounts",authLimit,identity,auth.requestInstitutionAccount);
+router.patch("/school-profile",authLimit,identity,auth.completeSchoolProfile);
 router.patch("/me", identity, auth.update);
 router.post("/institution", authLimit, identity, auth.joinInstitution);
 router.delete("/institution/:id",authLimit,identity,auth.cancelInstitution);

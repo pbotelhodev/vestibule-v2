@@ -24,6 +24,7 @@ const publicSelect = {
   nickname: true,
   email: true,
   accountScope: true,
+  schoolProfilePending: true,
   role: true,
   status: true,
   authProvider: true,

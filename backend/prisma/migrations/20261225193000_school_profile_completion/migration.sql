@@ -1,0 +1,1 @@
+ALTER TABLE "Student" ADD COLUMN "schoolProfilePending" BOOLEAN NOT NULL DEFAULT FALSE;

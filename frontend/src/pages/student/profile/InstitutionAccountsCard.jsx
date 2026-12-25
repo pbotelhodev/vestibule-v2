@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ArrowUpRight, GraduationCap, Plus, School } from "lucide-react";
-import { getInstitutionAccounts } from "../../../services/authServices";
+import { getInstitutionAccounts, requestInstitutionAccount } from "../../../services/authServices";
 import { institutionPageUrl } from "../../../services/institutionHost";
 
 const labels={
@@ -10,23 +10,31 @@ const labels={
 };
 
 export default function InstitutionAccountsCard({student,theme,cardClass,inputClass}){
- const [accounts,setAccounts]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[code,setCode]=useState(""),[busy,setBusy]=useState(false),[retry,setRetry]=useState(0);
+ const [accounts,setAccounts]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[notice,setNotice]=useState(""),[code,setCode]=useState(""),[busy,setBusy]=useState(false),[retry,setRetry]=useState(0);
  useEffect(()=>{
   let active=true;setLoading(true);setError("");
   getInstitutionAccounts().then(items=>{if(active)setAccounts(items||[]);}).catch(()=>{if(active)setError("Não foi possível consultar suas instituições.");}).finally(()=>{if(active)setLoading(false);});
   return()=>{active=false};
  },[student.id,student.email,retry]);
+ useEffect(()=>{
+  if(!accounts.some(a=>a.status==="PENDING"))return;
+  let active=true;const refresh=()=>getInstitutionAccounts().then(items=>{if(active)setAccounts(items||[]);}).catch(()=>{});
+  const timer=setInterval(refresh,30000);window.addEventListener("focus",refresh);return()=>{active=false;clearInterval(timer);window.removeEventListener("focus",refresh);};
+ },[accounts,student.id,student.email]);
  function open(account){const url=institutionPageUrl(account.code,"/login");if(url)window.location.assign(url);}
  async function add(e){
-  e.preventDefault();if(busy)return;setBusy(true);setError("");
+  e.preventDefault();if(busy)return;setBusy(true);setError("");setNotice("");
   try{
-   const slug=code.trim().toLowerCase(),signup=institutionPageUrl(slug,"/signup");
-   if(!signup)throw new Error("Informe um código institucional válido.");
-   const fresh=await getInstitutionAccounts();setAccounts(fresh||[]);
-   const existing=fresh?.find(a=>a.code.toLowerCase()===slug);
-   if(existing){open(existing);return;}
-   window.location.assign(signup);
-  }catch(e){setError(e.response?.data?.message||e.message||"Não foi possível consultar a instituição.");}
+   const slug=code.trim().toLowerCase();
+   if(!institutionPageUrl(slug,"/login"))throw new Error("Informe um código institucional válido.");
+   const result=await requestInstitutionAccount(slug);
+   const item=result?.item;
+   if(!item?.code)throw new Error("Não foi possível consultar a instituição.");
+   setAccounts(current=>[...current.filter(a=>a.code.toLowerCase()!==item.code.toLowerCase()),item].sort((a,b)=>a.name.localeCompare(b.name,"pt-BR")));
+   setCode("");
+   if(!result.created){open(item);return;}
+   setNotice("Solicitação enviada à "+item.name+". Depois da aprovação, acesse a conta escolar com seu e-mail e senha para concluir o perfil.");
+  }catch(e){setError(e.response?.data?.message||(e.response||!e.request?e.message:null)||"Verifique sua conexão e tente novamente. Se o pedido já tiver sido enviado, ele será preservado.");}
   finally{setBusy(false);}
  }
  return <article className={cardClass+" xl:col-span-2"}>
@@ -37,9 +45,10 @@ export default function InstitutionAccountsCard({student,theme,cardClass,inputCl
     {error&&<button type="button" className="text-xs font-semibold underline text-slate-600" onClick={()=>setRetry(x=>x+1)}>Atualizar instituições</button>}
    </div>
    <form onSubmit={add} className="rounded-xl border border-slate-200 bg-slate-50/60 p-3 sm:p-4">
-    <p className="flex items-center gap-1.5 text-sm font-bold text-blue-950"><Plus size={16} className={theme.color}/> Adicionar instituição</p><p className="mt-1 text-xs leading-5 text-slate-500">Digite o código da escola ou do cursinho. Se já possui conta, você será levado ao login, sem novo cadastro.</p>
+    <p className="flex items-center gap-1.5 text-sm font-bold text-blue-950"><Plus size={16} className={theme.color}/> Adicionar instituição</p><p className="mt-1 text-xs leading-5 text-slate-500">Digite o código da escola ou do cursinho. Envie uma solicitação à escola. Se o vínculo for aprovado, finalize seu perfil no portal institucional. Se já possui conta, acesse o login existente.</p>
     <label className="mt-3 block text-xs font-semibold text-slate-600">Código institucional<input className={inputClass} value={code} onChange={e=>setCode(e.target.value)} required minLength={3} maxLength={64} autoComplete="off" autoCapitalize="none" placeholder="Ex.: colegiofoco"/></label>
     <button type="submit" disabled={busy||code.trim().length<3} className={"mt-3 w-full rounded-lg px-3 py-2.5 text-sm font-semibold text-white disabled:opacity-60 "+theme.button}>{busy?"Verificando…":"Continuar"}</button>
+    {notice&&<p role="status" className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs leading-5 font-semibold text-emerald-800">{notice}</p>}
     {error&&<p role="alert" className="mt-2 text-xs font-semibold text-rose-700">{error}</p>}
    </form>
   </div>

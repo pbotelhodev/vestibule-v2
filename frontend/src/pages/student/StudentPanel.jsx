@@ -10,6 +10,8 @@ import {hasInstitutionLink} from "../../services/studentSpace";
 
 import PanelAside from "../../components/student/panelAside/StudentPanelAside";
 import BrandMotionLines from "../../components/ui/BrandMotionLines";
+import Logo from "../../components/ui/Logo";
+import { RefreshCw, WifiOff, ArrowLeft } from "lucide-react";
 
 const StudentPanel = () => {
   const location = useLocation();
@@ -157,22 +159,19 @@ const StudentPanel = () => {
     );
   if (failed)
     return (
-      <main className="grid min-h-dvh place-items-center bg-slate-50 p-6">
-        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center">
-          <h1 className="text-xl font-bold text-blue-950">
-            Não foi possível carregar sua conta
-          </h1>
-          <p className="mt-3 text-sm text-slate-500">
-            Confira a conexão e tente novamente.
-          </p>
-          <button
-            type="button"
-            onClick={() => setRetry((value) => value + 1)}
-            className="mt-5 rounded-lg bg-violet-600 px-4 py-2 text-sm font-semibold text-white"
-          >
-            Tentar novamente
-          </button>
-        </div>
+      <main className="relative isolate grid min-h-dvh place-items-center overflow-hidden bg-[#f7faf9] px-5 py-10">
+        <div aria-hidden="true" className="absolute inset-x-0 top-0 -z-10 h-[40vh] overflow-hidden bg-[#073d3b]"><BrandMotionLines dark/></div>
+        <section className="w-full max-w-[460px] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl shadow-teal-950/10" role="alert">
+          <div className="border-b border-slate-100 px-6 py-5 sm:px-8"><div className="mx-auto h-10 w-36 [&_img]:h-full [&_img]:w-full [&_img]:object-contain"><Logo variant="teal"/></div></div>
+          <div className="px-6 py-7 text-center sm:px-8 sm:py-9">
+            <WifiOff className="mx-auto size-10 text-[#087e76]" strokeWidth={1.6} aria-hidden="true"/>
+            <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-[#102b3b]">Não foi possível carregar sua conta</h1>
+            <p className="mx-auto mt-3 max-w-xs text-sm leading-6 text-slate-500">Sua sessão não foi encerrada. Verifique a conexão e tente carregar novamente.</p>
+            <button type="button" onClick={() => setRetry(value=>value+1)} className="mt-7 flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#087e76] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#076961] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"><RefreshCw size={17}/> Tentar novamente</button>
+            <button type="button" onClick={()=>{clearSessionToken();setStudent(null);setFailed(false);}} className="mt-2 flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"><ArrowLeft size={16}/> Voltar ao login</button>
+          </div>
+          <div className="bg-slate-50 px-6 py-3 text-center text-xs text-slate-500">Vestibule • Seus estudos continuam daqui</div>
+        </section>
       </main>
     );
   if (!student)

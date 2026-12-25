@@ -20,6 +20,16 @@ exports.institutionAccounts=async(req,res)=>{
  try {if(req.tenantCode)return res.status(403).json({message:"Acesse sua conta individual."});return res.json({items:await require("../services/StudentAccountScopes").institutionAccounts(require("../db/prisma"),req.user)});}
  catch(error){return handleError(res,error);}
 };
+exports.requestInstitutionAccount=async(req,res)=>{
+ res.set("Cache-Control","no-store");
+ try{if(req.tenantCode)return res.status(403).json({message:"Acesse sua conta individual."});const result=await require("../services/SchoolProfileRequestService").requestSchoolProfile(require("../db/prisma"),req.user,req.body);return res.status(result.created?201:200).json(result);}
+ catch(error){return handleError(res,error);}
+};
+exports.completeSchoolProfile=async(req,res)=>{
+ res.set("Cache-Control","no-store");
+ try{return res.json(await require("../services/SchoolProfileRequestService").completeSchoolProfile(require("../db/prisma"),req.user,req.tenantCode,req.body));}
+ catch(error){return handleError(res,error);}
+};
 exports.me = async (req, res) => {
   try { return res.json({ student: await serializeStudent(req.user) }); }
   catch (error) { return handleError(res, error); }
