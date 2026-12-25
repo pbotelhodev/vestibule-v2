@@ -1,5 +1,6 @@
 import api from "./api";
 import { setSessionToken, clearSessionToken } from "./authSession";
+import {clearPersonalSpace} from "./studentSpace";
 
 export const registerStudent = async (data) => {
   const response = await api.post("/auth/register", data);
@@ -7,6 +8,7 @@ export const registerStudent = async (data) => {
 };
 export const loginStudent = async (data) => {
   const response = await api.post("/auth/login", data);
+  clearPersonalSpace();
   setSessionToken(response.data.token);
   return response.data;
 };
@@ -16,7 +18,7 @@ export const getMe = async () => {
 };
 export const logoutStudent = async () => {
   try { await api.post("/auth/logout"); }
-  finally { clearSessionToken(); }
+  finally { clearSessionToken();clearPersonalSpace(); }
 };
 export const updateMe = async fields => (await api.patch("/auth/me", fields)).data.student;
 export const changePassword = async data => { await api.post("/auth/change-password", data); clearSessionToken(); };

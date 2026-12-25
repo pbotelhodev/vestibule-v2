@@ -1,5 +1,5 @@
 const {effectivePlan}=require("./subscriptionPeriod");
-const {institutionSimulationPolicy,simulationScopeWhere,simulationEntitlement}=require("./institutionContract");
+const {institutionSimulationPolicy,schoolOnlyPolicy,personalOnlyPolicy,simulationScopeWhere,simulationEntitlement}=require("./institutionContract");
 const {getQuota,simulationAttemptAccess}=require("./attemptQuota");
 const db=require("../db/prisma");
 
@@ -13,8 +13,8 @@ const publicExam=async(database,policy,row)=>{
   ...(ownerInstitutionId?{originCode:"Instituição"}:entitlement.institutionId?{originCode:"Contrato institucional"}:{})
  };
 };
-const findSimulationCatalog=async(database=db,student)=>{
- const policy=await institutionSimulationPolicy(database,student);
+const findSimulationCatalog=async(database=db,student,options={})=>{
+ const policy=await (options.schoolOnly?schoolOnlyPolicy:options.personalOnly?personalOnlyPolicy:institutionSimulationPolicy)(database,student);
  const simulations=await database.simulation.findMany({
    where:scopeFor(policy),
    orderBy:[{reviewedAt:{sort:"desc",nulls:"last"}},{createdAt:"desc"},{id:"asc"}],
@@ -26,8 +26,8 @@ const findSimulationCatalog=async(database=db,student)=>{
  });
  return Promise.all(simulations.map(row=>publicExam(database,policy,row)));
 };
-const findSimulationExam=async(publicId,student,database=db)=>{
- const policy=await institutionSimulationPolicy(database,student),scope=scopeFor(policy);
+const findSimulationExam=async(publicId,student,database=db,options={})=>{
+ const policy=await (options.schoolOnly?schoolOnlyPolicy:options.personalOnly?personalOnlyPolicy:institutionSimulationPolicy)(database,student),scope=scopeFor(policy);
  const metadata=await database.simulation.findFirst({
   where:{publicId,...scope},
   select:{id:true,publicId:true,title:true,description:true,subject:true,timePerQuestionsSecond:true,requiredPlan:true,ownerInstitutionId:true,...linkageSelect(policy)}
@@ -36,7 +36,7 @@ const findSimulationExam=async(publicId,student,database=db)=>{
  const entitlement=await simulationEntitlement(database,policy,metadata);
  if(!entitlement.allowed)return null;
  const plan=effectivePlan(student),quota=await getQuota(database,{studentId:student.id,plan});
- const count=await database.attempt.count({where:{studentId:student.id,simulationId:metadata.id,deletedAt:null}});
+ const count=await database.attempt.count({where:{studentId:student.id,simulationId:metadata.id,deletedAt:null,...(options.schoolOnly?{institutionId:policy.institutionId}:options.personalOnly?{institutionId:null}:{})}});
  const access=simulationAttemptAccess({plan,quota,count,simulation:metadata,entitlement});
  const info={...await publicExam(database,policy,metadata),attemptAccess:access};
  if(!access.canStart)return {...info,questions:[]};

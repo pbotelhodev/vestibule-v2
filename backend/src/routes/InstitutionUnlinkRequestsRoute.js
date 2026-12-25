@@ -1,0 +1,10 @@
+const router=require("express").Router();
+const {requireInstitutionRole}=require("../middlewares/institutionIdentity");
+const {rateLimit}=require("express-rate-limit");
+const service=require("../services/InstitutionUnlinkRequestService"),db=()=>require("../db/prisma");
+const manager=requireInstitutionRole("ADMIN","MANAGER");
+const limit=rateLimit({windowMs:10*60*1000,limit:60,standardHeaders:"draft-7",legacyHeaders:false,keyGenerator:req=>req.member?.id||"institution",message:{message:"Muitas alterações. Aguarde alguns minutos."}});
+const handle=fn=>async(req,res,next)=>{res.set("Cache-Control","no-store");try{res.json(await fn(req));}catch(e){if(e.status)return res.status(e.status).json({message:e.message});next(e);}};
+router.get("/",manager,handle(req=>service.listRequests(db(),req.member,req.query)));
+router.post("/:id/decision",manager,limit,handle(req=>service.reviewRequest(db(),req.member,req.params.id,req.body)));
+module.exports=router;

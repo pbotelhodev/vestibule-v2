@@ -1,17 +1,24 @@
 import { useEffect, useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
-import { Trophy, Medal, ArrowRight, Users, Target, Crown, RefreshCw } from "lucide-react";
+import { Trophy, ArrowRight, Users, Target, RefreshCw } from "lucide-react";
+import MediaImage from "../../../components/ui/MediaImage";
 import CardSkeleton from "../../../components/ui/CardSkeleton";
 import { getStudentRanking, planThemes, formatPercent } from "../../../services/performace/servicesPerformace";
 
 const card = "rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm shadow-slate-950/[.025]";
 const rankStyle = {1: "bg-amber-100 text-amber-800 ring-amber-200",2: "bg-slate-100 text-slate-700 ring-slate-200",3:"bg-orange-100 text-orange-800 ring-orange-200"};
-const initial = (name) => (String(name || "Estudante").trim()[0] || "E").toLocaleUpperCase("pt-BR");
+const initials = name => (String(name || "Estudante").trim().split(/\s+/).filter(Boolean).slice(0,2).map(word=>Array.from(word)[0]).join("") || "E").toLocaleUpperCase("pt-BR");
+
+function RankingAvatar({entry,large=false}){
+  const size=large?"size-16 text-lg":"size-9 text-xs";
+  const style=large?(rankStyle[entry.rank] || "bg-white text-slate-700 ring-slate-200"):"bg-white text-slate-700 ring-slate-200";
+  return <MediaImage rankingAvatar src={entry.avatarUrl} alt="" fallback={initials(entry.displayName)} className={["shrink-0 overflow-hidden rounded-full object-cover font-bold ring-1",size,style].join(" ")}/>;
+}
 
 function Podium({ ranking, theme }) {
   return <div className="grid gap-3 sm:grid-cols-3">
     {ranking.slice(0,3).map((entry, index) => <article key={`${entry.rank}-${entry.displayName}-${index}`} className="relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-50/70 p-5 text-center" style={entry.isCurrentStudent ? {borderColor:theme.color,backgroundColor:theme.tint} : undefined}>
-      <div className={`mx-auto grid size-12 place-items-center rounded-2xl ring-1 ${rankStyle[entry.rank] || "bg-white text-slate-700 ring-slate-200"}`}>{entry.rank === 1 ? <Crown className="size-6" /> : <Medal className="size-6" />}</div>
+      <div className="flex justify-center"><RankingAvatar entry={entry} large /></div>
       <p className="mt-3 text-xs font-bold uppercase tracking-widest text-slate-500">{entry.rank}º lugar</p>
       <h3 className="mt-1 truncate font-bold text-slate-900">{entry.displayName}{entry.isCurrentStudent && " (você)"}</h3>
       <p className="mt-3 text-3xl font-extrabold tracking-tight text-slate-900">{formatPercent(entry.accuracy)}</p><p className="text-xs text-slate-500">média de acertos</p>
@@ -82,14 +89,14 @@ export default function StudentRanking() {
           <div className="space-y-2">
             {ranking.map((entry, index) => <article key={`${entry.rank}-${entry.displayName}-${index}`} className="grid grid-cols-[auto_1fr_auto] items-center gap-3 rounded-2xl border p-3 sm:gap-5 sm:p-4" style={entry.isCurrentStudent ? {borderColor:theme.color,backgroundColor:theme.tint} : {borderColor:"#E2E8F0"}}>
               <span className="w-8 text-center text-sm font-bold text-slate-600">{entry.rank}º</span>
-              <div className="min-w-0"><div className="flex items-center gap-2"><span className="grid size-8 shrink-0 place-items-center rounded-full border border-slate-200 bg-white text-xs font-bold text-slate-700">{initial(entry.displayName)}</span><h3 className="truncate text-sm font-bold text-slate-900">{entry.displayName}</h3>{entry.isCurrentStudent && <span className="shrink-0 rounded-full px-2 py-0.5 text-xs font-bold" style={{backgroundColor:"white",color:theme.dark}}>Você</span>}</div>
+              <div className="min-w-0"><div className="flex items-center gap-2"><RankingAvatar entry={entry}/><h3 className="truncate text-sm font-bold text-slate-900">{entry.displayName}</h3>{entry.isCurrentStudent && <span className="shrink-0 rounded-full px-2 py-0.5 text-xs font-bold" style={{backgroundColor:"white",color:theme.dark}}>Você</span>}</div>
                 <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100" aria-hidden="true"><div className="h-full rounded-full" style={{backgroundColor:theme.color,width:`${Math.min(100,Math.max(0, Number(entry.accuracy)))}%`}}/></div>
               </div><div className="text-right"><p className="text-sm font-bold tabular-nums text-slate-900">{formatPercent(entry.accuracy)}</p><p className="mt-1 text-xs text-slate-500">{entry.totalCorrect} acertos · {entry.attempts} sim.</p></div>
             </article>)}
           </div>
         </section>
       </>}
-      <aside className={card}><div className="flex items-start gap-3"><Target className="mt-1 size-5 shrink-0" style={{color:theme.dark}}/><div><h2 className="font-bold text-slate-900">Como funciona o ranking?</h2><p className="mt-1 text-sm leading-relaxed text-slate-600">{data.methodology || "Apenas a melhor tentativa de cada simulado neste mês conta. As posições são definidas pela média percentual de acertos nos simulados distintos. Médias iguais compartilham a posição, independentemente da quantidade de acertos ou tentativas."}</p><p className="mt-2 text-xs leading-relaxed text-slate-500">As informações são exibidas com nomes de exibição para preservar a privacidade dos estudantes. O ranking não equivale à classificação oficial de nenhum vestibular.</p></div></div></aside>
+      <aside className={card}><div className="flex items-start gap-3"><Target className="mt-1 size-5 shrink-0" style={{color:theme.dark}}/><div><h2 className="font-bold text-slate-900">Como funciona o ranking?</h2><p className="mt-1 text-sm leading-relaxed text-slate-600">{data.methodology || "Apenas a melhor tentativa de cada simulado neste mês conta. As posições são definidas pela média percentual de acertos nos simulados distintos. Médias iguais compartilham a posição, independentemente da quantidade de acertos ou tentativas."}</p><p className="mt-2 text-xs leading-relaxed text-slate-500">O ranking mostra os nomes de exibição e as fotos de perfil dos participantes, quando cadastradas. O ranking não equivale à classificação oficial de nenhum vestibular.</p></div></div></aside>
     </>}
   </div>;
 }

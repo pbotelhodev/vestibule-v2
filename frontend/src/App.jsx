@@ -5,6 +5,7 @@ import RouteScroll from "./components/ui/RouteScroll";
 import GuestOnly from "./components/ui/GuestOnly";
 import {currentTenantCode} from "./services/institutionHost";
 import InstitutionTenantLogin from "./pages/institution/InstitutionTenantLogin";
+import SchoolStudentPortal from "./pages/institution/SchoolStudentPortal";
 import InstitutionTenantShell,{InstitutionTenantHome} from "./pages/institution/InstitutionTenantShell";
 
 /* Landing Page */
@@ -69,6 +70,7 @@ export default function App() {
       <Route path="/faq" element={<Navigate to="/#perguntas" replace />} />
 
       {/* ============= Student ============= */}
+      <Route path="/aluno/*" element={<SchoolStudentPortal/>}/>
       <Route path="/student" element={<StudentPanel />}>
         {/* Dashboard */}
         <Route index element={<Navigate to="/student/dashboard" replace />} />

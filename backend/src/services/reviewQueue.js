@@ -9,7 +9,7 @@ const assertPremium = user => {
 const pendingWhere = user => ({
   markedForReview: true,
   reviewedAt: null,
-  attempt: { studentId: user.id, deletedAt:null, finishedAt: { lte: new Date() } }
+  attempt: { studentId: user.id, deletedAt:null, institutionId:null, finishedAt: { lte: new Date() } }
 });
 
 const listReviewQueue = async (db, user) => {
@@ -40,7 +40,7 @@ const markReviewed = async (db, user, id) => {
   if (!result.count) {
     // Repeated submission is idempotent, but another student's answer is not discoverable.
     const existing = await db.attemptAnswer.findFirst({
-      where: { id, markedForReview: true, attempt: { studentId: user.id, deletedAt:null, finishedAt: { lte: new Date() } } },
+      where: { id, markedForReview: true, attempt: { studentId: user.id, deletedAt:null, institutionId:null, finishedAt: { lte: new Date() } } },
       select: { reviewedAt: true },
     });
     if (!existing?.reviewedAt) throw err("Questão não encontrada na sua fila.", 404);

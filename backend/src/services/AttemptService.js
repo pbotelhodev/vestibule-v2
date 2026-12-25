@@ -1,5 +1,5 @@
 const { effectivePlan } = require("./subscriptionPeriod");
-const {institutionSimulationPolicy,simulationEntitlement}=require("./institutionContract");
+const {institutionSimulationPolicy,schoolOnlyPolicy,personalOnlyPolicy,simulationEntitlement}=require("./institutionContract");
 const {scopeFor,linkageSelect}=require("./SimulationService");
 const db = require("../db/prisma");
 const { canAccessPlan, canRepeatSimulation, getQuota, simulationAttemptAccess } = require("./attemptQuota");
@@ -52,7 +52,7 @@ const getStudentAccess = async (authenticatedStudent, database = db) => {
    REGISTRAR TENTATIVA
 ====================================================== */
 
-const createAttempt = async (publicId, data, authenticatedStudent, database=db) => {
+const createAttempt = async (publicId, data, authenticatedStudent, database=db, options={}) => {
   if (!publicId || !data || typeof data !== "object") {
     throw createError("Dados da tentativa não informados.");
   }
@@ -114,7 +114,8 @@ const createAttempt = async (publicId, data, authenticatedStudent, database=db) 
     throw createError("Simulado não encontrado.", 404);
   }
 
-  const institutionPolicy=await institutionSimulationPolicy(database,access.student);
+  const resolvePolicy=options.schoolOnly?schoolOnlyPolicy:options.personalOnly?personalOnlyPolicy:institutionSimulationPolicy;
+  const institutionPolicy=await resolvePolicy(database,access.student);
   const entitlement=await simulationEntitlement(database,institutionPolicy,simulation);
   if(!entitlement.allowed)throw createError("Simulado não encontrado.",404);
   if (!entitlement.institutionId&&!canAccessPlan(access.plan, simulation.requiredPlan)) {
@@ -157,7 +158,7 @@ const createAttempt = async (publicId, data, authenticatedStudent, database=db) 
     return {
       questionId: question.id,
       alternativeId,
-      markedForReview: access.plan === "premium" && review[question.id] === true,
+      markedForReview: !options.schoolOnly && access.plan === "premium" && review[question.id] === true,
     };
   });
 
@@ -180,7 +181,7 @@ const createAttempt = async (publicId, data, authenticatedStudent, database=db) 
           const current=await tx.simulation.findUnique({where:{id:simulation.id},select:{id:true,requiredPlan:true,ownerInstitutionId:true,published:true,reviewStatus:true,deletedAt:true,updatedAt:true}});
           if(!current||!current.published||current.reviewStatus!=="APPROVED"||current.deletedAt||+new Date(current.updatedAt)!==+new Date(simulation.updatedAt))throw createError("O simulado foi alterado. Atualize a página e tente novamente.",409);
           const currentAccess=await getStudentAccess(authenticatedStudent,tx);
-          const currentPolicy=await institutionSimulationPolicy(tx,currentAccess.student,registeredAt);
+          const currentPolicy=await resolvePolicy(tx,currentAccess.student,registeredAt);
           const currentEntitlement=await simulationEntitlement(tx,currentPolicy,current);
           if(!currentEntitlement.allowed)throw createError("Este simulado não está mais disponível.",403);
           if(currentAccess.plan!==access.plan||currentEntitlement.institutionId!==entitlement.institutionId)throw createError("Seu acesso foi alterado. Atualize a página antes de continuar.",409);
@@ -188,7 +189,7 @@ const createAttempt = async (publicId, data, authenticatedStudent, database=db) 
           if(!schoolAttempt&&!canAccessPlan(currentAccess.plan,current.requiredPlan))throw createError("Seu plano não permite realizar este simulado.",403);
           const quota = await getQuota(tx, currentAccess, registeredAt);
           if ((schoolAttempt||!canRepeatSimulation(access.plan)) && await tx.attempt.findFirst({
-            where: { studentId: access.studentId, simulationId: simulation.id, deletedAt:null },
+            where: { studentId: access.studentId, simulationId: simulation.id, deletedAt:null, ...(options.schoolOnly?{institutionId:currentEntitlement.institutionId}:options.personalOnly?{institutionId:null}:{}) },
             select: { id: true },
           })) {
             throw createError(schoolAttempt?"A avaliação institucional permite uma única tentativa.":"Somente o plano Premium permite refazer um simulado já concluído.", 403);
@@ -390,6 +391,7 @@ const getAttemptResult = async (
   publicId,
   attemptId,
   authenticatedStudent,
+  options={},
 ) => {
   if (!publicId || !attemptId) {
     throw createError("Identificação da tentativa incompleta.");
@@ -402,6 +404,7 @@ const getAttemptResult = async (
       id: attemptId,
       deletedAt:null,
       studentId: access.studentId,
+      ...(options.schoolOnly?{institutionId:options.institutionId}:options.personalOnly?{institutionId:null}:{}),
       simulation: {
         publicId,
       },
@@ -458,7 +461,7 @@ const getAttemptResult = async (
   }
 
   const quota = await getQuota(db, access);
-  const resultPolicy=await institutionSimulationPolicy(db,access.student);
+  const resultPolicy=await (options.schoolOnly?schoolOnlyPolicy:options.personalOnly?personalOnlyPolicy:institutionSimulationPolicy)(db,access.student);
   const currentEntitlement=await simulationEntitlement(db,resultPolicy,attempt.simulation);
   const retryAccess=simulationAttemptAccess({plan:access.plan,quota,count:1,simulation:attempt.simulation,entitlement:currentEntitlement});
   const answersByQuestion = new Map(
@@ -552,11 +555,11 @@ const getAttemptResult = async (
   const analysis = analyzePerformance(correction);
 
   const filteredAnalysis = {
-    subjectPerformance: access.canViewSubjects
+    subjectPerformance: (options.schoolOnly?options.schoolReports:access.canViewSubjects)
       ? analysis.subjectPerformance
       : [],
 
-    recommendations: access.canViewRecommendations
+    recommendations: !options.schoolOnly&&access.canViewRecommendations
       ? analysis.recommendations
       : [],
   };
@@ -578,9 +581,9 @@ const getAttemptResult = async (
       references: attempt.simulation.references??[],
     },
 
-    plan: access.plan,
+    plan: options.schoolOnly?"institutional":access.plan,
 
-    attemptAccess: {
+    attemptAccess: options.schoolOnly?{canRetry:false,canViewSubjects:!!options.schoolReports,canViewRecommendations:false}:{
       ...quota,
       canRetry: attempt.simulation.published === true && attempt.simulation.reviewStatus==="APPROVED" && !attempt.simulation.deletedAt && retryAccess.canRetry,
       canViewSubjects: access.canViewSubjects,
@@ -606,7 +609,7 @@ const getAttemptResult = async (
    LISTAR TENTATIVAS DO ESTUDANTE
 ====================================================== */
 
-const getSimulationAttempts = async (publicId, authenticatedStudent, database = db) => {
+const getSimulationAttempts = async (publicId, authenticatedStudent, database = db, options={}) => {
   if (!publicId) {
     throw createError("Simulado não informado.");
   }
@@ -618,7 +621,7 @@ const getSimulationAttempts = async (publicId, authenticatedStudent, database = 
     select: { id: true, ownerInstitutionId:true,requiredPlan:true, _count: { select: { questions:true } } },
   });
 
-  if (!simulation) {
+  if (!simulation||options.personalOnly&&simulation.ownerInstitutionId) {
     throw createError("Simulado não encontrado.", 404);
   }
 
@@ -627,6 +630,7 @@ const getSimulationAttempts = async (publicId, authenticatedStudent, database = 
       simulationId: simulation.id,
       studentId: access.studentId,
       deletedAt:null,
+      ...(options.personalOnly?{institutionId:null}:{}),
     },
     orderBy: {
       finishedAt: "desc",
@@ -655,14 +659,14 @@ const getSimulationAttempts = async (publicId, authenticatedStudent, database = 
    EXPORTAÇÕES
 ====================================================== */
 
-const getAttemptOverview = async (authenticatedStudent,database=db) => {
+const getAttemptOverview = async (authenticatedStudent,database=db,options={}) => {
   const access=await getStudentAccess(authenticatedStudent,database);
-  const policy=await institutionSimulationPolicy(database,access.student);
+  const policy=await (options.personalOnly?personalOnlyPolicy:institutionSimulationPolicy)(database,access.student);
   const simulations=await database.simulation.findMany({
     where:scopeFor(policy),
     select:{
       id:true,publicId:true,ownerInstitutionId:true,requiredPlan:true,...linkageSelect(policy),
-      _count:{select:{attempts:{where:{studentId:access.studentId,deletedAt:null}}}}
+      _count:{select:{attempts:{where:{studentId:access.studentId,deletedAt:null,...(options.personalOnly?{institutionId:null}:{})}}}}
     }
   });
   const quota=await getQuota(database,access);

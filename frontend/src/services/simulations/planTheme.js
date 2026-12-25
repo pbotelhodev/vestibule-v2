@@ -282,6 +282,21 @@ export const planThemesSimulation = {
 };
 
 export const simulationTheme = {
+  institutional:{
+    name:"Institucional", badge:"border-[var(--inst-border)] bg-[var(--inst-light)] text-[var(--inst-dark)]",
+    softBadge:"bg-[var(--inst-light)] text-[var(--inst-muted)]", imageBadge:"bg-[var(--inst-light)] text-[var(--inst-dark)]",
+    iconBox:"bg-[var(--inst-light)] text-[var(--inst-primary)]",title:"text-slate-900",mutedIcon:"text-[var(--inst-primary)]",
+    buttonBack:"hover:border-[var(--inst-border)] hover:bg-[var(--inst-light)] hover:text-[var(--inst-primary)]",
+    timerBox:"border-[var(--inst-border)] bg-[var(--inst-light)] text-[var(--inst-dark)]",timerIcon:"text-[var(--inst-primary)]",
+    button:"bg-[var(--inst-primary)] text-white hover:bg-[var(--inst-muted)] focus-visible:ring-[var(--inst-border)]",
+    lightButton:"border-[var(--inst-border)] bg-white text-[var(--inst-primary)] hover:bg-[var(--inst-light)]",
+    activeQuestion:"border-[var(--inst-primary)] bg-[var(--inst-primary)] text-white",
+    answeredQuestion:"border-[var(--inst-border)] bg-[var(--inst-light)] text-[var(--inst-dark)]",
+    reviewQuestion:"border-amber-200 bg-amber-50 text-amber-700",
+    selectedAlternative:"border-[var(--inst-primary)] bg-[var(--inst-light)] shadow-sm ring-4 ring-[var(--inst-border)]",
+    selectedLetter:"bg-[var(--inst-primary)] text-white",selectedCheck:"text-[var(--inst-primary)]",
+    hoverAlternative:"hover:border-[var(--inst-border)] hover:bg-[var(--inst-light)]",progressBar:"bg-[var(--inst-primary)]"
+  },
   free: {
     button: "bg-violet-600 text-white hover:bg-violet-700",
     buttonBack:

@@ -6,6 +6,7 @@ import BrandMotionLines from "../../components/ui/BrandMotionLines";
 import Alert from "../../components/ui/Alert";
 import AccountAccessNotice from "../landing/AccountAccessNotice";
 import {loginStudent} from "../../services/authServices";
+import {clearPersonalSpace} from "../../services/studentSpace";
 import {checkoutAuthPath,checkoutReturnFrom,postAuthDestination} from "../../services/checkout";
 import {getInstitutionToken,institutionLogin,institutionError} from "./institutionAuth";
 import {useInstitutionTenant} from "./institutionTenantContext";
@@ -21,7 +22,7 @@ export default function InstitutionTenantLogin({mode}){
  async function submit(e){
   e.preventDefault();if(busy||!tenant)return;setBusy(true);setAlert(null);setAccess(null);
   try{
-   if(student){await loginStudent({email,password});navigate(postAuthDestination(checkoutReturn||location.state?.from),{replace:true});}
+   if(student){await loginStudent({email,password});clearPersonalSpace();navigate(checkoutReturn?postAuthDestination(checkoutReturn):"/aluno",{replace:true});}
    else{await institutionLogin({code:tenant.code,email:email.trim().toLowerCase(),password});navigate("/instituicao",{replace:true});}
    setPassword("");
   }catch(error){

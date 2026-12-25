@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Check, ChevronLeft, ChevronRight, LoaderCircle, RefreshCw, RotateCcw, Search, Trash2, X } from "lucide-react";
 import PermanentDeleteButton from "./PermanentDeleteButton";
 import { staffApi as api } from "../../services/staffAuth";
@@ -15,7 +16,23 @@ const errorText=e=>e.response?.data?.message||"Não foi possível concluir a ope
 function Modal({title,body,requireReason=false,showReason=true,reasonLabel="Motivo",submitLabel,onClose,onSubmit,dangerAction=false}){
  const [reason,setReason]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("");
  async function submit(e){e.preventDefault();if(busy||requireReason&&!reason.trim())return;setBusy(true);setError("");try{await onSubmit(reason.trim());onClose();}catch(e){setError(errorText(e));}finally{setBusy(false);}}
- return <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/50 p-4" onKeyDown={e=>{if(e.key==="Escape"&&!busy)onClose()}}><section role="dialog" aria-modal="true" aria-label={title} className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-xl sm:p-6"><header className="flex items-start justify-between gap-3"><div><h2 className="text-xl font-bold text-[#17332f]">{title}</h2><p className="mt-2 text-sm leading-6 text-slate-600">{body}</p></div><button type="button" aria-label="Fechar" disabled={busy} className={secondary} onClick={onClose}><X className="size-4"/></button></header><form onSubmit={submit} className="mt-4 space-y-4">{showReason&&<label className="block text-sm font-semibold text-slate-700">{reasonLabel}{!requireReason&&<span className="font-normal text-slate-400"> (opcional)</span>}<input autoFocus className={field+" mt-2"} maxLength={500} required={requireReason} value={reason} onChange={e=>setReason(e.target.value)} placeholder="Informe a justificativa"/></label>}{error&&<p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-800">{error}</p>}<div className="flex flex-wrap justify-end gap-2"><button type="button" className={secondary} disabled={busy} onClick={onClose}>Cancelar</button><button className={dangerAction?primary+" !bg-rose-700 hover:!bg-rose-800":primary} disabled={busy||requireReason&&!reason.trim()}>{busy?"Processando…":submitLabel}</button></div></form></section></div>;
+ return createPortal(
+  <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/45 p-3 backdrop-blur-[2px] sm:p-6" onKeyDown={e=>{if(e.key==="Escape"&&!busy)onClose()}}>
+   <section role="dialog" aria-modal="true" aria-label={title} className="flex max-h-[calc(100dvh-1.5rem)] w-full min-w-0 max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl sm:max-h-[calc(100dvh-3rem)]">
+    <header className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
+     <h2 className="min-w-0 break-words text-lg font-bold tracking-tight text-[#17332f] sm:text-xl">{title}</h2>
+     <button type="button" aria-label="Fechar" disabled={busy} className="shrink-0 cursor-pointer rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 disabled:opacity-40" onClick={onClose}><X className="size-5"/></button>
+    </header>
+    <form onSubmit={submit} className="flex min-h-0 flex-col">
+     <div className="min-h-0 space-y-4 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
+      <p className="break-words text-sm leading-6 text-slate-600">{body}</p>
+      {showReason&&<label className="block text-sm font-semibold text-slate-700">{reasonLabel}{!requireReason&&<span className="font-normal text-slate-400"> (opcional)</span>}<input autoFocus className={field+" mt-2"} maxLength={500} required={requireReason} value={reason} onChange={e=>setReason(e.target.value)} placeholder="Informe a justificativa"/></label>}
+      {error&&<p role="alert" className="break-words rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-800">{error}</p>}
+     </div>
+     <footer className="flex shrink-0 flex-col-reverse gap-2 border-t border-slate-100 px-5 py-4 sm:flex-row sm:justify-end sm:px-6"><button type="button" className={secondary} disabled={busy} onClick={onClose}>Cancelar</button><button type="submit" className={dangerAction?primary+" !bg-rose-700 hover:!bg-rose-800":primary} disabled={busy||requireReason&&!reason.trim()}>{busy?"Processando…":submitLabel}</button></footer>
+    </form>
+   </section>
+  </div>,document.body);
 }
 export function InstitutionRemovalAction({institution,staffRole,onChanged}){
  const [open,setOpen]=useState(false),admin=staffRole==="ADMIN";

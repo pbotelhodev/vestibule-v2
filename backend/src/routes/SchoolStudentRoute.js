@@ -1,0 +1,11 @@
+const router=require("express").Router();
+const identity=require("../middlewares/attemptIdentity");
+const service=require("../services/SchoolStudentService");
+const db=()=>require("../db/prisma");
+router.use(identity);
+const handle=(fn,status=200)=>async(req,res,next)=>{res.set("Cache-Control","no-store");try{res.status(status).json(await fn(req));}catch(e){if(e.status||e.statusCode)return res.status(e.status||e.statusCode).json({message:e.message,error:e.message});next(e);}};
+router.get("/",handle(req=>service.overview(db(),req.user,req.tenantCode)));
+router.get("/simulations/:publicId",handle(req=>service.schoolExam(db(),req.user,req.tenantCode,req.params.publicId)));
+router.post("/simulations/:publicId/attempts",handle(req=>service.submitSchoolExam(db(),req.user,req.tenantCode,req.params.publicId,req.body),201));
+router.get("/simulations/:publicId/attempts/:attemptId",handle(req=>service.schoolResult(db(),req.user,req.tenantCode,req.params.publicId,req.params.attemptId)));
+module.exports=router;

@@ -132,4 +132,13 @@ async function readMedia(db,actor,id,simulationId,store=defaultStore){
  if(!await canReadMedia(db,actor,meta,simulationId))throw hidden();
  return {meta,buffer:await store.read(meta)};
 }
-module.exports={actorFromRequest,uploadMedia,clearMedia,canReadMedia,readMedia,approvedStudentTenant,assertInstitutionExamUpload};
+// Dedicated endpoint: general avatar reads do not acquire this permission.
+async function readRankingAvatar(db,actor,id,store=defaultStore){
+ if(actor?.scope!=="student"||actor.student?.role!=="STUDENT"||actor.student.status!=="ACTIVE")throw hidden();
+ let meta;try{meta=await store.lookup(id);}catch(err){if(err.status===404)throw hidden();throw err;}
+ if(meta.kind!=="avatar"||meta.scope!=="student"||meta.tenantId||meta.relatedId)throw hidden();
+ const {isRankingAvatarVisible}=require("./studentRanking");
+ if(!await isRankingAvatarVisible(db,actor.id,meta.ownerId,"/api/media/"+meta.id))throw hidden();
+ return {meta,buffer:await store.read(meta)};
+}
+module.exports={readRankingAvatar,actorFromRequest,uploadMedia,clearMedia,canReadMedia,readMedia,approvedStudentTenant,assertInstitutionExamUpload};

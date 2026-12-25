@@ -1,7 +1,7 @@
 const express=require("express");
 const {rateLimit}=require("express-rate-limit");
 const {defaultStore}=require("../services/LocalMediaService");
-const {actorFromRequest,uploadMedia,clearMedia,readMedia}=require("../services/MediaAccessService");
+const {actorFromRequest,uploadMedia,clearMedia,readMedia,readRankingAvatar}=require("../services/MediaAccessService");
 function createMediaRouter(scope,{db=require("../db/prisma"),store=defaultStore,identity}={}){
  const router=express.Router();
  const auth=identity||(scope==="student"?require("../middlewares/attemptIdentity"):scope==="staff"?require("../middlewares/staffIdentity").staffIdentity:require("../middlewares/institutionIdentity").institutionIdentity);
@@ -21,13 +21,18 @@ function createMediaRouter(scope,{db=require("../db/prisma"),store=defaultStore,
   }));
   if(kind!=="exam")router.delete("/"+kind,uploadLimit,run(async(req,res,identity)=>res.json(await clearMedia(db,identity,kind))));
  }
- router.get("/:id",run(async(req,res,identity)=>{
-  const {meta,buffer}=await readMedia(db,identity,req.params.id,req.query.simulationId,store);
+ const sendImage=(res,{meta,buffer})=>{
   res.set("Content-Type",meta.mime);
   res.set("Content-Length",String(buffer.length));
   res.set("X-Content-Type-Options","nosniff");
   res.set("Content-Disposition","inline");
   res.end(buffer);
+ };
+ if(scope==="student")router.get("/ranking-avatar/:id",run(async(req,res,identity)=>{
+  return sendImage(res,await readRankingAvatar(db,identity,req.params.id,store));
+ }));
+ router.get("/:id",run(async(req,res,identity)=>{
+  return sendImage(res,await readMedia(db,identity,req.params.id,req.query.simulationId,store));
  }));
  // An oversized payload is rejected after authentication, before any disk write.
  router.use((err,req,res,next)=>{if(err.type==="entity.too.large")return res.status(413).json({message:"Imagem acima do limite permitido."});next(err);});

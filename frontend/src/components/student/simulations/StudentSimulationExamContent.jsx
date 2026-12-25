@@ -21,7 +21,7 @@ import { timePerQuestions } from "../../../services/simulations/timePerQuestions
 
 import { setAttemptExam } from "../../../services/simulations/serviceSimulations";
 
-const StudentSimulationContent = ({ simulation, student }) => {
+const StudentSimulationContent = ({ simulation, student, schoolMode=false, submitAttempt=setAttemptExam, basePath="/student" }) => {
   const [instructions, setInstructions] = useState(true);
   const [answers, setAnswers] = useState({});
   const [review, setReview] = useState({});
@@ -33,10 +33,10 @@ const StudentSimulationContent = ({ simulation, student }) => {
   const navigate = useNavigate();
 
   const theme =
-    simulationTheme[student?.planActive?.toLowerCase()] ??
+    simulationTheme[schoolMode?"institutional":student?.planActive?.toLowerCase()] ??
     simulationTheme.free;
   const plan = simulation?.requiredPlan?.toLowerCase();
-  const studentPlan = student?.planActive?.toLowerCase() ?? "free";
+  const studentPlan = schoolMode?"institutional":student?.planActive?.toLowerCase() ?? "free";
   const title = simulation?.title;
   const subject = simulation?.subject?.toLowerCase();
   const quantQuestions = simulation?.questions?.length;
@@ -117,10 +117,10 @@ const StudentSimulationContent = ({ simulation, student }) => {
     };
 
     try {
-      const response = await setAttemptExam(publicId, dataExam);
+      const response = await submitAttempt(publicId, dataExam);
 
       // Navega somente após o banco confirmar o registro
-      navigate(`/student/simulados/${publicId}/${response.attemptId}`, {
+      navigate(`${basePath}/simulados/${publicId}/${response.attemptId}`, {
         state: { dataExam },
         replace: true,
       });
@@ -162,7 +162,7 @@ const StudentSimulationContent = ({ simulation, student }) => {
       <section className="mx-auto flex min-h-[calc(100dvh-8rem)] w-full max-w-6xl flex-col justify-center px-3 py-5 sm:px-6 sm:py-8 lg:px-8 lg:py-10 xl:py-6 2xl:py-8">
         <button
           type="button"
-          onClick={() => navigate("/student/simulados")}
+          onClick={() => navigate(basePath+"/simulados")}
           className="top-3 z-10 inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-700 sm:left-6 sm:top-5"
         >
           <ArrowLeft className="size-4" strokeWidth={1.8} />

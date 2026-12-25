@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import MediaImage from "../../components/ui/MediaImage";
+import InstitutionUnlinkRequests from "./InstitutionUnlinkRequests";
 import { BadgeCheck, Check, ChevronDown, Eye, GraduationCap, Plus, UserCog, UserMinus, UserPlus, Users, X } from "lucide-react";
 import { institutionApi, institutionError } from "./institutionAuth";
 import { dateLabel, initials, roleLabels, subjectLabels } from "./institutionTheme";
@@ -87,10 +88,11 @@ export function InstitutionMemberships({permissions,refresh}){
   const [status,setStatus]=useState("PENDING"),[editor,setEditor]=useState(null),[message,setMessage]=useState("");
   const resource=useResource("/institution/memberships",{status});
   const close=useCallback(()=>setEditor(null),[]);
-  return <div className="space-y-6"><PageTitle title="Solicitações de vínculo" description="Revise os estudantes que solicitaram entrada na sua instituição."/>
+  return <div className="space-y-6"><PageTitle title="Solicitações de vínculo" description="Revise os pedidos de entrada e saída da instituição."/>
     <section className={panel}><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div className="relative"><select value={status} onChange={e=>{setStatus(e.target.value);resource.setPage(1);}} aria-label="Situação das solicitações" className={field+" !mt-0 min-w-44 appearance-none pr-10"}><option value="PENDING">Pendentes</option><option value="APPROVED">Aprovadas</option><option value="REJECTED">Recusadas</option><option value="CANCELED">Canceladas</option></select><ChevronDown className="pointer-events-none absolute right-3 top-3.5 size-4 text-slate-400"/></div><div className="w-full max-w-md"><SearchBar resource={resource} placeholder="Buscar estudante"/></div></div>
       {message&&<div className="mb-4"><Notice success>{message}</Notice></div>}
       <ResourceState resource={resource} empty={<Empty title="Nenhuma solicitação nesta situação" subtitle="As solicitações serão exibidas conforme os estudantes informarem o código institucional."/>}>{items=><Table columns={["Estudante","Solicitado em","Situação","Detalhes","Ações"]}>{items.map(request=><Row key={request.id}><td className={td}><Person person={request.student||{}} subtitle={request.student?.email}/></td><td className={td}>{dateLabel(request.createdAt)}</td><td className={td}><Badge value={request.status}/></td><td className={td}><p className="max-w-xs whitespace-pre-wrap break-words text-xs leading-5 text-slate-500">{request.reason||"—"}</p></td><td className={td}>{request.status==="PENDING"&&permissions.canManageStudents?<div className="flex flex-wrap gap-2"><button type="button" className={primary+" !min-h-9 !px-3"} disabled={!permissions.canEnrollStudents} onClick={()=>setEditor({request,decision:"APPROVED"})}><Check size={14}/>Aprovar</button><button type="button" className={danger} onClick={()=>setEditor({request,decision:"REJECTED"})}><X size={14}/>Recusar</button></div>:<span className="text-xs text-slate-400">—</span>}</td></Row>)}</Table>}</ResourceState>
     </section>{editor&&<DecisionDialog {...editor} onClose={close} onSaved={text=>{setEditor(null);setMessage(text);resource.reload();refresh();}}/>}
+    <InstitutionUnlinkRequests permissions={permissions} refresh={refresh}/>
   </div>;
 }

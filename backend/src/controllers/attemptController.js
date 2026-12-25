@@ -36,7 +36,7 @@ const registerAttempt = async (req, res) => {
       });
     }
 
-    const attempt = await createAttempt(publicId, req.body, student);
+    const attempt = await createAttempt(publicId, req.body, student,undefined,{personalOnly:true});
 
     return res.status(201).json(attempt);
   } catch (error) {
@@ -61,7 +61,7 @@ const findAttempt = async (req, res) => {
       });
     }
 
-    const result = await getAttemptResult(publicId, attemptId, student);
+    const result = await getAttemptResult(publicId, attemptId, student,{personalOnly:true});
 
     return res.status(200).json(result);
   } catch (error) {
@@ -86,7 +86,7 @@ const listAttempts = async (req, res) => {
       });
     }
 
-    const attempts = await getSimulationAttempts(publicId, student);
+    const attempts = await getSimulationAttempts(publicId, student,undefined,{personalOnly:true});
 
     return res.status(200).json(attempts);
   } catch (error) {
@@ -100,7 +100,7 @@ const listAttempts = async (req, res) => {
 
 const attemptOverview = async (req, res) => {
   try {
-    return res.json(await getAttemptOverview(req.user));
+    return res.json(await getAttemptOverview(req.user,undefined,{personalOnly:true}));
   } catch (error) {
     return handleError(res, error);
   }

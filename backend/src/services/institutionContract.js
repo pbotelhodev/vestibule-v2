@@ -36,10 +36,13 @@ async function institutionSimulationPolicy(db,student,now=new Date()){
  if(!activeInstitutionContract(profile,now))return personal;
  return {mode:simulationSource(profile.moduleIds),institutionId,personalPlan};
 }
-const personalPaid=policy=>["pro","premium"].includes(policy?.personalPlan);
+const personalOnlyPolicy=(_db,student)=>({mode:"PERSONAL",institutionId:null,personalPlan:effectivePlan(student)});
+async function schoolOnlyPolicy(db,student,now=new Date()){const policy=await institutionSimulationPolicy(db,student,now);return {...policy,mode:policy.institutionId?policy.mode:"NONE",personalPlan:"free",schoolOnly:true};}
+const personalPaid=policy=>!policy?.schoolOnly&&["pro","premium"].includes(policy?.personalPlan);
 function simulationScopeWhere(policy){
  // An owner ID is always a privacy boundary, never an indication of plan level.
  const global={ownerInstitutionId:null};
+ if(policy?.schoolOnly&&!policy.institutionId)return {id:{in:[]}};
  if(policy?.mode==="NONE")return personalPaid(policy)?global:{id:{in:[]}};
  if(policy?.mode==="OWN"&&ownMode(policy))return {OR:[
    {ownerInstitutionId:policy.institutionId},
@@ -67,9 +70,9 @@ async function simulationEntitlement(db,policy,simulation){
    Boolean(await db.institutionSimulation.findUnique({where:{institutionId_simulationId:{institutionId:policy.institutionId,simulationId:simulation.id}},select:{simulationId:true}}));
  }
  if(covered)return {allowed:true,institutionId:policy.institutionId};
- return {allowed:policy?.mode==="PERSONAL"||personalPaid(policy),institutionId:null};
+ return {allowed:!policy?.schoolOnly&&(policy?.mode==="PERSONAL"||personalPaid(policy)),institutionId:null};
 }
 async function canUseInstitutionSimulation(db,policy,simulation){
  return (await simulationEntitlement(db,policy,simulation)).allowed;
 }
-module.exports={BASE_MODULES,SIMULATION_SOURCES,MODULES,normalizeContractModules,simulationSource,activeInstitutionContract,ownMode,institutionSimulationPolicy,simulationScopeWhere,simulationEntitlement,canUseInstitutionSimulation};
+module.exports={BASE_MODULES,SIMULATION_SOURCES,MODULES,normalizeContractModules,simulationSource,activeInstitutionContract,ownMode,institutionSimulationPolicy,schoolOnlyPolicy,personalOnlyPolicy,simulationScopeWhere,simulationEntitlement,canUseInstitutionSimulation};

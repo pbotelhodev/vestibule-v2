@@ -6,11 +6,11 @@ const isSafeSource=src=>typeof src==="string"&&(/^(?:https:\/\/[^\s]+|\/(?:asset
 const allowedMimes=new Set(["image/png","image/jpeg","image/webp"]);
 
 /** Opaque local references never become img URLs until the API authorizes a blob. */
-export default function MediaImage({src,api,context="student",simulationId,alt="",fallback,loading="lazy",onError,className="",...props}){
+export default function MediaImage({src,api,context="student",simulationId,rankingAvatar=false,alt="",fallback,loading="lazy",onError,className="",...props}){
  const match=typeof src==="string"?src.match(mediaRef):null;
  const id=match?.[1];
  const client=api||(context==="staff"?staffApi:context==="student"?studentApi:null);
- const requestKey=id?context+":"+id+":"+String(simulationId||""):"";
+ const requestKey=id?context+":"+id+":"+String(simulationId||"")+":"+String(rankingAvatar):"";
  const [entry,setEntry]=useState(null),[failed,setFailed]=useState(null);
  const target=useRef(null);
  useEffect(()=>{
@@ -19,7 +19,7 @@ export default function MediaImage({src,api,context="student",simulationId,alt="
   let observer=null,objectUrl=null,active=true,started=false;
   function load(){
    if(started||!active)return;started=true;observer?.disconnect();
-   client.get("/"+context+"/media/"+encodeURIComponent(id),{params:simulationId?{simulationId}:undefined,responseType:"blob",signal:controller.signal})
+   client.get("/"+context+"/media/"+(rankingAvatar&&context==="student"?"ranking-avatar/":"")+encodeURIComponent(id),{params:simulationId?{simulationId}:undefined,responseType:"blob",signal:controller.signal})
     .then(({data})=>{
      if(!(data instanceof Blob)||!allowedMimes.has(data.type))throw new Error("Imagem inválida");
      if(!active)return;objectUrl=URL.createObjectURL(data);setEntry({key:requestKey,url:objectUrl});
@@ -29,9 +29,9 @@ export default function MediaImage({src,api,context="student",simulationId,alt="
    observer=new IntersectionObserver(items=>{if(items.some(item=>item.isIntersecting))load();},{rootMargin:"600px"});observer.observe(target.current);
   }else load();
   return ()=>{active=false;observer?.disconnect();controller.abort();if(objectUrl)URL.revokeObjectURL(objectUrl);};
- },[id,requestKey,context,client,simulationId,loading]);
+ },[id,requestKey,context,client,simulationId,loading,rankingAvatar]);
  const errorKey=id?requestKey:src;
- const resolved=id?(entry?.key===requestKey?entry.url:null):isSafeSource(src)?src:null;
+ const resolved=id?(entry?.key===requestKey?entry.url:null):!rankingAvatar&&isSafeSource(src)?src:null;
  if(!resolved||failed===errorKey){
   const unavailable=failed===errorKey||entry?.key===requestKey&&entry.error||Boolean(src&&!id&&!isSafeSource(src));
   return <span ref={target} className={"inline-flex items-center justify-center "+className} style={props.style}>

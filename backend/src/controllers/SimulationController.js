@@ -4,7 +4,7 @@ const { findSimulationCatalog, findSimulationExam } = require(
 
 const listSimulations = async (req, res) => {
   try {
-    const listedSimulations = await findSimulationCatalog(undefined,req.user);
+    const listedSimulations = await findSimulationCatalog(undefined,req.user,{personalOnly:true});
     return res.status(200).json(listedSimulations);
   } catch (error) {
     return res.status(500).json({
@@ -15,7 +15,7 @@ const listSimulations = async (req, res) => {
 
 const simulationExam  = async (req, res) => {
   try {
-    const showExam = await findSimulationExam(req.params.publicId, req.user);
+    const showExam = await findSimulationExam(req.params.publicId, req.user,undefined,{personalOnly:true});
     if (!showExam) {
       return res.status(404).json({
         error: "Simulado não encontrado",

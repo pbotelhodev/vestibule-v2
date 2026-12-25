@@ -1,5 +1,6 @@
 const { effectivePlan } = require("./subscriptionPeriod");
-const { monthWindow, normalizePlan } = require("./attemptQuota");
+const { monthWindow } = require("./attemptQuota");
+const { parseReference } = require("./LocalMediaService");
 
 
 const displayName = (name, nickname) => {
@@ -13,7 +14,7 @@ const displayName = (name, nickname) => {
 const accuracy = entry => entry.totalQuestions ? entry.totalCorrect / entry.totalQuestions : 0;
 const compare = (a,b) => b.meanAccuracy-a.meanAccuracy; // same displayed average shares rank
 
-function calculateRanking(students, attempts, studentId) {
+function calculateRanking(students, attempts, studentId, avatarOwnerId) {
   const entries = new Map(students.map(student => [student.id, { student, bySimulation:new Map() }]));
   // A new attempt may improve the result, but cannot increase the number of
   // counted questions by repeating the same simulation.
@@ -44,6 +45,7 @@ function calculateRanking(students, attempts, studentId) {
       rank, displayName:displayName(entry.student.name,entry.student.nickname), totalCorrect:entry.totalCorrect,
       accuracy:entry.meanAccuracy, attempts:entry.attempts,
       isCurrentStudent:entry.student.id === studentId,
+      avatarUrl:(!avatarOwnerId || entry.student.id===avatarOwnerId) && parseReference(entry.student.avatarUrl) ? entry.student.avatarUrl : null,
     };
   });
   const mine = ranking.find(r => r.isCurrentStudent);
@@ -52,7 +54,7 @@ function calculateRanking(students, attempts, studentId) {
   return { ranking:top, myRank:mine?.rank ?? null };
 }
 
-const getMonthRanking = async (db, studentId, {start,end}) => {
+const getMonthRanking = async (db, studentId, {start,end}, avatarOwnerId) => {
   // Attempt has no Student relation in the existing schema; ignore orphan
   // attempts and accounts other than active students without selecting emails.
   const attempts = await db.attempt.findMany({
@@ -62,9 +64,9 @@ const getMonthRanking = async (db, studentId, {start,end}) => {
   const ids = [...new Set(attempts.map(a=>a.studentId))];
   const students = ids.length ? await db.student.findMany({
     where:{id:{in:ids},role:"STUDENT",status:"ACTIVE"},
-    select:{id:true,name:true,nickname:true},
+    select:{id:true,name:true,nickname:true,avatarUrl:true},
   }) : [];
-  return calculateRanking(students,attempts,studentId);
+  return calculateRanking(students,attempts,studentId,avatarOwnerId);
 };
 
 async function bestHistoricalRank(db, studentId, now, currentRank) {
@@ -105,4 +107,10 @@ const getStudentRanking = async (db, student, now=new Date()) => {
   };
 };
 
-module.exports = { calculateRanking, getStudentRanking, displayName, bestHistoricalRank };
+async function isRankingAvatarVisible(db, viewerId, ownerId, url, now=new Date()) {
+  if (!parseReference(url)) return false;
+  const { ranking } = await getMonthRanking(db,viewerId,monthWindow(now),ownerId);
+  return ranking.some(entry => entry.avatarUrl === url);
+}
+
+module.exports = { calculateRanking, getStudentRanking, displayName, bestHistoricalRank, isRankingAvatarVisible };

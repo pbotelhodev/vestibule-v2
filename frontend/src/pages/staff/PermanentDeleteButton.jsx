@@ -1,4 +1,5 @@
 import {useEffect,useState,useId} from "react";
+import {createPortal} from "react-dom";
 import {LoaderCircle,Trash2,X} from "lucide-react";
 import {staffApi as api} from "../../services/staffAuth";
 const impacts={
@@ -23,12 +24,14 @@ export default function PermanentDeleteButton({kind,id,trashedAt,name,onDeleted}
   finally{setBusy(false);}
  }
  return <><button type="button" title="Excluir definitivamente" className={danger} onClick={()=>{setConfirmation("");setError("");setOpen(true);}}><Trash2 className="size-3.5"/>Excluir definitivamente</button>
- {open&&<div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[2px]"><section role="dialog" aria-modal="true" aria-labelledby={titleId} className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-5 shadow-xl sm:p-6">
- <header className="flex items-start justify-between gap-3"><div className="min-w-0"><h2 id={titleId} className="text-xl font-semibold text-[#17332f]">Excluir definitivamente?</h2><p className="mt-1 break-words text-sm text-slate-500">{name||"Registro selecionado"}</p></div><button aria-label="Fechar" type="button" className={secondary} disabled={busy} onClick={close}><X className="size-4"/></button></header>
- <form onSubmit={submit} className="mt-5 space-y-4">
+ {open&&createPortal(<div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/45 p-3 backdrop-blur-[2px] sm:p-6"><section role="dialog" aria-modal="true" aria-labelledby={titleId} className="flex max-h-[calc(100dvh-1.5rem)] w-full min-w-0 max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl sm:max-h-[calc(100dvh-3rem)]">
+ <header className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6"><div className="min-w-0"><h2 id={titleId} className="break-words text-lg font-bold tracking-tight text-[#17332f] sm:text-xl">Excluir definitivamente?</h2><p className="mt-1 break-words text-sm text-slate-500">{name||"Registro selecionado"}</p></div><button aria-label="Fechar" type="button" className="shrink-0 cursor-pointer rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 disabled:opacity-40" disabled={busy} onClick={close}><X className="size-5"/></button></header>
+ <form onSubmit={submit} className="flex min-h-0 flex-col">
+ <div className="min-h-0 space-y-4 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
   <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm leading-relaxed text-rose-900"><p className="font-semibold">Esta ação é irreversível.</p><p className="mt-1">{impacts[kind]} Um registro de auditoria será mantido.</p></div>
   <label className="block text-sm font-semibold text-slate-700">Digite EXCLUIR para confirmar<input autoFocus autoComplete="off" spellCheck={false} className="mt-2 min-h-11 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-rose-600 focus:ring-2 focus:ring-rose-100" value={confirmation} onChange={e=>setConfirmation(e.target.value)} disabled={busy} placeholder="EXCLUIR"/></label>
-  {error&&<p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
-  <footer className="flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-4"><button type="button" className={secondary} onClick={close} disabled={busy}>Cancelar</button><button type="submit" disabled={busy||confirmation!=="EXCLUIR"} className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-rose-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-rose-800 disabled:cursor-not-allowed disabled:opacity-40">{busy&&<LoaderCircle className="size-4 animate-spin"/>}Excluir definitivamente</button></footer>
- </form></section></div>}</>;
+  {error&&<p role="alert" className="break-words rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
+  </div>
+ <footer className="flex shrink-0 flex-col-reverse gap-2 border-t border-slate-100 px-5 py-4 sm:flex-row sm:justify-end sm:px-6"><button type="button" className={secondary} onClick={close} disabled={busy}>Cancelar</button><button type="submit" disabled={busy||confirmation!=="EXCLUIR"} className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-rose-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-rose-800 disabled:cursor-not-allowed disabled:opacity-40">{busy&&<LoaderCircle className="size-4 animate-spin"/>}Excluir definitivamente</button></footer>
+ </form></section></div>,document.body)}</>;
 }
