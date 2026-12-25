@@ -18,17 +18,18 @@ async function purgeStudent(tx,actor,id,version){
  const target=await tx.student.findFirst({where:{id,role:"STUDENT",status:"DELETED",staffAccess:{is:null},NOT:{email:{endsWith:"@staff.vestibule.invalid"}}},select:{id:true,deletedAt:true,planPaidCents:true}});
  if(!target)throw fail("Aluno não encontrado na lixeira.",404);sameVersion(target.deletedAt,version);
  await checkFinance(tx,id,target.planPaidCents);
- const [answers,attempts,tickets,memberships,requests]=await (async()=>{
+ const [answers,attempts,tickets,memberships,requests,runs]=await (async()=>{
   const answers=await tx.attemptAnswer.deleteMany({where:{attempt:{is:{studentId:id}}}});
   const attempts=await tx.attempt.deleteMany({where:{studentId:id}});
   const tickets=await tx.supportTicket.deleteMany({where:{subjectId:id}});
   const memberships=await tx.institutionMembershipRequest.deleteMany({where:{studentId:id}});
   const requests=await tx.studentRemovalRequest.deleteMany({where:{studentId:id}});
-  return [answers,attempts,tickets,memberships,requests];
+  const runs=await tx.institutionExamRun.deleteMany({where:{studentId:id}});
+  return [answers,attempts,tickets,memberships,requests,runs];
  })();
  const deleted=await tx.student.deleteMany({where:{id,role:"STUDENT",status:"DELETED",deletedAt:version,staffAccess:{is:null}}});
  if(deleted.count!==1)throw fail("A conta foi alterada. Atualize a lixeira.",409);
- await audit(tx,actor,"students",id,{attempts:attempts.count,answers:answers.count,tickets:tickets.count,memberships:memberships.count,requests:requests.count});
+ await audit(tx,actor,"students",id,{attempts:attempts.count,answers:answers.count,tickets:tickets.count,memberships:memberships.count,requests:requests.count,scheduledRuns:runs.count});
 }
 async function purgeInstitution(tx,actor,id,version){
  const target=await tx.student.findFirst({where:{id,role:"INSTITUTION",status:"DELETED",staffAccess:{is:null}},select:{id:true,deletedAt:true,institutionCode:true,planPaidCents:true,institutionProfile:{select:{planStatus:true}}}});
@@ -41,20 +42,21 @@ async function purgeInstitution(tx,actor,id,version){
  ]);
  if(links||approved)throw fail("Há alunos vinculados à instituição. Nenhum aluno será apagado. Desvincule-os antes de excluir definitivamente.",409);
  if(await tx.simulation.count({where:{ownerInstitutionId:id}})||await tx.attempt.count({where:{institutionId:id}}))throw fail("A instituição contém simulados próprios ou tentativas institucionais. Preserve-a na lixeira para manter o histórico.",409);
- const [tickets,memberships,requests,changes,team,simulations,profile,leads]=await (async()=>{
+ const [tickets,memberships,requests,changes,team,simulations,profile,leads,classes]=await (async()=>{
   const tickets=await tx.supportTicket.deleteMany({where:{subjectId:id}});
   const memberships=await tx.institutionMembershipRequest.deleteMany({where:{institutionId:id}});
   const requests=await tx.institutionRemovalRequest.deleteMany({where:{institutionId:id}});
   const changes=await tx.institutionChangeRequest.deleteMany({where:{institutionId:id}});
   const team=await tx.institutionTeamMember.deleteMany({where:{institutionId:id}});
   const simulations=await tx.institutionSimulation.deleteMany({where:{institutionId:id}});
+  const classes=await tx.institutionClass.deleteMany({where:{institutionId:id}});
   const profile=await tx.institutionProfile.deleteMany({where:{institutionId:id}});
   const leads=await tx.enterpriseLead.updateMany({where:{convertedInstitutionId:id},data:{convertedInstitutionId:null,archivedAt:new Date(),status:"CLOSED"}});
-  return [tickets,memberships,requests,changes,team,simulations,profile,leads];
+  return [tickets,memberships,requests,changes,team,simulations,profile,leads,classes];
  })();
  const deleted=await tx.student.deleteMany({where:{id,role:"INSTITUTION",status:"DELETED",deletedAt:version,staffAccess:{is:null}}});
  if(deleted.count!==1)throw fail("A instituição foi alterada. Atualize a lixeira.",409);
- await audit(tx,actor,"institutions",id,{tickets:tickets.count,memberships:memberships.count,requests:requests.count,changes:changes.count,team:team.count,simulationLinks:simulations.count,profile:profile.count,archivedLeads:leads.count});
+ await audit(tx,actor,"institutions",id,{tickets:tickets.count,memberships:memberships.count,requests:requests.count,changes:changes.count,team:team.count,simulationLinks:simulations.count,profile:profile.count,archivedLeads:leads.count,classes:classes.count});
 }
 async function purgeCollaborator(tx,actor,id,version){
  const target=await tx.staffAccess.findUnique({where:{studentId:id},select:{studentId:true,role:true,roles:true,active:true,removedAt:true,student:{select:{id:true,email:true,name:true}}}});

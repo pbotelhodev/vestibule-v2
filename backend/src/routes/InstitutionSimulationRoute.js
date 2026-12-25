@@ -2,6 +2,7 @@ const express=require("express");
 const {rateLimit}=require("express-rate-limit");
 const {requireInstitutionRole}=require("../middlewares/institutionIdentity");
 const service=require("../services/InstitutionSimulationService");
+const classes=require("../services/InstitutionClassService");
 const corrections=require("../services/InstitutionAnswerKeyCorrectionService");
 const defaultDb=()=>require("../db/prisma");
 
@@ -20,6 +21,10 @@ function createInstitutionSimulationRouter(database=null,roleMiddleware=requireI
  router.get("/answer-key-corrections/:id/results",manager,handle(req=>corrections.listResults(db(),actor(req),req.params.id,req.query)));
  router.post("/answer-key-corrections/:id/decision",manager,limit,handle(req=>corrections.decide(db(),actor(req),req.params.id,req.body)));
  router.post("/simulations/:id/answer-key-corrections",roles,limit,handle(req=>corrections.request(db(),actor(req),req.params.id,req.body),201));
+ router.get("/classes",roles,handle(req=>classes.listClasses(db(),actor(req))));
+ router.post("/classes",manager,limit,handle(req=>classes.createClass(db(),actor(req),req.body),201));
+ router.get("/students/:id/classes",manager,handle(req=>classes.studentClasses(db(),actor(req),req.params.id)));
+ router.put("/students/:id/classes",manager,limit,handle(req=>classes.setStudentClasses(db(),actor(req),req.params.id,req.body)));
  router.get("/question-bank",roles,handle(req=>service.listQuestionBank(db(),actor(req),req.query)));
  router.get("/simulations",roles,handle(req=>service.listSimulations(db(),actor(req),req.query)));
  router.post("/simulations",roles,limit,handle(req=>service.createSimulation(db(),actor(req),req.body),201));

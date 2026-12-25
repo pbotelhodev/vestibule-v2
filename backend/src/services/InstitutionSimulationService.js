@@ -1,3 +1,4 @@
+const {normalizeSchedule,scheduleKeys,validateSchedule}=require("./InstitutionExamSchedule");
 const {randomUUID}=require("node:crypto");
 const {normalizeSimulation,normalizeSimulationReferences,validateComplete}=require("./StaffSimulationService");
 const {validateSimulationMedia}=require("./LocalMediaService");
@@ -9,9 +10,9 @@ const ROLES=["ADMIN","MANAGER","TEACHER"];
 const leader=actor=>["ADMIN","MANAGER"].includes(actor?.member?.role);
 const fail=(message,status=400)=>Object.assign(new Error(message),{status,statusCode:status});
 const has=(v,key)=>Object.hasOwn(v,key);
-const detailInclude={_count:{select:{questions:true,attempts:true,institutions:true}},questions:{orderBy:{order:"asc"},include:{alternatives:{orderBy:{letter:"asc"}}}}};
+const detailInclude={_count:{select:{questions:true,attempts:true,institutions:true,scheduledRuns:true}},questions:{orderBy:{order:"asc"},include:{alternatives:{orderBy:{letter:"asc"}}}}};
 const reviewFields={reviewStatus:true,submittedAt:true,submittedBy:true,reviewedAt:true,reviewedBy:true,rejectionReason:true};
-const listSelect={id:true,publicId:true,title:true,description:true,subject:true,timePerQuestionsSecond:true,totalTimeSeconds:true,requiredPlan:true,published:true,deletedAt:true,createdAt:true,updatedAt:true,ownerInstitutionId:true,createdByInstitutionMemberId:true,...reviewFields,_count:{select:{questions:true,attempts:true,institutions:true}}};
+const listSelect={id:true,publicId:true,title:true,description:true,subject:true,timePerQuestionsSecond:true,totalTimeSeconds:true,requiredPlan:true,published:true,deletedAt:true,createdAt:true,updatedAt:true,ownerInstitutionId:true,createdByInstitutionMemberId:true,opensAt:true,closesAt:true,audienceClassId:true,audienceClass:{select:{id:true,name:true}},...reviewFields,_count:{select:{questions:true,attempts:true,institutions:true,scheduledRuns:true}}};
 const draftReview=()=>({reviewStatus:"DRAFT",published:false,submittedAt:null,submittedBy:null,reviewedAt:null,reviewedBy:null,rejectionReason:null});
 const nested=questions=>questions.map(({alternatives,...q})=>({...q,alternatives:{create:alternatives}}));
 function guard(actor,adminOnly=false){
@@ -55,7 +56,11 @@ function textQuery(query){
 function normalizeBody(input,partial=false){
  if(!input||typeof input!=="object"||Array.isArray(input))throw fail("Simulado inválido.");
  if(has(input,"requiredPlan")&&(typeof input.requiredPlan!=="string"||input.requiredPlan.trim().toUpperCase()!=="FREE"))throw fail("Simulados da instituição não possuem planos pessoais.");
- return normalizeSimulation(partial?input:{...input,requiredPlan:"FREE"},partial);
+ const schedule=normalizeSchedule(input);
+ const core=Object.fromEntries(Object.entries(input).filter(([key])=>!scheduleKeys.includes(key)));
+ const data=partial&&!Object.keys(core).length?{}:normalizeSimulation(partial?core:{...core,requiredPlan:"FREE"},partial);
+ if(!Object.keys(data).length&&!Object.keys(schedule).length)throw fail("Informe ao menos um campo.");
+ return {...data,...schedule};
 }
 function validateReviewStatus(simulation){
  if(!REVIEW_STATES.includes(simulation.reviewStatus)||simulation.published&&simulation.reviewStatus!=="APPROVED")throw fail("Estado de revisão inválido.",409);
@@ -142,6 +147,7 @@ async function createSimulation(db,actor,input){
  return liveWrite(db,actor,false,async(tx,live)=>{
   if(data.published===true&&!leader(live))throw fail("Professores precisam enviar o simulado para aprovação.",403);
   validateTeacherSubjects(live,data.subject,questions);
+  await validateSchedule(tx,live.institution.id,data,{publish:data.published===true});
   if(data.published===true)validateComplete(questions,"publicar");
   await validateSimulationMedia({questions,references:data.references},live.institution.id);
   const review=data.published===true?{...draftReview(),published:true,reviewStatus:"APPROVED",reviewedAt:new Date(),reviewedBy:live.member.id}:draftReview();
@@ -155,11 +161,13 @@ async function updateSimulation(db,actor,id,input){
  if(data.published===true&&!leader(actor))throw fail("Somente a gestão pode publicar.",403);
  return locked(db,actor,id,false,async(tx,live,previous,status)=>{
   if(data.published===true&&!leader(live))throw fail("Somente a gestão pode publicar.",403);
+  if(data.published===false&&previous._count.scheduledRuns>0&&previous.closesAt&&+new Date(previous.closesAt)>Date.now())throw fail("Há prova agendada em andamento. Aguarde o encerramento.",409);
   if(status==="PENDING")throw fail("Este simulado está em análise. Aprove ou devolva antes de alterar.",409);
   if(!leader(live)&&(!["DRAFT","REJECTED"].includes(status)||previous.published))throw fail("Professores só podem editar seus rascunhos ou provas devolvidas.",403);
-  const substantive=["subject","requiredPlan","timePerQuestionsSecond","totalTimeSeconds","questions","references"].some(key=>has(input,key));
-  if(substantive&&previous._count.attempts>0)throw fail("Este simulado possui tentativas. Apenas título, descrição ou publicação podem ser alterados.",409);
+  const substantive=["subject","requiredPlan","timePerQuestionsSecond","totalTimeSeconds","questions","references",...scheduleKeys].some(key=>has(input,key));
+  if(substantive&&(previous._count.attempts>0||previous._count.scheduledRuns>0))throw fail("Este simulado possui tentativas. Apenas título, descrição ou publicação podem ser alterados.",409);
   if(previous.published&&substantive&&data.published===undefined)throw fail("Confirme a publicação ou retire o simulado do ar antes de editar questões.",409);
+  await validateSchedule(tx,live.institution.id,{...previous,...data},{publish:data.published===true&&!previous.published||scheduleKeys.some(k=>has(data,k))&&data.published===true});
   const nextQuestions=questions??previous.questions;
   validateTeacherSubjects(live,data.subject??previous.subject,nextQuestions);
   if(questions!==undefined||has(data,"references")||data.published===true){
@@ -183,6 +191,7 @@ async function submitSimulation(db,actor,id){
  return locked(db,actor,id,false,async(tx,live,previous,status)=>{
   if(!["DRAFT","REJECTED"].includes(status)||previous.published)throw fail("Apenas rascunhos ou provas devolvidas podem ser enviados para aprovação.",409);
   validateTeacherSubjects(live,previous.subject,previous.questions);
+  await validateSchedule(tx,live.institution.id,previous,{publish:true});
   validateComplete(previous.questions,"enviar para aprovação");
   normalizeSimulationReferences(previous.references??[],previous.questions.length);
   await validateSimulationMedia(previous,live.institution.id);
@@ -193,6 +202,7 @@ async function submitSimulation(db,actor,id){
 async function approveSimulation(db,actor,id){
  return locked(db,actor,id,true,async(tx,live,previous,status)=>{
   if(status!=="PENDING"||previous.published)throw fail("Apenas simulados em análise podem ser aprovados.",409);
+  await validateSchedule(tx,live.institution.id,previous,{publish:true});
   validateComplete(previous.questions,"aprovar");
   normalizeSimulationReferences(previous.references??[],previous.questions.length);
   await validateSimulationMedia(previous,live.institution.id);
@@ -212,6 +222,7 @@ async function rejectSimulation(db,actor,id,input){
 }
 async function archiveSimulation(db,actor,id){
  return locked(db,actor,id,true,async(tx,live,previous)=>{
+  if(previous._count.scheduledRuns>0&&previous.closesAt&&+new Date(previous.closesAt)>Date.now())throw fail("Há prova agendada em andamento. Aguarde o encerramento.",409);
   if(previous.deletedAt)throw fail("Simulado já está arquivado.",409);
   const simulation=await tx.simulation.update({where:{id,ownerInstitutionId:live.institution.id},data:{deletedAt:new Date(),published:false},include:detailInclude});
   await audit(tx,live,"INSTITUTION_SIMULATION_ARCHIVE",id,{title:previous.title});return {simulation};

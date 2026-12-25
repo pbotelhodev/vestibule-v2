@@ -40,8 +40,8 @@ export const hasEnterpriseEvaluation = selected => enterpriseEvaluationModules.s
 export const hasBothEnterpriseEvaluations = selected => enterpriseEvaluationModules.every(id => selected.includes(id));
 export const enterpriseServices = [
   { id: "simulados", label: "Simulados do Vestibule", price: 0 },
-  { id: "provas", label: "Avaliações próprias", price: 0 },
-  { id: "relatorios", label: "Relatórios avançados", price: 2 },
+  { id: "provas", label: "Avaliações próprias", description:"Provas e simulados agendados por turma", price: 0 },
+  { id: "relatorios", label: "Relatórios avançados", description:"Exportação PDF/Excel e diagnóstico pedagógico", price: 2 },
   { id: "questoes", label: "Banco de questões", price: 1 },
   { id: "redacao", label: "Redação com IA", price: 4 },
 ];

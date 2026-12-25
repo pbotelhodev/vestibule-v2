@@ -1,3 +1,4 @@
+const {submissionWindow}=require("./InstitutionExamSchedule");
 const { effectivePlan } = require("./subscriptionPeriod");
 const {institutionSimulationPolicy,schoolOnlyPolicy,personalOnlyPolicy,simulationEntitlement}=require("./institutionContract");
 const {scopeFor,linkageSelect}=require("./SimulationService");
@@ -178,7 +179,7 @@ const createAttempt = async (publicId, data, authenticatedStudent, database=db, 
           const registeredAt = new Date();
           // Serialize with exam editing, archiving and approval before recording answers.
           await tx.$queryRaw`SELECT "id" FROM "Simulation" WHERE "id" = ${simulation.id} FOR UPDATE`;
-          const current=await tx.simulation.findUnique({where:{id:simulation.id},select:{id:true,requiredPlan:true,ownerInstitutionId:true,published:true,reviewStatus:true,deletedAt:true,updatedAt:true}});
+          const current=await tx.simulation.findUnique({where:{id:simulation.id},select:{id:true,requiredPlan:true,ownerInstitutionId:true,published:true,reviewStatus:true,deletedAt:true,updatedAt:true,opensAt:true,closesAt:true,audienceClassId:true}});
           if(!current||!current.published||current.reviewStatus!=="APPROVED"||current.deletedAt||+new Date(current.updatedAt)!==+new Date(simulation.updatedAt))throw createError("O simulado foi alterado. Atualize a página e tente novamente.",409);
           const currentAccess=await getStudentAccess(authenticatedStudent,tx);
           const currentPolicy=await resolvePolicy(tx,currentAccess.student,registeredAt);
@@ -186,6 +187,7 @@ const createAttempt = async (publicId, data, authenticatedStudent, database=db, 
           if(!currentEntitlement.allowed)throw createError("Este simulado não está mais disponível.",403);
           if(currentAccess.plan!==access.plan||currentEntitlement.institutionId!==entitlement.institutionId)throw createError("Seu acesso foi alterado. Atualize a página antes de continuar.",409);
           const schoolAttempt=Boolean(currentEntitlement.institutionId);
+          const verifiedWindow=schoolAttempt?await submissionWindow(tx,current,access.studentId,currentEntitlement.institutionId,finishReason,registeredAt):null;
           if(!schoolAttempt&&!canAccessPlan(currentAccess.plan,current.requiredPlan))throw createError("Seu plano não permite realizar este simulado.",403);
           const quota = await getQuota(tx, currentAccess, registeredAt);
           if ((schoolAttempt||!canRepeatSimulation(access.plan)) && await tx.attempt.findFirst({
@@ -202,9 +204,9 @@ const createAttempt = async (publicId, data, authenticatedStudent, database=db, 
             data: {
               studentId: access.studentId,
               simulationId: simulation.id,
-              startedAt,
-              finishedAt,
-              finishedReason: finishReason,
+              startedAt:verifiedWindow?.startedAt??startedAt,
+              finishedAt:verifiedWindow?.finishedAt??finishedAt,
+              finishedReason:verifiedWindow?.finishedReason??finishReason,
               registeredAt,
               planAtAttempt: access.plan.toUpperCase(),
               institutionId:currentEntitlement.institutionId,

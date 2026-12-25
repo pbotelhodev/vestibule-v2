@@ -56,7 +56,7 @@ function publicInstitution(school,contract){
 function permissionsFor(member,contract){
  const manager=["ADMIN","MANAGER"].includes(member.role),master=member.role==="ADMIN"&&member.isMaster===true;
  const own=contract.active&&["OWN","BOTH"].includes(simulationSource(contract.moduleIds));
- return {canReviewEssays:contract.active&&contract.moduleIds.includes("redacao")&&(manager||member.subjects?.includes("PORTUGUES")),canManageTeam:manager,canManageStudents:manager,canEnrollStudents:manager&&(contract.active||contract.planStatus==="PROPOSED"),canManageManagers:master,canDelegateRoles:master,canViewStudents:manager||contract.active,canManageBranding:manager,contractActive:contract.active,canManageSimulations:own&&(manager||member.subjects?.length>0),canPublishSimulations:own&&manager,canUseQuestionBank:own&&(manager||member.subjects?.length>0)&&contract.moduleIds.includes("questoes")};
+ return {canUseAdvancedReports:contract.active&&contract.moduleIds.includes("relatorios"),canReviewEssays:contract.active&&contract.moduleIds.includes("redacao")&&(manager||member.subjects?.includes("PORTUGUES")),canManageTeam:manager,canManageStudents:manager,canEnrollStudents:manager&&(contract.active||contract.planStatus==="PROPOSED"),canManageManagers:master,canDelegateRoles:master,canViewStudents:manager||contract.active,canManageBranding:manager,contractActive:contract.active,canManageSimulations:own&&(manager||member.subjects?.length>0),canPublishSimulations:own&&manager,canUseQuestionBank:own&&(manager||member.subjects?.length>0)&&contract.moduleIds.includes("questoes")};
 }
 async function resolveSchool(db,institutionId){
  const institution=await db.student.findFirst({where:{id:institutionId,...allowedSchool},select:schoolSelect});

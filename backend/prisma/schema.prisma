@@ -108,6 +108,8 @@ model Student {
   institutionSimulations InstitutionSimulation[]
   ownedSimulations Simulation[] @relation("InstitutionOwnedSimulations")
   institutionAttempts Attempt[] @relation("InstitutionAttempts")
+  institutionClasses InstitutionClass[]
+  classEnrollments InstitutionClassEnrollment[]
   supportTickets SupportTicket[]
   @@unique([email, accountScope])
   @@index([planExpiresAt])
@@ -147,6 +149,11 @@ model Simulation {
   published              Boolean  @default(false)
   deletedAt              DateTime?
   reviewStatus SimulationReviewStatus @default(DRAFT)
+  opensAt DateTime?
+  closesAt DateTime?
+  audienceClassId String?
+  audienceClass InstitutionClass? @relation(fields:[audienceClassId], references:[id], onDelete:Restrict)
+  scheduledRuns InstitutionExamRun[]
   submittedAt DateTime?
   submittedBy String?
   reviewedAt DateTime?
@@ -893,4 +900,38 @@ model EssaySubmission {
   @@unique([studentId, clientKey])
   @@index([studentId, institutionId, updatedAt])
   @@index([institutionId, status, submittedAt])
+}
+
+model InstitutionClass {
+  id String @id @default(uuid())
+  institutionId String
+  institution Student @relation(fields:[institutionId], references:[id], onDelete:Restrict)
+  name String
+  archivedAt DateTime?
+  createdAt DateTime @default(now())
+  enrollments InstitutionClassEnrollment[]
+  simulations Simulation[]
+  @@unique([institutionId,name])
+  @@index([institutionId,archivedAt])
+}
+
+model InstitutionClassEnrollment {
+  classId String
+  studentId String
+  institutionClass InstitutionClass @relation(fields:[classId], references:[id], onDelete:Cascade)
+  student Student @relation(fields:[studentId], references:[id], onDelete:Cascade)
+  createdAt DateTime @default(now())
+  @@id([classId,studentId])
+  @@index([studentId])
+}
+
+model InstitutionExamRun {
+  simulationId String
+  studentId String
+  institutionId String
+  startedAt DateTime
+  deadlineAt DateTime
+  simulation Simulation @relation(fields:[simulationId], references:[id], onDelete:Cascade)
+  @@id([simulationId,studentId])
+  @@index([institutionId,studentId])
 }

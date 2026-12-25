@@ -68,7 +68,8 @@ app.use("/api/staff/me/address",require("./middlewares/staffIdentity").staffIden
 app.use("/api/institution/address",institutionIdentity,createProfileAddressRouter("institution"));
 app.use("/api/institution-auth",require("./routes/InstitutionAuthRoute"));
 app.use("/api/institution/unlink-requests",institutionIdentity,require("./routes/InstitutionUnlinkRequestsRoute"));
-app.use("/api/institution",institutionIdentity,require("./routes/InstitutionPeopleRoute"),require("./routes/InstitutionSimulationRoute"),require("./routes/InstitutionBrandingRoute"),require("./routes/InstitutionAccountRoute"));
+app.use("/api/institution/reports",institutionIdentity,require("./routes/InstitutionReportsRoute"));
+app.use("/api/institution",institutionIdentity,require("./routes/InstitutionPeopleRoute"),require("./routes/InstitutionSimulationRoute"),require("./routes/InstitutionBrandingRoute"),require("./routes/InstitutionAccountRoute"),require("./routes/InstitutionDiagnosticsRoute"));
 app.use("/api/auth", require("./routes/AuthRoute"));
 app.use("/api/student/essays",require("./routes/EssayRoute").student);
 app.use("/api/student/school/essays",require("./routes/EssayRoute").school);

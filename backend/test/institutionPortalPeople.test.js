@@ -184,3 +184,14 @@ test("master assigns all institutional job titles without creating new privilege
  const returned=await people.updateTeamMember(f.db,f.admin,f.teacher.id,{jobTitle:"TEACHER",subjects:["MATEMATICA"]});
  assert.equal(returned.item.role,"TEACHER");assert.equal(returned.item.jobTitle,"TEACHER");
 });
+
+test("director is protected from supervisors and coordinators but master can manage the account",async()=>{
+ const f=fixture();f.admin.isMaster=true;f.manager.isMaster=false;f.manager.jobTitle="DIRECTOR";
+ for(const title of ["COORDINATOR","SUPERVISOR"]){
+  const actor={...f.manager,id:"staff-"+title,jobTitle:title};
+  await assert.rejects(people.updateTeamMember(f.db,actor,f.manager.id,{active:false}),{status:403});
+  await assert.rejects(people.updateTeamMember(f.db,actor,f.manager.id,{jobTitle:"TEACHER",subjects:["MATEMATICA"]}),{status:403});
+ }
+ const result=await people.updateTeamMember(f.db,f.admin,f.manager.id,{active:false});
+ assert.equal(result.item.active,false);assert.equal(result.item.jobTitle,"DIRECTOR");
+});

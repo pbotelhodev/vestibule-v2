@@ -1,3 +1,4 @@
+const {scheduled,audienceWhere,assertAudience,scheduleStatus,startRun,runFor}=require("./InstitutionExamSchedule");
 const {activeInstitutionContract,simulationSource,schoolOnlyPolicy}=require("./institutionContract");
 const {COLORS}=require("./InstitutionBrandingService");
 const {findSimulationExam,scopeFor}=require("./SimulationService");
@@ -27,15 +28,15 @@ async function schoolContext(db,student,tenantCode=null){
  const modules=active?(profile.moduleIds||[]):[];
  return {status,school:{id:school.id,name:school.name,code:school.institutionCode,color:COLORS.includes(profile?.brandColor)?profile.brandColor:"teal",hasLogo:!!profile?.logoUrl},contractActive:active,modules,source:simulationSource(modules)};
 }
-async function presentSchoolCatalog(db,school,rows,completed){
+async function presentSchoolCatalog(db,school,rows,completed,runs=new Map()){
  const ownedIds=rows.filter(row=>row.privateSchoolExam).map(row=>row.id);
  const sources=ownedIds.length?await db.simulation.findMany({where:{id:{in:ownedIds},ownerInstitutionId:school.id},select:{id:true,createdByInstitutionMemberId:true}}):[];
  const creatorIds=[...new Set(sources.map(row=>row.createdByInstitutionMemberId).filter(Boolean))];
- const members=creatorIds.length?await db.institutionTeamMember.findMany({where:{id:{in:creatorIds},institutionId:school.id},select:{id:true,name:true,role:true,isMaster:true,active:true,avatarUrl:true}}):[];
+ const members=creatorIds.length?await db.institutionTeamMember.findMany({where:{id:{in:creatorIds},institutionId:school.id},select:{id:true,name:true,role:true,jobTitle:true,isMaster:true,active:true,avatarUrl:true}}):[];
  const people=new Map(members.map(member=>[member.id,member]));
  const creator=new Map(sources.map(source=>[source.id,people.get(source.createdByInstitutionMemberId)]));
  return rows.map(row=>{const person=creator.get(row.id);
-  return {id:row.publicId,title:row.title,description:row.description,subject:row.subject,questions:row.questions?.length??0,timePerQuestionsSecond:row.timePerQuestionsSecond,totalTimeSeconds:row.totalTimeSeconds,origin:row.privateSchoolExam?"Simulado · "+school.name:"Simulado Vestibule",schoolExam:!!row.privateSchoolExam,authorName:row.privateSchoolExam?(person&&!person.isMaster?person.name:"Equipe pedagógica"):null,authorAvatarUrl:row.privateSchoolExam&&person?.active&&!person.isMaster?(person.avatarUrl||null):null,authorRole:row.privateSchoolExam&&person?.role==="TEACHER"?"Professor(a)":"Responsável",completed:completed.has(row.id),resultId:completed instanceof Map?completed.get(row.id)??null:null};
+  return {id:row.publicId,title:row.title,description:row.description,subject:row.subject,questions:row.questions?.length??0,timePerQuestionsSecond:row.timePerQuestionsSecond,totalTimeSeconds:row.totalTimeSeconds,origin:row.privateSchoolExam?"Simulado · "+school.name:"Simulado Vestibule",schoolExam:!!row.privateSchoolExam,authorName:row.privateSchoolExam?(person&&!person.isMaster?person.name:"Equipe pedagógica"):null,authorAvatarUrl:row.privateSchoolExam&&person?.active&&!person.isMaster?(person.avatarUrl||null):null,authorJobTitle:person&&!person.isMaster?person.jobTitle:null,authorRole:row.privateSchoolExam&&person?.role==="TEACHER"?"Professor(a)":"Responsável",opensAt:row.opensAt??null,closesAt:row.closesAt??null,scheduleStatus:scheduleStatus(row,new Date(),runs.get(row.id)),deadlineAt:runs.get(row.id)?.deadlineAt??null,completed:completed.has(row.id),resultId:completed instanceof Map?completed.get(row.id)??null:null};
  });
 }
 const subjects=new Set(["GERAL","MATEMATICA","PORTUGUES","FISICA","QUIMICA","BIOLOGIA","FILOSOFIA","SOCIOLOGIA","TECNOLOGIA","INGLES","ESPANHOL","HISTORIA","GEOGRAFIA"]);
@@ -50,16 +51,18 @@ async function catalogPage(db,student,tenantCode,query={}){
  if(ctx.status!=="APPROVED"||!ctx.contractActive||ctx.source==="NONE")return {items:[],total:0,page,pageSize};
  const origin=query.origin??"all",subject=query.subject??"all",search=query.search??"";
  if(!["all","school","vestibule"].includes(origin)||subject!=="all"&&!subjects.has(subject)||typeof search!=="string"||search.length>150)throw fail("Filtros inválidos.",400);
- const policy=await schoolOnlyPolicy(db,student),term=search.trim(),filters=[scopeFor(policy)];
+ const policy=await schoolOnlyPolicy(db,student),term=search.trim(),filters=[scopeFor(policy),audienceWhere(student.id,ctx.school.id)];
  if(origin==="school")filters.push({ownerInstitutionId:ctx.school.id});
  if(origin==="vestibule")filters.push({ownerInstitutionId:null});
  if(subject!=="all")filters.push({subject});
  if(term){const staff=await db.institutionTeamMember.findMany({where:{institutionId:ctx.school.id,name:{contains:term,mode:"insensitive"}},select:{id:true}});filters.push({OR:[{title:{contains:term,mode:"insensitive"}},{description:{contains:term,mode:"insensitive"}},...(staff.length?[{ownerInstitutionId:ctx.school.id,createdByInstitutionMemberId:{in:staff.map(m=>m.id)}}]:[])]});}
  const where={AND:filters};
- const [rows,total]=await db.$transaction([db.simulation.findMany({where,select:{id:true,publicId:true,title:true,description:true,subject:true,timePerQuestionsSecond:true,totalTimeSeconds:true,ownerInstitutionId:true,_count:{select:{questions:true}}},skip,take:pageSize,orderBy:[{reviewedAt:{sort:"desc",nulls:"last"}},{createdAt:"desc"},{id:"asc"}]}),db.simulation.count({where})]);
+ const [rows,total]=await db.$transaction([db.simulation.findMany({where,select:{id:true,publicId:true,title:true,description:true,subject:true,timePerQuestionsSecond:true,totalTimeSeconds:true,ownerInstitutionId:true,opensAt:true,closesAt:true,audienceClassId:true,_count:{select:{questions:true}}},skip,take:pageSize,orderBy:[{reviewedAt:{sort:"desc",nulls:"last"}},{createdAt:"desc"},{id:"asc"}]}),db.simulation.count({where})]);
  const attempts=rows.length?await db.attempt.findMany({where:{studentId:student.id,institutionId:ctx.school.id,deletedAt:null,simulationId:{in:rows.map(r=>r.id)}},select:{id:true,simulationId:true},orderBy:[{registeredAt:"desc"},{id:"desc"}]}):[];
  const completed=new Map();for(const a of attempts)if(!completed.has(a.simulationId))completed.set(a.simulationId,a.id);
- const items=await presentSchoolCatalog(db,ctx.school,rows.map(row=>({...row,privateSchoolExam:row.ownerInstitutionId===ctx.school.id,questions:{length:row._count.questions}})),completed);
+ const scheduledIds=rows.filter(scheduled).map(row=>row.id);
+ const runs=scheduledIds.length?await db.institutionExamRun.findMany({where:{institutionId:ctx.school.id,studentId:student.id,simulationId:{in:scheduledIds}}}):[];
+ const items=await presentSchoolCatalog(db,ctx.school,rows.map(row=>({...row,privateSchoolExam:row.ownerInstitutionId===ctx.school.id,questions:{length:row._count.questions}})),completed,new Map(runs.map(run=>[run.simulationId,run])));
  return {items,total,page,pageSize};
 }
 async function historyPage(db,student,tenantCode,query={}){
@@ -99,12 +102,28 @@ async function overview(db,student,tenantCode){
  const history=attempts.slice(0,30).map(historyEntry);
  return {...visible,summary:summarize(attempts),subjects:ctx.modules.includes("relatorios")?subjectsPerformance(attempts):[],history,catalog};
 }
-async function schoolExam(db,student,tenantCode,publicId){
+async function schoolExam(db,student,tenantCode,publicId,{start=false}={}){
  const ctx=await schoolContext(db,student,tenantCode);
  if(ctx.status!=="APPROVED"||!ctx.contractActive||ctx.source==="NONE")throw fail("A avaliação institucional está indisponível.");
- const exam=await findSimulationExam(publicId,student,db,{schoolOnly:true});
- if(!exam?.institutional)throw fail("Simulado não encontrado nesta instituição.",404);
- return exam;
+ // All institutional starts and simulation edits use the same row lock.
+ return db.$transaction(async tx=>{
+  await tx.$queryRaw`SELECT "id" FROM "Simulation" WHERE "publicId" = ${publicId} AND ("ownerInstitutionId" IS NULL OR "ownerInstitutionId" = ${ctx.school.id}) FOR UPDATE`;
+  const exam=await findSimulationExam(publicId,student,tx,{schoolOnly:true});
+  if(!exam?.institutional)throw fail("Simulado não encontrado nesta instituição.",404);
+  const row=await tx.simulation.findUnique({where:{publicId},select:{id:true,ownerInstitutionId:true,opensAt:true,closesAt:true,audienceClassId:true,totalTimeSeconds:true,timePerQuestionsSecond:true,_count:{select:{questions:true}}}});
+  const now=new Date(),run=await runFor(tx,row,student.id,ctx.school.id);
+  if(!run)await assertAudience(tx,row,student.id,ctx.school.id);
+  const status=scheduleStatus(row,now,run);
+  const meta={opensAt:row.opensAt,closesAt:row.closesAt,scheduleStatus:status,questionCount:row._count.questions};
+  if(!exam.attemptAccess?.canStart)return {...exam,...meta,questions:[]};
+  if(scheduled(row)){
+   if(status==="UPCOMING"||status==="ENDED")return {...exam,...meta,questions:[],references:[],attemptAccess:{...exam.attemptAccess,canStart:false,blockedReason:status}};
+   if(!start&&!run)return {...exam,...meta,questions:[],references:[],requiresStart:true};
+   const activeRun=run||await startRun(tx,row,student.id,ctx.school.id,now);
+   return {...exam,...meta,scheduleStatus:"IN_PROGRESS",attemptStartedAt:activeRun.startedAt,deadlineAt:activeRun.deadlineAt,serverNow:now};
+  }
+  return {...exam,...meta};
+ },{isolationLevel:"Serializable"}).catch(error=>{if(["P2034","P2002"].includes(error.code))throw fail("A avaliação foi atualizada. Tente novamente.",409);throw error;});
 }
 async function submitSchoolExam(db,student,tenantCode,publicId,input){
  const ctx=await schoolContext(db,student,tenantCode);

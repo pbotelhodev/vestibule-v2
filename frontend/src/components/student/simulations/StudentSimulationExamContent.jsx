@@ -22,11 +22,15 @@ import { timePerQuestions } from "../../../services/simulations/timePerQuestions
 import { setAttemptExam } from "../../../services/simulations/serviceSimulations";
 
 const StudentSimulationContent = ({ simulation, student, schoolMode=false, submitAttempt=setAttemptExam, basePath="/student" }) => {
-  const [instructions, setInstructions] = useState(true);
-  const [answers, setAnswers] = useState({});
+  const serverRun=schoolMode&&simulation?.attemptStartedAt&&simulation?.deadlineAt;
+  const [instructions, setInstructions] = useState(!serverRun);
+  const runStorageKey=serverRun?"vestibule.exam:"+student?.id+":"+simulation.publicId+":"+simulation.attemptStartedAt:null;
+  const [answers, setAnswers] = useState(()=>{try{return runStorageKey?JSON.parse(sessionStorage.getItem(runStorageKey)||"{}"):{};}catch{return {};}});
+  useEffect(()=>{if(runStorageKey){try{sessionStorage.setItem(runStorageKey,JSON.stringify(answers))}catch{/* local storage unavailable */}}},[answers,runStorageKey]);
   const [review, setReview] = useState({});
   const [checkout, setCheckout] = useState(false);
-  const [startedAt, setStartedAt] = useState(null);
+  const [startedAt, setStartedAt] = useState(serverRun?simulation.attemptStartedAt:null);
+  const clockOffset=useRef(serverRun?Date.parse(simulation.serverNow)-Date.now():0);
   const sendingRef = useRef(false);
   const [sending, setSending] = useState(false);
 
@@ -50,7 +54,7 @@ const StudentSimulationContent = ({ simulation, student, schoolMode=false, submi
   const totalSeconds =
     duration.hours * 3600 + duration.minutes * 60 + duration.seconds;
 
-  const [remainingSeconds, setRemainingSeconds] = useState(totalSeconds);
+  const [remainingSeconds, setRemainingSeconds] = useState(()=>serverRun?Math.max(0,Math.ceil((Date.parse(simulation.deadlineAt)-Date.now()-clockOffset.current)/1000)):totalSeconds);
 
   const questions = simulation?.questions;
   const progress =
@@ -74,12 +78,12 @@ const StudentSimulationContent = ({ simulation, student, schoolMode=false, submi
 
   useEffect(() => {
     if (instructions || !startedAt) return;
-    const deadline = new Date(startedAt).getTime() + totalSeconds * 1000;
-    const tick = () => setRemainingSeconds(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)));
+    const deadline = serverRun?Date.parse(simulation.deadlineAt):new Date(startedAt).getTime() + totalSeconds * 1000;
+    const tick = () => setRemainingSeconds(Math.max(0, Math.ceil((deadline - Date.now()-clockOffset.current) / 1000)));
     tick();
     const interval = setInterval(tick, 250);
     return () => clearInterval(interval);
-  }, [instructions, startedAt, totalSeconds]);
+  }, [instructions, startedAt, totalSeconds,serverRun,simulation.deadlineAt]);
 
   useEffect(() => {
     if (!instructions && remainingSeconds === 0) {
@@ -118,6 +122,7 @@ const StudentSimulationContent = ({ simulation, student, schoolMode=false, submi
 
     try {
       const response = await submitAttempt(publicId, dataExam);
+      if(runStorageKey){try{sessionStorage.removeItem(runStorageKey)}catch{/* no local draft */}}
 
       // Navega somente após o banco confirmar o registro
       navigate(`${basePath}/simulados/${publicId}/${response.attemptId}`, {

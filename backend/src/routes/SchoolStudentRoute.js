@@ -9,6 +9,7 @@ router.get("/catalog",handle(req=>service.catalogPage(db(),req.user,req.tenantCo
 router.get("/history",handle(req=>service.historyPage(db(),req.user,req.tenantCode,req.query)));
 router.get("/ranking",handle(req=>service.rankingPage(db(),req.user,req.tenantCode,req.query)));
 router.get("/simulations/:publicId",handle(req=>service.schoolExam(db(),req.user,req.tenantCode,req.params.publicId)));
+router.post("/simulations/:publicId/start",handle(req=>service.schoolExam(db(),req.user,req.tenantCode,req.params.publicId,{start:true})));
 router.post("/simulations/:publicId/attempts",handle(req=>service.submitSchoolExam(db(),req.user,req.tenantCode,req.params.publicId,req.body),201));
 router.get("/simulations/:publicId/attempts/:attemptId",handle(req=>service.schoolResult(db(),req.user,req.tenantCode,req.params.publicId,req.params.attemptId)));
 module.exports=router;
