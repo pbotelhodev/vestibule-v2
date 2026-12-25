@@ -20,7 +20,7 @@ const findSimulationCatalog=async(database=db,student,options={})=>{
    orderBy:[{reviewedAt:{sort:"desc",nulls:"last"}},{createdAt:"desc"},{id:"asc"}],
    select:{
      id:true,publicId:true,title:true,description:true,published:true,ownerInstitutionId:true,
-     createdAt:true,updatedAt:true,timePerQuestionsSecond:true,requiredPlan:true,subject:true,
+     createdAt:true,updatedAt:true,timePerQuestionsSecond:true,totalTimeSeconds:true,requiredPlan:true,subject:true,
      questions:{select:{id:true}},...linkageSelect(policy)
    }
  });
@@ -30,7 +30,7 @@ const findSimulationExam=async(publicId,student,database=db,options={})=>{
  const policy=await (options.schoolOnly?schoolOnlyPolicy:options.personalOnly?personalOnlyPolicy:institutionSimulationPolicy)(database,student),scope=scopeFor(policy);
  const metadata=await database.simulation.findFirst({
   where:{publicId,...scope},
-  select:{id:true,publicId:true,title:true,description:true,subject:true,timePerQuestionsSecond:true,requiredPlan:true,ownerInstitutionId:true,...linkageSelect(policy)}
+  select:{id:true,publicId:true,title:true,description:true,subject:true,timePerQuestionsSecond:true,totalTimeSeconds:true,requiredPlan:true,ownerInstitutionId:true,...linkageSelect(policy)}
  });
  if(!metadata)return null;
  const entitlement=await simulationEntitlement(database,policy,metadata);
@@ -43,7 +43,7 @@ const findSimulationExam=async(publicId,student,database=db,options={})=>{
  const exam=await database.simulation.findUnique({
   where:{publicId,...scope},
   select:{
-   id:true,publicId:true,title:true,description:true,subject:true,timePerQuestionsSecond:true,requiredPlan:true,references:true,
+   id:true,publicId:true,title:true,description:true,subject:true,timePerQuestionsSecond:true,totalTimeSeconds:true,requiredPlan:true,references:true,
    questions:{
     orderBy:{order:"asc"},
     select:{

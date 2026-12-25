@@ -6,7 +6,7 @@ const {isMediaReference,validateSimulationMedia}=require("./LocalMediaService");
 
 const SUBJECTS = new Set(["GERAL","MATEMATICA","PORTUGUES","FISICA","QUIMICA","BIOLOGIA","FILOSOFIA","SOCIOLOGIA","TECNOLOGIA","INGLES","ESPANHOL","HISTORIA","GEOGRAFIA"]);
 const PLANS = new Set(["FREE","PRO","PREMIUM"]);
-const keys = new Set(["title","description","subject","requiredPlan","published","timePerQuestionsSecond","questions","references"]);
+const keys = new Set(["title","description","subject","requiredPlan","published","timePerQuestionsSecond","totalTimeSeconds","questions","references"]);
 const own = (v,k) => Object.hasOwn(v,k);
 const bad = (message, status=400) => Object.assign(new Error(message), {statusCode:status});
 const object = (value,label) => {if (!value || typeof value!=="object" || Array.isArray(value)) throw bad(label+" inválido.");};
@@ -63,6 +63,11 @@ function normalizeSimulation(input,partial=false) {
   if(!partial||own(input,"subject"))data.subject=enumeration(input.subject,SUBJECTS,"Matéria");
   if(!partial||own(input,"requiredPlan"))data.requiredPlan=enumeration(input.requiredPlan,PLANS,"Plano");
   if(!partial||own(input,"timePerQuestionsSecond"))data.timePerQuestionsSecond=duration(input.timePerQuestionsSecond);
+  if(own(input,"totalTimeSeconds")){
+    const total=input.totalTimeSeconds;
+    if(total!==null&&(!Number.isInteger(total)||total<60||total>86400||total%60!==0))throw bad("Tempo total deve ser de 1 a 1440 minutos inteiros.");
+    data.totalTimeSeconds=total;
+  }
   if(own(input,"published"))data.published=boolean(input.published,"Publicação");
   else if(!partial)data.published=false;
   if(own(input,"questions"))data.questions=normalizeQuestions(input.questions);
@@ -75,7 +80,7 @@ function normalizeSimulation(input,partial=false) {
 }
 const REVIEW_STATUSES = new Set(["DRAFT","PENDING","APPROVED","REJECTED"]);
 const reviewFields={reviewStatus:true,submittedAt:true,submittedBy:true,reviewedAt:true,reviewedBy:true,rejectionReason:true};
-const listSelect={id:true,publicId:true,title:true,description:true,subject:true,requiredPlan:true,published:true,deletedAt:true,timePerQuestionsSecond:true,...reviewFields,_count:{select:{questions:true,attempts:true,institutions:true}}};
+const listSelect={id:true,publicId:true,title:true,description:true,subject:true,requiredPlan:true,published:true,deletedAt:true,timePerQuestionsSecond:true,totalTimeSeconds:true,...reviewFields,_count:{select:{questions:true,attempts:true,institutions:true}}};
 const detailInclude={_count:{select:{questions:true,attempts:true,institutions:true}},questions:{orderBy:{order:"asc"},include:{alternatives:{orderBy:{letter:"asc"}}}}};
 const nested = questions => questions.map(({alternatives,...q})=>({...q,alternatives:{create:alternatives}}));
 const guard = (staff,adminOnly=false) => {
@@ -160,7 +165,7 @@ async function updateSimulation(db,id,input,staff) {
   return withLockedSimulation(db,id,async(tx,previous,previousStatus)=>{
     if(!admin&&(!["DRAFT","REJECTED"].includes(previousStatus)||previous.published))throw bad("Um simulado em análise ou já aprovado não pode ser alterado pelo colaborador.",403);
     if(previousStatus==="PENDING")throw bad("Este simulado está em análise. Aprove ou rejeite antes de alterar.",409);
-    const substantiveKeys=["subject","requiredPlan","timePerQuestionsSecond","questions","references"];
+    const substantiveKeys=["subject","requiredPlan","timePerQuestionsSecond","totalTimeSeconds","questions","references"];
     const substantive=substantiveKeys.some(key=>own(input,key));
     if(previous._count.attempts>0&&substantive)throw bad("O simulado já possui tentativas. Edite somente título, descrição ou publicação.",409);
     if(previous.published&&substantive&&data.published===undefined)throw bad("Confirme a publicação das alterações ou despublique o simulado antes de editar o conteúdo.",409);

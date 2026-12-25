@@ -192,6 +192,7 @@ const SimulationCard = ({ simulation, studentPlan, preview = false }) => {
   const duration = timePerQuestions(
     simulation?.timePerQuestionsSecond,
     quantQuestions,
+    simulation?.totalTimeSeconds,
   );
 
   // Navegação

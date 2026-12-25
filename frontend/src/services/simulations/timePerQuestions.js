@@ -1,5 +1,5 @@
-export const timePerQuestions = (quantTimequestions, quantQuestions) => {
-  const totalSeconds = quantTimequestions * quantQuestions;
+export const timePerQuestions = (quantTimequestions, quantQuestions, fixedTotalSeconds = null) => {
+  const totalSeconds = fixedTotalSeconds ?? (quantTimequestions * quantQuestions);
 
   const hours = Math.floor(totalSeconds / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);

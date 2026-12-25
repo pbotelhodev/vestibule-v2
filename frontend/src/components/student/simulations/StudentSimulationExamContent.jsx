@@ -45,6 +45,7 @@ const StudentSimulationContent = ({ simulation, student, schoolMode=false, submi
   const duration = timePerQuestions(
     simulation?.timePerQuestionsSecond,
     quantQuestions,
+    simulation?.totalTimeSeconds,
   );
   const totalSeconds =
     duration.hours * 3600 + duration.minutes * 60 + duration.seconds;
@@ -72,14 +73,13 @@ const StudentSimulationContent = ({ simulation, student, schoolMode=false, submi
     .join(":");
 
   useEffect(() => {
-    if (instructions || remainingSeconds <= 0) return;
-
-    const interval = setInterval(() => {
-      setRemainingSeconds((previous) => Math.max(0, previous - 1));
-    }, 1000);
-
+    if (instructions || !startedAt) return;
+    const deadline = new Date(startedAt).getTime() + totalSeconds * 1000;
+    const tick = () => setRemainingSeconds(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)));
+    tick();
+    const interval = setInterval(tick, 250);
     return () => clearInterval(interval);
-  }, [instructions, remainingSeconds]);
+  }, [instructions, startedAt, totalSeconds]);
 
   useEffect(() => {
     if (!instructions && remainingSeconds === 0) {

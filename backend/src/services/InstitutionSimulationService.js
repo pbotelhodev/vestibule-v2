@@ -11,7 +11,7 @@ const fail=(message,status=400)=>Object.assign(new Error(message),{status,status
 const has=(v,key)=>Object.hasOwn(v,key);
 const detailInclude={_count:{select:{questions:true,attempts:true,institutions:true}},questions:{orderBy:{order:"asc"},include:{alternatives:{orderBy:{letter:"asc"}}}}};
 const reviewFields={reviewStatus:true,submittedAt:true,submittedBy:true,reviewedAt:true,reviewedBy:true,rejectionReason:true};
-const listSelect={id:true,publicId:true,title:true,description:true,subject:true,timePerQuestionsSecond:true,requiredPlan:true,published:true,deletedAt:true,createdAt:true,updatedAt:true,ownerInstitutionId:true,createdByInstitutionMemberId:true,...reviewFields,_count:{select:{questions:true,attempts:true,institutions:true}}};
+const listSelect={id:true,publicId:true,title:true,description:true,subject:true,timePerQuestionsSecond:true,totalTimeSeconds:true,requiredPlan:true,published:true,deletedAt:true,createdAt:true,updatedAt:true,ownerInstitutionId:true,createdByInstitutionMemberId:true,...reviewFields,_count:{select:{questions:true,attempts:true,institutions:true}}};
 const draftReview=()=>({reviewStatus:"DRAFT",published:false,submittedAt:null,submittedBy:null,reviewedAt:null,reviewedBy:null,rejectionReason:null});
 const nested=questions=>questions.map(({alternatives,...q})=>({...q,alternatives:{create:alternatives}}));
 function guard(actor,adminOnly=false){
@@ -138,7 +138,7 @@ async function updateSimulation(db,actor,id,input){
   if(data.published===true&&!leader(live))throw fail("Somente a gestão pode publicar.",403);
   if(status==="PENDING")throw fail("Este simulado está em análise. Aprove ou devolva antes de alterar.",409);
   if(!leader(live)&&(!["DRAFT","REJECTED"].includes(status)||previous.published))throw fail("Professores só podem editar seus rascunhos ou provas devolvidas.",403);
-  const substantive=["subject","requiredPlan","timePerQuestionsSecond","questions","references"].some(key=>has(input,key));
+  const substantive=["subject","requiredPlan","timePerQuestionsSecond","totalTimeSeconds","questions","references"].some(key=>has(input,key));
   if(substantive&&previous._count.attempts>0)throw fail("Este simulado possui tentativas. Apenas título, descrição ou publicação podem ser alterados.",409);
   if(previous.published&&substantive&&data.published===undefined)throw fail("Confirme a publicação ou retire o simulado do ar antes de editar questões.",409);
   const nextQuestions=questions??previous.questions;

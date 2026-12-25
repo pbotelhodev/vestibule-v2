@@ -62,3 +62,17 @@ test("tenant IDs and live entitlement gate every write",async()=>{
  await assert.rejects(()=>schoolExams.updateSimulation(db,actor(manager),simulation.id,{title:"Contract changed"}),{status:403});
  assert.equal((await schoolExams.getSimulation(db,actor(manager),simulation.id)).simulation.title,fixture().title);
 });
+
+test("teacher chooses a fixed exam duration or calculated per-question duration",async()=>{
+ const db=fakeDb();
+ for(const totalTimeSeconds of [0,59,61,86401,"3600"])await assert.rejects(()=>schoolExams.createSimulation(db,actor(teacher),{...fixture(),totalTimeSeconds}),{statusCode:400});
+ const {simulation}=await schoolExams.createSimulation(db,actor(teacher),{...fixture(),totalTimeSeconds:3600});
+ assert.equal(simulation.totalTimeSeconds,3600);
+ const updated=await schoolExams.updateSimulation(db,actor(teacher),simulation.id,{totalTimeSeconds:null,timePerQuestionsSecond:180});
+ assert.equal(updated.simulation.totalTimeSeconds,null);
+ assert.equal(updated.simulation.timePerQuestionsSecond,180);
+ await schoolExams.submitSimulation(db,actor(teacher),simulation.id);
+ await schoolExams.approveSimulation(db,actor(manager),simulation.id);
+ db.setAttempts(1);
+ await assert.rejects(()=>schoolExams.updateSimulation(db,actor(manager),simulation.id,{totalTimeSeconds:900,published:true}),{status:409});
+});
