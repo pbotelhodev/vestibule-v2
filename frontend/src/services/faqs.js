@@ -1,8 +1,10 @@
 export const faqs = [
-  {question:"O Vestibule é para alunos ou instituições?", answer:"Alunos podem criar uma conta individual e realizar simulados. Escolas e cursinhos podem configurar uma solução institucional personalizada."},
-  {question:"Preciso estar vinculado a uma escola?", answer:"Não. Crie uma conta individual e acompanhe seus próprios resultados."},
-  {question:"Quantos simulados posso realizar?", answer:"No Free, duas entregas por mês. No Pro e Premium, quantas provas distintas estiverem disponíveis no plano. Apenas no Premium é possível refazer uma prova concluída."},
-  {question:"Como acompanho meu desempenho?", answer:"Todos têm histórico e correção. O Pro inclui comparação mensal e desempenho por matéria; o Premium inclui recomendações priorizadas com base nas respostas."},
-  {question:"Existe correção de redação com IA?", answer:"A correção de redações por IA integra a proposta do Premium. Consulte a área de redação para verificar a disponibilidade."},
-  {question:"Preciso pagar para começar?", answer:"Não. O cadastro começa no plano Free e as opções de planos superiores estão disponíveis para consulta."},
+  {question:"O Vestibule é gratuito para começar?", answer:"Sim. Crie sua conta individual sem precisar de uma escola ou de uma assinatura paga. O plano Free inclui duas tentativas de simulado por mês, histórico e acompanhamento da meta de aprovação."},
+  {question:"Quais provas posso treinar no Vestibule?", answer:"Consulte o catálogo de simulados para encontrar provas e conteúdos de preparação disponíveis para o ENEM, vestibulares e outros processos seletivos. A disponibilidade varia conforme o catálogo e o plano."},
+  {question:"Qual é a diferença entre Free, Pro e Premium?", answer:"O Free oferece duas tentativas mensais. O Pro permite concluir simulados distintos sem limite de tentativas mensais e traz análises por matéria. O Premium acrescenta a possibilidade de refazer simulados, revisão de questões, recomendações e recursos de redação."},
+  {question:"Como funcionam os planos mensal e anual?", answer:"O Pro custa R$ 24,90 por mês e o Premium, R$ 44,90. A opção anual corresponde a dez mensalidades pelo acesso durante doze meses. Confira o valor e as condições na finalização da assinatura."},
+  {question:"Como acompanho minha evolução e descubro o que preciso estudar?", answer:"Os resultados e o histórico mostram os seus acertos. Com o Pro, você acompanha o desempenho por matéria e compara meses. No Premium, também recebe recomendações de estudo e pode guardar questões para revisar."},
+  {question:"Posso treinar redação com correção por inteligência artificial?", answer:"A área de redação do Premium oferece prática por temas e análise por competência. A correção por IA depende da disponibilidade do recurso e serve como orientação para os estudos."},
+  {question:"Posso usar o Vestibule na escola ou no cursinho?", answer:"Sim. Instituições podem ter seu próprio portal com simulados, relatórios, gestão de alunos e equipe. Você pode ter sua conta individual e contas institucionais separadas, conforme os vínculos aprovados."},
+  {question:"Preciso instalar algum aplicativo para estudar?", answer:"Não. Acesse pelo navegador em computadores, tablets ou celulares. Você precisa de conexão à internet para acessar a conta, realizar simulados e consultar seus resultados."},
 ];

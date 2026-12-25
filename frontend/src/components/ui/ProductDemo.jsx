@@ -21,7 +21,7 @@ const captions={
 };
 // Each cursor target comes from the real button bounds at capture time.
 const stages=[
-  {frame:"dashboard",ms:2300,zoom:1.035,focus:[55,40]},
+  {frame:"dashboard",ms:2300,zoom:1,focus:[50,50]},
   {frame:"dashboard",ms:1450,pointer:true,zoom:1.09},
   {frame:"dashboard",ms:520,pointer:true,click:true,zoom:1.09},
   {frame:"insights",ms:2900,zoom:1.075,focus:[56,48]},

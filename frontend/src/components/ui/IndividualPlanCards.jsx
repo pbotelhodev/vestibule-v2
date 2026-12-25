@@ -19,7 +19,7 @@ export default function IndividualPlanCards({ landing = false, referral = "" }) 
         const premium = name === "Premium";
         const target = buttonTo || (landing ? "/planos?view=user" : null);
         return (
-          <article key={name} className={"relative flex min-w-0 flex-col overflow-hidden rounded-3xl border bg-white p-6 shadow-sm sm:p-7 " + color.border + (pro ? " ring-2 ring-blue-500/25 shadow-blue-950/10" : premium ? " shadow-teal-900/10" : "")}>
+          <article key={name} className={"relative flex min-w-0 flex-col overflow-hidden rounded-3xl border bg-white shadow-sm " + (landing ? "p-5 sm:p-6 " : "p-6 sm:p-7 ") + color.border + (pro ? " ring-2 ring-blue-500/25 shadow-blue-950/10" : premium ? " shadow-teal-900/10" : "")}>
             <div className={"absolute inset-x-0 top-0 h-1 " + color.line} />
             <div className={"flex items-center gap-3 " + color.accent}>
               {createElement(Icon,{className:"size-6","aria-hidden":true})}
@@ -28,18 +28,18 @@ export default function IndividualPlanCards({ landing = false, referral = "" }) 
             <p className={"mt-3 text-xs font-semibold " + color.accent}>
               {pro ? "Recomendado para estudar com frequência" : premium ? "O plano mais completo" : "Essencial para começar"}
             </p>
-            <p className="mt-4 min-h-12 text-sm leading-6 text-slate-600">{description}</p>
-            <div className="my-6 flex items-baseline gap-1">
-              <span className={"text-4xl font-extrabold tracking-tight " + color.accent}>{price}</span>
+            <p className={(landing ? "mt-3 min-h-12 " : "mt-4 min-h-12 ") + "text-sm leading-6 text-slate-600"}>{description}</p>
+            <div className={(landing ? "my-4 " : "my-6 ") + "flex items-baseline gap-1"}>
+              <span className={(landing ? "text-3xl " : "text-4xl ") + "font-extrabold tracking-tight " + color.accent}>{price}</span>
               <span className="text-sm text-slate-500">{period}</span>
             </div>
-            <div className="border-t border-slate-100 pt-5">
-              <p className="mb-4 text-xs font-bold uppercase tracking-wider text-slate-500">O que inclui</p>
-              <ul className="space-y-3.5 text-sm text-slate-700">
+            <div className={"border-t border-slate-100 " + (landing ? "pt-4" : "pt-5")}>
+              <p className={(landing ? "mb-3 " : "mb-4 ") + "text-xs font-bold uppercase tracking-wider text-slate-500"}>O que inclui</p>
+              <ul className={(landing ? "space-y-2.5 " : "space-y-3.5 ") + "text-sm text-slate-700"}>
                 {features.map(feature => <li key={feature} className="flex items-start gap-3"><Check className={"mt-0.5 size-4 shrink-0 " + color.accent} aria-hidden="true" /><span>{feature}</span></li>)}
               </ul>
             </div>
-            <div className="mt-auto pt-8">
+            <div className={"mt-auto " + (landing ? "pt-6" : "pt-8")}>
               {target ? (
                 <Link to={withReferral(target,referral)} state={{ view: "user" }} className={"flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition " + color.button}>
                   {buttonTo ? buttonLabel : "Conhecer " + name}<ArrowRight className="size-4" />

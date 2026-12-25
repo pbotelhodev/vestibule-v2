@@ -16,8 +16,11 @@ const footerColumns = [
     title: "Para instituições",
     links: [
       { label: "Instituições", href: "/enterprise" },
-      { label: "Benefícios", href: "/enterprise" },
-      { label: "Demonstração", href: "/enterprise" },
+      { label: "Plataforma e benefícios", href: "/enterprise#plataforma" },
+      { label: "Avaliações", href: "/enterprise#avaliacoes" },
+      { label: "Implantação", href: "/enterprise#implantacao" },
+      { label: "Valores e proposta", href: "/enterprise#precos" },
+      { label: "Portal da instituição", href: "/instituicao/login" },
       { label: "Falar com especialista", href: "/contato" },
     ],
   },
@@ -36,7 +39,7 @@ const footerColumns = [
       { label: "Sobre", href: "/sobre" },
       { label: "Contato", href: "/contato" },
       { label: "Ajuda", href: "/ajuda" },
-      { label: "Dúvidas frequentes", href: "/faq" },
+      { label: "Dúvidas frequentes", href: "/#perguntas" },
       { label: "Termos e privacidade", href: "/termos-e-privacidade" },
     ],
   },
@@ -55,7 +58,7 @@ const socialLinks = [
   },
   {
     label: "Email",
-    href: "mailto:pbotelhodev@gmail.com",
+    href: "/contato",
     icon: Mail,
   },
 ];
@@ -152,9 +155,11 @@ const FooterColumn = ({ title, links }) => {
 };
 
 const SocialButton = ({ href, label, children }) => {
+  const internal = href.startsWith("/");
+  const Component = internal ? Link : "a";
   return (
-    <a
-      href={href}
+    <Component
+      {...(internal ? { to: href } : { href })}
       target={href.startsWith("https://") ? "_blank" : undefined}
       rel={href.startsWith("https://") ? "noopener noreferrer" : undefined}
       aria-label={label}
@@ -177,7 +182,7 @@ const SocialButton = ({ href, label, children }) => {
           transition-all duration-700 group-hover:left-[120%]
         "
       />
-    </a>
+    </Component>
   );
 };
 

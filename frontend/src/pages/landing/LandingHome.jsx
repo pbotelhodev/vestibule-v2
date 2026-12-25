@@ -126,7 +126,7 @@ const LandingPage = () => {
           </div>
           <article className="relative isolate mt-6 overflow-hidden rounded-2xl border border-teal-100 bg-[#073D3B] p-6 text-white sm:p-8">
             <BrandMotionLines dark className="-z-10"/>
-            <div className="relative grid items-center gap-6 md:grid-cols-[1fr_auto]"><div className="max-w-2xl"><p className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-[#9DEBDD]"><FilePenLine className="size-5"/> Vestibule Premium</p><h3 className="mt-3 text-2xl font-extrabold tracking-tight sm:text-3xl">Redação com correção por IA.</h3><p className="mt-3 max-w-xl text-sm leading-7 text-teal-50/90 sm:text-base">Pratique temas, envie suas redações e acompanhe a análise por competência. A correção por inteligência artificial está sujeita à disponibilidade do recurso.</p></div><Link to="/planos" className="inline-flex min-h-12 w-fit items-center justify-center gap-2 rounded-xl bg-[#9DEBDD] px-5 py-3 text-sm font-bold text-[#073D3B] transition hover:bg-[#BCF5EB]">Conhecer o Premium <ArrowRight className="size-4"/></Link></div>
+            <div className="relative grid items-center gap-6 md:grid-cols-[1fr_auto]"><div className="max-w-2xl"><p className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-[#9DEBDD]"><FilePenLine className="size-5"/> Vestibule Premium</p><h3 className="mt-3 text-2xl font-extrabold tracking-tight sm:text-3xl">Redação com correção por IA.</h3><p className="mt-3 max-w-xl text-sm leading-7 text-teal-50/90 sm:text-base">Pratique temas, envie suas redações e acompanhe a análise por competência. A correção por inteligência artificial está sujeita à disponibilidade do recurso.</p></div><Link to="/checkout/premium" className="inline-flex min-h-12 w-fit items-center justify-center gap-2 rounded-xl bg-[#9DEBDD] px-5 py-3 text-sm font-bold text-[#073D3B] transition hover:bg-[#BCF5EB]">Conhecer o Premium <ArrowRight className="size-4"/></Link></div>
           </article>
         </div>
       </section>
@@ -150,7 +150,7 @@ const LandingPage = () => {
           </div>
 
           <div className="mx-auto mt-8 w-full xl:mt-9 2xl:mt-10">
-            <IndividualPlanCards landing />
+            <div className="mx-auto max-w-5xl"><IndividualPlanCards landing /></div>
             <p className="mt-5 text-center text-sm text-slate-500">Todos os valores dos planos individuais são mensais.</p>
             <article className="relative isolate mt-5 flex flex-col justify-between gap-4 overflow-hidden rounded-3xl bg-[#073D3B] p-5 text-white sm:flex-row sm:items-center sm:p-6">
               <BrandMotionLines dark className="-z-10"/>

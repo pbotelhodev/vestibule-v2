@@ -1,10 +1,13 @@
-import { useLayoutEffect } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
 
 // Back/forward should also start at the top of a different route, not restore
 // an offset associated with an earlier screen. Local UI state is unaffected.
 const RouteScroll = () => {
-  const { pathname, hash } = useLocation();
+  const { pathname, hash, key } = useLocation();
+  const previousPath = useRef(pathname);
+  // Re-clicking a public home link should scroll to its top even if the URL is unchanged.
+  const publicNavigationKey = pathname === "/" || pathname === "/enterprise" ? key : null;
 
   useLayoutEffect(() => {
     const previous = window.history.scrollRestoration;
@@ -14,6 +17,8 @@ const RouteScroll = () => {
   }, []);
 
   useLayoutEffect(() => {
+    const samePage = previousPath.current === pathname;
+    previousPath.current = pathname;
     const scrollToAnchor = () => {
       if (!hash || hash === "#") return false;
       let id = hash.slice(1);
@@ -22,7 +27,7 @@ const RouteScroll = () => {
       if (!anchor) return false;
       anchor.scrollIntoView({
         block: "start",
-        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+        behavior: samePage && !window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "instant",
       });
       return true;
     };
@@ -44,7 +49,7 @@ const RouteScroll = () => {
       const frame = window.requestAnimationFrame(scrollToAnchor);
       return () => window.cancelAnimationFrame(frame);
     }
-  }, [pathname, hash]);
+  }, [pathname, hash, publicNavigationKey]);
 
   return null;
 };
