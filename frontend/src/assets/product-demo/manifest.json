@@ -1,0 +1,149 @@
+{
+  "desktop": {
+    "dashboard": {
+      "file": "desktop-dashboard.webp",
+      "coordinate": [
+        17.01,
+        30.13
+      ]
+    },
+    "catalog": {
+      "file": "desktop-catalog.webp",
+      "coordinate": [
+        22.62,
+        80.44
+      ]
+    },
+    "instructions": {
+      "file": "desktop-instructions.webp",
+      "coordinate": [
+        88.72,
+        88.71
+      ]
+    },
+    "exam": {
+      "file": "desktop-exam.webp",
+      "coordinate": [
+        64.25,
+        59.59
+      ]
+    },
+    "selected": {
+      "file": "desktop-selected.webp",
+      "coordinate": [
+        87.29,
+        96.16
+      ]
+    },
+    "result": {
+      "file": "desktop-result.webp",
+      "coordinate": null
+    },
+    "insights": {
+      "file": "desktop-insights.webp",
+      "coordinate": null
+    },
+    "priority": {
+      "file": "desktop-priority.webp",
+      "coordinate": null
+    }
+  },
+  "tablet": {
+    "dashboard": {
+      "file": "tablet-dashboard.webp",
+      "coordinate": [
+        31.28,
+        26.48
+      ]
+    },
+    "catalog": {
+      "file": "tablet-catalog.webp",
+      "coordinate": [
+        39.3,
+        50.23
+      ]
+    },
+    "instructions": {
+      "file": "tablet-instructions.webp",
+      "coordinate": [
+        83.48,
+        73.75
+      ]
+    },
+    "exam": {
+      "file": "tablet-exam.webp",
+      "coordinate": [
+        65.79,
+        54.58
+      ]
+    },
+    "selected": {
+      "file": "tablet-selected.webp",
+      "coordinate": [
+        82.85,
+        82.25
+      ]
+    },
+    "result": {
+      "file": "tablet-result.webp",
+      "coordinate": null
+    },
+    "insights": {
+      "file": "tablet-insights.webp",
+      "coordinate": null
+    },
+    "priority": {
+      "file": "tablet-priority.webp",
+      "coordinate": null
+    }
+  },
+  "mobile": {
+    "dashboard": {
+      "file": "mobile-dashboard.webp",
+      "coordinate": [
+        61.2,
+        38.93
+      ]
+    },
+    "catalog": {
+      "file": "mobile-catalog.webp",
+      "coordinate": [
+        59.75,
+        50.25
+      ]
+    },
+    "instructions": {
+      "file": "mobile-instructions.webp",
+      "coordinate": [
+        60.37,
+        97.89
+      ]
+    },
+    "exam": {
+      "file": "mobile-exam.webp",
+      "coordinate": [
+        60.37,
+        58.27
+      ]
+    },
+    "selected": {
+      "file": "mobile-selected.webp",
+      "coordinate": [
+        60.37,
+        92.36
+      ]
+    },
+    "result": {
+      "file": "mobile-result.webp",
+      "coordinate": null
+    },
+    "insights": {
+      "file": "mobile-insights.webp",
+      "coordinate": null
+    },
+    "priority": {
+      "file": "mobile-priority.webp",
+      "coordinate": null
+    }
+  }
+}
