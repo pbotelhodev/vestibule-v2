@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { useLocation } from "react-router-dom";
 import { SITE_HOST, SOCIAL_IMAGE, publicPage, structuredData } from "../../services/publicSeo";
 
@@ -12,6 +12,8 @@ function setMeta(name,value,property=false) {
 }
 export default function PublicSeo() {
   const {pathname}=useLocation();
+  // The static brand screen exists only until the first real app commit.
+  useLayoutEffect(()=>{document.getElementById("vestibule-boot")?.remove();},[]);
   useEffect(()=>{
     const page=window.location.hostname===SITE_HOST ? publicPage(pathname) : null;
     setMeta("robots",page?"index, follow, max-image-preview:large":"noindex, nofollow");

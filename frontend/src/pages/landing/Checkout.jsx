@@ -273,6 +273,7 @@ export default function Checkout() {
               </div>
               <p className="mt-4 flex items-start gap-2 text-xs leading-5 text-slate-500"><LockKeyhole className="mt-0.5 size-3.5 shrink-0"/> Os dados do cartão serão tratados exclusivamente pelo provedor de pagamentos.</p>
             </fieldset>
+            {plan==="pro"&&<div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-200 bg-teal-50/70 p-4"><div className="min-w-0 flex-1 text-left"><p className="text-sm font-bold text-[#073D3B]">Vá ainda mais longe com o Premium</p><p className="mt-1 text-xs leading-5 text-slate-600">Redação com IA quando disponível, revisão inteligente e liberdade para refazer simulados.</p></div><Link to={withReferral(checkoutPath("premium",billing,method),requestedCoupon)} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1 rounded-lg bg-[#087E76] px-3 text-xs font-bold text-white hover:bg-[#076961]">Ver Premium <ArrowRight className="size-3.5"/></Link></div>}
           </section>
           <aside className="relative isolate flex min-w-0 flex-col overflow-hidden rounded-3xl lg:sticky lg:top-6 bg-[#073D3B] p-5 text-white sm:p-6 lg:p-7">
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
@@ -292,7 +293,6 @@ export default function Checkout() {
             <ul className="my-4 grid gap-2.5 border-t border-white/15 pt-4 sm:grid-cols-2 lg:grid-cols-1 text-sm leading-5 text-teal-50/90">
               {selectedPlan.features.map(feature=><li key={feature} className="flex items-start gap-3"><Check className="mt-0.5 size-4 shrink-0 text-[#9DEBDD]" aria-hidden="true"/>{feature}</li>)}
             </ul>
-            {plan==="pro"&&<div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#9DEBDD]/35 bg-[#9DEBDD]/10 p-3"><div className="min-w-0 flex-1"><p className="flex items-center gap-1.5 text-sm font-bold text-[#9DEBDD]"><Sparkles className="size-4 shrink-0"/> Vá ainda mais longe com o Premium</p><p className="mt-1 text-xs leading-5 text-teal-50/85">Redação com IA quando disponível, revisão inteligente e liberdade para refazer simulados.</p></div><Link to={withReferral(checkoutPath("premium",billing,method),requestedCoupon)} className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1 rounded-lg bg-[#9DEBDD] px-3 text-xs font-bold text-[#073D3B] hover:bg-[#BCF5EB]">Ver Premium <ArrowRight className="size-3.5"/></Link></div>}
             <div className="mt-auto border-t border-white/15 pt-4">
               <div className="flex items-baseline justify-between gap-3 text-sm text-teal-50/75"><span>Assinatura {pricing.annual ? "anual" : "mensal"}</span><span>{selectedPlan.price}/mês</span></div>
               {pricing.annual && <div className="mt-3 flex items-center justify-between gap-3 text-sm font-semibold text-[#9DEBDD]"><span>Desconto de 2 mensalidades</span><span>− {money(pricing.savings)}</span></div>}
