@@ -59,6 +59,7 @@ enum StudentType {
 }
 
 model Student {
+  personalAddress StudentAddress?
   id                String        @id @default(uuid())
   name              String
   nickname          String?
@@ -275,6 +276,7 @@ enum StaffRole {
 }
 
 model StaffAccess {
+  personalAddress StaffAddress?
   studentId String @id
   role StaffRole
   roles StaffRole[] @default([])
@@ -388,6 +390,7 @@ model InstitutionProfile {
 }
 
 model InstitutionTeamMember {
+  personalAddress InstitutionMemberAddress?
   id String @id @default(uuid())
   institutionId String
   name String
@@ -770,4 +773,22 @@ model InstitutionSession {
   member InstitutionTeamMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
   @@index([memberId])
   @@index([expiresAt])
+}
+
+model StudentAddress {
+  ownerId String @id
+  data Json
+  owner Student @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+}
+
+model StaffAddress {
+  ownerId String @id
+  data Json
+  owner StaffAccess @relation(fields: [ownerId], references: [studentId], onDelete: Cascade)
+}
+
+model InstitutionMemberAddress {
+  ownerId String @id
+  data Json
+  owner InstitutionTeamMember @relation(fields: [ownerId], references: [id], onDelete: Cascade)
 }

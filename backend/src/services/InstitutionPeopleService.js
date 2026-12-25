@@ -98,6 +98,9 @@ async function listTeam(db,actor,query={}){
   return paginate(rows.map(row=>publicMember(row,ctx.institution.logoUrl)),total,p);
  });
 }
+async function teamMemberDetail(db,actor,id){
+ assertId(id);return readTx(db,async tx=>{const ctx=await live(tx,actor);assertManager(ctx);const row=await tx.institutionTeamMember.findFirst({where:{id,institutionId:ctx.institution.id},select:memberSelect});if(!row||row.institutionId!==ctx.institution.id)throw fail("Integrante não encontrado.",404);const address=await tx.institutionMemberAddress.findUnique({where:{ownerId:id},select:{data:true}});return {item:{...publicMember(row,ctx.institution.logoUrl),address:address?.data??null}};});
+}
 async function duplicateTeamEmail(tx,institutionId,email,exceptId){
  if(await tx.institutionTeamMember.findFirst({where:{institutionId,email:{equals:email,mode:"insensitive"},...(exceptId?{id:{not:exceptId}}:{})},select:{id:true}}))throw fail("Já existe uma pessoa com este e-mail nesta instituição.",409);
 }
@@ -280,4 +283,4 @@ async function setPlatformMemberCredentials(db,staff,institutionId,id,input){
   return {item:publicMember(item)};
  });
 }
-module.exports={overview,listTeam,updateOwnProfile,createTeamMember,updateTeamMember,listStudents,createStudent,listMemberships,reviewMembership,unlinkStudent,studentDetail,getPlatformMemberCredentials,setPlatformMemberCredentials,subjectsValue,institutionStudentWhere};
+module.exports={overview,listTeam,teamMemberDetail,updateOwnProfile,createTeamMember,updateTeamMember,listStudents,createStudent,listMemberships,reviewMembership,unlinkStudent,studentDetail,getPlatformMemberCredentials,setPlatformMemberCredentials,subjectsValue,institutionStudentWhere};

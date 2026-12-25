@@ -42,3 +42,11 @@ test("student overview exposes availability rather than commercial contract info
  for(const field of ["contractActive","moduleIds","modules","source","planStatus","planStartsAt","planEndsAt","monthlyPriceCents"])assert.equal(Object.hasOwn(result,field),false,field);
  assert.deepEqual(result.catalog,[]);
 });
+
+test("school catalog identifies source and teacher without leaking identities from other schools",async()=>{
+ const {presentSchoolCatalog}=require("../src/services/SchoolStudentService");
+ const db={simulation:{findMany:async({where})=>{assert.equal(where.ownerInstitutionId,"school-id");return [{id:"own",createdByInstitutionMemberId:"teacher"}]}},institutionTeamMember:{findMany:async({where})=>{assert.equal(where.institutionId,"school-id");return [{id:"teacher",name:"Professor Teste",role:"TEACHER",isMaster:false}]}}};
+ const rows=[{id:"own",publicId:"own-p",title:"Matemática",privateSchoolExam:true,questions:[{}]},{id:"global",publicId:"global-p",title:"ENEM",privateSchoolExam:false,questions:[]}];
+ const items=await presentSchoolCatalog(db,{id:"school-id",name:"Escola Teste"},rows,new Set(["own"]));
+ assert.equal(items[0].origin,"Simulado · Escola Teste");assert.equal(items[0].authorName,"Professor Teste");assert.equal(items[0].authorRole,"Professor(a)");assert.equal(items[0].completed,true);assert.equal(items[1].origin,"Simulado Vestibule");assert.equal(items[1].authorName,"Equipe Vestibule");assert.equal(Object.hasOwn(items[0],"createdByInstitutionMemberId"),false);
+});

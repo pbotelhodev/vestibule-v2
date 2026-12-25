@@ -10,6 +10,7 @@ import { userPlansData } from "../../../services/userPlans";
 import { getPlanExpiry } from "../../../services/planExpiry";
 import StudentSupportPanel from "./StudentSupportPanel";
 import EmailChangeButton from "../../../components/ui/EmailChangeButton";
+import ProfileAddressCard from "../../../components/ui/ProfileAddressCard";
 import api from "../../../services/api";
 import ImageUpload from "../../../components/ui/ImageUpload";
 import MediaImage from "../../../components/ui/MediaImage";
@@ -146,6 +147,7 @@ export default function StudentProfile(){
           <button type="submit" disabled={busy} className={`justify-self-start rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:opacity-60 ${theme.button}`}>Atualizar senha</button>
         </form>}
       </section>
+      <ProfileAddressCard api={api} endpoint="/student/address" panelClass={cardClass} buttonClass={"rounded-lg px-4 py-2.5 text-sm font-semibold text-white "+theme.button} inputClass={inputClass}/>
       <StudentSupportPanel theme={theme} cardClass={cardClass}/>
     </section>
   );

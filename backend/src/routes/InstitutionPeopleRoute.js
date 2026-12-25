@@ -9,6 +9,7 @@ const limit=rateLimit({windowMs:10*60*1000,limit:60,standardHeaders:"draft-7",le
 router.get("/overview",roles,handle(req=>svc.overview(db(),req.member)));
 router.patch("/profile",roles,limit,handle(req=>svc.updateOwnProfile(db(),req.member,req.body)));
 router.get("/team",manager,handle(req=>svc.listTeam(db(),req.member,req.query)));
+router.get("/team/:id",manager,handle(req=>svc.teamMemberDetail(db(),req.member,req.params.id)));
 router.post("/team",manager,limit,handle(req=>svc.createTeamMember(db(),req.member,req.body),201));
 router.patch("/team/:id",manager,limit,handle(req=>svc.updateTeamMember(db(),req.member,req.params.id,req.body)));
 router.get("/students",roles,handle(req=>svc.listStudents(db(),req.member,req.query)));

@@ -2,6 +2,7 @@ import {useState} from "react";
 import {Check, Eye, EyeOff, LoaderCircle, LockKeyhole, UserRound} from "lucide-react";
 import {staffApi as api} from "../../services/staffAuth";
 import {formatPhone} from "../../services/formatters";
+import ProfileAddressCard from "../../components/ui/ProfileAddressCard";
 import ImageUpload from "../../components/ui/ImageUpload";
 import MediaImage from "../../components/ui/MediaImage";
 
@@ -58,5 +59,6 @@ export default function StaffProfile({staff,onSaved}){
     <PasswordInput id="staff-confirm-password" labelText="Confirmar nova senha" value={confirmPassword} onChange={setConfirmPassword} autoComplete="new-password" required={!!newPassword} minLength={newPassword?8:undefined}/>
    </div><p className="mt-4 text-xs text-slate-500">Ao mudar o usuário ou a senha, as demais sessões internas serão encerradas. Sua conta de aluno permanecerá inalterada.</p>{!matches&&<p className="mt-2 text-xs text-rose-700">As novas senhas ainda não coincidem.</p>}{error&&<Notice>{error}</Notice>}{notice&&<Notice type="success">{notice}</Notice>}<footer className="mt-6 flex justify-end border-t border-slate-100 pt-4"><button type="submit" className={primary} disabled={busy||!securityChanged||!currentPassword||!matches||!validUsername}>{busy?<LoaderCircle className="size-4 animate-spin"/>:<LockKeyhole className="size-4"/>}Atualizar acesso</button></footer></form>}
   </section>
+  {tab==="profile"&&<div className="mt-5"><ProfileAddressCard api={api} endpoint="/staff/me/address" panelClass={panel} buttonClass={primary} inputClass={field}/></div>}
  </>;
 }
