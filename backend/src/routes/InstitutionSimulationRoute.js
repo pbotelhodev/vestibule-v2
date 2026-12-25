@@ -2,6 +2,7 @@ const express=require("express");
 const {rateLimit}=require("express-rate-limit");
 const {requireInstitutionRole}=require("../middlewares/institutionIdentity");
 const service=require("../services/InstitutionSimulationService");
+const corrections=require("../services/InstitutionAnswerKeyCorrectionService");
 const defaultDb=()=>require("../db/prisma");
 
 function createInstitutionSimulationRouter(database=null,roleMiddleware=requireInstitutionRole){
@@ -15,6 +16,10 @@ function createInstitutionSimulationRouter(database=null,roleMiddleware=requireI
   try{res.status(status).json(await fn(req));}
   catch(error){if(error.status||error.statusCode)return res.status(error.status||error.statusCode).json({message:error.message,error:error.message});next(error);}
  };
+ router.get("/answer-key-corrections",roles,handle(req=>corrections.list(db(),actor(req),req.query)));
+ router.get("/answer-key-corrections/:id/results",manager,handle(req=>corrections.listResults(db(),actor(req),req.params.id,req.query)));
+ router.post("/answer-key-corrections/:id/decision",manager,limit,handle(req=>corrections.decide(db(),actor(req),req.params.id,req.body)));
+ router.post("/simulations/:id/answer-key-corrections",roles,limit,handle(req=>corrections.request(db(),actor(req),req.params.id,req.body),201));
  router.get("/question-bank",roles,handle(req=>service.listQuestionBank(db(),actor(req),req.query)));
  router.get("/simulations",roles,handle(req=>service.listSimulations(db(),actor(req),req.query)));
  router.post("/simulations",roles,limit,handle(req=>service.createSimulation(db(),actor(req),req.body),201));
