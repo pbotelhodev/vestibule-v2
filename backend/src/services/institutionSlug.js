@@ -10,6 +10,7 @@ function institutionSlugCandidates(name){
   let tokens=String(name??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().match(/[a-z0-9]+/g)||[];
   if(tokens.length>2&&tokens[0]==="escola"&&["estadual","municipal"].includes(tokens[1]))tokens=tokens.slice(2);
   if(tokens.length>2&&tokens[0]==="e"&&tokens[1]==="e")tokens=tokens.slice(2);
+  tokens=tokens.slice(-2);
   let base=tokens.join("").slice(0,63);
   if(base.length<3||reserved.has(base))base=("escola"+base).slice(0,63);
   const inverted=(tokens.slice(1).join("")+tokens[0]).slice(0,63);

@@ -8,6 +8,8 @@ const student={id:"student",role:"STUDENT",status:"ACTIVE",institutionCode:null,
 test("readable DNS slug strips accents and uses reversed words then numeric suffix on collisions",async()=>{
  assert.deepEqual(institutionSlugCandidates("Colégio Sólido"),["colegiosolido","solidocolegio"]);
  assert.equal(institutionSlugCandidates("Escola Estadual Elpídio Fonseca")[0],"elpidiofonseca");
+ assert.deepEqual(institutionSlugCandidates("Doutor Bento Magalhães"),["bentomagalhaes","magalhaesbento"]);
+ assert.equal(institutionSlugCandidates("Escola Estadual Doutor Bento Magalhães")[0],"bentomagalhaes");
  const taken=new Set(["colegiosolido"]);
  const tx={student:{findFirst:async({where})=>taken.has(where.institutionCode.equals)?{id:"existing"}:null}};
  assert.equal(await allocateInstitutionSlug(tx,"Colégio Sólido"),"solidocolegio");

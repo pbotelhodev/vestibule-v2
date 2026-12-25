@@ -47,11 +47,11 @@ export default function StaffLogin() {
         <p className="text-xs font-medium text-teal-50/65">Vestibule • Gestão de colaboradores</p>
       </aside>
       <section className="flex min-h-dvh min-w-0 flex-col px-5 py-6 sm:px-10 sm:py-8 lg:px-12 xl:px-20">
-        <header className="mx-auto flex w-full max-w-[420px] items-center justify-between gap-3">
-          <div className="[&_img]:max-h-12 [&_img]:max-w-38 [&_img]:object-contain"><Logo variant="teal"/></div>
-          <Link to="/" className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-500 hover:text-teal-800 lg:hidden"><ArrowLeft size={16}/> Voltar</Link>
+        <div className="mx-auto flex w-full max-w-[420px] flex-1 flex-col justify-center py-6 sm:py-8">
+          <header className="mx-auto grid w-full grid-cols-[1fr_minmax(0,auto)_1fr] max-w-[420px] items-center gap-2 mb-7 sm:mb-9">
+          <div className="col-start-2 flex h-16 w-[min(42vw,13rem)] min-w-0 items-center justify-center sm:h-20 [&_div]:h-full [&_div]:w-full [&_img]:h-full [&_img]:w-full [&_img]:object-contain"><Logo variant="teal"/></div>
+          <Link to="/" className="col-start-3 inline-flex items-center justify-self-end gap-1.5 text-sm font-semibold text-slate-500 hover:text-teal-800 lg:hidden"><ArrowLeft size={16}/> Voltar</Link>
         </header>
-        <div className="mx-auto flex w-full max-w-[420px] flex-1 flex-col justify-center py-12">
           <h1 className="text-[36px] font-extrabold leading-tight tracking-[-.045em] text-[#102b3b] sm:text-[42px]">Acesse a gestão.</h1>
           <p className="mt-3 text-[15px] leading-6 text-slate-500">Entre com seu usuário de colaborador. Seu acesso de estudante é independente.</p>
           <form onSubmit={handleSubmit} className="mt-8 space-y-5">

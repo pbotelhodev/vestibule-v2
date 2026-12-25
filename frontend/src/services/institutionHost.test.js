@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {tenantFromHostname,tenantUrl,institutionPageUrl,mainSiteUrl} from "./institutionHost.js";
+import {tenantFromHostname,tenantUrl,institutionPageUrl,mainSiteUrl,institutionShortName} from "./institutionHost.js";
 test("domain uses only the assigned canonical institutional code",()=>{
  assert.equal(tenantFromHostname("colegiofoco.vestibule.com.br"),"colegiofoco");
  assert.equal(tenantFromHostname("colegiofoco.localhost",true),"colegiofoco");
@@ -20,3 +20,5 @@ test("institution and personal portals use separate canonical origins",()=>{
  assert.equal(institutionPageUrl("api","/aluno",local,true),null);
  assert.equal(institutionPageUrl("bad.example","/aluno",local,true),null);
 });
+
+test("institution brand uses last two names without altering the official name",()=>{assert.equal(institutionShortName("ESCOLA ESTADUAL ELPÍDIO FONSECA"),"ELPÍDIO FONSECA");assert.equal(institutionShortName("Doutor Bento Magalhães"),"Bento Magalhães");assert.equal(institutionShortName("Colégio Foco"),"Colégio Foco");});

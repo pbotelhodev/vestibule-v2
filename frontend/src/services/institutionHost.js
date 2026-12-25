@@ -19,3 +19,5 @@ export function mainSiteUrl(path="/",location=globalThis.location,dev=import.met
  const local=dev&&(["localhost","127.0.0.1","[::1]"].includes(location?.hostname)||location?.hostname?.endsWith(".localhost"));
  return (local?"http://localhost:"+(location.port||"5173"):"https://vestibule.com.br")+path;
 }
+
+export function institutionShortName(name){return String(name??"").trim().split(/\s+/).slice(-2).join(" ");}

@@ -74,11 +74,11 @@ export default function LoginPage() {
         <p className="relative text-xs font-medium text-teal-50/65">Planeje. Pratique. Evolua.</p>
       </aside>
       <section className="flex min-h-dvh min-w-0 flex-col px-5 py-6 sm:px-10 sm:py-8 lg:px-12 xl:px-20">
-        <header className="mx-auto flex w-full max-w-[420px] items-center justify-between gap-3">
-          <div className="[&_img]:max-h-12 [&_img]:max-w-38 [&_img]:object-contain">{tenant?.logo?<img src={tenant.logo} alt={tenant.name} className="max-h-12 max-w-40 object-contain" referrerPolicy="no-referrer"/>:<Logo variant="teal"/>}</div>
-          <button type="button" onClick={()=>checkoutReturn?navigate(checkoutReturn):window.history.state?.idx>0?navigate(-1):navigate("/")} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-2 text-sm font-semibold text-slate-500 hover:bg-teal-50 hover:text-teal-800 lg:hidden"><ArrowLeft className="size-4"/> Voltar</button>
+        <div className="mx-auto flex w-full max-w-[420px] flex-1 flex-col justify-center py-6 sm:py-8">
+          <header className="mx-auto grid w-full grid-cols-[1fr_minmax(0,auto)_1fr] max-w-[420px] items-center gap-2 mb-7 sm:mb-9">
+          <div className="col-start-2 flex h-16 w-[min(42vw,13rem)] min-w-0 items-center justify-center sm:h-20 [&_div]:h-full [&_div]:w-full [&_img]:h-full [&_img]:w-full [&_img]:object-contain">{tenant?.logo?<img src={tenant.logo} alt={tenant.name} className="max-h-12 max-w-40 object-contain" referrerPolicy="no-referrer"/>:<Logo variant="teal"/>}</div>
+          <button type="button" onClick={()=>checkoutReturn?navigate(checkoutReturn):window.history.state?.idx>0?navigate(-1):navigate("/")} className="col-start-3 inline-flex shrink-0 items-center justify-self-end gap-1.5 rounded-lg px-2 py-2 text-sm font-semibold text-slate-500 hover:bg-teal-50 hover:text-teal-800 lg:hidden"><ArrowLeft className="size-4"/> Voltar</button>
         </header>
-        <div className="mx-auto flex w-full max-w-[420px] flex-1 flex-col justify-center py-12 sm:py-14">
           {accountAccess?<AccountAccessNotice key={accountAccess.supportToken} access={accountAccess} onBack={()=>setAccountAccess(null)}/>:<>
           <div>
             {tenant&&<p className="mb-2 text-sm font-semibold text-[var(--inst-primary,#087E76)]">{tenant.name}</p>}<h1 className="text-[36px] font-extrabold leading-tight tracking-[-.045em] text-[#102b3b] sm:text-[42px]">{tenant?"Entre como aluno":"Bem-vindo de volta."}</h1>

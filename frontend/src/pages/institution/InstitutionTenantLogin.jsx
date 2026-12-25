@@ -9,6 +9,7 @@ import {loginStudent} from "../../services/authServices";
 import {clearPersonalSpace} from "../../services/studentSpace";
 
 import {getInstitutionToken,institutionLogin,institutionError} from "./institutionAuth";
+import {institutionShortName} from "../../services/institutionHost";
 import {useInstitutionTenant} from "./institutionTenantContext";
 import InstitutionLoginMode from "./InstitutionLoginMode";
 
@@ -41,9 +42,9 @@ export default function InstitutionTenantLogin({mode}){
    <p className="flex items-center gap-2 text-xs font-medium text-white/70"><ShieldCheck size={15}/> Portal institucional • Powered by Vestibule</p>
   </aside>
   <section className="flex min-h-dvh min-w-0 flex-col px-5 py-5 sm:px-10 sm:py-6 lg:px-12 xl:px-20">
-   <header className="mx-auto flex w-full max-w-[460px] min-h-12 items-center justify-between gap-3"><div className="flex min-w-0 items-center [&_img]:max-h-12 [&_img]:max-w-40 [&_img]:object-contain">{tenant.logo?<img src={tenant.logo} alt={tenant.name} className="max-h-12 max-w-40 object-contain" referrerPolicy="no-referrer"/>:<Logo variant="teal"/>}</div><Link to="/" className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-2 text-sm font-semibold text-slate-500 hover:bg-slate-50 lg:hidden"><ArrowLeft size={16}/> Voltar</Link></header>
    <div className="mx-auto flex w-full max-w-[460px] flex-1 flex-col justify-center py-5 sm:py-6 2xl:py-10">
-    <div className="mb-2"><p className="text-sm font-semibold text-[var(--inst-primary)]">{tenant.name}</p><h1 className="mt-2 text-[34px] font-extrabold leading-tight tracking-[-.045em] text-[#102b3b] sm:text-[40px]">Acesse sua conta.</h1><p className="mt-2 text-[15px] leading-6 text-slate-500">Escolha seu perfil e entre com e-mail e senha.</p></div>
+          <header className="mx-auto grid w-full grid-cols-[1fr_minmax(0,auto)_1fr] max-w-[460px] min-h-12 items-center gap-2 mb-7 sm:mb-9"><div className="col-start-2 flex min-w-0 flex-col items-center justify-center gap-2 text-center"><div className="flex h-20 w-[min(42vw,15rem)] items-center justify-center sm:h-24 [&_div]:h-full [&_div]:w-full [&_img]:h-full [&_img]:w-full [&_img]:object-contain">{tenant.logo?<img src={tenant.logo} alt={tenant.name} className="h-full w-full object-contain" referrerPolicy="no-referrer"/>:<Logo variant="teal"/>}</div><p className="max-w-[min(46vw,15rem)] break-words text-sm font-semibold leading-tight text-[var(--inst-primary)]">{institutionShortName(tenant.name)}</p></div><Link to="/" className="col-start-3 inline-flex shrink-0 items-center justify-self-end gap-1.5 rounded-lg px-2 py-2 text-sm font-semibold text-slate-500 hover:bg-slate-50 lg:hidden"><ArrowLeft size={16}/> Voltar</Link></header>
+    <div className="mb-2"><h1 className="text-[34px] font-extrabold leading-tight tracking-[-.045em] text-[#102b3b] sm:text-[40px]">Acesse sua conta.</h1><p className="mt-2 text-[15px] leading-6 text-slate-500">Escolha seu perfil e entre com e-mail e senha.</p></div>
     <InstitutionLoginMode/>
     {access?<div className="mt-6"><AccountAccessNotice key={access.supportToken} access={access} onBack={()=>setAccess(null)}/></div>:<form onSubmit={submit} className="mt-5 space-y-4">
      <label className="block text-sm font-semibold text-slate-800" htmlFor="tenant-login-email">E-mail<input id="tenant-login-email" className={input} type="email" autoComplete="username" maxLength={254} required value={email} onChange={e=>setEmail(e.target.value)} placeholder="Seu e-mail"/></label>
