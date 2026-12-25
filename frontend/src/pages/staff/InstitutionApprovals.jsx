@@ -136,9 +136,9 @@ function Dialog({request,busy,onClose,children}){
  </section></div>;
 }
 
-export default function InstitutionApprovals({staffRole}){
+export default function InstitutionApprovals({staffRole,historyOnly=false}){
  const isAdmin=staffRole==="ADMIN";
- const [status,setStatus]=useState("PENDING"),[query,setQuery]=useState(""),[search,setSearch]=useState(""),[page,setPage]=useState(1),[version,setVersion]=useState(0);
+ const [status,setStatus]=useState(historyOnly?"APPROVED":"PENDING"),[query,setQuery]=useState(""),[search,setSearch]=useState(""),[page,setPage]=useState(1),[version,setVersion]=useState(0);
  const [response,setResponse]=useState({key:null,data:null,error:""});
  const [selected,setSelected]=useState(null),[detailVersion,setDetailVersion]=useState(0),[detail,setDetail]=useState({key:null,request:null,error:""});
  const [price,setPrice]=useState(""),[termsConfirmed,setTermsConfirmed]=useState(false);
@@ -146,17 +146,17 @@ export default function InstitutionApprovals({staffRole}){
  const key=JSON.stringify([status,search,page,version]),loading=response.key!==key,data=loading?null:response.data,error=loading?"":response.error;
  const selectedId=selected?.id??null,detailKey=selectedId+":"+detailVersion,detailLoading=Boolean(selectedId)&&detail.key!==detailKey;
  const current=detail.key===detailKey&&detail.request?detail.request:selected;
- const canDecide=isAdmin&&!detailLoading&&!detail.error&&current?.status==="PENDING";
+ const canDecide=isAdmin&&!historyOnly&&!detailLoading&&!detail.error&&current?.status==="PENDING";
  const unknown=current?comparison(current).unknown:true,addendum=current?.action==="CONTRACT_ADDENDUM";
  const enteredPrice=/^\d{1,7}(?:[.,]\d{1,2})?$/.test(price.trim())?Math.round(Number(price.trim().replace(",","."))*100):null;
  const validPrice=enteredPrice!=null&&enteredPrice>=0&&enteredPrice<=100000000;
  useEffect(()=>{
   const controller=new AbortController();
-  api.get("/staff/institution-approvals",{signal:controller.signal,params:{page,pageSize:PAGE_SIZE,...(status!=="ALL"?{status}:{}),...(search?{search}:{})}}).then(({data:result})=>{
+  api.get(historyOnly?"/staff/institution-approvals/approved-addenda":"/staff/institution-approvals",{signal:controller.signal,params:{page,pageSize:PAGE_SIZE,...(!historyOnly&&status!=="ALL"?{status}:{}),...(search?{search}:{})}}).then(({data:result})=>{
    if(controller.signal.aborted)return;const last=Math.max(1,Math.ceil(Number(result?.total||0)/Number(result?.pageSize||PAGE_SIZE)));if(page>last){setPage(last);return;}setResponse({key,data:result,error:""});
   }).catch(e=>{if(!controller.signal.aborted)setResponse({key,data:null,error:errorText(e)});});
   return()=>controller.abort();
- },[status,search,page,key]);
+ },[status,search,page,key,historyOnly]);
  useEffect(()=>{
   if(!selectedId)return;
   const controller=new AbortController();
@@ -190,18 +190,18 @@ export default function InstitutionApprovals({staffRole}){
   <section className={panel}>
     <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
       <div className="min-w-0 flex-1">
-        <h2 className="font-semibold text-[#17332f]">{isAdmin?"Alterações institucionais":"Minhas solicitações e aditivos das escolas"}</h2>
+        <h2 className="font-semibold text-[#17332f]">{historyOnly?"Aditivos aprovados":isAdmin?"Alterações institucionais":"Minhas solicitações e aditivos das escolas"}</h2>
         <p className="mt-1 text-xs text-slate-500">{data?Number(data.total||0).toLocaleString("pt-BR"):"—"} registro(s)</p>
       </div>
       <div className="flex w-full min-w-0 flex-wrap items-center gap-2 lg:w-auto">
-        <select aria-label="Filtrar situação" className={field+" !w-auto"} value={status} onChange={event=>changeStatus(event.target.value)}>
+        {!historyOnly&&<select aria-label="Filtrar situação" className={field+" !w-auto"} value={status} onChange={event=>changeStatus(event.target.value)}>
           {[["PENDING","Pendentes"],["APPROVED","Aprovadas"],["REJECTED","Rejeitadas"],["ALL","Todas"]].map(([value,label])=><option key={value} value={value}>{label}</option>)}
-        </select>
+        </select>}
         <form onSubmit={searchSubmit} className="flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:flex-nowrap">
           <label className="relative min-w-40 flex-1">
             <span className="sr-only">Pesquisar solicitações</span>
             <Search className="pointer-events-none absolute left-3.5 top-3.5 size-4 text-slate-400"/>
-            <input type="search" maxLength={100} value={query} onChange={event=>setQuery(event.target.value)} className={field+" pl-10"} placeholder={isAdmin?"Instituição, colaborador ou ação":"Instituição ou ação"}/>
+            <input type="search" maxLength={100} value={query} onChange={event=>setQuery(event.target.value)} className={field+" pl-10"} placeholder={historyOnly?"Instituição, solicitante ou aprovador":isAdmin?"Instituição, colaborador ou ação":"Instituição ou ação"}/>
           </label>
           <button type="submit" className={primary} disabled={loading}>Buscar</button>
           {(query||search)&&<button type="button" onClick={clearSearch} className={secondary}>Limpar</button>}
@@ -214,18 +214,19 @@ export default function InstitutionApprovals({staffRole}){
       <div className="w-full overflow-x-auto rounded-xl border border-slate-100">
         <table className="w-full min-w-155 border-collapse text-left text-sm">
           <thead className="bg-[#f5f9f8]"><tr className="border-b border-slate-100 text-[11px] font-semibold uppercase tracking-[.09em] text-slate-500">
-            {["Instituição",...(isAdmin?["Solicitante"]:[]),"Alteração","Cadastro","Status","Ações"].map(label=><th key={label} scope="col" className="whitespace-nowrap px-4 py-3.5">{label}</th>)}
+            {(historyOnly?["Instituição","Solicitante","Aprovado por","Solicitado em","Aprovado em","Valor mensal/aluno","Ações"]:["Instituição",...(isAdmin?["Solicitante"]:[]),"Alteração","Cadastro","Status","Ações"]).map(label=><th key={label} scope="col" className="whitespace-nowrap px-4 py-3.5">{label}</th>)}
           </tr></thead>
           <tbody>{data.items.map(item=><tr key={item.id} className="border-b border-slate-100 align-middle last:border-0 hover:bg-slate-50/60">
             <td className="px-4 py-4 text-slate-700"><p className="font-semibold text-[#17332f]">{institutionText(item)}</p></td>
             {isAdmin&&<td className="px-4 py-4 text-slate-700">{item.requesterName||"Colaborador"}</td>}
+            {historyOnly?<><td className="px-4 py-4 text-slate-700"><p className="font-semibold text-[#17332f]">{item.reviewerName||"Nome indisponível"}</p>{!item.reviewerName&&item.reviewedBy&&<p className="mt-1 max-w-36 break-all text-xs text-slate-500">{item.reviewedBy}</p>}</td><td className="whitespace-nowrap px-4 py-4 text-xs text-slate-700">{fmtDate(item.createdAt)}</td><td className="whitespace-nowrap px-4 py-4 text-xs text-slate-700">{fmtDate(item.reviewedAt)}</td><td className="whitespace-nowrap px-4 py-4 text-sm font-semibold text-teal-800">{item.result?.profile?.pricePerStudentCents!=null?money(item.result.profile.pricePerStudentCents):"—"}</td></>:<>
             <td className="px-4 py-4 text-slate-700"><p>{actionText(item)}</p>{resourceText(item)&&resourceText(item)!==institutionText(item)&&<p className="mt-1 text-xs text-slate-500">{resourceText(item)}</p>}</td>
             <td className="whitespace-nowrap px-4 py-4 text-xs text-slate-700">{fmtDate(item.createdAt)}</td>
-            <td className="px-4 py-4"><Badge status={item.status}/></td>
+            <td className="px-4 py-4"><Badge status={item.status}/></td></>}
             <td className="px-4 py-4"><button type="button" className={secondary} onClick={()=>open(item)}><Eye className="size-3.5"/>{isAdmin&&item.status==="PENDING"?"Revisar":"Visualizar"}</button></td>
           </tr>)}</tbody>
         </table>
-      </div>:<div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-5 py-8 text-center"><p className="text-sm leading-relaxed text-slate-500">{status==="PENDING"?"Nenhuma solicitação pendente.":"Nenhum registro encontrado."}</p></div>}
+      </div>:<div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-5 py-8 text-center"><p className="text-sm leading-relaxed text-slate-500">{historyOnly?"Nenhum aditivo aprovado encontrado.":status==="PENDING"?"Nenhuma solicitação pendente.":"Nenhum registro encontrado."}</p></div>}
     {!loading&&!error&&data&&<footer className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4"><span className="text-xs font-medium text-slate-500">{data.total??0} registro(s) · página {page} de {maxPage}</span><div className="flex gap-2"><button type="button" aria-label="Página anterior" className={secondary} disabled={page<=1} onClick={()=>setPage(n=>n-1)}><ChevronLeft className="size-4"/></button><button type="button" aria-label="Próxima página" className={secondary} disabled={page>=maxPage} onClick={()=>setPage(n=>n+1)}><ChevronRight className="size-4"/></button></div></footer>}
   </section>
   {selected&&current&&<Dialog request={current} busy={Boolean(working)} onClose={close}><div className="space-y-5 p-5 sm:p-6">

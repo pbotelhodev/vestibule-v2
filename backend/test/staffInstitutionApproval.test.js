@@ -104,7 +104,7 @@ test("changed snapshots and revoked commercial permission cannot be applied; adm
 test("approval router declares admin-only decisions and commercial/admin reads",async()=>{
  const router=require("../src/routes/StaffInstitutionApprovalRoute");
  for(const layer of router.stack.filter(layer=>layer.route)){
-   const decision=layer.route.path.endsWith("/approve")||layer.route.path.endsWith("/reject");
+   const decision=layer.route.path.endsWith("/approve")||layer.route.path.endsWith("/reject")||layer.route.path.endsWith("/approved-addenda");
    const gate=layer.route.stack[0].handle;
    for(const actor of [admin,sales,content]){
       let passed=false,status=200;
@@ -114,4 +114,13 @@ test("approval router declares admin-only decisions and commercial/admin reads",
       assert.equal(status,allowed?200:403);
    }
  }
+});
+
+test("approved addenda history is admin-only, filters by action and outcome, preserves stored actor names",async()=>{
+ await assert.rejects(()=>svc.listApprovedAddenda({},sales,{}),{status:403});
+ await assert.rejects(()=>svc.listApprovedAddenda({},content,{}),{status:403});
+ const row={id:"addendum",action:"CONTRACT_ADDENDUM",status:"APPROVED",institutionId:"school",requestedBy:"manager",reviewedBy:"reviewer",before:{institution:{name:"Historic school"},requester:{name:"Historic manager"}},result:{reviewer:{name:"Historic approver"},profile:{pricePerStudentCents:1590}}};
+ const tx={institutionChangeRequest:{findMany:async({where,orderBy})=>{assert.equal(where.action,"CONTRACT_ADDENDUM");assert.equal(where.status,"APPROVED");assert.equal(orderBy[0].reviewedAt,"desc");return [row]},count:async({where})=>{assert.equal(where.status,"APPROVED");return 1}},student:{findMany:async()=>[{id:"school",name:"Renamed school"},{id:"reviewer",name:"Renamed approver"}]}};
+ const result=await svc.listApprovedAddenda({$transaction:async fn=>fn(tx)},admin,{status:"PENDING"});
+ assert.equal(result.total,1);assert.equal(result.items[0].institutionName,"Historic school");assert.equal(result.items[0].requesterName,"Historic manager");assert.equal(result.items[0].reviewerName,"Historic approver");
 });

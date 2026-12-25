@@ -31,7 +31,7 @@ function guard(staff,role){
  if(role==="QUEUE"&&hasStaffRole(staff,"ADMIN"))throw fail("Acesso não autorizado.",403);
  return staff.studentId;
 }
-const staffSelect={studentId:true,role:true,roles:true,active:true,removedAt:true,student:{select:{id:true,role:true,status:true}}};
+const staffSelect={studentId:true,role:true,roles:true,active:true,removedAt:true,displayName:true,student:{select:{id:true,name:true,role:true,status:true}}};
 async function activeStaff(tx,id,role){
  const staff=await tx.staffAccess.findUnique({where:{studentId:id},select:staffSelect});
  guard(staff,role);
@@ -152,7 +152,7 @@ async function enrich(db,rows){
  const ids=[...new Set(rows.flatMap(row=>[row.requestedBy,row.reviewedBy,row.institutionId]).filter(Boolean))];
  const people=ids.length?await db.student.findMany({where:{id:{in:ids}},select:{id:true,name:true}}):[];
  const names=new Map(people.map(row=>[row.id,row.name]));
- return rows.map(row=>({...row,requesterName:row.action===account.ACTION?row.before?.requester?.name||"Gestor da instituição":names.get(row.requestedBy)||null,reviewerName:names.get(row.reviewedBy)||null,institutionName:names.get(row.institutionId)||row.before?.institution?.name||row.before?.lead?.institutionName||(row.action==="CREATE_INSTITUTION"?row.payload?.name:null)||null,resourceName:resourceName(row)}));
+ return rows.map(row=>({...row,requesterName:row.action===account.ACTION?row.before?.requester?.name||"Gestor da instituição":names.get(row.requestedBy)||null,reviewerName:row.result?.reviewer?.name||names.get(row.reviewedBy)||null,institutionName:(row.action===account.ACTION?row.before?.institution?.name:null)||names.get(row.institutionId)||row.before?.institution?.name||row.before?.lead?.institutionName||(row.action==="CREATE_INSTITUTION"?row.payload?.name:null)||null,resourceName:resourceName(row)}));
 }
 async function queueInstitutionChange(db,staff,action,envelope){
  const actor=guard(staff,"QUEUE");
@@ -190,13 +190,13 @@ async function matches(tx,search){
  const ids=people.map(row=>row.id);
  const actions=ACTIONS.filter(action=>action.includes(search.toUpperCase())||action===account.ACTION&&/aditiv|contrato/i.test(search));
  const paths=[["name"],["email"],["institutionCode"]];
- const versions=[["institution","name"],["member","name"],["simulation","title"],["lead","institutionName"]];
+ const versions=[["institution","name"],["requester","name"],["member","name"],["simulation","title"],["lead","institutionName"]];
  return {OR:[
    {id:contains},{institutionId:contains},{resourceId:contains},{requestedBy:contains},
    ...(ids.length?[{requestedBy:{in:ids}},{reviewedBy:{in:ids}},{institutionId:{in:ids}}]:[]),
    ...(actions.length?[{action:{in:actions}}]:[]),
    ...paths.map(path=>({payload:{path,string_contains:search,mode:"insensitive"}})),
-   ...versions.map(path=>({before:{path,string_contains:search,mode:"insensitive"}}))
+   ...versions.map(path=>({before:{path,string_contains:search,mode:"insensitive"}})),{result:{path:["reviewer","name"],string_contains:search,mode:"insensitive"}}
  ]};
 }
 async function listInstitutionChanges(db,staff,query={}){
@@ -213,6 +213,16 @@ async function listInstitutionChanges(db,staff,query={}){
    const stats={PENDING:0,APPROVED:0,REJECTED:0};
    for(const group of grouped)if(STATUSES.includes(group.status))stats[group.status]=group._count._all;
    return {items:await enrich(tx,rows),total,page,pageSize,stats};
+ },"RepeatableRead");
+}
+
+async function listApprovedAddenda(db,staff,query={}){
+ guard(staff,"ADMIN");
+ const {page,pageSize,search}=listQuery(query);
+ return transaction(db,async tx=>{
+  const where={action:account.ACTION,status:"APPROVED",AND:[await matches(tx,search)]};
+  const [rows,total]=await Promise.all([tx.institutionChangeRequest.findMany({where,select:selectFields,skip:(page-1)*pageSize,take:pageSize,orderBy:[{reviewedAt:"desc"},{id:"desc"}]}),tx.institutionChangeRequest.count({where})]);
+  return {items:await enrich(tx,rows),total,page,pageSize};
  },"RepeatableRead");
 }
 async function getInstitutionChange(db,staff,id){
@@ -239,7 +249,7 @@ async function approveInstitutionChange(db,staff,id,input={}){
    const row=await lockPending(tx,id);
    if(row.action===account.ACTION){
       const applied=await account.applyAddendum(tx,row,reviewer,input);
-      const updated=await tx.institutionChangeRequest.update({where:{id:row.id},data:{status:"APPROVED",reviewedAt:new Date(),reviewedBy:reviewerId,reason:null,result:serialize(applied)},select:selectFields});
+      const updated=await tx.institutionChangeRequest.update({where:{id:row.id},data:{status:"APPROVED",reviewedAt:new Date(),reviewedBy:reviewerId,reason:null,result:serialize({...applied,reviewer:{id:reviewerId,name:reviewer.displayName||reviewer.student?.name||null}})},select:selectFields});
       await audit(tx,reviewerId,"INSTITUTION_CHANGE_REQUEST_APPROVED",row.id,auditDetails(updated));
       return {request:(await enrich(tx,[updated]))[0]};
    }
@@ -273,4 +283,4 @@ async function rejectInstitutionChange(db,staff,id,input){
    return {request:(await enrich(tx,[updated]))[0]};
  });
 }
-module.exports={queueInstitutionChange,listInstitutionChanges,getInstitutionChange,approveInstitutionChange,rejectInstitutionChange,normalizeEnvelope,ACTIONS,STATUSES};
+module.exports={listApprovedAddenda,queueInstitutionChange,listInstitutionChanges,getInstitutionChange,approveInstitutionChange,rejectInstitutionChange,normalizeEnvelope,ACTIONS,STATUSES};
