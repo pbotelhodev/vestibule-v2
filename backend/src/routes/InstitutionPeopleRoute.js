@@ -13,6 +13,7 @@ router.patch("/team/:id",manager,limit,handle(req=>svc.updateTeamMember(db(),req
 router.get("/students",roles,handle(req=>svc.listStudents(db(),req.member,req.query)));
 router.get("/students/:id",roles,handle(req=>svc.studentDetail(db(),req.member,req.params.id,req.query)));
 router.post("/students",manager,limit,handle(req=>svc.createStudent(db(),req.member,req.body),201));
+router.post("/students/:id/password-reset",requireInstitutionRole("ADMIN"),limit,handle(req=>require("../services/InstitutionPasswordResetService").start(db(),req.member,req.params.id),201));
 router.post("/students/:id/unlink",manager,limit,handle(req=>svc.unlinkStudent(db(),req.member,req.params.id,req.body)));
 router.get("/memberships",manager,handle(req=>svc.listMemberships(db(),req.member,req.query)));
 router.post("/memberships/:id/decision",manager,limit,handle(req=>svc.reviewMembership(db(),req.member,req.params.id,req.body)));

@@ -1,21 +1,21 @@
+import {useEffect,useState} from "react";
 import { Link } from "react-router-dom";
-import { LockKeyhole, ArrowLeft } from "lucide-react";
+import { LockKeyhole, ArrowLeft, CheckCircle2, LoaderCircle, Eye, EyeOff } from "lucide-react";
 import Logo from "../../components/ui/Logo";
 import BrandMotionLines from "../../components/ui/BrandMotionLines";
 import { usePageTitle } from "../../components/hooks/usePageTitle";
+import {useInstitutionTenant} from "../institution/institutionTenantContext";
+import api from "../../services/api";
+import {clearSessionToken} from "../../services/authSession";
+import {clearPersonalSpace} from "../../services/studentSpace";
 
-const ForgotPasswordPage = () => {
-  usePageTitle("Recuperar senha");
-  return (
-    <main className="relative isolate grid min-h-dvh place-items-center overflow-hidden bg-[#f7faf9] p-4">
-      <BrandMotionLines className="-z-10 opacity-60"/><Link to="/" className="absolute left-6 top-6"><Logo variant="teal" /></Link>
-      <section className="student-editorial-header w-full max-w-lg rounded-3xl border p-7 text-center shadow-sm sm:p-10">
-        <div className="mx-auto grid size-14 place-items-center rounded-xl bg-white/10 text-[#9DEBDD]"><LockKeyhole className="size-6" /></div>
-        <h1 className="mt-4 text-2xl font-bold student-editorial-title">Recuperação de senha</h1>
-        <p className="mt-3 text-sm leading-6 student-editorial-copy">A recuperação de senha está indisponível no momento. Nenhuma mensagem foi enviada.</p>
-        <Link to="/login" className="mt-6 inline-flex items-center gap-2 rounded-lg bg-[#9DEBDD] px-4 py-2.5 text-sm font-semibold text-[#073D3B] hover:bg-[#BCF5EB]"><ArrowLeft className="size-4" /> Voltar ao login</Link>
-      </section>
-    </main>
-  );
-};
-export default ForgotPasswordPage;
+const field="mt-2 block min-h-12 w-full rounded-xl border border-slate-200 bg-white px-4 pr-12 text-sm text-slate-900 outline-none focus:border-[var(--inst-primary,#087E76)] focus:ring-2 focus:ring-teal-100";
+export default function ForgotPasswordPage(){
+ usePageTitle("Recuperar senha");
+ const tenant=useInstitutionTenant();
+ const [token]=useState(()=>window.location.hash.match(/^#reset:([a-f0-9]{64})$/)?.[1]||null);
+ const [newPassword,setNewPassword]=useState(""),[confirmPassword,setConfirmPassword]=useState(""),[show,setShow]=useState(false),[busy,setBusy]=useState(false),[done,setDone]=useState(false),[error,setError]=useState("");
+ useEffect(()=>{if(token)window.history.replaceState(window.history.state,"",window.location.pathname+window.location.search);},[token]);
+ async function submit(e){e.preventDefault();if(!tenant||!token||busy)return;setError("");if(newPassword!==confirmPassword){setError("As senhas não coincidem.");return;}if(newPassword.length<8||new TextEncoder().encode(newPassword).length>72){setError("Use pelo menos 8 caracteres e no máximo 72 bytes.");return;}setBusy(true);try{const {data}=await api.post("/auth/institution-password-reset/confirm",{token,newPassword,confirmPassword});if(!data.changed)throw Error();clearSessionToken();clearPersonalSpace();setNewPassword("");setConfirmPassword("");setDone(true);}catch(e){setError(e.response?.data?.message||"Não foi possível concluir a redefinição.");}finally{setBusy(false);}}
+ return <main className="relative isolate grid min-h-dvh place-items-center overflow-hidden bg-[#f7faf9] px-4 pb-12 pt-24"><BrandMotionLines className="-z-10 opacity-60"/><Link to="/" className="absolute left-6 top-6">{tenant?.logo?<img alt={tenant.name} src={tenant.logo} className="max-h-12 max-w-36 object-contain"/>:<Logo variant="teal"/>}</Link><section className="w-full max-w-md overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm"><header className="p-7 text-white sm:p-9" style={{background:"var(--inst-dark,#073D3B)"}}><div className="mb-4 grid size-12 place-items-center rounded-xl bg-white/10">{done?<CheckCircle2 size={26}/>:<LockKeyhole size={25}/>}</div><p className="mb-2 text-xs font-semibold text-white/70">{tenant?.name||"Vestibule"}</p><h1 className="text-2xl font-bold tracking-tight">{done?"Senha redefinida":"Recuperar senha"}</h1><p className="mt-2 text-sm leading-relaxed text-white/80">{done?"Sua conta e seu histórico permanecem intactos.":"Escolha uma nova senha segura. Apenas você terá acesso à sua senha."}</p></header><div className="p-7 sm:p-9">{done?<div className="space-y-4"><p className="text-sm leading-6 text-slate-700">As sessões anteriores foram encerradas. Entre de novo com sua nova senha.</p><Link to="/login" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--inst-primary,#087E76)] px-4 text-sm font-bold text-white">Entrar agora</Link></div>:tenant&&token?<form onSubmit={submit} className="space-y-4"><label className="block text-sm font-semibold text-slate-700">Nova senha<div className="relative"><input className={field} type={show?"text":"password"} autoComplete="new-password" minLength={8} required value={newPassword} onChange={e=>setNewPassword(e.target.value)}/><button type="button" aria-label={show?"Ocultar senha":"Mostrar senha"} onClick={()=>setShow(x=>!x)} className="absolute inset-y-0 right-1 flex w-10 items-center justify-center text-slate-500">{show?<EyeOff size={18}/>:<Eye size={18}/>}</button></div></label><label className="block text-sm font-semibold text-slate-700">Confirme a nova senha<input className={field} type={show?"text":"password"} autoComplete="new-password" minLength={8} required value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)}/></label><p className="text-xs leading-5 text-slate-500">Use no mínimo 8 caracteres. O link é válido por 30 minutos e só pode ser utilizado uma vez.</p>{error&&<p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}<button type="submit" disabled={busy} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--inst-primary,#087E76)] px-4 text-sm font-bold text-white disabled:opacity-70">{busy&&<LoaderCircle className="size-4 animate-spin"/>}{busy?"Salvando…":"Redefinir minha senha"}</button></form>:<div className="space-y-4"><p className="text-sm leading-6 text-slate-700">{tenant?"Solicite um link de recuperação ao master da sua escola. Ele será enviado ao seu e-mail cadastrado. Se já recebeu o link, abra-o diretamente na caixa de entrada.":"Caso tenha uma conta vinculada a uma escola, solicite a recuperação ao master no portal da sua instituição. Para contas individuais, entre em contato com o suporte."}</p><Link to="/login" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700"><ArrowLeft size={16}/> Voltar ao login</Link></div>}</div></section></main>;
+}
