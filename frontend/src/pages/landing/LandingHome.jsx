@@ -133,11 +133,11 @@ const LandingPage = () => {
     </div>
   </section>
 
-      <section id="como-funciona" className="border-b border-slate-100 bg-white py-12 sm:py-16 lg:py-20">
+      <section id="como-funciona" className="border-b border-teal-100 bg-white py-12 sm:py-16">
         <div className="mx-auto w-full max-w-7xl px-5 sm:px-8 xl:px-12 2xl:max-w-360">
-          <div className="grid items-center gap-6 border-b border-slate-200 pb-9 lg:grid-cols-[1.1fr_1fr] lg:gap-20">
-            <div><p className="text-xs font-bold tracking-[.12em] text-[#087E76] uppercase">Da prática à evolução</p><h2 className="mt-3 max-w-xl text-3xl font-extrabold leading-[1.12] tracking-[-.035em] text-[#102b3b] sm:text-4xl lg:text-[42px]">Cada questão é um passo rumo à sua aprovação.</h2></div>
-            <p className="max-w-xl text-sm leading-7 text-slate-600 sm:text-base sm:leading-8">Preparar-se para o ENEM, vestibulares ou concursos não é apenas responder mais questões. É entender o que você já domina, identificar o que precisa reforçar e estudar com propósito. O Vestibule conecta cada etapa dessa jornada.</p>
+          <div className="grid items-end gap-5 border-b border-teal-100 pb-8 lg:grid-cols-[1.1fr_1fr] lg:gap-16">
+            <div><span className={markups.replace("w-[148px]","w-[185px]")}>Da prática à evolução</span><h2 className="mt-4 max-w-2xl text-3xl font-extrabold leading-tight tracking-tight text-[#102b3b] sm:text-4xl lg:text-5xl">Cada questão é um passo rumo à sua aprovação.</h2></div>
+            <p className="max-w-xl text-sm leading-7 text-slate-600 sm:text-base">Preparar-se para o ENEM, vestibulares ou concursos não é apenas responder mais questões. É entender o que você já domina, identificar o que precisa reforçar e estudar com propósito. O Vestibule conecta cada etapa dessa jornada.</p>
           </div>
           <ol className="grid grid-cols-1 gap-x-8 sm:grid-cols-2 lg:grid-cols-4 lg:gap-x-9">
             {[
@@ -145,7 +145,7 @@ const LandingPage = () => {
               {title:"Pratique com simulados",text:"Encontre provas e questões que façam sentido para seus estudos.",Icon:ListChecks},
               {title:"Entenda seu desempenho",text:"Descubra seus acertos, erros e resultados por matéria.",Icon:BarChart3},
               {title:"Estude com estratégia",text:"Use os resultados para priorizar o conteúdo que precisa de atenção.",Icon:CalendarDays},
-            ].map(({title,text,Icon},i)=><li key={title} className="min-w-0 border-b border-slate-100 py-6 last:border-b-0 sm:nth-last-[-n+2]:border-b-0 lg:border-b-0 lg:pt-8 lg:pb-0"><div className="flex items-center justify-between"><span aria-hidden="true" className="text-3xl font-extrabold tracking-tight tabular-nums text-teal-700/40">{String(i+1).padStart(2,"0")}</span><Icon aria-hidden="true" className="size-5 text-[#087E76]" strokeWidth={1.8}/></div><h3 className="mt-4 text-base font-bold tracking-tight text-[#102b3b] sm:text-lg">{title}</h3><p className="mt-2 max-w-[28ch] text-sm leading-6 text-slate-600">{text}</p></li>)}
+            ].map((step,i)=><li key={step.title} className="min-w-0 border-b border-slate-100 py-6 last:border-b-0 sm:nth-last-[-n+2]:border-b-0 lg:border-b-0 lg:pt-8 lg:pb-0"><div className="flex items-center justify-between"><span aria-hidden="true" className="text-3xl font-extrabold tracking-tight tabular-nums text-[#087E76]/55">{String(i+1).padStart(2,"0")}</span><step.Icon aria-hidden="true" className="size-5 text-[#087E76]" strokeWidth={1.8}/></div><h3 className="mt-4 text-base font-bold tracking-tight text-[#102b3b] sm:text-lg">{step.title}</h3><p className="mt-2 max-w-[28ch] text-sm leading-6 text-slate-600">{step.text}</p></li>)}
           </ol>
         </div>
       </section>
@@ -167,6 +167,10 @@ const LandingPage = () => {
           <div className="mt-10 grid grid-cols-1 gap-0 overflow-hidden rounded-2xl border border-slate-200 bg-white sm:grid-cols-2 lg:grid-cols-3">
             {recursos.map((r,index)=><article key={r.title} className={"min-w-0 p-6 sm:p-8 "+(index!==recursos.length-1?"border-b border-slate-100":"")+" sm:border-r lg:border-r"}><div className="flex items-center justify-between gap-3"><r.Icon className="size-6 text-teal-800" strokeWidth={1.8}/><span className="text-xs font-semibold tracking-widest text-slate-400">{String(index+1).padStart(2,"0")}</span></div><h3 className="mt-5 text-lg font-bold tracking-tight">{r.title}</h3><p className="mt-2 max-w-xs text-sm leading-6 text-slate-500">{r.description}</p></article>)}
           </div>
+          <article className="relative isolate mt-6 overflow-hidden rounded-2xl border border-teal-100 bg-[#073D3B] p-6 text-white sm:p-8">
+            <BrandMotionLines dark className="-z-10"/>
+            <div className="relative grid items-center gap-6 md:grid-cols-[1fr_auto]"><div className="max-w-2xl"><p className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-[#9DEBDD]"><FilePenLine className="size-5"/> Vestibule Premium</p><h3 className="mt-3 text-2xl font-extrabold tracking-tight sm:text-3xl">Redação com correção por IA.</h3><p className="mt-3 max-w-xl text-sm leading-7 text-teal-50/90 sm:text-base">Pratique temas, envie suas redações e acompanhe a análise por competência. A correção por inteligência artificial está sujeita à disponibilidade do recurso.</p></div><Link to="/planos" className="inline-flex min-h-12 w-fit items-center justify-center gap-2 rounded-xl bg-[#9DEBDD] px-5 py-3 text-sm font-bold text-[#073D3B] transition hover:bg-[#BCF5EB]">Conhecer o Premium <ArrowRight className="size-4"/></Link></div>
+          </article>
         </div>
       </section>
 
