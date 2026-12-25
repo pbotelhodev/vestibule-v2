@@ -35,7 +35,7 @@ export const userPlansData = [
     badgeClass: "bg-blue-50 text-blue-700",
     priceClass: "text-blue-700",
     buttonLabel: "Assinar Pro",
-    buttonTo: checkoutPath("pro"),
+    buttonTo: checkoutPath("pro",undefined,undefined,"subscribe"),
     buttonClass:
       "bg-blue-600 text-white shadow-sm shadow-blue-950/10 hover:-translate-y-0.5 hover:bg-blue-600 hover:shadow-xl",
     features: [
@@ -58,7 +58,7 @@ export const userPlansData = [
     badgeClass: "bg-teal-50 text-teal-700 ring-1 ring-teal-200",
     priceClass: "text-teal-700",
     buttonLabel: "Assinar Premium",
-    buttonTo: checkoutPath("premium"),
+    buttonTo: checkoutPath("premium",undefined,undefined,"subscribe"),
     buttonClass:
       "bg-teal-700 text-white shadow-sm shadow-teal-950/10 hover:-translate-y-0.5 hover:bg-teal-600 hover:shadow-xl hover:shadow-teal-950/15",
     features: [

@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, Check, CheckCircle2, CreditCard, LockKeyhole, Qr
 import Logo from "../../components/ui/Logo";
 import { usePageTitle } from "../../components/hooks/usePageTitle";
 import { userPlansData } from "../../services/userPlans";
-import { checkoutPath, checkoutAccountGaps, isCheckoutPhoneValid, subscriptionMode } from "../../services/checkout";
+import { checkoutPath, checkoutPresentation, checkoutAccountGaps, isCheckoutPhoneValid, subscriptionMode } from "../../services/checkout";
 import { getMe, updateMe, logoutStudent } from "../../services/authServices";
 import CheckoutAccount from "./CheckoutAccount";
 import { getSessionToken } from "../../services/authSession";
@@ -126,7 +126,8 @@ export default function Checkout() {
   const [savingContact, setSavingContact] = useState(false);
   const [contactError, setContactError] = useState("");
   const [contactSaved, setContactSaved] = useState(false);
-  usePageTitle(selectedPlan && theme ? "Assinar " + selectedPlan.name : "Assinatura");
+  const presentation = checkoutPresentation(search,selectedPlan?.name || "");
+  usePageTitle(selectedPlan && theme ? presentation.title : "Assinatura");
 
   useEffect(() => {
     let active = true;
@@ -191,8 +192,8 @@ export default function Checkout() {
       <div className="mx-auto max-w-7xl px-4 py-6 sm:px-8 sm:py-8">
         <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h1 className="text-3xl font-extrabold tracking-[-.045em] text-[#102b3b] sm:text-[42px] sm:leading-tight">Finalize sua assinatura</h1>
-            <p className="mt-2 text-sm leading-6 text-slate-600">Seu próximo passo começa aqui. Confira sua conta e escolha como deseja pagar.</p>
+            <h1 className="text-3xl font-extrabold tracking-[-.045em] text-[#102b3b] sm:text-[42px] sm:leading-tight">{presentation.title}</h1>
+            <p className="mt-2 text-sm leading-6 text-slate-600">{presentation.description}</p>
           </div>
           <Link to={referralPlansPath(requestedCoupon)} className={"text-sm font-semibold hover:underline "+theme.accent}>Alterar plano <ArrowRight className="ml-1 inline size-4"/></Link>
         </div>
@@ -226,7 +227,7 @@ export default function Checkout() {
               <h3 className="mt-1 text-lg font-bold tracking-tight text-blue-950">Continue evoluindo, sem perder seu investimento.</h3>
               {expiry && <p className="mt-2 text-sm font-semibold text-teal-900">Vigência até {expiry.date}{expiry.days != null && <> · {expiry.days} dias restantes ({(expiry.days/30.4375).toLocaleString("pt-BR",{maximumFractionDigits:1})} meses aprox.)</>}</p>}
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <Link to={checkoutPath("pro", "annual", method)} onClick={()=>setPaymentNotice(false)} aria-current={renewing ? "page" : undefined} className={"rounded-xl border p-3.5 transition "+(renewing ? theme.active : "border-slate-200 bg-white hover:border-teal-400")}>
+                <Link to={checkoutPath("pro", "annual", method, "subscribe")} onClick={()=>setPaymentNotice(false)} aria-current={renewing ? "page" : undefined} className={"rounded-xl border p-3.5 transition "+(renewing ? theme.active : "border-slate-200 bg-white hover:border-teal-400")}>
                   <p className="font-bold text-blue-950">Renovar Pro</p>
                   <p className="mt-1 text-xs leading-5 text-slate-600">Mais 12 meses após o período vigente.</p>
                   <p className="mt-3 text-sm font-bold text-teal-800">{money(individualBilling("pro","annual").total)}/ano <ArrowRight className="inline size-4"/></p>

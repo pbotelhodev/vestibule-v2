@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { checkoutPath, subscriptionMode, checkoutAuthPath, checkoutReturnFrom, postAuthDestination, shouldPreserveCheckout, checkoutAccountGaps, isCheckoutPhoneValid } from "./checkout.js";
+import { checkoutPath, checkoutPresentation, subscriptionMode, checkoutAuthPath, checkoutReturnFrom, postAuthDestination, shouldPreserveCheckout, checkoutAccountGaps, isCheckoutPhoneValid } from "./checkout.js";
 
 test("paid plans have distinct valid checkout routes", () => {
   assert.equal(checkoutPath("pro"), "/checkout/pro");
@@ -45,4 +45,15 @@ test("checkout distinguishes renewal, upgrade, downgrade and a new subscription"
   assert.equal(subscriptionMode("premium","pro"), "downgrade");
   assert.equal(subscriptionMode("free","premium"), "new");
   assert.equal(subscriptionMode(undefined,"pro"), "new");
+});
+test("direct visitors and discovery links receive welcoming checkout copy, explicit signups keep checkout copy",()=>{
+  assert.equal(checkoutPresentation("", "Premium").title, "Conheça o Vestibule Premium");
+  assert.equal(checkoutPresentation("?billing=annual&method=card&cupom=TESTE", "Pro").title, "Conheça o Vestibule Pro");
+  assert.equal(checkoutPresentation("?intent=subscribe&billing=annual&method=card&cupom=TESTE", "Premium").title, "Finalize sua assinatura");
+  const target=checkoutPath("premium",undefined,undefined,"subscribe");
+  assert.equal(target,"/checkout/premium?intent=subscribe");
+  const withCoupon=target+"&cupom=TESTE";
+  assert.equal(checkoutReturnFrom({search:checkoutAuthPath("login",withCoupon).split("?")[1]}),withCoupon);
+  assert.equal(shouldPreserveCheckout(target+"&redirect=https%3A%2F%2Fbad.test"),false);
+  assert.equal(shouldPreserveCheckout(target+"&intent=subscribe"),false);
 });

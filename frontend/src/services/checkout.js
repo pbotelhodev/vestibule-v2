@@ -1,16 +1,32 @@
 import { digitsOnly } from "./formatters.js";
-export const checkoutPath = (plan, billing, method) => {
+export const checkoutPath = (plan, billing, method, intent) => {
   if (!["pro", "premium"].includes(plan)) return null;
   const base = "/checkout/" + plan;
-  if (billing === undefined && method === undefined) return base;
-  return base + "?" + new URLSearchParams({
-    billing: billing === "annual" ? "annual" : "monthly",
-    method: method === "card" ? "card" : "pix",
-  }).toString();
+  const params = new URLSearchParams();
+  if (billing !== undefined || method !== undefined) {
+    params.set("billing", billing === "annual" ? "annual" : "monthly");
+    params.set("method", method === "card" ? "card" : "pix");
+  }
+  if (intent === "subscribe") params.set("intent", "subscribe");
+  return params.size ? base + "?" + params.toString() : base;
 };
 
-export const shouldPreserveCheckout = from =>
-  typeof from === "string" && /^\/checkout\/(pro|premium)(\?billing=(monthly|annual)&method=(pix|card))?$/.test(from);
+export const shouldPreserveCheckout = from => {
+  if (typeof from !== "string" || !/^\/checkout\/(pro|premium)(?:\?[a-zA-Z0-9_=&%-]+)?$/.test(from)) return false;
+  const params = new URLSearchParams(from.split("?")[1]);
+  const valid = {billing:/^(monthly|annual)$/,method:/^(pix|card)$/,intent:/^subscribe$/,cupom:/^[A-Z0-9_-]{1,64}$/i};
+  const keys = new Set();
+  for(const [key,value] of params) {
+    if(!Object.hasOwn(valid,key)||keys.has(key)||!valid[key].test(value))return false;
+    keys.add(key);
+  }
+  return true;
+};
+
+export function checkoutPresentation(search, planName) {
+  const subscribing = new URLSearchParams(search).get("intent") === "subscribe";
+  return subscribing ? {title:"Finalize sua assinatura",description:"Seu próximo passo começa aqui. Confira sua conta e escolha como deseja pagar."} : {title:"Conheça o Vestibule " + planName,description:"Descubra o que o plano oferece para sua preparação e escolha a melhor opção para estudar no seu ritmo."};
+}
 
 export function checkoutReturnFrom(location) {
   const explicit = new URLSearchParams(location?.search || "").get("returnTo");
@@ -25,7 +41,7 @@ export function checkoutAuthPath(page, from) {
 
 // Accept only known local checkout routes and existing student panel routes.
 export function postAuthDestination(from) {
-  if (typeof from !== "string" || /[\\\u0000-\u001f\u007f]/.test(from)) return "/student/dashboard";
+  if (typeof from !== "string" || from.includes("\\") || Array.from(from).some(char => char.charCodeAt(0) <= 31 || char.charCodeAt(0) === 127)) return "/student/dashboard";
   if (shouldPreserveCheckout(from) || from === "/staff") return from;
   if (/^\/student(?:\/|$)/.test(from)) return from;
   return "/student/dashboard";
