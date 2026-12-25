@@ -6,3 +6,5 @@ dist/
 build/
 
 /generated/prisma
+/frontend/src/utils/nomeTelas.js
+/backend/prisma/nomeTabelas.js
