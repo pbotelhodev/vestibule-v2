@@ -62,3 +62,26 @@ test("confirmed invoice identifies an extended monthly contract",()=>{
   assert.equal(subscriptionBilling(s,[{...invoice,amountCents:100}],now),null);
   assert.equal(subscriptionBilling(s,[{...invoice,paidAt:new Date(now.getTime()-5*day)}],now),null);
 });
+
+test("personal subscription keeps running independently of school accounts", async () => {
+  const { personalOnlyPolicy, schoolOnlyPolicy } = require("../src/services/institutionContract");
+  const email = "multi-scope-test@example.invalid";
+  const expiry = new Date(now.getTime() + 30 * day);
+  const personal = { id: "personal-test", email, role: "STUDENT", status: "ACTIVE", accountScope: "PERSONAL", studentType: "INDIVIDUAL", planActive: "PREMIUM", planExpiresAt: expiry };
+  const enrollment = (id) => ({ id: "student-" + id, email, role: "STUDENT", status: "ACTIVE", accountScope: "SCHOOL:" + id, studentType: "INSTITUTIONAL", institutionCode: id, planActive: "FREE" });
+  const db = {
+    institutionMembershipRequest: { findMany: async ({ where }) => [{ institutionId: where.institution.institutionCode.equals }] },
+    institutionProfile: { findUnique: async () => ({ planStatus: "ACTIVE", planStartsAt: new Date(now.getTime() - day), planEndsAt: new Date(now.getTime() + 60 * day), moduleIds: ["simulados", "simulados_vestibule"] }) }
+  };
+  for (const id of ["school-a", "school-b", "course-c"]) {
+    const policy = await schoolOnlyPolicy(db, enrollment(id), now);
+    assert.equal(policy.institutionId, id);
+    assert.equal(policy.personalPlan, "free");
+    assert.equal(policy.mode, "PLATFORM");
+  }
+  assert.equal(personalOnlyPolicy(null, {...personal, planExpiresAt:null}).personalPlan, "premium");
+  assert.equal(subscriptionPeriod(personal, now).planDaysRemaining, 30);
+  assert.equal(subscriptionPeriod(personal, new Date(now.getTime() + 12 * day)).planDaysRemaining, 18);
+  assert.equal(effectivePlan(personal, expiry), "free");
+  assert.equal(personal.planExpiresAt, expiry);
+});
