@@ -124,4 +124,6 @@ async function changeInstitutionPassword(db,member,input){
   return {changed:true};
  },{isolationLevel:"Serializable"});
 }
-module.exports={ROLES,SUBJECTS,fail,pick,normalizeEmail,assertPassword,memberSelect,publicMember,resolveSchool,contextFor,publicContract,activeContract,permissionsFor,institutionLogin,getInstitutionSession,logoutInstitution,changeInstitutionPassword};
+// The full contract remains server-side for permission evaluation; teachers see capabilities only.
+function clientInstitutionContext(result){return result?.member?.role==="TEACHER"?{...result,contract:null}:result;}
+module.exports={clientInstitutionContext,ROLES,SUBJECTS,fail,pick,normalizeEmail,assertPassword,memberSelect,publicMember,resolveSchool,contextFor,publicContract,activeContract,permissionsFor,institutionLogin,getInstitutionSession,logoutInstitution,changeInstitutionPassword};

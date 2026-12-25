@@ -12,6 +12,7 @@ import InstitutionTenantShell,{InstitutionTenantHome} from "./pages/institution/
 
 /* Landing Page */
 import LandingHome from "./pages/landing/LandingHome";
+import { SupportPage, TermsAndPrivacyPage, AboutPage, ContactPage } from "./pages/landing/PublicPages";
 import ErrorPage from "./pages/landing/ErrorPage";
 import LoginPage from "./pages/landing/Login";
 import SigUpPage from "./pages/landing/SignUp";
@@ -83,6 +84,10 @@ export default function App() {
       <Route path="/enterprise" element={<Enterprise />} />
       <Route path="/portal" element={<Navigate to="/student/dashboard" replace />} />
       <Route path="/faq" element={<Navigate to="/#perguntas" replace />} />
+      <Route path="/ajuda" element={<SupportPage/>}/>
+      <Route path="/termos-e-privacidade" element={<TermsAndPrivacyPage/>}/>
+      <Route path="/sobre" element={<AboutPage/>}/>
+      <Route path="/contato" element={<ContactPage/>}/>
 
       {/* ============= Student ============= */}
       <Route path="/encontrar-escola" element={<InstitutionEntry path="/signup"/>}/>

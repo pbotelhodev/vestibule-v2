@@ -162,3 +162,5 @@ test("master is activated by platform administrator and creates a separate manag
  assert.equal(gestorSession.permissions.canManageManagers,false);
  await assert.rejects(people.updateTeamMember(f.db,gestorSession.member,f.admin.id,{active:false}),{status:403});
 });
+
+test("teachers receive capabilities without access to institutional contract terms",()=>{const contract={planStartsAt:"2026-01-01",planEndsAt:"2027-01-01",moduleIds:["simulados"],pricePerStudentCents:1500};const permissions={canManageSimulations:true};let data=auth.clientInstitutionContext({member:{role:"TEACHER"},contract,permissions});assert.equal(data.contract,null);assert.deepEqual(data.permissions,permissions);assert.deepEqual(auth.clientInstitutionContext({member:{role:"ADMIN"},contract,permissions}).contract,contract);});

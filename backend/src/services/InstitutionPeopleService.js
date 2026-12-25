@@ -18,7 +18,7 @@ const paginate=(items,total,p)=>({items,total,page:p.page,pageSize:p.pageSize});
 const manager=ctx=>MANAGERS.includes(ctx?.member?.role);
 function assertManager(ctx){if(!manager(ctx))throw fail("Acesso exclusivo da gestão da instituição.",403);}
 function assertEnrollmentAllowed(ctx){if(!ctx.permissions.canEnrollStudents)throw fail("As matrículas estão indisponíveis para esta situação do contrato.",403);}
-function assertViewingStudents(ctx){if(!manager(ctx)&&!ctx.contract.active)throw fail("O contrato institucional não está vigente.",403);}
+function assertViewingStudents(ctx){if(!manager(ctx)&&!ctx.contract.active)throw fail("O acesso aos estudantes está indisponível no momento.",403);}
 async function live(db,actor){
  if(!actor?.id||!actor?.institutionId)throw fail("Acesso não autorizado.",403);
  const ctx=await contextFor(db,actor.id,actor.institutionId);

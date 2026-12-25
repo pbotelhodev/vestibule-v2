@@ -1,14 +1,14 @@
 const router=require("express").Router();
 const {rateLimit}=require("express-rate-limit");
 const {institutionIdentity}=require("../middlewares/institutionIdentity");
-const {institutionLogin,logoutInstitution,changeInstitutionPassword}=require("../services/InstitutionPortalAuthService");
+const {institutionLogin,logoutInstitution,changeInstitutionPassword,clientInstitutionContext}=require("../services/InstitutionPortalAuthService");
 const authLimit=rateLimit({windowMs:15*60*1000,limit:30,standardHeaders:"draft-7",legacyHeaders:false,message:{message:"Muitas tentativas. Aguarde alguns minutos."}});
 const db=()=>require("../db/prisma");
 const handle=fn=>async(req,res,next)=>{res.set("Cache-Control","no-store");try{res.json(await fn(req));}catch(error){if(error.status)return res.status(error.status).json({message:error.message});next(error);}};
-router.post("/login",authLimit,handle(req=>{if(require("../services/institutionHost").tenantMismatch(req.tenantCode,req.body?.code))throw Object.assign(new Error("Instituição, e-mail ou senha inválidos."),{status:401});return institutionLogin(db(),req.body);}));
+router.post("/login",authLimit,handle(async req=>{if(require("../services/institutionHost").tenantMismatch(req.tenantCode,req.body?.code))throw Object.assign(new Error("Instituição, e-mail ou senha inválidos."),{status:401});return clientInstitutionContext(await institutionLogin(db(),req.body));}));
 router.post("/email-change/start",authLimit,institutionIdentity,handle(req=>require("../services/InstitutionMemberEmailChangeService").start(db(),req.member,req.body)));
 router.post("/email-change/confirm",authLimit,handle(req=>require("../services/InstitutionMemberEmailChangeService").confirm(db(),req.tenantCode,req.body)));
-router.get("/me",institutionIdentity,handle(req=>({member:req.member,institution:req.institution,contract:req.institutionContract,permissions:req.institutionPermissions})));
+router.get("/me",institutionIdentity,handle(req=>clientInstitutionContext({member:req.member,institution:req.institution,contract:req.institutionContract,permissions:req.institutionPermissions})));
 router.post("/logout",institutionIdentity,handle(req=>logoutInstitution(db(),req.member.id,req.institutionSessionId)));
 router.post("/change-password",authLimit,institutionIdentity,handle(req=>changeInstitutionPassword(db(),req.member,req.body)));
 module.exports=router;

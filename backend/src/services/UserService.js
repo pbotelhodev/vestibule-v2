@@ -1,5 +1,6 @@
 const db = require("../db/prisma");
 const bcrypt = require("bcrypt");
+const {legalAcceptance}=require("./legalAcceptance");
 const scopes = require("./StudentAccountScopes");
 const {schoolForCode,studentAllowedOnTenant}=require("./institutionHost");
 const { createHash } = require("node:crypto");
@@ -150,6 +151,7 @@ const registerStudent = async (data = {}) => {
       "A senha precisa ter pelo menos 8 caracteres e no máximo 72 bytes.",
     );
   if (password !== data.confirmePass) throw error("As senhas não coincidem.");
+  const acceptedLegal = legalAcceptance(data);
   // Never accept role, plan, status or user identifiers from a signup payload.
   const passwordHash = await bcrypt.hash(password, 12);
   try {
@@ -162,7 +164,7 @@ const registerStudent = async (data = {}) => {
       if(institutionCode&&!school)throw error("Instituição indisponível.",404);
       const accountScope=school?scopes.schoolScope(school.id):scopes.PERSONAL;
       await scopes.assertSignupAllowed(tx,email,accountScope,password);
-      const row=await tx.student.create({data:{name,nickname,email,passwordHash,accountScope},select:publicSelect});
+      const row=await tx.student.create({data:{name,nickname,email,passwordHash,accountScope,...acceptedLegal},select:publicSelect});
       if(school)await requestInstitutionWithin(tx,row.id,school.institutionCode);
       return row;
     },{isolationLevel:"Serializable"});

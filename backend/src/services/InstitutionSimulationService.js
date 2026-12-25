@@ -20,7 +20,7 @@ function guard(actor,adminOnly=false){
 }
 function requireWrite(actor,adminOnly=false){
  guard(actor,adminOnly);
- if(!activeInstitutionContract(actor.contract)||!["OWN","BOTH"].includes(simulationSource(actor.contract.moduleIds)))throw fail("O contrato vigente não inclui a criação de simulados próprios.",403);
+ if(!activeInstitutionContract(actor.contract)||!["OWN","BOTH"].includes(simulationSource(actor.contract.moduleIds)))throw fail(leader(actor)?"O contrato vigente não inclui a criação de simulados próprios.":"A criação de simulados está indisponível no momento.",403);
  if(actor.member.role==="TEACHER"&&!actor.member.subjects?.length)throw fail("Nenhuma matéria vinculada ao professor.",403);
 }
 const teacherScope=actor=>{
