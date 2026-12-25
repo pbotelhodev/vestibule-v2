@@ -9,7 +9,7 @@ import previewIcon from "../../assets/vestibule-icon-green.png";
 import desktopPreview from "../../assets/dashboard-desktop.png";
 
 /* Icons */
-import { ChevronRight, Building2, GraduationCap, School, ChevronDown, ArrowRight, ArrowUpRight, LayoutDashboard, ClipboardList, ChartNoAxesColumnIncreasing, Trophy, UserRound, BookOpenCheck, Target, BarChart3, Clock3, Sparkles, Monitor, Tablet, Smartphone, Menu, LogOut, FilePenLine } from "lucide-react";
+import { ChevronRight, Building2, GraduationCap, School, ChevronDown, ArrowRight, ArrowUpRight, LayoutDashboard, ClipboardList, ChartNoAxesColumnIncreasing, Trophy, UserRound, BookOpenCheck, Target, BarChart3, Clock3, Sparkles, Monitor, Tablet, Smartphone, Menu, LogOut, FilePenLine, ListChecks, CalendarDays } from "lucide-react";
 
 /* Services */
 import { recursos } from "../../services/recursos";
@@ -132,6 +132,23 @@ const LandingPage = () => {
       <DashboardPreview/>
     </div>
   </section>
+
+      <section id="como-funciona" className="border-b border-slate-100 bg-white py-12 sm:py-16 lg:py-20">
+        <div className="mx-auto w-full max-w-7xl px-5 sm:px-8 xl:px-12 2xl:max-w-360">
+          <div className="grid items-center gap-6 border-b border-slate-200 pb-9 lg:grid-cols-[1.1fr_1fr] lg:gap-20">
+            <div><p className="text-xs font-bold tracking-[.12em] text-[#087E76] uppercase">Da prática à evolução</p><h2 className="mt-3 max-w-xl text-3xl font-extrabold leading-[1.12] tracking-[-.035em] text-[#102b3b] sm:text-4xl lg:text-[42px]">Cada questão é um passo rumo à sua aprovação.</h2></div>
+            <p className="max-w-xl text-sm leading-7 text-slate-600 sm:text-base sm:leading-8">Preparar-se para o ENEM, vestibulares ou concursos não é apenas responder mais questões. É entender o que você já domina, identificar o que precisa reforçar e estudar com propósito. O Vestibule conecta cada etapa dessa jornada.</p>
+          </div>
+          <ol className="grid grid-cols-1 gap-x-8 sm:grid-cols-2 lg:grid-cols-4 lg:gap-x-9">
+            {[
+              {title:"Defina sua meta",text:"Escolha seu objetivo e acompanhe a evolução da sua preparação.",Icon:Target},
+              {title:"Pratique com simulados",text:"Encontre provas e questões que façam sentido para seus estudos.",Icon:ListChecks},
+              {title:"Entenda seu desempenho",text:"Descubra seus acertos, erros e resultados por matéria.",Icon:BarChart3},
+              {title:"Estude com estratégia",text:"Use os resultados para priorizar o conteúdo que precisa de atenção.",Icon:CalendarDays},
+            ].map(({title,text,Icon},i)=><li key={title} className="min-w-0 border-b border-slate-100 py-6 last:border-b-0 sm:nth-last-[-n+2]:border-b-0 lg:border-b-0 lg:pt-8 lg:pb-0"><div className="flex items-center justify-between"><span aria-hidden="true" className="text-3xl font-extrabold tracking-tight tabular-nums text-teal-700/40">{String(i+1).padStart(2,"0")}</span><Icon aria-hidden="true" className="size-5 text-[#087E76]" strokeWidth={1.8}/></div><h3 className="mt-4 text-base font-bold tracking-tight text-[#102b3b] sm:text-lg">{title}</h3><p className="mt-2 max-w-[28ch] text-sm leading-6 text-slate-600">{text}</p></li>)}
+          </ol>
+        </div>
+      </section>
 
       <section id="solucoes" className="relative mx-auto flex w-full max-w-7xl flex-col justify-center px-5 py-12 sm:px-8 sm:py-16 xl:px-12 2xl:max-w-360"><div className={markups}>Soluções</div><div className="mt-4 flex flex-col items-start gap-3"><h2 className="max-w-2xl text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl lg:text-5xl">Para quem estuda.<br/>Para quem acompanha.</h2><p className="max-w-xl text-sm leading-6 text-slate-500 sm:text-base">Uma plataforma, dois caminhos para transformar a preparação em progresso.</p></div>
         <div className="mt-8 grid gap-4 lg:grid-cols-2 lg:gap-6">
