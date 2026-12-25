@@ -1,8 +1,9 @@
 import { createElement, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Building2, UserRound, Calculator, Copy, CheckCircle2, X, MessageCircle } from "lucide-react";
+import { ArrowLeft, ArrowRight, Building2, UserRound, Calculator, Copy, CheckCircle2, X, MessageCircle, Sparkles } from "lucide-react";
 import Logo from "../../components/ui/Logo.jsx";
 import IndividualPlanCards from "../../components/ui/IndividualPlanCards";
+import { referralFromSearch } from "../../services/referral";
 import api from "../../services/api";
 import { formatCnpj, formatPhone, digitsOnly } from "../../services/formatters";
 
@@ -14,6 +15,7 @@ export default function PlansPage() {
   const navigate = useNavigate();
   const { state } = useLocation();
   const [params, setParams] = useSearchParams();
+  const referral = referralFromSearch(params);
   const queryView = params.get("view");
   const view = queryView === "enterprise" || queryView === "user" ? queryView : state?.view === "enterprise" ? "enterprise" : "user";
   const selectView = next => {
@@ -51,15 +53,16 @@ export default function PlansPage() {
           </div>
         </div>
       </section>
-      {view === "enterprise" ? <EnterprisePlans/> : <UserPlans/>}
+      {view === "enterprise" ? <EnterprisePlans/> : <UserPlans referral={referral}/>}
       <footer className="border-t border-slate-200 bg-white px-4 py-6 text-center text-xs text-slate-500">Vestibule • Preparação com clareza e direção.</footer>
     </main>
   );
 }
-function UserPlans() {
+function UserPlans({referral}) {
   return <section className="mx-auto max-w-7xl px-4 py-10 sm:px-8 sm:py-14">
     <div className="mb-6 flex flex-wrap items-end justify-between gap-2"><div><h2 className="text-2xl font-bold tracking-[-.025em] text-[#102b3b]">Para seu ritmo de estudo</h2><p className="mt-1 text-sm text-slate-500">Todos os valores são mensais.</p></div></div>
-    <IndividualPlanCards />
+    {referral&&<div role="status" className="mb-6 flex items-start gap-3 rounded-2xl border border-teal-200 bg-teal-50 px-4 py-4 text-teal-950 sm:px-5"><Sparkles className="mt-0.5 size-6 shrink-0 text-teal-700"/><div className="min-w-0"><p className="font-bold">Você chegou por uma indicação!</p><p className="mt-1 text-sm leading-6 text-teal-800">O cupom <strong className="break-all">{referral}</strong> será levado automaticamente ao checkout para validar seu desconto de 5% no Pro ou Premium.</p></div></div>}
+    <IndividualPlanCards referral={referral}/>
 
   </section>;
 }

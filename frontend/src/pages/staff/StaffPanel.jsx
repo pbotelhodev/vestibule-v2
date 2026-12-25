@@ -1,3 +1,4 @@
+import { referralUrl } from "../../services/referral";
 import { useInfiniteList } from "../../services/useInfiniteList";
 import InfiniteListFooter from "../../components/ui/InfiniteListFooter";
 import InstitutionContractModules from "./InstitutionContractModules";
@@ -1736,6 +1737,11 @@ function Commissions({ isAdmin }) {
       setCopied("Selecione e copie o código manualmente.");
     }
   }
+  const shareUrl=coupon?.active?referralUrl(coupon.code):"";
+  async function copyShareLink(){
+    try{await navigator.clipboard.writeText(shareUrl);setCopied("Link de divulgação copiado!");}
+    catch{setCopied("Selecione e copie o link manualmente.");}
+  }
   const stats = totals
     ? [
         {
@@ -1802,6 +1808,7 @@ function Commissions({ isAdmin }) {
                   </>
                 )}
               </div>
+              {shareUrl&&<div className="mt-5 rounded-2xl border border-white/15 bg-white/10 p-4"><p className="text-sm font-bold text-white">Seu link de divulgação</p><p className="mt-1 text-xs leading-5 text-teal-50/80">Envie para seus clientes. O link abre os planos individuais com seu cupom de 5% já preenchido.</p><div className="mt-3 flex flex-col gap-2 sm:flex-row"><input aria-label="Link de divulgação" readOnly value={shareUrl} onFocus={e=>e.target.select()} className="min-w-0 w-full flex-1 rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-xs text-white outline-none focus:border-teal-200"/><button type="button" onClick={copyShareLink} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#9DEBDD] px-4 text-sm font-bold text-[#073D3B] hover:bg-[#BCF5EB]"><Copy className="size-4"/>Copiar link</button></div></div>}
               {copied && (
                 <p role="status" className="mt-3 text-xs text-teal-100">
                   {copied}

@@ -1,6 +1,6 @@
 import { createElement, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, CreditCard, LockKeyhole, QrCode, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, CreditCard, LockKeyhole, QrCode, X, Sparkles, Rocket } from "lucide-react";
 import Logo from "../../components/ui/Logo";
 import { usePageTitle } from "../../components/hooks/usePageTitle";
 import { userPlansData } from "../../services/userPlans";
@@ -12,6 +12,9 @@ import { formatPhone, digitsOnly } from "../../services/formatters";
 import { individualBilling, money, premiumUpgradeQuote } from "../../services/pricing";
 import { getPlanExpiry } from "../../services/planExpiry";
 import { normalizePromoCode, requestCheckoutCoupon, applyCheckoutCoupon } from "../../services/checkoutCoupon";
+
+import { referralFromSearch, referralPlansPath, withReferral } from "../../services/referral";
+import "./CheckoutCelebration.css";
 
 const tealTheme = {
   accent: "text-teal-800",
@@ -89,8 +92,8 @@ export default function Checkout() {
   const focusAccount=()=>{accountSection.current?.scrollIntoView({behavior:"smooth",block:"start"});accountSection.current?.querySelector("input,button")?.focus({preventScroll:true});};
   const switchAccount=async()=>{setStatus("loading");try{await logoutStudent();}catch{/* local session cleared by logoutStudent */}finally{setRetry(n=>n+1);}};
   const [paymentNotice, setPaymentNotice] = useState(false);
-  const [couponInput,setCouponInput] = useState(readPendingCoupon);
-  const [requestedCoupon,setRequestedCoupon] = useState(readPendingCoupon);
+  const [couponInput,setCouponInput] = useState(()=>referralFromSearch(search)||readPendingCoupon());
+  const [requestedCoupon,setRequestedCoupon] = useState(()=>referralFromSearch(search)||readPendingCoupon());
   const [couponResult,setCouponResult] = useState(null);
   const [couponAttempt,setCouponAttempt] = useState(0);
   const activePlan = status === "ready" ? String(student?.planActive || "").toLowerCase() : "";
@@ -112,7 +115,9 @@ export default function Checkout() {
   const upgradeQuote = annualUpgrade ? premiumUpgradeQuote(student, pricing.total, billing) : null;
   const path = checkoutPath(plan, billing, method);
   const changeSelection = (nextBilling, nextMethod) => {
-    setSearch({ billing: renewing ? "annual" : nextBilling, method: nextMethod }, { replace: true });
+    const next=new URLSearchParams(search);next.set("billing",renewing?"annual":nextBilling);next.set("method",nextMethod);
+    if(requestedCoupon)next.set("cupom",requestedCoupon);else next.delete("cupom");
+    setSearch(next,{replace:true});
     setPaymentNotice(false);
   };
   const [contactPhone, setContactPhone] = useState("");
@@ -138,6 +143,7 @@ export default function Checkout() {
     return () => { active = false; window.removeEventListener("vestibule:session-expired", onExpired); window.removeEventListener("focus", verifyExpiry); };
   }, [retry]);
   useEffect(() => { setPaymentNotice(false); }, [plan]);
+  useEffect(()=>{const code=referralFromSearch(search);if(code)persistCoupon(code);},[search]);
 
   useEffect(()=>{
     if(status!=="ready" || !shouldCheckCoupon || !["pro","premium"].includes(plan)) return;
@@ -145,10 +151,10 @@ export default function Checkout() {
     requestCheckoutCoupon(plan,billing,requestedCoupon,method).then(quote=>{if(active)setCouponResult({key:couponKey,quote})}).catch(error=>{if(active)setCouponResult({key:couponKey,error:error.response?.data?.message || "Não foi possível conferir o cupom. Tente novamente."})});
     return ()=>{active=false};
   },[status,plan,billing,method,requestedCoupon,couponKey,shouldCheckCoupon]);
-  const applyCoupon = () => {const code=normalizePromoCode(couponInput);if(!code)return;setPaymentNotice(false);setRequestedCoupon(code);setCouponInput(code);persistCoupon(code);setCouponAttempt(n=>n+1)};
-  const removeCoupon = () => {setPaymentNotice(false);setRequestedCoupon("");setCouponInput("");setCouponResult(null);persistCoupon("")};
+  const applyCoupon = () => {const code=normalizePromoCode(couponInput);if(!code)return;setPaymentNotice(false);setRequestedCoupon(code);setCouponInput(code);persistCoupon(code);const next=new URLSearchParams(search);next.delete("cupom");setSearch(next,{replace:true});setCouponAttempt(n=>n+1)};
+  const removeCoupon = () => {setPaymentNotice(false);setRequestedCoupon("");setCouponInput("");setCouponResult(null);persistCoupon("");const next=new URLSearchParams(search);next.delete("cupom");setSearch(next,{replace:true});};
 
-  if (!theme || !selectedPlan || !path) return <Navigate to="/planos?view=user" replace />;
+  if (!theme || !selectedPlan || !path) return <Navigate to={referralPlansPath(requestedCoupon)} replace />;
 
 
   const missing = status === "ready" ? checkoutAccountGaps(student) : [];
@@ -177,27 +183,26 @@ export default function Checkout() {
     <main className="min-h-dvh bg-white text-slate-950">
       <header className="border-b border-slate-100 bg-white">
         <div className="mx-auto grid min-h-18 max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 sm:px-8">
-          <Link to="/planos?view=user" className="inline-flex w-fit items-center gap-2 rounded-lg px-2 py-2 text-sm font-semibold text-slate-600 transition hover:bg-teal-50 hover:text-teal-800"><ArrowLeft className="size-4"/><span className="hidden sm:inline">Voltar aos planos</span></Link>
+          <Link to={referralPlansPath(requestedCoupon)} className="inline-flex w-fit items-center gap-2 rounded-lg px-2 py-2 text-sm font-semibold text-slate-600 transition hover:bg-teal-50 hover:text-teal-800"><ArrowLeft className="size-4"/><span className="hidden sm:inline">Voltar aos planos</span></Link>
           <div className="flex justify-center [&_img]:h-auto [&_img]:max-h-10 [&_img]:max-w-35"><Logo variant="teal"/></div>
           <div className="justify-self-end flex items-center gap-1 text-xs font-semibold text-slate-500"><LockKeyhole className="size-4 text-teal-700"/><span className="hidden sm:inline">Assinatura segura</span></div>
         </div>
       </header>
-      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-12">
-        <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-8 sm:py-8">
+        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="text-3xl font-extrabold tracking-[-.045em] text-[#102b3b] sm:text-[42px] sm:leading-tight">Finalize sua assinatura</h1>
             <p className="mt-2 text-sm leading-6 text-slate-600">Seu próximo passo começa aqui. Confira sua conta e escolha como deseja pagar.</p>
           </div>
-          <Link to="/planos?view=user" className={"text-sm font-semibold hover:underline "+theme.accent}>Alterar plano <ArrowRight className="ml-1 inline size-4"/></Link>
+          <Link to={referralPlansPath(requestedCoupon)} className={"text-sm font-semibold hover:underline "+theme.accent}>Alterar plano <ArrowRight className="ml-1 inline size-4"/></Link>
         </div>
-        <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,.9fr)] lg:gap-12">
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.12fr)_minmax(0,.88fr)] lg:gap-8">
           <section ref={accountSection} className={card+" flex scroll-mt-4 flex-col justify-start border-t border-slate-200 pt-6 lg:pt-7"}>
             <h2 className="text-xl font-bold tracking-tight text-[#102b3b]">Sua conta</h2>
             {status === "loading" ? <div aria-label="Carregando conta" className="mt-4 space-y-3 motion-safe:animate-pulse"><div className="h-4 w-3/5 rounded bg-slate-100"/><div className="h-4 w-4/5 rounded bg-slate-100"/></div> :
               status === "error" ? <div className="mt-4 rounded-xl border border-amber-100 bg-amber-50 p-4 text-sm text-amber-900">Não foi possível verificar sua conta. <button onClick={()=>setRetry(n=>n+1)} type="button" className="font-semibold underline">Tentar novamente</button></div> :
               status === "restricted" ? <div className="mt-4 rounded-xl border border-amber-100 bg-amber-50 p-4 text-sm text-amber-900">Esta assinatura precisa de uma conta individual. <button type="button" onClick={switchAccount} className="font-bold underline">Trocar conta</button></div> : status === "ready" ? <div className="mt-4 rounded-xl border border-slate-200 bg-[#f7fbfa] p-4">
-                <div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="break-words font-semibold text-blue-950">{student.name}</p><p className="mt-1 break-all text-sm text-slate-600">{student.email}</p>{student.phone && <p className="mt-1 text-sm text-slate-600">{formatPhone(student.phone)}</p>}</div>{accountComplete && <CheckCircle2 className={"size-5 shrink-0 "+theme.accent} aria-label="Dados completos"/>}</div>
-                <p className="mt-3 text-xs font-medium text-slate-500">Plano atual: <span className="capitalize text-slate-900">{student.planActive}</span></p>
+                <div className="flex items-start justify-between gap-3"><div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-2"><div className="min-w-0"><p className="break-words font-semibold text-blue-950">{student.name}</p><p className="mt-1 break-all text-sm text-slate-600">{student.email}</p></div><div>{student.phone&&<p className="text-sm text-slate-600">{formatPhone(student.phone)}</p>}<p className="mt-1 text-xs font-medium text-slate-500">Plano atual: <span className="capitalize text-slate-900">{student.planActive}</span></p></div></div>{accountComplete&&<CheckCircle2 className={"size-5 shrink-0 "+theme.accent} aria-label="Dados completos"/>}</div>
                 {missing.includes("email") && <p role="alert" className="mt-3 text-sm text-amber-800">Confira seu e-mail cadastrado antes de continuar.</p>}
                 {(missing.includes("phone") || missing.includes("name") || editingPhone) ? (
                   <form onSubmit={saveContact} className="mt-4 border-t border-slate-200 pt-4">
@@ -213,7 +218,7 @@ export default function Checkout() {
                 ) : (
                   <button type="button" onClick={()=>{setEditingPhone(true);setContactSaved(false);setPaymentNotice(false);}} className={"mt-3 text-xs font-bold hover:underline "+theme.accent}>Editar telefone</button>
                 )}
-                <button type="button" onClick={switchAccount} className="mt-3 block text-xs font-bold text-slate-500 hover:underline">Usar outra conta</button>
+                <button type="button" onClick={switchAccount} className="mt-3 ml-4 inline-block text-xs font-bold text-slate-500 hover:underline">Usar outra conta</button>
                 {contactSaved && <p role="status" className="mt-2 text-xs font-semibold text-emerald-700">Dados atualizados.</p>}
               </div> : <CheckoutAccount onAuthenticated={()=>setRetry(n=>n+1)}/>}
             {activePlan === "pro" && <section className="mt-5 rounded-2xl border border-teal-100 bg-teal-50/50 p-4 sm:p-5">
@@ -235,7 +240,7 @@ export default function Checkout() {
             </section>}
             {renewing && <p className="mt-4 text-sm leading-6 text-teal-800">Seu próximo ano começa após o término do período contratado, sem perder os dias restantes.</p>}
             {premiumToPro && <div className="mt-4 rounded-xl border border-teal-100 bg-teal-50 p-4 text-sm leading-6 text-teal-900"><p className="font-semibold">Seu Premium continua ativo até o fim do período já pago.</p><p>Ao contratar o Pro, o novo período começa após o término do Premium, sem perder os benefícios restantes.</p>{expiry && <p className="mt-1 font-medium">Vigência atual até {expiry.date}.</p>}</div>}
-            <div className="my-7 border-t border-slate-200"/>
+            <div className="my-5 border-t border-slate-200"/>
             <fieldset className="min-w-0">
               <legend className="text-xl font-bold tracking-tight text-[#102b3b]">Periodicidade</legend>
               <p className="mt-2 text-sm text-slate-500">{renewing ? "Renovação por mais 12 meses, com dois meses de desconto." : "Escolha o ciclo da sua assinatura."}</p>
@@ -245,7 +250,7 @@ export default function Checkout() {
                   return <label key={cycle} className={"flex cursor-pointer flex-col gap-3 rounded-xl border p-4 transition "+(billing===cycle ? theme.active : "border-slate-200 bg-white hover:bg-slate-50")}>
                     <span className="flex items-center justify-between gap-2">
                       <span className="text-sm font-bold text-blue-950">{quote.annual ? "Anual" : "Mensal"}</span>
-                      <input type="radio" name="billingCycle" value={cycle} checked={billing===cycle} onChange={()=>changeSelection(cycle,method)} className="size-4 accent-teal-700"/>
+                      <input type="radio" name="billingCycle" value={cycle} checked={billing===cycle} onChange={()=>changeSelection(cycle,method)} className="size-4 shrink-0 accent-teal-700"/>
                     </span>
                     <span><strong className="text-xl font-bold tracking-tight text-slate-900">{money(quote.monthlyEquivalent)}</strong><span className="text-xs text-slate-500">/mês</span></span>
                     {quote.annual ? <span className="flex flex-wrap items-center gap-2 text-xs font-semibold text-teal-800"><span className="rounded-full bg-teal-100 px-2 py-1">2 meses grátis</span><span>{money(quote.total)}/ano</span></span> : <span className="text-xs text-slate-500">Cobrança mensal</span>}
@@ -253,13 +258,13 @@ export default function Checkout() {
                 })}
               </div>
             </fieldset>
-            <div className="my-7 border-t border-slate-200"/>
+            <div className="my-5 border-t border-slate-200"/>
             <fieldset className="flex-1 min-w-0">
               <legend className="text-xl font-bold tracking-tight text-[#102b3b]">Forma de pagamento</legend>
               <p className="mt-2 text-sm text-slate-500">Selecione como prefere pagar.</p>
-              <div className="mt-4 grid gap-3">
+              <div className="mt-3 grid gap-2 sm:grid-cols-2">
                 {[{id:"pix",label:pricing.annual?"Pix":"Pix automático",description:pricing.annual?"Pagamento por código Pix":"Cobrança mensal com autorização no banco",Icon:QrCode},{id:"card",label:"Cartão de crédito",description:pricing.annual ? "Pagamento anual no cartão" : "Assinatura mensal no cartão",Icon:CreditCard}].map(({id,label,description,Icon: MethodIcon})=>(
-                  <label key={id} className={"flex cursor-pointer items-center gap-3 rounded-xl border p-4 transition "+(method===id ? theme.active : "border-slate-200 bg-white hover:bg-slate-50")}>
+                  <label key={id} className={"flex min-w-0 cursor-pointer items-center gap-2 rounded-xl border p-3 transition "+(method===id ? theme.active : "border-slate-200 bg-white hover:bg-slate-50")}>
                     {createElement(MethodIcon,{className:"size-6 shrink-0 "+theme.accent,"aria-hidden":true})}
                     <span className="min-w-0 flex-1"><span className="block text-sm font-bold text-blue-950">{label}</span><span className="mt-0.5 block text-xs text-slate-500">{description}</span></span>
                     <input type="radio" name="paymentMethod" value={id} checked={method===id} onChange={()=>changeSelection(billing,id)} className="size-4 accent-teal-700" />
@@ -269,7 +274,7 @@ export default function Checkout() {
               <p className="mt-4 flex items-start gap-2 text-xs leading-5 text-slate-500"><LockKeyhole className="mt-0.5 size-3.5 shrink-0"/> Os dados do cartão serão tratados exclusivamente pelo provedor de pagamentos.</p>
             </fieldset>
           </section>
-          <aside className="relative isolate flex min-w-0 flex-col overflow-hidden rounded-3xl lg:sticky lg:top-6 bg-[#073D3B] p-6 text-white sm:p-8 lg:p-9">
+          <aside className="relative isolate flex min-w-0 flex-col overflow-hidden rounded-3xl lg:sticky lg:top-6 bg-[#073D3B] p-5 text-white sm:p-6 lg:p-7">
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
               <div className="absolute -right-[42%] -top-[25%] aspect-square w-[96%] rotate-[-20deg] rounded-[44%] border border-white/10 bg-[#115853]/65"/>
               <svg viewBox="0 0 400 200" fill="none" className="absolute right-0 top-0 h-44 w-72 opacity-30">
@@ -284,10 +289,11 @@ export default function Checkout() {
               <h2 className="text-3xl font-bold leading-tight tracking-[-.04em] sm:text-4xl">Vestibule <span className="text-[#9DEBDD]">{selectedPlan.name}</span></h2>
               <p className="mt-3 max-w-sm text-sm leading-6 text-teal-50/80">{selectedPlan.description}</p>
             </div>
-            <ul className="my-6 space-y-3.5 border-t border-white/15 pt-6 text-sm leading-5 text-teal-50/90">
+            <ul className="my-4 grid gap-2.5 border-t border-white/15 pt-4 sm:grid-cols-2 lg:grid-cols-1 text-sm leading-5 text-teal-50/90">
               {selectedPlan.features.map(feature=><li key={feature} className="flex items-start gap-3"><Check className="mt-0.5 size-4 shrink-0 text-[#9DEBDD]" aria-hidden="true"/>{feature}</li>)}
             </ul>
-            <div className="mt-auto border-t border-white/15 pt-6">
+            {plan==="pro"&&<div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#9DEBDD]/35 bg-[#9DEBDD]/10 p-3"><div className="min-w-0 flex-1"><p className="flex items-center gap-1.5 text-sm font-bold text-[#9DEBDD]"><Sparkles className="size-4 shrink-0"/> Vá ainda mais longe com o Premium</p><p className="mt-1 text-xs leading-5 text-teal-50/85">Redação com IA quando disponível, revisão inteligente e liberdade para refazer simulados.</p></div><Link to={withReferral(checkoutPath("premium",billing,method),requestedCoupon)} className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1 rounded-lg bg-[#9DEBDD] px-3 text-xs font-bold text-[#073D3B] hover:bg-[#BCF5EB]">Ver Premium <ArrowRight className="size-3.5"/></Link></div>}
+            <div className="mt-auto border-t border-white/15 pt-4">
               <div className="flex items-baseline justify-between gap-3 text-sm text-teal-50/75"><span>Assinatura {pricing.annual ? "anual" : "mensal"}</span><span>{selectedPlan.price}/mês</span></div>
               {pricing.annual && <div className="mt-3 flex items-center justify-between gap-3 text-sm font-semibold text-[#9DEBDD]"><span>Desconto de 2 mensalidades</span><span>− {money(pricing.savings)}</span></div>}
               <div className="mt-5 border-t border-white/15 pt-4">
@@ -299,8 +305,10 @@ export default function Checkout() {
                 {(requestedCoupon||couponPending||couponRetained||couponCurrent?.error) && <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs"><p role="status" className={couponCurrent?.error?"text-rose-200":"text-[#9DEBDD]"}>{couponPending?"Conferindo cupom…":couponCurrent?.error|| (couponCurrent?.quote&&!pricing.couponCode?"Cupom não aplicado: confira o valor do plano.":pricing.couponCode?(couponRetained?"Desconto de 5% vinculado à sua conta.":billing==="monthly"?"5% de desconto nesta e nas próximas mensalidades.":"Cupom aplicado: 5% de desconto."):status==="guest"?"Entre na sua conta para validar o cupom.":"Cupom aguardando validação.")}</p>{requestedCoupon&&!couponRetained&&<button type="button" onClick={removeCoupon} className="font-semibold text-teal-50/90 underline">Remover</button>}{!requestedCoupon&&couponCurrent?.error&&<button type="button" onClick={()=>setCouponAttempt(n=>n+1)} className="font-semibold text-teal-50/90 underline">Tentar novamente</button>}</div>}
                 {requestedCoupon&&status==="guest"&&<button type="button" onClick={focusAccount} className="mt-2 inline-block text-xs font-semibold text-[#9DEBDD] underline">Entrar e validar cupom</button>}
               </div>
-              {pricing.couponDiscount>0 && <div className="mt-3 flex items-center justify-between gap-3 text-sm font-semibold text-[#9DEBDD]"><span>Cupom {pricing.couponCode} (5%)</span><span>− {money(pricing.couponDiscount)}</span></div>}
-              <div className="mt-4" aria-live="polite">
+              {requestedCoupon&&!pricing.couponDiscount&&!couponCurrent?.error&&status==="guest"&&<div className="mt-3 rounded-xl border border-white/20 bg-white/10 p-3 text-xs leading-5 text-teal-50"><Sparkles className="mr-1 inline size-4 text-[#9DEBDD]"/> Indicação recebida! Seu cupom está pronto para ser validado ao entrar.</div>}
+              {pricing.couponDiscount>0 && <div role="status" className="coupon-success mt-4 rounded-2xl border border-[#9DEBDD]/45 bg-[#9DEBDD]/15 p-4 text-teal-50"><div className="flex items-center gap-2 text-sm font-bold text-[#9DEBDD]"><Sparkles className="size-5 shrink-0"/> Você desbloqueou 5% de desconto!</div><p className="mt-2 text-xs leading-5 text-teal-50/90">Cupom <strong className="break-all">{pricing.couponCode}</strong> aplicado. Você economiza <strong>{money(pricing.couponDiscount)}</strong> {pricing.annual?"nesta assinatura anual":"nesta mensalidade"}.</p></div>}
+              <div className={"relative mt-4 "+(pricing.couponDiscount>0?"coupon-price":"")} aria-live="polite">
+                {pricing.couponDiscount>0&&<span key={pricing.couponCode} aria-hidden="true" className="coupon-fireworks"><Rocket/><Sparkles/><Rocket/><Sparkles/><Rocket/></span>}
                 {annualUpgrade && upgradeQuote ? <>
                   <p className="text-xs font-semibold text-teal-50/75">Premium anual</p>
                   {upgradeQuote.totalDue < basePricing.total && <p className="mt-2 text-lg font-semibold tracking-tight text-teal-50/65"><span className="text-xs font-medium">Preço anual sem cupom ou saldo </span><del className="decoration-2">{money(basePricing.total)}</del></p>}
@@ -308,6 +316,7 @@ export default function Checkout() {
                   <p className="mt-1 text-4xl font-extrabold tracking-[-.04em] text-[#9DEBDD] sm:text-5xl">{money(upgradeQuote.totalDue)}<span className="ml-1 text-sm font-medium text-teal-50/70">/ano</span></p>
                 </> : <>
                   <p className="text-xs font-semibold text-teal-50/75">{annualUpgrade ? "Valor antes da confirmação do saldo" : renewing ? "Total da renovação anual" : "Total " + (pricing.annual ? "por ano" : "por mês")}</p>
+                  {pricing.couponDiscount>0&&<p className="mt-2 text-sm text-teal-50/75"><del>{money(basePricing.total)}</del></p>}
                   <p className="mt-1 text-4xl font-extrabold tracking-[-.04em] text-white sm:text-5xl">{money(pricing.total)}<span className="ml-1 text-sm font-medium text-teal-50/70">{pricing.annual ? "/ano" : "/mês"}</span></p>
                   {pricing.annual && !annualUpgrade && <p className="mt-2 text-xs text-teal-50/75">Equivale a {money(pricing.monthlyEquivalent)} por mês, com cobrança anual.</p>}
                 </>}

@@ -1,0 +1,11 @@
+.coupon-success{animation:coupon-reveal .55s cubic-bezier(.2,.7,.3,1) both}
+.coupon-price>p:last-of-type{position:relative}
+.coupon-fireworks{position:absolute;inset:0;pointer-events:none;overflow:visible;z-index:2}
+.coupon-fireworks svg{position:absolute;left:50%;bottom:20%;width:20px;height:20px;color:#9debdD;opacity:0;animation:coupon-rocket 1.65s cubic-bezier(.2,.7,.3,1) both;--x:-65px;--y:-72px;--r:-25deg}
+.coupon-fireworks svg:nth-child(2){--x:38px;--y:-85px;--r:25deg;color:#facc15;animation-delay:.12s}
+.coupon-fireworks svg:nth-child(3){--x:90px;--y:-62px;--r:30deg;animation-delay:.18s}
+.coupon-fireworks svg:nth-child(4){--x:-105px;--y:-35px;--r:-40deg;color:#facc15;animation-delay:.23s}
+.coupon-fireworks svg:nth-child(5){--x:12px;--y:-105px;--r:5deg;animation-delay:.3s}
+@keyframes coupon-reveal{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes coupon-rocket{0%{opacity:0;transform:translate(0,0) rotate(0) scale(.4)}20%{opacity:1}70%{opacity:.9}100%{opacity:0;transform:translate(var(--x),var(--y)) rotate(var(--r)) scale(.85)}}
+@media(prefers-reduced-motion:reduce){.coupon-success{animation:none}.coupon-fireworks{display:none}}
