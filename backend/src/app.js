@@ -70,6 +70,9 @@ app.use("/api/institution-auth",require("./routes/InstitutionAuthRoute"));
 app.use("/api/institution/unlink-requests",institutionIdentity,require("./routes/InstitutionUnlinkRequestsRoute"));
 app.use("/api/institution",institutionIdentity,require("./routes/InstitutionPeopleRoute"),require("./routes/InstitutionSimulationRoute"),require("./routes/InstitutionBrandingRoute"),require("./routes/InstitutionAccountRoute"));
 app.use("/api/auth", require("./routes/AuthRoute"));
+app.use("/api/student/essays",require("./routes/EssayRoute").student);
+app.use("/api/student/school/essays",require("./routes/EssayRoute").school);
+app.use("/api/institution/essays",require("./routes/EssayRoute").staff);
 app.use("/api/student/school",require("./routes/SchoolStudentRoute"));
 app.use("/api/school-student/unlink-requests",require("./routes/SchoolStudentUnlinkRoute"));
 app.use("/api/student/email-change",require("./routes/EmailChangeRoute").student);
@@ -77,6 +80,7 @@ app.use("/api/email-change",require("./routes/EmailChangeRoute").publicRoute);
 app.use("/api/student/support",require("./routes/StudentSupportRoute"));
 app.use("/api/student/attempt-removals",require("./routes/AttemptRemovalRoute").student);
 app.use("/api/enterprise", require("./routes/EnterpriseRoute"));
+app.use("/api/public/contact",require("./routes/PublicContactRoute").publicRoute);
 app.use("/api/checkout", require("./routes/CheckoutQuoteRoute"));
 // Staff permissions are fetched afresh on every request, never trusted from JWT claims.
 app.use("/api/staff-auth", require("./routes/StaffAuthRoute"));
@@ -89,6 +93,7 @@ app.use("/api/staff",
   require("./routes/InstitutionRemovalRoute"),
   require("./routes/StaffCollaboratorMetricsRoute"),
   require("./routes/StaffSupportRoute"),
+  require("./routes/PublicContactRoute").staff,
   require("./routes/InstitutionStaffCredentialsRoute"),
   require("./routes/InstitutionOversightRoute"),
   require("./routes/StaffInstitutionRoute"),

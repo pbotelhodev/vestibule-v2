@@ -1,3 +1,5 @@
+/* eslint-disable react-hooks/exhaustive-deps */
+/* eslint-disable no-unused-vars */
 import BrandMotionLines from "../../../components/ui/BrandMotionLines";
 import FreeAttemptOptions from "../../../components/student/dashboard/FreeAttemptOptions";
 import { useEffect, useState } from "react";
@@ -696,7 +698,7 @@ function Goal({ student, data, theme }) {
       <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-3 border-t border-teal-600/60 pt-3">
         <div>
           <p className="text-xs text-teal-200">Curso desejado</p>
-          <p className="mt-1 break-words font-bold">
+          <p className="mt-1 wrap-break-word font-bold">
             {course || "Não definido"}
           </p>
         </div>
@@ -757,10 +759,10 @@ function PremiumEssayUpgrade() {
             Exclusivo Premium
           </p>
           <h2 className="mt-2 text-lg font-bold tracking-tight text-teal-950 sm:text-xl">
-            Sua próxima redação, com correção por IA.
+            Sua próxima redação começa aqui.
           </h2>
           <p className="mt-1 max-w-xl text-sm leading-6 text-slate-600">
-            Evolua na escrita com análise das competências do ENEM e orientações para melhorar sua nota.
+            Pratique a escrita, escolha temas e acompanhe a avaliação das competências do ENEM.
           </p>
         </div>
         <Link
@@ -784,7 +786,7 @@ function EssayCard({ theme }) {
         <div>
           <h2 className="font-bold text-blue-950">Redação</h2>
           <p className="mt-1 text-xs font-semibold text-teal-800">
-            Correção por IA
+            Prática e correção
           </p>
         </div>
       </div>

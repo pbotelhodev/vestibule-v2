@@ -1,0 +1,22 @@
+const express=require("express");
+const {rateLimit}=require("express-rate-limit");
+const identity=require("../middlewares/attemptIdentity");
+const {institutionIdentity,requireInstitutionRole}=require("../middlewares/institutionIdentity");
+const svc=require("../services/EssayService");
+const db=()=>require("../db/prisma");
+const wrap=(fn)=>async(req,res,next)=>{res.set("Cache-Control","no-store");try{res.json(await fn(req));}catch(e){if(e.status||e.statusCode)return res.status(e.status||e.statusCode).json({message:e.message});next(e);}};
+function studentRouter(school){const r=express.Router();r.use(identity);
+ const limit=rateLimit({windowMs:60000,limit:30,keyGenerator:req=>req.user.id,standardHeaders:"draft-7",legacyHeaders:false});
+ const aiLimit=rateLimit({windowMs:600000,limit:4,keyGenerator:req=>req.user.id,standardHeaders:"draft-7",legacyHeaders:false});
+ r.get("/",wrap(req=>svc.list(db(),req.user,req.tenantCode,school,req.query)));
+ r.get("/:id",wrap(req=>svc.read(db(),req.user,req.tenantCode,school,req.params.id)));
+ r.post("/",limit,wrap(req=>svc.save(db(),req.user,req.tenantCode,school,req.body)));
+ r.post("/:id/correct",aiLimit,wrap(req=>svc.correctAI(db(),req.user,req.tenantCode,school,req.params.id,req.body)));
+ return r;
+}
+const staff=express.Router();staff.use(institutionIdentity,requireInstitutionRole("TEACHER","ADMIN","MANAGER"));
+const actor=req=>({member:req.member,institution:req.institution});
+staff.get("/",wrap(req=>svc.reviewList(db(),actor(req),req.query)));
+staff.get("/:id",wrap(req=>svc.reviewRead(db(),actor(req),req.params.id)));
+staff.post("/:id/review",wrap(req=>svc.reviewManual(db(),actor(req),req.params.id,req.body)));
+module.exports={student:studentRouter(false),school:studentRouter(true),staff};

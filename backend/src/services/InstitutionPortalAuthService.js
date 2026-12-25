@@ -2,12 +2,13 @@ const bcrypt=require("bcrypt");
 const {createHash}=require("node:crypto");
 const {issueInstitutionToken,verifyInstitutionToken}=require("./institutionJwt");
 const {simulationSource}=require("./institutionContract");
+const {visibleJobTitle}=require("./institutionJobTitle");
 const ROLES=Object.freeze(["ADMIN","MANAGER","TEACHER"]);
 const SUBJECTS=Object.freeze(["GERAL","MATEMATICA","PORTUGUES","FISICA","QUIMICA","BIOLOGIA","FILOSOFIA","SOCIOLOGIA","TECNOLOGIA","INGLES","ESPANHOL","HISTORIA","GEOGRAFIA"]);
 const fail=(message,status=400)=>Object.assign(new Error(message),{status,statusCode:status});
 const dummyHash="$2b$12$C6UzMDM.H6dfI/f/IKcEe.9DwkQxM15W7sk28eZmcE2ozs1uyRQ6W";
 const tokenHash=token=>createHash("sha256").update(token).digest("hex");
-const memberSelect={id:true,institutionId:true,name:true,email:true,phone:true,avatarUrl:true,role:true,isMaster:true,subjects:true,active:true,passwordHash:true,createdAt:true,updatedAt:true};
+const memberSelect={id:true,institutionId:true,name:true,email:true,phone:true,avatarUrl:true,role:true,jobTitle:true,isMaster:true,subjects:true,active:true,passwordHash:true,createdAt:true,updatedAt:true};
 const schoolSelect={id:true,name:true,email:true,institutionCode:true,status:true,role:true,deletedAt:true};
 const contractSelect={institutionId:true,seatLimit:true,moduleIds:true,planStatus:true,planStartsAt:true,planEndsAt:true,billingCycle:true,pricePerStudentCents:true,brandColor:true,logoUrl:true};
 const allowedSchool={role:"INSTITUTION",status:"ACTIVE",deletedAt:null};
@@ -31,7 +32,7 @@ function normalizeCode(value){
 }
 function publicMember(member,logoUrl=null){
  const {passwordHash,...safe}=member;
- return {...safe,...(safe.isMaster?{name:"Conta master",avatarUrl:logoUrl||null}:{}),subjects:Array.isArray(safe.subjects)?safe.subjects:[],hasCredentials:typeof passwordHash==="string"&&!!passwordHash};
+ return {...safe,jobTitle:visibleJobTitle(safe),...(safe.isMaster?{name:"Conta master",avatarUrl:logoUrl||null}:{}),subjects:Array.isArray(safe.subjects)?safe.subjects:[],hasCredentials:typeof passwordHash==="string"&&!!passwordHash};
 }
 function isEligible(member){
  return !!member&&member.active===true&&ROLES.includes(member.role)&&typeof member.email==="string"&&!!member.passwordHash;
@@ -55,7 +56,7 @@ function publicInstitution(school,contract){
 function permissionsFor(member,contract){
  const manager=["ADMIN","MANAGER"].includes(member.role),master=member.role==="ADMIN"&&member.isMaster===true;
  const own=contract.active&&["OWN","BOTH"].includes(simulationSource(contract.moduleIds));
- return {canManageTeam:manager,canManageStudents:manager,canEnrollStudents:manager&&(contract.active||contract.planStatus==="PROPOSED"),canManageManagers:master,canDelegateRoles:master,canViewStudents:manager||contract.active,canManageBranding:manager,contractActive:contract.active,canManageSimulations:own&&(manager||member.subjects?.length>0),canPublishSimulations:own&&manager,canUseQuestionBank:own&&(manager||member.subjects?.length>0)&&contract.moduleIds.includes("questoes")};
+ return {canReviewEssays:contract.active&&contract.moduleIds.includes("redacao")&&(manager||member.subjects?.includes("PORTUGUES")),canManageTeam:manager,canManageStudents:manager,canEnrollStudents:manager&&(contract.active||contract.planStatus==="PROPOSED"),canManageManagers:master,canDelegateRoles:master,canViewStudents:manager||contract.active,canManageBranding:manager,contractActive:contract.active,canManageSimulations:own&&(manager||member.subjects?.length>0),canPublishSimulations:own&&manager,canUseQuestionBank:own&&(manager||member.subjects?.length>0)&&contract.moduleIds.includes("questoes")};
 }
 async function resolveSchool(db,institutionId){
  const institution=await db.student.findFirst({where:{id:institutionId,...allowedSchool},select:schoolSelect});

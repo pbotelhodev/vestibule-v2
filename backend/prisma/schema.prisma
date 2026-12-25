@@ -380,6 +380,13 @@ enum InstitutionPlanStatus {
   ENDED
 }
 
+enum InstitutionJobTitle {
+  DIRECTOR
+  COORDINATOR
+  SUPERVISOR
+  TEACHER
+}
+
 enum InstitutionTeamRole {
   TEACHER
   MANAGER
@@ -414,6 +421,7 @@ model InstitutionTeamMember {
   email String?
   phone String?
   role InstitutionTeamRole
+  jobTitle InstitutionJobTitle?
   isMaster Boolean @default(false)
   active Boolean @default(true)
   passwordHash String?
@@ -843,3 +851,46 @@ model InstitutionMemberAddress {
    totalQuestions Int
    @@unique([correctionId, attemptId])
  }
+
+model PublicContact {
+  id String @id @default(uuid())
+  lookupHash String
+  name String
+  email String
+  category String
+  message String
+  status SupportTicketStatus @default(OPEN)
+  assigneeId String?
+  assigneeName String?
+  response String?
+  respondedAt DateTime?
+  resolvedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([status, createdAt])
+  @@index([assigneeId, status])
+  @@index([email, createdAt])
+}
+
+// Essay bodies and feedback are private to the owning account/institution.
+model EssaySubmission {
+  id String @id @default(uuid())
+  studentId String
+  institutionId String?
+  clientKey String
+  themeId String
+  themeTitle String
+  body String
+  status String @default("DRAFT")
+  score Int?
+  feedback Json?
+  reviewSource String?
+  reviewedBy String?
+  submittedAt DateTime?
+  reviewedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([studentId, clientKey])
+  @@index([studentId, institutionId, updatedAt])
+  @@index([institutionId, status, submittedAt])
+}

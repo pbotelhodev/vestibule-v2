@@ -92,8 +92,8 @@ async function rankingPage(db,student,tenantCode,query={}){
 }
 async function overview(db,student,tenantCode){
  const ctx=await schoolContext(db,student,tenantCode);
- const visible={status:ctx.status,school:ctx.school,learningAvailable:ctx.contractActive&&ctx.source!=="NONE",reportsAvailable:ctx.modules.includes("relatorios")};
- if(ctx.status!=="APPROVED"||student.schoolProfilePending===true)return {...visible,learningAvailable:false,reportsAvailable:false,summary:summarize([]),history:[],subjects:[],catalog:[]};
+ const visible={status:ctx.status,school:ctx.school,learningAvailable:ctx.contractActive&&ctx.source!=="NONE",reportsAvailable:ctx.modules.includes("relatorios"),essaysAvailable:ctx.modules.includes("redacao")};
+ if(ctx.status!=="APPROVED"||student.schoolProfilePending===true)return {...visible,learningAvailable:false,reportsAvailable:false,essaysAvailable:false,summary:summarize([]),history:[],subjects:[],catalog:[]};
  const attempts=await db.attempt.findMany({where:{studentId:student.id,institutionId:ctx.school.id,deletedAt:null},orderBy:[{registeredAt:"desc"},{id:"desc"}],select:{id:true,startedAt:true,finishedAt:true,registeredAt:true,simulation:{select:{id:true,publicId:true,title:true,subject:true}},answers:{select:{alternative:{select:{isCorrect:true}},question:{select:{id:true,subject:true,topic:true}}}}}});
  const catalog=ctx.contractActive&&ctx.source!=="NONE"?(await catalogPage(db,student,tenantCode)).items:[];
  const history=attempts.slice(0,30).map(historyEntry);

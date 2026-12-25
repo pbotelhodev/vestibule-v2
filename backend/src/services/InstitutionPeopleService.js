@@ -1,6 +1,7 @@
 const bcrypt=require("bcrypt");
 const {hasStaffRole}=require("./staffRoles");
 const {SUBJECTS,fail,pick,normalizeEmail,assertPassword,memberSelect,publicMember,contextFor,resolveSchool}=require("./InstitutionPortalAuthService");
+const {roleFields}=require("./institutionJobTitle");
 const MANAGERS=["ADMIN","MANAGER"];
 const studentSelect={id:true,name:true,nickname:true,email:true,phone:true,status:true,avatarUrl:true,createdAt:true};
 const membershipSelect={id:true,status:true,createdAt:true,reviewedAt:true,reason:true,student:{select:{id:true,name:true,nickname:true,email:true,status:true,avatarUrl:true}}};
@@ -58,7 +59,6 @@ function subjectsValue(value,role){
  if(role!=="TEACHER"){if(value.length)throw fail("Somente professores podem receber matérias.");return [];}
  return SUBJECTS.filter(s=>value.includes(s));
 }
-function roleValue(value){if(!["TEACHER","MANAGER"].includes(value))throw fail("Escolha professor ou gestor.");return value;}
 function boolValue(value){if(typeof value!=="boolean")throw fail("Situação inválida.");return value;}
 function mayManageRole(ctx,role){
  assertManager(ctx);return ctx.member.role==="ADMIN"&&ctx.member.isMaster===true&&["TEACHER","MANAGER"].includes(role);
@@ -105,8 +105,8 @@ async function duplicateTeamEmail(tx,institutionId,email,exceptId){
  if(await tx.institutionTeamMember.findFirst({where:{institutionId,email:{equals:email,mode:"insensitive"},...(exceptId?{id:{not:exceptId}}:{})},select:{id:true}}))throw fail("Já existe uma pessoa com este e-mail nesta instituição.",409);
 }
 async function createTeamMember(db,actor,input){
- const body=pick(input,["name","email","phone","role","subjects","password","active"],{requireFields:true});
- const role=roleValue(body.role),name=textValue(body.name,"o nome",180,true),email=normalizeEmail(body.email),phone=phoneValue(body.phone);
+ const body=pick(input,["name","email","phone","role","jobTitle","subjects","password","active"],{requireFields:true});
+ const {role,jobTitle}=roleFields(body,{create:true}),name=textValue(body.name,"o nome",180,true),email=normalizeEmail(body.email),phone=phoneValue(body.phone);
  const subjects=subjectsValue(body.subjects??[],role),active=Object.hasOwn(body,"active")?boolValue(body.active):true;
  if(role==="TEACHER"&&!subjects.length)throw fail("Vincule o professor a pelo menos uma matéria.");
  assertPassword(body.password);
@@ -116,28 +116,28 @@ async function createTeamMember(db,actor,input){
  return transaction(db,async tx=>{
   const ctx=await live(tx,actor);if(!mayManageRole(ctx,role))throw fail("Você não pode criar esta função.",403);
   await duplicateTeamEmail(tx,ctx.institution.id,email);
-  const item=await tx.institutionTeamMember.create({data:{institutionId:ctx.institution.id,name,email,phone,role,subjects,active,passwordHash},select:memberSelect});
-  await audit(tx,ctx,"CREATE_PORTAL_TEAM_MEMBER","INSTITUTION_TEAM_MEMBER",item.id,{role,subjects,active});return {item:publicMember(item)};
+  const item=await tx.institutionTeamMember.create({data:{institutionId:ctx.institution.id,name,email,phone,role,jobTitle,subjects,active,passwordHash},select:memberSelect});
+  await audit(tx,ctx,"CREATE_PORTAL_TEAM_MEMBER","INSTITUTION_TEAM_MEMBER",item.id,{role,jobTitle,subjects,active});return {item:publicMember(item)};
  });
 }
 async function updateTeamMember(db,actor,id,input){
- assertId(id);const body=pick(input,["name","email","phone","role","subjects","password","active"],{requireFields:true});
+ assertId(id);const body=pick(input,["name","email","phone","role","jobTitle","subjects","password","active"],{requireFields:true});
  assertManager({member:actor});
  if(actor.isMaster!==true||actor.role!=="ADMIN")throw fail("Apenas o master pode delegar funções.",403);
  const data={};
  if(Object.hasOwn(body,"name"))data.name=textValue(body.name,"o nome",180,true);
  if(Object.hasOwn(body,"email"))data.email=normalizeEmail(body.email);
  if(Object.hasOwn(body,"phone"))data.phone=phoneValue(body.phone);
- if(Object.hasOwn(body,"role"))data.role=roleValue(body.role);
  if(Object.hasOwn(body,"active"))data.active=boolValue(body.active);
  if(Object.hasOwn(body,"password"))data.passwordHash=await bcrypt.hash(assertPassword(body.password),12);
  return transaction(db,async tx=>{
   const ctx=await live(tx,actor);assertManager(ctx);if(ctx.member.isMaster!==true||ctx.member.role!=="ADMIN")throw fail("Apenas o master pode delegar funções.",403);
   const old=await tx.institutionTeamMember.findFirst({where:{id,institutionId:ctx.institution.id},select:memberSelect});
   if(!old)throw fail("Pessoa não encontrada nesta instituição.",404);
-  const nextRole=data.role??old.role;
+  const nextFields=roleFields(body,{oldRole:old.role,oldTitle:old.jobTitle});
+  const nextRole=nextFields.role??old.role;
   if(old.isMaster||id===ctx.member.id||!mayManageRole(ctx,old.role)||!mayManageRole(ctx,nextRole))throw fail("Esta função não pode ser alterada pelo seu acesso.",403);
-  const changes={...data};
+  const changes={...data,...nextFields};
   if(Object.hasOwn(body,"subjects"))changes.subjects=subjectsValue(body.subjects,nextRole);
   else if(nextRole!=="TEACHER")changes.subjects=[];
   if(nextRole==="TEACHER"&&(changes.active??old.active)&&!(changes.subjects??old.subjects)?.length)throw fail("Vincule o professor ativo a pelo menos uma matéria.");
@@ -149,7 +149,7 @@ async function updateTeamMember(db,actor,id,input){
   const accessChanged=["email","passwordHash","role","active","subjects"].some(key=>Object.hasOwn(changes,key)&&JSON.stringify(changes[key])!==JSON.stringify(old[key]));
   const item=await tx.institutionTeamMember.update({where:{id,institutionId:ctx.institution.id},data:changes,select:memberSelect});
   if(accessChanged)await tx.institutionSession.deleteMany({where:{memberId:id}});
-  await audit(tx,ctx,"UPDATE_PORTAL_TEAM_MEMBER","INSTITUTION_TEAM_MEMBER",id,{fields:Object.keys(changes).map(k=>k==="passwordHash"?"password":k),role:item.role,active:item.active,revokedSessions:accessChanged});
+  await audit(tx,ctx,"UPDATE_PORTAL_TEAM_MEMBER","INSTITUTION_TEAM_MEMBER",id,{fields:Object.keys(changes).map(k=>k==="passwordHash"?"password":k),role:item.role,jobTitle:item.jobTitle??null,active:item.active,revokedSessions:accessChanged});
   return {item:publicMember(item)};
  });
 }

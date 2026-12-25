@@ -10,7 +10,7 @@ const profileFields=[...contactFields,...planFields];
 const institutionSelect={id:true,name:true,email:true,status:true,institutionCode:true,createdAt:true,updatedAt:true};
 const studentSelect={id:true,name:true,nickname:true,email:true,status:true,planActive:true,planExpiresAt:true,createdAt:true,lastLoginAt:true};
 const simulationSelect={id:true,publicId:true,title:true,subject:true,requiredPlan:true,published:true,ownerInstitutionId:true};
-const teamSelect={id:true,name:true,email:true,phone:true,role:true,isMaster:true,active:true,subjects:true,avatarUrl:true,createdAt:true,updatedAt:true};
+const teamSelect={id:true,name:true,email:true,phone:true,role:true,jobTitle:true,isMaster:true,active:true,subjects:true,avatarUrl:true,createdAt:true,updatedAt:true};
 const profileSelect={institutionId:true,brandColor:true,logoUrl:true,...Object.fromEntries(profileFields.map(field=>[field,true]))};
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
 const contains=value=>({contains:value,mode:"insensitive"});
@@ -267,7 +267,7 @@ async function updateTeamMember(db,staff,id,memberId,input){
   guard(staff);idValue(memberId);const data=teamPatch(input,false);
   return writeTx(db,async tx=>{
     await institutionById(tx,id);
-    const old=await tx.institutionTeamMember.findFirst({where:{id:memberId,institutionId:id},select:{id:true,role:true,email:true,active:true,isMaster:true}});
+    const old=await tx.institutionTeamMember.findFirst({where:{id:memberId,institutionId:id},select:{id:true,role:true,jobTitle:true,email:true,active:true,isMaster:true}});
     if(!old)throw fail("Contato institucional não encontrado.",404);
     if(old.isMaster){
       if(!hasStaffRole(staff,"ADMIN"))throw fail("Somente o administrador da Vestibule pode alterar o cadastro master.",403);
@@ -276,7 +276,7 @@ async function updateTeamMember(db,staff,id,memberId,input){
     await duplicateTeamEmail(tx,id,data.email,memberId);
     const changedEmail=Object.hasOwn(data,"email")&&data.email!==old.email;
     const changedAccess=changedEmail||(Object.hasOwn(data,"role")&&data.role!==old.role)||(Object.hasOwn(data,"active")&&data.active!==old.active);
-    const item=await tx.institutionTeamMember.update({where:{id:memberId,institutionId:id},data:{...data,...(changedEmail?{passwordHash:null}:{}),...(data.role&&data.role!=="TEACHER"?{subjects:[]}:{})},select:teamSelect});
+    const item=await tx.institutionTeamMember.update({where:{id:memberId,institutionId:id},data:{...data,...(changedEmail?{passwordHash:null}:{}),...(data.role&&data.role!==old.role?{jobTitle:data.role==="TEACHER"?"TEACHER":null}:{}),...(data.role&&data.role!=="TEACHER"?{subjects:[]}:{})},select:teamSelect});
     if(changedAccess)await tx.institutionSession.deleteMany({where:{memberId}});
     await audit(tx,staff,"UPDATE_INSTITUTION_TEAM_MEMBER","INSTITUTION_TEAM_MEMBER",memberId,{institutionId:id,fields:Object.keys(data)});
     return {item};

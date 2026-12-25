@@ -164,3 +164,23 @@ test("master is activated by platform administrator and creates a separate manag
 });
 
 test("teachers receive capabilities without access to institutional contract terms",()=>{const contract={planStartsAt:"2026-01-01",planEndsAt:"2027-01-01",moduleIds:["simulados"],pricePerStudentCents:1500};const permissions={canManageSimulations:true};let data=auth.clientInstitutionContext({member:{role:"TEACHER"},contract,permissions});assert.equal(data.contract,null);assert.deepEqual(data.permissions,permissions);assert.deepEqual(auth.clientInstitutionContext({member:{role:"ADMIN"},contract,permissions}).contract,contract);});
+test("master assigns all institutional job titles without creating new privilege levels or permitting self-escalation",async()=>{
+ const f=fixture();f.admin.isMaster=true;f.manager.isMaster=false;f.teacher.isMaster=false;
+ const base={name:"Integrante",password:"Password123",subjects:[]};
+ for(const [index,title] of ["DIRECTOR","COORDINATOR","SUPERVISOR"].entries()){
+  const {item}=await people.createTeamMember(f.db,f.admin,{...base,email:"title-"+index+"@example.invalid",jobTitle:title});
+  assert.equal(item.role,"MANAGER");assert.equal(item.jobTitle,title);assert.equal(item.passwordHash,undefined);
+  const ctx=await auth.contextFor(f.db,item.id,"school-a");assert.equal(ctx.member.jobTitle,title);assert.equal(ctx.permissions.canDelegateRoles,false);
+ }
+ await assert.rejects(people.createTeamMember(f.db,f.admin,{...base,email:"mismatch@example.invalid",jobTitle:"DIRECTOR",role:"TEACHER"}),{status:400});
+ await assert.rejects(people.createTeamMember(f.db,f.manager,{...base,email:"unauthorized@example.invalid",jobTitle:"SUPERVISOR"}),{status:403});
+ await assert.rejects(people.updateTeamMember(f.db,f.manager,f.teacher.id,{jobTitle:"DIRECTOR"}),{status:403});
+ await assert.rejects(people.updateOwnProfile(f.db,f.teacher,{jobTitle:"DIRECTOR"}),{status:400});
+ await assert.rejects(people.updateTeamMember(f.db,f.admin,f.admin.id,{jobTitle:"DIRECTOR"}),{status:403});
+ const changed=await people.updateTeamMember(f.db,f.admin,f.teacher.id,{jobTitle:"COORDINATOR"});
+ assert.equal(changed.item.role,"MANAGER");assert.equal(changed.item.jobTitle,"COORDINATOR");assert.deepEqual(changed.item.subjects,[]);
+ assert.ok(f.calls.some(([key,w])=>key==="session.delete"&&w.memberId===f.teacher.id));
+ await assert.rejects(people.updateTeamMember(f.db,f.admin,f.teacher.id,{jobTitle:"TEACHER"}),{status:400});
+ const returned=await people.updateTeamMember(f.db,f.admin,f.teacher.id,{jobTitle:"TEACHER",subjects:["MATEMATICA"]});
+ assert.equal(returned.item.role,"TEACHER");assert.equal(returned.item.jobTitle,"TEACHER");
+});

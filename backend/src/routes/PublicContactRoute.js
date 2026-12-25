@@ -1,0 +1,12 @@
+const {Router}=require("express");
+const {rateLimit}=require("express-rate-limit");
+const service=require("../services/PublicContactService");
+const publicRoute=Router(),staff=Router();const db=()=>require("../db/prisma");
+const limiter=(limit)=>rateLimit({windowMs:15*60*1000,limit,standardHeaders:"draft-7",legacyHeaders:false,message:{message:"Muitas solicitações. Aguarde alguns minutos."}});
+const run=fn=>async(req,res,next)=>{res.set("Cache-Control","no-store");try{await fn(req,res)}catch(e){if(e.status)return res.status(e.status).json({message:e.message});next(e);}};
+publicRoute.post("/",limiter(8),run(async(req,res)=>res.status(201).json(await service.create(db(),req.body))));
+publicRoute.post("/consulta",limiter(40),run(async(req,res)=>res.json({item:await service.lookup(db(),req.body)})));
+staff.get("/public-contacts",run(async(req,res)=>res.json(await service.list(db(),req.staff,req.query))));
+staff.post("/public-contacts/:id/claim",run(async(req,res)=>res.json({item:await service.claim(db(),req.staff,req.params.id)})));
+staff.patch("/public-contacts/:id",run(async(req,res)=>res.json({item:await service.update(db(),req.staff,req.params.id,req.body)})));
+module.exports={publicRoute,staff};
