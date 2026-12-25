@@ -8,6 +8,7 @@ const limit=rateLimit({windowMs:10*60*1000,limit:30,standardHeaders:"draft-7",le
 const handle=(fn,status=200)=>async(req,res,next)=>{res.set("Cache-Control","no-store");try{res.status(status).json(await fn(req));}catch(error){if(error.status)return res.status(error.status).json({message:error.message});next(error);}};
 router.get("/account",manager,handle(req=>service.getAccount(db(),req.member)));
 router.patch("/account",manager,limit,handle(req=>service.updateContact(db(),req.member,req.body)));
+router.patch("/account/code",requireInstitutionRole("ADMIN"),limit,handle(req=>service.changeCode(db(),req.member,req.body)));
 router.get("/contract-addenda",manager,handle(req=>service.listAddenda(db(),req.member,req.query)));
 router.post("/contract-addenda",manager,limit,handle(req=>service.requestAddendum(db(),req.member,req.body),201));
 module.exports=router;

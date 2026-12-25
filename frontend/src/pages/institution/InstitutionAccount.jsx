@@ -1,6 +1,7 @@
 import {useEffect,useState} from "react";
 import {Check,ChevronLeft,ChevronRight,FilePlus2,RefreshCw,ShieldCheck} from "lucide-react";
-import {institutionApi,institutionError} from "./institutionAuth";
+import {institutionApi,institutionError,clearInstitutionSession} from "./institutionAuth";
+import {institutionPageUrl} from "../../services/institutionHost";
 import {Badge,Field,Notice,PageTitle,SectionTitle,field,panel,primary,secondary} from "./InstitutionUI";
 import {dateLabel,moneyLabel} from "./institutionTheme";
 import {contractedModuleLabels,moduleLabels,selectedSources,sourceIds,sourceLabels,selectModule,selectSource} from "../../services/institutionContract";
@@ -11,12 +12,13 @@ export function InstitutionAccount(){
  const [state,setState]=useState({loading:true,account:null,error:""}),[revision,setRevision]=useState(0);
  const [responsibleName,setResponsibleName]=useState(""),[phone,setPhone]=useState(""),[city,setCity]=useState("");
  const [busy,setBusy]=useState(false),[feedback,setFeedback]=useState(null);
+ const [newCode,setNewCode]=useState(""),[codeBusy,setCodeBusy]=useState(false),[codeFeedback,setCodeFeedback]=useState(null);
  useEffect(()=>{
   const controller=new AbortController();
   institutionApi.get("/institution/account",{signal:controller.signal}).then(({data})=>{
    if(controller.signal.aborted)return;
    setState({account:data,loading:false,error:""});
-   setResponsibleName(data.contact?.responsibleName||"");setPhone(data.contact?.phone||"");setCity(data.contact?.city||"");
+   setResponsibleName(data.contact?.responsibleName||"");setPhone(data.contact?.phone||"");setCity(data.contact?.city||"");setNewCode(data.institution?.code||"");
   }).catch(e=>{if(!controller.signal.aborted)setState({loading:false,account:null,error:institutionError(e)});});
   return()=>controller.abort();
  },[revision]);
@@ -32,6 +34,18 @@ export function InstitutionAccount(){
   finally{setBusy(false);}
  }
  const account=state.account,contact=account?.contact,institution=account?.institution;
+ async function saveCode(e){
+  e.preventDefault();if(codeBusy||!account?.canChangeCode)return;
+  const code=newCode.trim().toLowerCase(),url=institutionPageUrl(code,"/instituicao/login");
+  setCodeFeedback(null);
+  if(!url){setCodeFeedback("Use de 3 a 63 letras minúsculas, números ou hífens. Não use nomes reservados.");return;}
+  if(code===institution.code)return;
+  if(!window.confirm("Alterar o endereço da instituição? Vínculos, resultados e dados serão preservados. A equipe terá que entrar novamente pelo novo endereço."))return;
+  setCodeBusy(true);
+  try{const {data}=await institutionApi.patch("/institution/account/code",{institutionCode:code,currentCode:institution.code});if(data.changed&&data.institutionCode===code){clearInstitutionSession();window.location.replace(url);}else setCodeFeedback("O código não foi alterado.");}
+  catch(error){setCodeFeedback(institutionError(error));}finally{setCodeBusy(false);}
+ }
+
  return <div className="space-y-6"><PageTitle title="Dados da instituição" description="Atualize os contatos que a Vestibule utiliza para atender sua instituição."/>
   {state.loading?<section className={panel}><div role="status" className="h-28 animate-pulse rounded-xl bg-slate-100"/></section>:state.error?<Notice>{state.error} <button type="button" className="font-semibold underline" onClick={reload}>Tentar novamente</button></Notice>:account&&<div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,.82fr)]">
    <section className={panel}><SectionTitle title="Dados para contato" subtitle="Estas informações podem ser alteradas pelo gestor."/>
@@ -42,7 +56,7 @@ export function InstitutionAccount(){
      <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-4"><button type="button" className={secondary} disabled={busy} onClick={reload}><RefreshCw size={15}/> Atualizar</button><button type="submit" className={primary} disabled={busy||optional(responsibleName)===(contact?.responsibleName??null)&&optional(phone)===(contact?.phone??null)&&optional(city)===(contact?.city??null)}><Check size={16}/>{busy?"Salvando…":"Salvar alterações"}</button></div>
     </form>
    </section>
-   <section className={panel}><SectionTitle title="Identificação oficial" subtitle="Identificadores vinculados ao cadastro e contrato."/><dl className="divide-y divide-slate-100 text-sm">{[["Nome cadastral",institution.name],["E-mail cadastral",institution.email],["CNPJ",contact.cnpj],["Código institucional",institution.code]].map(([label,value])=><div key={label} className="flex flex-wrap items-center justify-between gap-2 py-3.5"><dt className="text-slate-500">{label}</dt><dd className="break-all font-semibold text-slate-800">{value||"—"}</dd></div>)}</dl><div className="mt-4 flex items-start gap-2 rounded-xl border border-[var(--inst-border)] bg-[var(--inst-light)] p-3 text-xs leading-5 text-[var(--inst-muted)]"><ShieldCheck size={17} className="shrink-0"/>Para alterar os identificadores oficiais, fale com o comercial da Vestibule. A identidade visual pode ser ajustada no menu de personalização.</div></section>
+   <section className={panel}><SectionTitle title="Identificação oficial" subtitle="Identificadores vinculados ao cadastro e contrato."/><dl className="divide-y divide-slate-100 text-sm">{[["Nome cadastral",institution.name],["E-mail cadastral",institution.email],["CNPJ",contact.cnpj],["Código institucional",institution.code]].map(([label,value])=><div key={label} className="flex flex-wrap items-center justify-between gap-2 py-3.5"><dt className="text-slate-500">{label}</dt><dd className="break-all font-semibold text-slate-800">{value||"—"}</dd></div>)}</dl><div className="mt-4 flex items-start gap-2 rounded-xl border border-[var(--inst-border)] bg-[var(--inst-light)] p-3 text-xs leading-5 text-[var(--inst-muted)]"><ShieldCheck size={17} className="shrink-0"/>Para alterar nome cadastral, e-mail ou CNPJ, fale com o comercial da Vestibule. A identidade visual pode ser ajustada no menu de personalização.</div>{account.canChangeCode&&<form onSubmit={saveCode} className="mt-5 space-y-3 border-t border-slate-100 pt-5"><SectionTitle title="Alterar código e endereço" subtitle="O novo código será usado no subdomínio. Alunos, equipe, histórico e contrato permanecem vinculados."/><Field label="Novo código institucional"><input className={field} value={newCode} onChange={e=>setNewCode(e.target.value.toLowerCase())} minLength={3} maxLength={63} required autoCapitalize="none" spellCheck={false}/></Field><p className="break-all text-xs text-slate-500">{institutionPageUrl(newCode)||"Confira o código."}</p>{codeFeedback&&<Notice>{codeFeedback}</Notice>}<button type="submit" disabled={codeBusy||newCode.trim()===institution.code||!institutionPageUrl(newCode)} className={primary}>{codeBusy?"Alterando…":"Salvar novo código"}</button></form>}</section>
   </div>}
  </div>;
 }

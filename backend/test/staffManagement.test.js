@@ -146,14 +146,24 @@ test("institution creation checks duplicate codes and does not issue credentials
   assert.deepEqual(created.institutionTeam,{create:{name:"Master institucional",email:"school@example.invalid",role:"ADMIN",isMaster:true,active:true}});
   assert.equal(created.institutionTeam.create.passwordHash,undefined);
 });
-test("institution update preserves existing student links and audits changes",async()=>{
-  let updated;
-  const record={id:"inst",role:"INSTITUTION",institutionCode:"OLD",status:"ACTIVE"};
-  const tx={student:{findUnique:async()=>record,count:async()=>2,update:async q=>{updated=q.data;return {...record,...q.data};}},staffAudit:{create:async()=>{}}};
-  const db=dbTx(tx);
-  await assert.rejects(()=>service.updateInstitution(db,"actor","inst",{institutionCode:"NEW1"}),{status:409});
-  await service.updateInstitution(db,"actor","inst",{name:"Institution name"});
-  assert.equal(updated.name,"Institution name");
+test("institution update atomically migrates all current student codes without touching IDs or historical data",async()=>{
+ const record={id:"inst",role:"INSTITUTION",institutionCode:"old-school",status:"ACTIVE"};
+ let updated,linked,sessions,audit;
+ const tx={student:{findUnique:async()=>record,count:async()=>1,findFirst:async()=>null,
+ updateMany:async q=>{linked=q;return {count:2};},update:async q=>{updated=q.data;return {...record,...q.data};}},
+ institutionSession:{deleteMany:async q=>{sessions=q;}},staffAudit:{create:async q=>{audit=q.data;}}};
+ const db=dbTx(tx);
+ const renamed=await service.updateInstitution(db,"actor","inst",{institutionCode:"NEW1"});
+ assert.equal(renamed.id,"inst");assert.equal(renamed.institutionCode,"new1");
+ assert.deepEqual(linked,{where:{role:"STUDENT",institutionCode:{equals:"old-school",mode:"insensitive"}},data:{institutionCode:"new1"}});
+ assert.deepEqual(updated,{institutionCode:"new1"});
+ assert.deepEqual(sessions,{where:{member:{institutionId:"inst"}}});
+ assert.equal(audit.details.migratedStudents,2);assert.equal(audit.details.previousInstitutionCode,"old-school");
+ await service.updateInstitution(db,"actor","inst",{name:"Institution name"});assert.equal(updated.name,"Institution name");
+ tx.student.findFirst=async()=>({id:"existing"});linked=null;
+ await assert.rejects(()=>service.updateInstitution(db,"actor","inst",{institutionCode:"another"}),{status:409});assert.equal(linked,null);
+ tx.student.findFirst=async()=>null;tx.student.count=async()=>2;
+ await assert.rejects(()=>service.updateInstitution(db,"actor","inst",{institutionCode:"another"}),{status:409});assert.equal(linked,null);
 });
 test("role overview exposes only its scoped figures; affiliate sees only own coupon",async()=>{
   assert.deepEqual(await service.overview({student:{count:async()=>3},enterpriseLead:{count:async()=>5},supportTicket:{count:async()=>2}},{role:"SALES",promoCode:"TEST"}),{role:"SALES",roles:["SALES"],totals:{institutions:3,leads:5,users:3,openSupport:2}});

@@ -283,16 +283,21 @@ async function updateInstitution(db,actor,id,input){
     const current=await tx.student.findUnique({where:{id},select:userSelect});
     if(!current||current.role!=="INSTITUTION"||current.status==="DELETED")throw fail("Instituição não encontrada ou na lixeira.",404);
     if(Object.hasOwn(body,"institutionCode")){
-      if(typeof body.institutionCode==="string"&&body.institutionCode.trim().toLowerCase()===current.institutionCode?.toLowerCase())data.institutionCode=current.institutionCode;
-      else data.institutionCode=body.institutionCode?normalizeInstitutionSlug(body.institutionCode):await allocateInstitutionSlug(tx,data.name||current.name);
+      data.institutionCode=typeof body.institutionCode==="string"&&body.institutionCode.trim()===current.institutionCode?current.institutionCode:body.institutionCode?normalizeInstitutionSlug(body.institutionCode):await allocateInstitutionSlug(tx,data.name||current.name);
     }
+    let migratedStudents=0;
     if(data.institutionCode&&data.institutionCode!==current.institutionCode){
-      if(current.institutionCode&&await tx.student.count({where:{role:"STUDENT",institutionCode:{equals:current.institutionCode,mode:"insensitive"}}}))throw fail("Há estudantes vinculados ao código atual. Preserve o vínculo antes de alterar.",409);
+      const previousCode=current.institutionCode;
+      if(previousCode&&await tx.student.count({where:{role:"INSTITUTION",institutionCode:{equals:previousCode,mode:"insensitive"}}})!==1)throw fail("Código atual ambíguo. Regularize o cadastro antes de alterar.",409);
       if(await tx.student.findFirst({where:{id:{not:id},role:"INSTITUTION",institutionCode:{equals:data.institutionCode,mode:"insensitive"}},select:{id:true}}))throw fail("Código já utilizado.",409);
+      if(previousCode?.toLowerCase()!==data.institutionCode&&await tx.student.findFirst({where:{role:"STUDENT",institutionCode:{equals:data.institutionCode,mode:"insensitive"}},select:{id:true}}))throw fail("Código já utilizado por vínculos existentes.",409);
+      // The school ID is stable: only replace the denormalized code on students.
+      // Memberships, attempts, invoices, resources, account IDs and plan data are untouched.
+      if(previousCode)migratedStudents=(await tx.student.updateMany({where:{role:"STUDENT",institutionCode:{equals:previousCode,mode:"insensitive"}},data:{institutionCode:data.institutionCode}})).count;
     }
     const item=await tx.student.update({where:{id},data,select:userSelect});
     if((data.status&&data.status!==current.status)||(data.institutionCode&&data.institutionCode!==current.institutionCode))await tx.institutionSession.deleteMany({where:{member:{institutionId:id}}});
-    await audit(tx,actor,"UPDATE_INSTITUTION","INSTITUTION",id,{fields:Object.keys(body),status:item.status,institutionCode:item.institutionCode});
+    await audit(tx,actor,"UPDATE_INSTITUTION","INSTITUTION",id,{fields:Object.keys(body),status:item.status,institutionCode:item.institutionCode,...(data.institutionCode&&data.institutionCode!==current.institutionCode?{previousInstitutionCode:current.institutionCode,migratedStudents}:{})});
     return item;
   });
 }

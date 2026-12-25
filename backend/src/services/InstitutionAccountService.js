@@ -2,6 +2,8 @@ const {contextFor,fail,pick}=require("./InstitutionPortalAuthService");
 const {normalizeContractModules,simulationSource,activeInstitutionContract,BASE_MODULES,SIMULATION_SOURCES}=require("./institutionContract");
 const {profilePatch,updateProfile}=require("./StaffInstitutionService");
 const {hasStaffRole}=require("./staffRoles");
+const {normalizeInstitutionSlug}=require("./institutionSlug");
+const {updateInstitution}=require("./StaffManagementService");
 const ACTION="CONTRACT_ADDENDUM";
 const contacts=["responsibleName","phone","city"];
 const terms=["seatLimit","moduleIds","billingCycle","pricePerStudentCents","planStatus","planStartsAt","planEndsAt"];
@@ -28,8 +30,22 @@ function profileContact(profile){const p=profile??emptyContact;return {...Object
 async function getAccount(db,actor){
  return transaction(db,async tx=>{
   const ctx=await live(tx,actor),profile=await tx.institutionProfile.findUnique({where:{institutionId:ctx.institution.id},select:selectProfile});
-  return {institution:{id:ctx.institution.id,name:ctx.institution.name,code:ctx.institution.institutionCode,email:ctx.institution.email},contact:profileContact(profile)};
+  return {institution:{id:ctx.institution.id,name:ctx.institution.name,code:ctx.institution.institutionCode,email:ctx.institution.email},contact:profileContact(profile),canChangeCode:ctx.member.isMaster===true&&ctx.member.role==="ADMIN"};
  },"RepeatableRead");
+}
+async function changeCode(db,actor,input){
+ const body=pick(input,["institutionCode","currentCode"],{requireFields:true});
+ const code=normalizeInstitutionSlug(body.institutionCode);
+ if(typeof body.currentCode!=="string")throw fail("Atualize os dados antes de alterar o código.");
+ return transaction(db,async tx=>{
+  const ctx=await live(tx,actor);
+  if(ctx.member.isMaster!==true||ctx.member.role!=="ADMIN")throw fail("Apenas o master da instituição pode alterar o código.",403);
+  if(ctx.institution.institutionCode!==body.currentCode)throw fail("O código foi atualizado. Entre novamente no endereço da escola.",409);
+  if(code===ctx.institution.institutionCode)return {institutionCode:code,changed:false};
+  const saved=await updateInstitution({$transaction:async fn=>fn(tx)},ctx.institution.id,ctx.institution.id,{institutionCode:code});
+  await tx.staffAudit.create({data:{actorStudentId:ctx.institution.id,action:"INSTITUTION_MASTER_CODE_CHANGED",targetType:"INSTITUTION",targetId:ctx.institution.id,details:{actorInstitutionMemberId:ctx.member.id,previousInstitutionCode:body.currentCode,institutionCode:saved.institutionCode}}});
+  return {institutionCode:saved.institutionCode,changed:true};
+ });
 }
 function normalizeContact(patch){
  const input=pick(patch,[...contacts,"version"],{requireFields:true});
@@ -102,4 +118,4 @@ async function applyAddendum(tx,row,staff,input){
  const bound={$transaction:async fn=>fn(tx)};
  return updateProfile(bound,staff,id,{moduleIds:payload.moduleIds,pricePerStudentCents:body.pricePerStudentCents});
 }
-module.exports={ACTION,getAccount,updateContact,listAddenda,requestAddendum,applyAddendum,validateRequest,effectiveModules,normalizeContact};
+module.exports={ACTION,getAccount,updateContact,changeCode,listAddenda,requestAddendum,applyAddendum,validateRequest,effectiveModules,normalizeContact};

@@ -28,7 +28,20 @@ test("institution account routes reject teachers and unrelated roles",()=>{
   for(const role of ["ADMIN","MANAGER","TEACHER","STUDENT"]){
    let passed=false,status=200;
    layer.route.stack[0].handle({member:{id:"m",institutionId:"i",active:true,role},institution:{id:"i",status:"ACTIVE"}},{status(code){status=code;return this;},json(){}},()=>{passed=true;});
-   assert.equal(passed,["ADMIN","MANAGER"].includes(role));assert.equal(status,passed?200:403);
+   assert.equal(passed,(layer.route.path==="/account/code"?["ADMIN"]:["ADMIN","MANAGER"]).includes(role));assert.equal(status,passed?200:403);
   }
  }
+});
+
+test("only the active school master can rename the school, preserving exact school ID",async()=>{
+ const school={id:"school",name:"School",institutionCode:"old-school",status:"ACTIVE",role:"INSTITUTION",deletedAt:null};
+ const candidate={id:"master",institutionId:"school",role:"ADMIN",isMaster:true,active:true,email:"master@example.invalid",passwordHash:"test"};
+ let member=candidate,changed=null,studentChange=null,audits=[];
+ const tx={institutionTeamMember:{findFirst:async()=>member},student:{findFirst:async q=>q.where.id==="school"?school:null,findMany:async()=>[{id:"school"}],findUnique:async()=>school,count:async()=>1,updateMany:async q=>{studentChange=q;return {count:2};},update:async q=>{changed=q;return {...school,...q.data};}},institutionProfile:{findUnique:async()=>null},institutionSession:{deleteMany:async()=>{}},staffAudit:{create:async q=>audits.push(q.data)}};
+ const db={$transaction:async fn=>fn(tx)};
+ const actor={id:"master",institutionId:"school"};
+ member={...candidate,isMaster:false};await assert.rejects(()=>service.changeCode(db,actor,{institutionCode:"new-school",currentCode:"old-school"}),{status:403});assert.equal(changed,null);
+ member=candidate;await assert.rejects(()=>service.changeCode(db,actor,{institutionCode:"new-school",currentCode:"wrong-school"}),{status:409});
+ const result=await service.changeCode(db,actor,{institutionCode:"new-school",currentCode:"old-school"});
+ assert.deepEqual(result,{institutionCode:"new-school",changed:true});assert.equal(changed.where.id,"school");assert.equal(studentChange.data.institutionCode,"new-school");assert.equal(audits.at(-1).details.actorInstitutionMemberId,"master");
 });
