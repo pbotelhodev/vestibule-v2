@@ -6,7 +6,7 @@ const member=(id,role)=>({id,institutionId:school.id,name:id,email:id+"@example.
 const teacher=member("teacher","TEACHER"),manager=member("manager","MANAGER"),other=member("other","TEACHER");
 const actor=m=>({institution:school,contract:profile,member:m});
 function fake(){
- const q={id:"q",order:1,subject:"MATEMATICA",alternatives:[{id:"a",letter:"A",isCorrect:true},{id:"b",letter:"B",isCorrect:false}]};
+ const q={id:"q",order:1,subject:"MATEMATICA",statement:"Enunciado com eror",statementAfterImage:null,alternatives:[{id:"a",letter:"A",text:"Primeirra",isCorrect:true},{id:"b",letter:"B",text:"Segunda",isCorrect:false}]};
  const sim={id:"exam",title:"Math",questions:[q],ownerInstitutionId:school.id,createdByInstitutionMemberId:teacher.id,subject:"MATEMATICA",published:true,reviewStatus:"APPROVED"};
  const attempts=[{id:"t1",answers:[{questionId:"q",alternativeId:"a",alternative:q.alternatives[0]}]},{id:"t2",answers:[{questionId:"q",alternativeId:"b",alternative:q.alternatives[1]}]},{id:"t3",answers:[{questionId:"q",alternativeId:null,alternative:null}]}];
  let row=null,foreign=false;const audits=[];
@@ -24,6 +24,7 @@ function fake(){
   },
   attempt:{count:async({where})=>where.OR?Number(foreign):attempts.length,findMany:async({where,cursor})=>{assert.equal(where.institutionId,school.id);return cursor?[]:attempts;}},
   attemptAnswer:{count:async()=>0},
+  question:{update:async({where,data})=>{assert.equal(where.id,q.id);Object.assign(q,data);return q;}},
   institutionAnswerKeyCorrectionResult:{createMany:async({data})=>audits.push(...data)},
   alternative:{updateMany:async()=>{q.alternatives.forEach(a=>a.isCorrect=false)},update:async({where,data})=>{Object.assign(q.alternatives.find(a=>a.id===where.id),data)}}
  };
@@ -58,4 +59,36 @@ test("foreign or personal historical attempts block correction; rejection never 
 test("duplicate, foreign, or already-correct alternatives rejected",()=>{
  const {sim}=fake();
  for(const changes of [[{questionId:"q",alternativeId:"a"}],[{questionId:"q",alternativeId:"foreign"}],[{questionId:"q",alternativeId:"b"},{questionId:"q",alternativeId:"b"}]])assert.throws(()=>svc.parseChanges(sim,changes));
+});
+
+test("text-only correction preserves the answer key, grades, and submitted IDs",async()=>{
+ const db=fake(),q=db.sim.questions[0];
+ const data={requestKey:"text",reason:"Corrigir digitação",changes:[{questionId:"q",statement:"Enunciado com erro",alternatives:[{id:"a",text:"Primeira"}]}]};
+ const {correction}=await svc.request(db,actor(teacher),"exam",data);
+ assert.equal(q.statement,"Enunciado com eror");
+ assert.equal(correction.changes[0].statementChange.oldText,"Enunciado com eror");
+ assert.equal(correction.changes[0].alternativeChanges[0].oldText,"Primeirra");
+ assert.equal((await svc.request(db,actor(teacher),"exam",data)).correction.id,correction.id);
+ const result=await svc.decide(db,actor(manager),correction.id,{status:"APPROVED",reason:"Revisado"});
+ assert.equal(result.correction.affectedAttempts,0);assert.equal(db.audits.length,0);
+ assert.equal(q.statement,"Enunciado com erro");assert.equal(q.alternatives[0].text,"Primeira");
+ assert.equal(q.alternatives[0].isCorrect,true);assert.equal(q.alternatives[1].isCorrect,false);
+ assert.deepEqual(db.attempts.map(a=>a.answers[0].alternativeId),["a","b",null]);
+});
+test("combined wording and answer-key correction recalculates while stale wording blocks approval",async()=>{
+ const db=fake(),q=db.sim.questions[0];
+ const data={requestKey:"mixed",reason:"Correção",changes:[{questionId:"q",statement:"Enunciado revisado",alternativeId:"b",alternatives:[{id:"b",text:"Nova segunda"}]}]};
+ const {correction}=await svc.request(db,actor(teacher),"exam",data);
+ q.statement="Mudança concorrente";
+ await assert.rejects(()=>svc.decide(db,actor(manager),correction.id,{status:"APPROVED",reason:"Revisado"}),{status:409});
+ assert.equal(q.alternatives[0].isCorrect,true);
+ q.statement="Enunciado com eror";
+ const result=await svc.decide(db,actor(manager),correction.id,{status:"APPROVED",reason:"Revisado"});
+ assert.equal(result.correction.affectedAttempts,3);
+ assert.equal(q.statement,"Enunciado revisado");assert.equal(q.alternatives[1].text,"Nova segunda");assert.equal(q.alternatives[1].isCorrect,true);
+});
+test("rejects foreign alternative wording and empty statement",()=>{
+ const {sim}=fake();
+ assert.throws(()=>svc.parseChanges(sim,[{questionId:"q",alternatives:[{id:"other",text:"Teste"}]}]));
+ assert.throws(()=>svc.parseChanges(sim,[{questionId:"q",statement:" "}]));
 });

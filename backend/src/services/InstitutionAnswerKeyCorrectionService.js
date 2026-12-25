@@ -22,21 +22,57 @@ async function scopedSimulation(tx,a,id){
  if(!sim)throw fail("Simulado publicado não encontrado.",404);
  return sim;
 }
+function correctedText(value,max,optional=false){
+ if(typeof value!=="string"||value.trim().length>max||(!optional&&!value.trim())||/[\x00-\x08\x0B\x0C\x0E-\x1F]/.test(value))throw fail("Texto de correção inválido.");
+ return value.trim();
+}
+const keyChanged=c=>c.oldAlternativeId!==c.newAlternativeId;
 function parseChanges(sim,changes){
  if(!Array.isArray(changes)||!changes.length||changes.length>sim.questions.length)throw fail("Selecione as questões a corrigir.");
  const seen=new Set();
  return changes.map(value=>{
-  const {questionId,alternativeId}=value??{};
-  const q=sim.questions.find(q=>q.id===questionId);
-  const next=q?.alternatives.find(x=>x.id===alternativeId);
-  const old=q?.alternatives.filter(x=>x.isCorrect);
-  if(!q||!next||old.length!==1||old[0].id===next.id||seen.has(q.id))throw fail("Questão ou alternativa inválida, repetida ou sem mudança.");
+  if(!value||typeof value!=="object"||Array.isArray(value)||Object.keys(value).some(k=>!["questionId","alternativeId","statement","statementAfterImage","alternatives"].includes(k)))throw fail("Correção inválida.");
+  const {questionId,alternativeId}=value;
+  const q=sim.questions.find(q=>q.id===questionId),old=q?.alternatives.filter(x=>x.isCorrect);
+  if(!q||old.length!==1||seen.has(q.id))throw fail("Questão inválida ou repetida.");
+  const next=alternativeId==null||alternativeId===""?old[0]:q.alternatives.find(x=>x.id===alternativeId);
+  if(!next)throw fail("Alternativa inválida.");
   seen.add(q.id);
-  return {questionId:q.id,order:q.order,oldAlternativeId:old[0].id,oldLetter:old[0].letter,newAlternativeId:next.id,newLetter:next.letter};
+  const changes={questionId:q.id,order:q.order,oldAlternativeId:old[0].id,oldLetter:old[0].letter,newAlternativeId:next.id,newLetter:next.letter};
+  if(Object.hasOwn(value,"statement")){
+   const text=correctedText(value.statement,30000);
+   if(text!==q.statement)changes.statementChange={oldText:q.statement,newText:text};
+  }
+  if(Object.hasOwn(value,"statementAfterImage")){
+   const text=correctedText(value.statementAfterImage,30000,true);
+   if(text!==(q.statementAfterImage||""))changes.afterImageChange={oldText:q.statementAfterImage||"",newText:text};
+  }
+  if(Object.hasOwn(value,"alternatives")){
+   if(!Array.isArray(value.alternatives)||value.alternatives.length>q.alternatives.length)throw fail("Alternativas inválidas.");
+   const ids=new Set(),edits=[];
+   for(const alt of value.alternatives){
+    if(!alt||typeof alt!=="object"||Object.keys(alt).some(k=>!["id","text"].includes(k))||ids.has(alt.id))throw fail("Alternativa inválida ou repetida.");
+    const prior=q.alternatives.find(a=>a.id===alt.id);
+    if(!prior)throw fail("Alternativa inválida.");
+    ids.add(alt.id);
+    const text=correctedText(alt.text,10000,Boolean(prior.imageUrl));
+    if(text!==(prior.text||""))edits.push({id:prior.id,letter:prior.letter,oldText:prior.text||"",newText:text});
+   }
+   if(edits.length)changes.alternativeChanges=edits.sort((a,b)=>a.id.localeCompare(b.id));
+  }
+  if(!keyChanged(changes)&&!changes.statementChange&&!changes.afterImageChange&&!changes.alternativeChanges)throw fail("Nenhuma alteração identificada na questão.");
+  return changes;
  });
 }
+function requestChanges(stored){
+ return stored.map(c=>({questionId:c.questionId,...(keyChanged(c)?{alternativeId:c.newAlternativeId}:{}),...(c.statementChange?{statement:c.statementChange.newText}:{}),...(c.afterImageChange?{statementAfterImage:c.afterImageChange.newText}:{}),...(c.alternativeChanges?{alternatives:c.alternativeChanges.map(a=>({id:a.id,text:a.newText}))}:{})}));
+}
+function requestSignature(changes){
+ if(!Array.isArray(changes))return null;
+ return JSON.stringify(changes.map(c=>({questionId:c?.questionId,alternativeId:c?.alternativeId||null,statement:typeof c?.statement==="string"?c.statement.trim():null,statementAfterImage:typeof c?.statementAfterImage==="string"?c.statementAfterImage.trim():null,alternatives:Array.isArray(c?.alternatives)?c.alternatives.map(a=>({id:a?.id,text:typeof a?.text==="string"?a.text.trim():null})).sort((a,b)=>String(a.id).localeCompare(String(b.id))):[]})).sort((a,b)=>String(a.questionId).localeCompare(String(b.questionId))));
+}
 function sameRequest(existing,simId,reason,changes){
- return existing.simulationId===simId&&existing.reason===reason&&Array.isArray(changes)&&JSON.stringify(existing.changes.map(x=>[x.questionId,x.newAlternativeId]).sort())===JSON.stringify(changes.map(x=>[x?.questionId,x?.alternativeId]).sort());
+ return existing.simulationId===simId&&existing.reason===reason&&requestSignature(requestChanges(existing.changes))===requestSignature(changes);
 }
 async function request(db,a,id,input){
  const reason=reasonOf(input?.reason),requestKey=input?.requestKey;
@@ -52,7 +88,7 @@ async function request(db,a,id,input){
  });
 }
 function auditAttempt(attempt,changes,questionCount){
- const corrected=new Map(changes.map(c=>[c.questionId,c.newAlternativeId]));
+ const corrected=new Map(changes.filter(keyChanged).map(c=>[c.questionId,c.newAlternativeId]));
  let previousCorrect=0,newCorrect=0;
  for(const answer of attempt.answers){
   const was=answer.alternative?.isCorrect===true;
@@ -71,21 +107,29 @@ async function decide(db,a,id,input){
   if(initial.status!=="PENDING"){if(initial.status===input.status)return {correction:initial};throw fail("Solicitação já decidida.",409);}
   if(input.status==="APPROVED"){
    const sim=await scopedSimulation(tx,live,initial.simulationId);
-   const actual=parseChanges(sim,initial.changes.map(c=>({questionId:c.questionId,alternativeId:c.newAlternativeId})));
-   if(actual.some((c,i)=>c.oldAlternativeId!==initial.changes[i].oldAlternativeId))throw fail("O gabarito mudou desde o pedido. Rejeite e solicite novamente.",409);
+   let actual;
+   try{actual=parseChanges(sim,requestChanges(initial.changes));}catch{throw fail("A avaliação mudou desde o pedido. Rejeite e solicite novamente.",409);}
+   const stable=value=>JSON.stringify(value,stableKeys(value));
+   function stableKeys(value){const keys=new Set();const visit=v=>{if(v&&typeof v==="object"){if(Array.isArray(v))v.forEach(visit);else Object.keys(v).forEach(k=>{keys.add(k);visit(v[k]);});}};visit(value);return [...keys].sort();}
+   if(stable(actual)!==stable(initial.changes))throw fail("A avaliação mudou desde o pedido. Rejeite e solicite novamente.",409);
    const foreign={OR:[{institutionId:null},{institutionId:{not:live.institution.id}}]};
    if(await tx.attempt.count({where:{simulationId:sim.id,...foreign}})||await tx.attemptAnswer.count({where:{OR:[{question:{simulationId:sim.id}},{alternative:{question:{simulationId:sim.id}}}],attempt:{OR:[{simulationId:{not:sim.id}},...foreign.OR]}}}))throw fail("Existem tentativas inconsistentes fora deste ambiente. A correção foi interrompida.",409);
-   const count=await tx.attempt.count({where:{simulationId:sim.id,institutionId:live.institution.id}});
+   const recalculate=actual.some(keyChanged);
+   const count=recalculate?await tx.attempt.count({where:{simulationId:sim.id,institutionId:live.institution.id}}):0;
    let cursor;
-   for(;;){
+   if(recalculate)for(;;){
     const attempts=await tx.attempt.findMany({where:{simulationId:sim.id,institutionId:live.institution.id},orderBy:{id:"asc"},take:300,...(cursor?{cursor:{id:cursor},skip:1}:{}),select:{id:true,answers:{select:{questionId:true,alternativeId:true,alternative:{select:{isCorrect:true}}}}}});
     if(!attempts.length)break;
     await tx.institutionAnswerKeyCorrectionResult.createMany({data:attempts.map(x=>({...auditAttempt(x,actual,sim.questions.length),correctionId:id}))});
     cursor=attempts.at(-1).id;
    }
    for(const c of actual){
-    await tx.alternative.updateMany({where:{questionId:c.questionId,question:{simulationId:sim.id},isCorrect:true},data:{isCorrect:false}});
-    await tx.alternative.update({where:{id:c.newAlternativeId},data:{isCorrect:true}});
+    if(keyChanged(c)){
+     await tx.alternative.updateMany({where:{questionId:c.questionId,question:{simulationId:sim.id},isCorrect:true},data:{isCorrect:false}});
+     await tx.alternative.update({where:{id:c.newAlternativeId},data:{isCorrect:true}});
+    }
+    if(c.statementChange||c.afterImageChange)await tx.question.update({where:{id:c.questionId},data:{...(c.statementChange?{statement:c.statementChange.newText}:{}),...(c.afterImageChange?{statementAfterImage:c.afterImageChange.newText||null}:{})}});
+    for(const alt of c.alternativeChanges||[])await tx.alternative.update({where:{id:alt.id},data:{text:alt.newText}});
    }
    await tx.simulation.update({where:{id:sim.id},data:{updatedAt:new Date()}});
    const result=await tx.institutionAnswerKeyCorrection.updateMany({where:{id,institutionId:live.institution.id,status:"PENDING"},data:{status:input.status,reviewedBy:live.member.id,reviewerName:live.member.name,reviewReason:reason,reviewedAt:new Date(),affectedAttempts:count}});
