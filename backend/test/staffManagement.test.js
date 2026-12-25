@@ -143,6 +143,8 @@ test("institution creation checks duplicate codes and does not issue credentials
   assert.equal(result.institutionCode,"school-1");
   assert.equal(result.role,"INSTITUTION");
   assert.equal(created.passwordHash,undefined);
+  assert.deepEqual(created.institutionTeam,{create:{name:"Master institucional",email:"school@example.invalid",role:"ADMIN",isMaster:true,active:true}});
+  assert.equal(created.institutionTeam.create.passwordHash,undefined);
 });
 test("institution update preserves existing student links and audits changes",async()=>{
   let updated;
@@ -419,6 +421,7 @@ test("contacted commercial proposals convert exactly once and archive without de
   const db=dbTx({enterpriseLead:{findUnique:async()=>({...lead}),updateMany:async q=>{Object.assign(lead,q.data);return {count:1};}},student:{findFirst:async()=>null,create:async q=>({...q.data,id:"inst-1"})},institutionProfile:{create:async q=>{steps.push(q.data);return q.data;}},staffAudit:{create:async()=>{}}});
   const item=await service.convertLead(db,"admin",lead.id,{name:"School Negotiated",seatLimit:75,moduleIds:["simulados"]});
   assert.equal(item.name,"School Negotiated");
+  assert.deepEqual(item.institutionTeam,{create:{name:"Master institucional",email:lead.email,role:"ADMIN",isMaster:true,active:true}});
   assert.equal(lead.status,"CLOSED");assert.equal(lead.convertedInstitutionId,"inst-1");
   assert.equal(steps[0].seatLimit,75);assert.equal(steps[0].pricePerStudentCents,900);assert.equal(steps[0].billingCycle,"annual");assert.deepEqual(steps[0].moduleIds,["simulados"]);
   await assert.rejects(service.convertLead(db,"admin",lead.id,{}),{status:409});

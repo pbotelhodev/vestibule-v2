@@ -264,7 +264,8 @@ async function createInstitution(db,actor,input){
   const contactData=Object.fromEntries(Object.entries(contact).filter(([,value])=>value!==null));
   return transact(db,async tx=>{
     const institutionCode=await allocateInstitutionSlug(tx,name,body.institutionCode);
-    const item=await tx.student.create({data:{name,email,role:"INSTITUTION",status:"ACTIVE",studentType:"INSTITUTIONAL",institutionCode},select:userSelect});
+    const item=await tx.student.create({data:{name,email,role:"INSTITUTION",status:"ACTIVE",studentType:"INSTITUTIONAL",institutionCode,
+      institutionTeam:{create:{name:"Master institucional",email,role:"ADMIN",isMaster:true,active:true}}},select:userSelect});
     const contractData={...(price!==null?{pricePerStudentCents:price}:{}),...(billingCycle!==null?{billingCycle}:{}),...(seatLimit!==null?{seatLimit}:{}),...(moduleIds!==undefined?{moduleIds}:{})};
     if(Object.keys(contractData).length||Object.keys(contactData).length)await tx.institutionProfile.create({data:{institutionId:item.id,...contactData,...contractData,planStatus:Object.keys(contractData).length?"PROPOSED":"NOT_CONFIGURED"}});
     await audit(tx,actor,"CREATE_INSTITUTION","INSTITUTION",item.id,{institutionCode,...contractData,...(Object.keys(contactData).length?{contactFields:Object.keys(contactData)}:{})});return item;

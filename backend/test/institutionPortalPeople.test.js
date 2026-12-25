@@ -136,3 +136,18 @@ test("platform credential setup only accepts live platform admin, returns no has
  assert.equal(item.hasCredentials,true);assert.equal(item.passwordHash,undefined);
  assert.ok(f.calls.some(([key,w])=>key==="session.delete"&&w.memberId==="manager-a"));
 });
+
+test("master is activated by platform administrator and creates a separate manager credential",async()=>{
+ const f=fixture(),platformAdmin={studentId:"platform-admin",role:"ADMIN",roles:["ADMIN"],active:true};
+ f.admin.isMaster=true;f.admin.passwordHash=null;
+ await assert.rejects(auth.institutionLogin(f.db,{code:"alpha",email:f.admin.email,password:"TestPassword123"}),{status:401});
+ const {item}=await people.setPlatformMemberCredentials(f.db,platformAdmin,"school-a",f.admin.id,{password:"MasterPasswordUnique123"});
+ assert.equal(item.isMaster,true);assert.equal(item.hasCredentials,true);assert.equal(item.passwordHash,undefined);
+ const session=await auth.institutionLogin(f.db,{code:"alpha",email:f.admin.email,password:"MasterPasswordUnique123"});
+ assert.equal(session.member.isMaster,true);assert.equal(session.permissions.canManageManagers,true);
+ const created=await people.createTeamMember(f.db,session.member,{name:"Gestor novo",email:"new-manager@example.invalid",role:"MANAGER",subjects:[],password:"DifferentManagerPass123"});
+ assert.equal(created.item.role,"MANAGER");assert.equal(created.item.hasCredentials,true);assert.equal(Boolean(created.item.isMaster),false);
+ const gestorSession=await auth.institutionLogin(f.db,{code:"alpha",email:"new-manager@example.invalid",password:"DifferentManagerPass123"});
+ assert.equal(gestorSession.permissions.canManageManagers,false);
+ await assert.rejects(people.updateTeamMember(f.db,gestorSession.member,f.admin.id,{active:false}),{status:403});
+});

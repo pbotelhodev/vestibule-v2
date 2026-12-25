@@ -1,5 +1,6 @@
 const management = require("./StaffManagementService");
 const institutions = require("./StaffInstitutionService");
+const account = require("./InstitutionAccountService");
 const {hasStaffRole} = require("./staffRoles");
 
 const ACTION_FIELDS=Object.freeze({
@@ -11,7 +12,7 @@ const ACTION_FIELDS=Object.freeze({
  ASSIGN_SIMULATION:["simulationId"],UNASSIGN_SIMULATION:[],UPDATE_LEAD:["status"],
  CONVERT_LEAD:["name","email","institutionCode","pricePerStudentCents","billingCycle","seatLimit","moduleIds","cnpj","city","responsibleName","phone"],ARCHIVE_LEAD:[]
 });
-const ACTIONS=Object.keys(ACTION_FIELDS);
+const ACTIONS=[...Object.keys(ACTION_FIELDS),account.ACTION];
 const STATUSES=["PENDING","APPROVED","REJECTED"];
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
 const validId=value=>typeof value==="string"&&value.length>=1&&value.length<=120&&value.trim()===value&&!/[\p{Cc}\p{Cf}]/u.test(value);
@@ -151,7 +152,7 @@ async function enrich(db,rows){
  const ids=[...new Set(rows.flatMap(row=>[row.requestedBy,row.reviewedBy,row.institutionId]).filter(Boolean))];
  const people=ids.length?await db.student.findMany({where:{id:{in:ids}},select:{id:true,name:true}}):[];
  const names=new Map(people.map(row=>[row.id,row.name]));
- return rows.map(row=>({...row,requesterName:names.get(row.requestedBy)||null,reviewerName:names.get(row.reviewedBy)||null,institutionName:names.get(row.institutionId)||row.before?.institution?.name||row.before?.lead?.institutionName||(row.action==="CREATE_INSTITUTION"?row.payload?.name:null)||null,resourceName:resourceName(row)}));
+ return rows.map(row=>({...row,requesterName:row.action===account.ACTION?row.before?.requester?.name||"Gestor da instituição":names.get(row.requestedBy)||null,reviewerName:names.get(row.reviewedBy)||null,institutionName:names.get(row.institutionId)||row.before?.institution?.name||row.before?.lead?.institutionName||(row.action==="CREATE_INSTITUTION"?row.payload?.name:null)||null,resourceName:resourceName(row)}));
 }
 async function queueInstitutionChange(db,staff,action,envelope){
  const actor=guard(staff,"QUEUE");
@@ -181,13 +182,13 @@ function listQuery(query){
  const search=(query.search||"").trim().slice(0,100);
  return {page,pageSize,status,search};
 }
-const scopeOf=staff=>hasStaffRole(staff,"ADMIN")?{}:{requestedBy:staff.studentId};
+const scopeOf=staff=>hasStaffRole(staff,"ADMIN")?{}:{OR:[{requestedBy:staff.studentId},{action:account.ACTION}]};
 async function matches(tx,search){
  if(!search)return {};
  const contains={contains:search,mode:"insensitive"};
  const people=await tx.student.findMany({where:{name:contains},select:{id:true},take:1000});
  const ids=people.map(row=>row.id);
- const actions=ACTIONS.filter(action=>action.includes(search.toUpperCase()));
+ const actions=ACTIONS.filter(action=>action.includes(search.toUpperCase())||action===account.ACTION&&/aditiv|contrato/i.test(search));
  const paths=[["name"],["email"],["institutionCode"]];
  const versions=[["institution","name"],["member","name"],["simulation","title"],["lead","institutionName"]];
  return {OR:[
@@ -202,7 +203,7 @@ async function listInstitutionChanges(db,staff,query={}){
  guard(staff,"READ");
  const {page,pageSize,status,search}=listQuery(query);
  return transaction(db,async tx=>{
-   const base={...scopeOf(staff),...await matches(tx,search)};
+   const base={AND:[scopeOf(staff),await matches(tx,search)]};
    const where={...base,...(status?{status}:{})};
    const [rows,total,grouped]=await Promise.all([
      tx.institutionChangeRequest.findMany({where,select:selectFields,skip:(page-1)*pageSize,take:pageSize,orderBy:[{createdAt:"desc"},{id:"asc"}]}),
@@ -231,11 +232,17 @@ async function lockPending(tx,id){
  return row;
 }
 const auditDetails=row=>({action:row.action,requestedBy:row.requestedBy,institutionId:row.institutionId,resourceId:row.resourceId});
-async function approveInstitutionChange(db,staff,id){
+async function approveInstitutionChange(db,staff,id,input={}){
  const reviewerId=guard(staff,"ADMIN");
  return transaction(db,async tx=>{
-   await activeStaff(tx,reviewerId,"ADMIN");
+   const reviewer=await activeStaff(tx,reviewerId,"ADMIN");
    const row=await lockPending(tx,id);
+   if(row.action===account.ACTION){
+      const applied=await account.applyAddendum(tx,row,reviewer,input);
+      const updated=await tx.institutionChangeRequest.update({where:{id:row.id},data:{status:"APPROVED",reviewedAt:new Date(),reviewedBy:reviewerId,reason:null,result:serialize(applied)},select:selectFields});
+      await audit(tx,reviewerId,"INSTITUTION_CHANGE_REQUEST_APPROVED",row.id,auditDetails(updated));
+      return {request:(await enrich(tx,[updated]))[0]};
+   }
    const requester=await activeStaff(tx,row.requestedBy,"QUEUE");
    const record=normalizeEnvelope(row.action,{institutionId:row.institutionId,resourceId:row.resourceId,payload:row.payload});
    let current;

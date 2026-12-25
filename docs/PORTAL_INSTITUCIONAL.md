@@ -1,14 +1,17 @@
 # Portal institucional — operação e testes
 
-## Primeiro acesso do gestor
+## Primeiro acesso da instituição
 
 1. No painel da Vestibule, entre como administrador da plataforma e abra **Instituições**.
-2. Cadastre/edite a instituição e selecione os recursos do contrato. Em **Contrato**, configure vigência, vagas e situação **Ativo** quando o contrato estiver efetivamente vigente.
-3. Em **Equipe**, cadastre um integrante com função Gestor ou Administrador institucional e e-mail.
-4. No integrante, use **Gerenciar acesso** para definir a senha inicial. Este cadastro é separado dos usuários comuns e dos colaboradores da Vestibule.
-5. Abra `/instituicao/login`. Informe código institucional, e-mail do integrante e senha.
+2. Cadastre a instituição. O sistema cria automaticamente o seu usuário institucional master, separado do login do administrador da Vestibule.
+3. Em **Equipe**, localize o master. O administrador da Vestibule usa **Gerenciar acesso** para configurar as credenciais iniciais com segurança, sem senha padrão compartilhada.
+4. Abra o subdomínio da escola ou /instituicao/login. Entre com o código institucional, e-mail e senha do master.
+5. Pelo master, cadastre o gestor responsável. O gestor pode gerenciar professores, alunos e simulados dentro da instituição; não pode assumir, desativar ou substituir o master.
+6. Em **Contrato**, configure vigência, vagas e situação **Ativo** somente quando o contrato estiver efetivamente vigente.
 
-A gestão pode cadastrar professores (inclusive matérias autorizadas), novos estudantes, analisar solicitações de vínculo e desvincular alunos sem apagar suas contas pessoais. O professor só acessa os recursos e matérias atribuídos. O gestor não pode modificar a assinatura pessoal do estudante, credenciais de contas existentes de terceiros, ou dados de outra instituição.
+As contas institucionais são independentes dos usuários comuns e dos colaboradores da Vestibule. A gestão pode cadastrar professores (inclusive matérias autorizadas), novos estudantes, analisar solicitações de vínculo e desvincular alunos sem apagar suas contas pessoais. O professor só acessa recursos e matérias atribuídos. Nenhum gestor pode modificar a assinatura pessoal de um aluno, credenciais de contas existentes de terceiros ou dados de outra instituição.
+
+O gestor e o master podem atualizar contatos institucionais permitidos e solicitar aditivo contratual. Solicitações ficam pendentes para análise da Vestibule e não alteram automaticamente o contrato, a cobrança ou os limites; a decisão e o ajuste contratual são registrados no painel administrativo.
 
 ## Simulados
 
@@ -20,7 +23,7 @@ A gestão pode cadastrar professores (inclusive matérias autorizadas), novos es
 - A seção de resultados do aluno e relatórios institucionais respeita o vínculo e os recursos contratados. O banco de questões reutilizável independente e a correção de redações por IA ainda dependem de funcionalidades específicas; a seleção contratual, por si só, não cria esses serviços.
 
 ## Endereço de cada escola
-O código institucional, já gerado na criação da escola, também é o nome do subdomínio. Exemplo: `elpidiofonseca.vestibule.com.br`. O painel de administração apresenta o link correspondente. Na página de entrada, o visitante escolhe Estudante ou Gestor/Professor. O código fica preenchido e o cadastro de estudante cria a solicitação de vínculo naquela escola. Sessões de outra escola não acessam as rotas daquela instituição; os dados da conta individual seguem separados.
+O código institucional, já gerado na criação da escola, também é o nome do subdomínio. Exemplo: `elpidiofonseca.vestibule.com.br`. O painel de administração apresenta o link correspondente. Na página de entrada, o visitante escolhe Estudante ou Gestor/Professor. O subdomínio identifica automaticamente o código, sem exibir o campo de código no login. O cadastro de estudante cria a solicitação de vínculo naquela escola. Sessões de outra escola não acessam as rotas daquela instituição; os dados da conta individual seguem separados.
 
 Para publicação, adicione o domínio wildcard `*.vestibule.com.br` ao projeto frontend na Vercel e configure o DNS/SSL conforme a verificação do provedor. Não é necessário cadastrar cada subdomínio individualmente. O endereço principal continua funcionando. Desenvolvimento local: `http://<codigo>.localhost:5173`. O endereço somente estará acessível externamente após validar DNS, HTTPS e publicar a versão do frontend.
 
@@ -44,3 +47,9 @@ Os arquivos ficam no computador do backend, em `backend/storage`, separados por 
 - Conferir contratos vencidos, professor sem matéria ou integrante inativo, e garantir que nenhum deles ganha permissões indevidas.
 
 Para execução local: no backend, `npm run db:migrate`, `npm run db:generate`, `npm test`; no frontend, `npm run build` e `npm run lint`.
+
+## Dados cadastrais e aditivos
+
+- No portal de gestão, **Dados da instituição** permite alterar responsável, cidade/UF e telefone/WhatsApp. Código, razão/nome cadastral, e-mail e CNPJ são exibidos para conferência, mas alterações legais devem ser tratadas com o comercial. O servidor restringe o acesso a gestores da própria escola e exige a versão atual do cadastro.
+- Em **Contrato e recursos**, um gestor com contrato vigente solicita aumento de vagas ou inclusão de recursos, sem retirar os atuais. O motivo é obrigatório. O histórico distingue solicitações pendentes, aprovadas e rejeitadas e mostra o preço aprovado; somente um aditivo pode ficar pendente por escola.
+- No admin da Vestibule, **Instituições → Aprovações**, a equipe comercial pode consultar os aditivos, mas só o administrador global pode rejeitar ou aprovar. A aprovação exige o valor mensal por aluno negociado e confirmação explícita das condições. A vigência e modalidade originais são mantidas; não há cobrança automática. Se os termos contratuais mudarem depois do pedido, o sistema impede a aprovação desatualizada e exige novo envio. As decisões ficam auditadas.

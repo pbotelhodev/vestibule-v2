@@ -392,6 +392,7 @@ model InstitutionTeamMember {
   email String?
   phone String?
   role InstitutionTeamRole
+  isMaster Boolean @default(false)
   active Boolean @default(true)
   passwordHash String?
   subjects Subject[] @default([])
@@ -481,6 +482,7 @@ enum SimulationReviewStatus {
 }
 
 enum InstitutionChangeAction {
+  CONTRACT_ADDENDUM
   CREATE_INSTITUTION
   UPDATE_INSTITUTION
   UPDATE_PROFILE

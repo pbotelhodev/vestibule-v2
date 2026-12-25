@@ -62,7 +62,7 @@ app.post("/api/institution/simulations",institutionIdentity,requireInstitutionRo
 app.patch("/api/institution/simulations/:id",institutionIdentity,requireInstitutionRole("ADMIN","MANAGER","TEACHER"),express.json({limit:"6mb"}));
 app.use(express.json());
 app.use("/api/institution-auth",require("./routes/InstitutionAuthRoute"));
-app.use("/api/institution",institutionIdentity,require("./routes/InstitutionPeopleRoute"),require("./routes/InstitutionSimulationRoute"),require("./routes/InstitutionBrandingRoute"));
+app.use("/api/institution",institutionIdentity,require("./routes/InstitutionPeopleRoute"),require("./routes/InstitutionSimulationRoute"),require("./routes/InstitutionBrandingRoute"),require("./routes/InstitutionAccountRoute"));
 app.use("/api/auth", require("./routes/AuthRoute"));
 app.use("/api/student/email-change",require("./routes/EmailChangeRoute").student);
 app.use("/api/email-change",require("./routes/EmailChangeRoute").publicRoute);

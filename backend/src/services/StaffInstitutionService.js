@@ -9,7 +9,7 @@ const profileFields=[...contactFields,...planFields];
 const institutionSelect={id:true,name:true,email:true,status:true,institutionCode:true,createdAt:true,updatedAt:true};
 const studentSelect={id:true,name:true,nickname:true,email:true,status:true,planActive:true,planExpiresAt:true,createdAt:true,lastLoginAt:true};
 const simulationSelect={id:true,publicId:true,title:true,subject:true,requiredPlan:true,published:true,ownerInstitutionId:true};
-const teamSelect={id:true,name:true,email:true,phone:true,role:true,active:true,subjects:true,avatarUrl:true,createdAt:true,updatedAt:true};
+const teamSelect={id:true,name:true,email:true,phone:true,role:true,isMaster:true,active:true,subjects:true,avatarUrl:true,createdAt:true,updatedAt:true};
 const profileSelect={institutionId:true,brandColor:true,logoUrl:true,...Object.fromEntries(profileFields.map(field=>[field,true]))};
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
 const contains=value=>({contains:value,mode:"insensitive"});
@@ -157,7 +157,7 @@ async function listTeam(db,staff,id,query={}){
   return readTx(db,async tx=>{
     await institutionById(tx,id);const where={institutionId:id};
     if(p.search)where.OR=[{name:contains(p.search)},{email:contains(p.search)}];
-    const [rows,total]=await Promise.all([tx.institutionTeamMember.findMany({where,select:teamSelect,skip:p.skip,take:p.take,orderBy:[{active:"desc"},{name:"asc"},{id:"asc"}]}),tx.institutionTeamMember.count({where})]);
+    const [rows,total]=await Promise.all([tx.institutionTeamMember.findMany({where,select:teamSelect,skip:p.skip,take:p.take,orderBy:[{isMaster:"desc"},{active:"desc"},{name:"asc"},{id:"asc"}]}),tx.institutionTeamMember.count({where})]);
     return paginate(rows,total,p);
   });
 }
@@ -253,6 +253,7 @@ async function duplicateTeamEmail(tx,id,email,exceptId){
 }
 async function createTeamMember(db,staff,id,input){
   guard(staff);const data=teamPatch(input,true);
+  if(data.role==="ADMIN")throw fail("O master institucional é criado automaticamente com a instituição. Cadastre o gestor ou professor.",400);
   return writeTx(db,async tx=>{
     await institutionById(tx,id);await duplicateTeamEmail(tx,id,data.email);
     const item=await tx.institutionTeamMember.create({data:{...data,institutionId:id},select:teamSelect});
@@ -264,8 +265,12 @@ async function updateTeamMember(db,staff,id,memberId,input){
   guard(staff);idValue(memberId);const data=teamPatch(input,false);
   return writeTx(db,async tx=>{
     await institutionById(tx,id);
-    const old=await tx.institutionTeamMember.findFirst({where:{id:memberId,institutionId:id},select:{id:true,role:true,email:true,active:true}});
+    const old=await tx.institutionTeamMember.findFirst({where:{id:memberId,institutionId:id},select:{id:true,role:true,email:true,active:true,isMaster:true}});
     if(!old)throw fail("Contato institucional não encontrado.",404);
+    if(old.isMaster){
+      if(!hasStaffRole(staff,"ADMIN"))throw fail("Somente o administrador da Vestibule pode alterar o cadastro master.",403);
+      if(data.role&&data.role!=="ADMIN"||data.active===false)throw fail("O master institucional não pode ser desativado ou mudar de função.",403);
+    }else if(data.role==="ADMIN"&&old.role!=="ADMIN")throw fail("A função master é reservada ao cadastro da instituição.",403);
     await duplicateTeamEmail(tx,id,data.email,memberId);
     const changedEmail=Object.hasOwn(data,"email")&&data.email!==old.email;
     const changedAccess=changedEmail||(Object.hasOwn(data,"role")&&data.role!==old.role)||(Object.hasOwn(data,"active")&&data.active!==old.active);

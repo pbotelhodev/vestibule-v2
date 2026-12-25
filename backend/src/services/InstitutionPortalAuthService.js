@@ -7,7 +7,7 @@ const SUBJECTS=Object.freeze(["GERAL","MATEMATICA","PORTUGUES","FISICA","QUIMICA
 const fail=(message,status=400)=>Object.assign(new Error(message),{status,statusCode:status});
 const dummyHash="$2b$12$C6UzMDM.H6dfI/f/IKcEe.9DwkQxM15W7sk28eZmcE2ozs1uyRQ6W";
 const tokenHash=token=>createHash("sha256").update(token).digest("hex");
-const memberSelect={id:true,institutionId:true,name:true,email:true,phone:true,avatarUrl:true,role:true,subjects:true,active:true,passwordHash:true,createdAt:true,updatedAt:true};
+const memberSelect={id:true,institutionId:true,name:true,email:true,phone:true,avatarUrl:true,role:true,isMaster:true,subjects:true,active:true,passwordHash:true,createdAt:true,updatedAt:true};
 const schoolSelect={id:true,name:true,email:true,institutionCode:true,status:true,role:true,deletedAt:true};
 const contractSelect={institutionId:true,seatLimit:true,moduleIds:true,planStatus:true,planStartsAt:true,planEndsAt:true,billingCycle:true,pricePerStudentCents:true,brandColor:true,logoUrl:true};
 const allowedSchool={role:"INSTITUTION",status:"ACTIVE",deletedAt:null};

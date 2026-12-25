@@ -78,7 +78,8 @@ test("team contact mutations require exact institution and cannot create login p
  await assert.rejects(svc.createTeamMember(db,admin,"school",{name:"Test contact",role:"ADMIN",password:"not-allowed"}),{status:400});
  let audit,created;
  const create=dbFor({institutionTeamMember:{findFirst:async()=>null,create:async q=>{created=q.data;return {id:"t",...q.data};}},staffAudit:{create:async q=>{audit=q.data;}}});
- const result=await svc.createTeamMember(create,sales,"school",{name:"Manager Test",email:"M@test.invalid",role:"ADMIN"});
+ await assert.rejects(svc.createTeamMember(create,sales,"school",{name:"Second master",email:"M@test.invalid",role:"ADMIN"}),{status:400});
+ const result=await svc.createTeamMember(create,sales,"school",{name:"Manager Test",email:"M@test.invalid",role:"MANAGER"});
  assert.equal(result.item.email,"m@test.invalid");assert.equal(created.institutionId,"school");
  assert.equal(created.password,undefined);assert.equal(audit.action,"CREATE_INSTITUTION_TEAM_MEMBER");
 });
@@ -119,4 +120,19 @@ test("combined roles retain commercial institution scope, not administrator auth
  assert.throws(()=>svc.profilePatch({...multi,role:"ADMIN",roles:["AFFILIATE","CONTENT"]},proposed,{city:"Montes Claros"}),{status:403});
  assert.throws(()=>svc.profilePatch({...multi,role:"ADMIN",roles:["ADMIN","SALES"]},proposed,{city:"Montes Claros"}),{status:403});
  assert.throws(()=>svc.profilePatch({...multi,roles:[]},proposed,{city:"Montes Claros"}),{status:403});
+});
+
+test("master is protected from demotion, deactivation and commercial edits",async()=>{
+ const master={id:"master",role:"ADMIN",isMaster:true,email:null,active:true};
+ let updates=0,revokes=0;
+ const db=dbFor({institutionTeamMember:{findFirst:async q=>q.where.email?null:master,update:async q=>{updates++;Object.assign(master,q.data);return master;}},institutionSession:{deleteMany:async()=>{revokes++;}},staffAudit:{create:async()=>{}}});
+ await assert.rejects(svc.updateTeamMember(db,sales,"school","master",{email:"master@school.invalid"}),{status:403});
+ await assert.rejects(svc.updateTeamMember(db,admin,"school","master",{role:"MANAGER"}),{status:403});
+ await assert.rejects(svc.updateTeamMember(db,admin,"school","master",{active:false}),{status:403});
+ assert.equal(updates,0);
+ await svc.updateTeamMember(db,admin,"school","master",{email:"master@school.invalid",role:"ADMIN",active:true});
+ assert.equal(master.email,"master@school.invalid");assert.equal(master.passwordHash,null);assert.equal(revokes,1);
+ const other={...master,id:"manager",isMaster:false,role:"MANAGER"};
+ const db2=dbFor({institutionTeamMember:{findFirst:async()=>other,update:async()=>{throw Error("promotion bypass");}}});
+ await assert.rejects(svc.updateTeamMember(db2,admin,"school","manager",{role:"ADMIN"}),{status:403});
 });

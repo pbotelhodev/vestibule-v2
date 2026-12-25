@@ -14,6 +14,7 @@ const actions={
   CREATE_INSTITUTION:"Novo cadastro de instituição",
   UPDATE_INSTITUTION:"Atualização de instituição",
   UPDATE_PROFILE:"Dados ou contrato institucional",
+  CONTRACT_ADDENDUM:"Solicitação de aditivo contratual",
   CREATE_TEAM:"Novo integrante da equipe",
   UPDATE_TEAM:"Atualização de integrante",
   ASSIGN_SIMULATION:"Vincular simulado",
@@ -29,7 +30,7 @@ const fieldNames={
   cnpj:"CNPJ",city:"Cidade / UF",phone:"Telefone / WhatsApp",responsibleName:"Responsável institucional",
   pricePerStudentCents:"Valor mensal contratado por aluno",seatLimit:"Limite de alunos",billingCycle:"Modalidade de cobrança",moduleIds:"Módulos disponíveis",
   planStatus:"Situação do contrato",planStartsAt:"Início do contrato",planEndsAt:"Término do contrato",
-  status:"Situação",role:"Função institucional",active:"Acesso ativo"
+  status:"Situação",role:"Função institucional",active:"Acesso ativo",requestReason:"Motivo da solicitação"
 };
 const fieldOrder=Object.keys(fieldNames);
 const sensitiveKeys=["email","cnpj","phone","institutionCode"];
@@ -95,7 +96,7 @@ function comparison(request){
  const lead=before.lead;
  const convertedOriginal=lead?{name:lead.institutionName,email:lead.email,cnpj:lead.cnpj,city:lead.city,responsibleName:lead.representativeName,phone:lead.whatsapp,seatLimit:lead.studentCount,moduleIds:lead.moduleIds,billingCycle:lead.billingCycle,pricePerStudentCents:lead.billingCycle==="annual"?Math.round(lead.totalCents/(12*lead.studentCount)):lead.pricePerStudentCents}:null;
  const creation=["CREATE_INSTITUTION","CREATE_TEAM"].includes(request.action);
- const original=request.action==="UPDATE_INSTITUTION"?before.institution:request.action==="UPDATE_PROFILE"?before.profile:request.action==="UPDATE_TEAM"?before.member:request.action==="UPDATE_LEAD"?before.lead:request.action==="CONVERT_LEAD"?convertedOriginal:null;
+ const original=request.action==="UPDATE_INSTITUTION"?before.institution:["UPDATE_PROFILE","CONTRACT_ADDENDUM"].includes(request.action)?before.profile:request.action==="UPDATE_TEAM"?before.member:request.action==="UPDATE_LEAD"?before.lead:request.action==="CONVERT_LEAD"?convertedOriginal:null;
  const rows=fieldOrder.filter(key=>Object.hasOwn(payload,key)).map(key=>({key,label:fieldNames[key],before:original?.[key],after:payload[key],same:!creation&&JSON.stringify(original?.[key]??null)===JSON.stringify(payload[key]??null)}));
  return {rows,creation,unknown:!actions[request.action]||Object.keys(payload).some(key=>!fieldNames[key])||rows.length===0};
 }
@@ -133,12 +134,15 @@ export default function InstitutionApprovals({staffRole}){
  const [status,setStatus]=useState("PENDING"),[query,setQuery]=useState(""),[search,setSearch]=useState(""),[page,setPage]=useState(1),[version,setVersion]=useState(0);
  const [response,setResponse]=useState({key:null,data:null,error:""});
  const [selected,setSelected]=useState(null),[detailVersion,setDetailVersion]=useState(0),[detail,setDetail]=useState({key:null,request:null,error:""});
+ const [price,setPrice]=useState(""),[termsConfirmed,setTermsConfirmed]=useState(false);
  const [working,setWorking]=useState(""),[actionError,setActionError]=useState(""),[conflict,setConflict]=useState(false),[rejecting,setRejecting]=useState(false),[reason,setReason]=useState(""),[notice,setNotice]=useState(""),[reveal,setReveal]=useState(false);
  const key=JSON.stringify([status,search,page,version]),loading=response.key!==key,data=loading?null:response.data,error=loading?"":response.error;
  const selectedId=selected?.id??null,detailKey=selectedId+":"+detailVersion,detailLoading=Boolean(selectedId)&&detail.key!==detailKey;
  const current=detail.key===detailKey&&detail.request?detail.request:selected;
  const canDecide=isAdmin&&!detailLoading&&!detail.error&&current?.status==="PENDING";
- const unknown=current?comparison(current).unknown:true;
+ const unknown=current?comparison(current).unknown:true,addendum=current?.action==="CONTRACT_ADDENDUM";
+ const enteredPrice=/^\d{1,7}(?:[.,]\d{1,2})?$/.test(price.trim())?Math.round(Number(price.trim().replace(",","."))*100):null;
+ const validPrice=enteredPrice!=null&&enteredPrice>=0&&enteredPrice<=100000000;
  useEffect(()=>{
   const controller=new AbortController();
   api.get("/staff/institution-approvals",{signal:controller.signal,params:{page,pageSize:PAGE_SIZE,...(status!=="ALL"?{status}:{}),...(search?{search}:{})}}).then(({data:result})=>{
@@ -152,7 +156,7 @@ export default function InstitutionApprovals({staffRole}){
   api.get("/staff/institution-approvals/"+encodeURIComponent(selectedId),{signal:controller.signal}).then(({data:result})=>{if(!controller.signal.aborted)setDetail({key:detailKey,request:result.request,error:result.request?.id===selectedId?"":"Solicitação não confirmada pelo servidor."});}).catch(e=>{if(!controller.signal.aborted)setDetail({key:detailKey,request:null,error:errorText(e)});});
   return()=>controller.abort();
  },[selectedId,detailKey]);
- const resetDecision=()=>{setActionError("");setConflict(false);setRejecting(false);setReason("");setReveal(false)};
+ const resetDecision=()=>{setActionError("");setConflict(false);setRejecting(false);setReason("");setReveal(false);setPrice("");setTermsConfirmed(false)};
  const open=item=>{setSelected(item);setDetailVersion(v=>v+1);resetDecision();setNotice("")};
  const close=()=>{if(working)return;setSelected(null);resetDecision()};
  const refresh=()=>{setVersion(v=>v+1)};
@@ -165,10 +169,11 @@ export default function InstitutionApprovals({staffRole}){
   if(!canDecide||working)return;
   if(action==="approve"&&unknown){setActionError("Revise os dados exibidos antes de aprovar.");return;}
   const trimmed=clean(reason);if(action==="reject"&&(!trimmed||trimmed.length>500)){setActionError("Informe o motivo da rejeição com até 500 caracteres.");return;}
-  if(!window.confirm(action==="approve"?"Aprovar esta solicitação? As alterações propostas serão aplicadas ao cadastro institucional agora.":"Rejeitar esta solicitação? As alterações propostas não serão aplicadas."))return;
+  if(action==="approve"&&addendum&&(!validPrice||!termsConfirmed)){setActionError("Confirme as condições contratuais e informe o preço final negociado.");return;}
+  if(!window.confirm(action==="approve"?(addendum?"Aprovar o aditivo, aplicar a nova capacidade/recursos e registrar o valor de "+money(enteredPrice)+" por aluno ao mês? Esta operação não gera cobrança.":"Aprovar esta solicitação? As alterações propostas serão aplicadas ao cadastro institucional agora."):"Rejeitar esta solicitação? As alterações propostas não serão aplicadas."))return;
   setWorking(action);setActionError("");setConflict(false);
   try{
-   const {data:result}=await api.post("/staff/institution-approvals/"+encodeURIComponent(selectedId)+"/"+action,action==="reject"?{reason:trimmed}:{});
+   const {data:result}=await api.post("/staff/institution-approvals/"+encodeURIComponent(selectedId)+"/"+action,action==="reject"?{reason:trimmed}:addendum?{confirmContract:true,pricePerStudentCents:enteredPrice}:{});
    const request=result?.request, expected=action==="approve"?"APPROVED":"REJECTED";
    if(request?.id!==selectedId||request.status!==expected){setActionError("O servidor não confirmou a decisão. Atualize o registro para verificar.");setDetailVersion(v=>v+1);refresh();return;}
    setDetail({key:detailKey,request,error:""});setSelected(request);setRejecting(false);setReason("");setNotice(action==="approve"?"Solicitação aprovada. Alterações aplicadas pelo servidor.":"Solicitação rejeitada. Nenhuma alteração proposta foi aplicada.");refresh();
@@ -178,7 +183,7 @@ export default function InstitutionApprovals({staffRole}){
   <section className={panel}>
     <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
       <div className="min-w-0 flex-1">
-        <h2 className="font-semibold text-[#17332f]">{isAdmin?"Alterações institucionais":"Minhas solicitações de alteração"}</h2>
+        <h2 className="font-semibold text-[#17332f]">{isAdmin?"Alterações institucionais":"Minhas solicitações e aditivos das escolas"}</h2>
         <p className="mt-1 text-xs text-slate-500">{data?Number(data.total||0).toLocaleString("pt-BR"):"—"} registro(s)</p>
       </div>
       <div className="flex w-full min-w-0 flex-wrap items-center gap-2 lg:w-auto">
@@ -217,7 +222,7 @@ export default function InstitutionApprovals({staffRole}){
     {!loading&&!error&&data&&<footer className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4"><span className="text-xs font-medium text-slate-500">{data.total??0} registro(s) · página {page} de {maxPage}</span><div className="flex gap-2"><button type="button" aria-label="Página anterior" className={secondary} disabled={page<=1} onClick={()=>setPage(n=>n-1)}><ChevronLeft className="size-4"/></button><button type="button" aria-label="Próxima página" className={secondary} disabled={page>=maxPage} onClick={()=>setPage(n=>n+1)}><ChevronRight className="size-4"/></button></div></footer>}
   </section>
   {selected&&current&&<Dialog request={current} busy={Boolean(working)} onClose={close}><div className="space-y-5 p-5 sm:p-6">
-    <div className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm sm:grid-cols-2"><div><p className="text-xs font-semibold text-slate-500">Solicitante</p><p className="mt-1 font-medium text-slate-900">{current.requesterName||(isAdmin?"Colaborador":"Minha conta")}</p></div><div><p className="text-xs font-semibold text-slate-500">Enviado em</p><p className="mt-1 font-medium text-slate-900">{fmtDate(current.createdAt)}</p></div>{resourceText(current)&&<div><p className="text-xs font-semibold text-slate-500">Registro relacionado</p><p className="mt-1 break-words text-slate-900">{resourceText(current)}</p></div>}{current.reviewedAt&&<div><p className="text-xs font-semibold text-slate-500">Decisão</p><p className="mt-1 font-medium text-slate-900">{requestStatus(current)} em {fmtDate(current.reviewedAt)}</p>{current.reviewerName&&<p className="mt-1 text-xs text-slate-500">Por {current.reviewerName}</p>}</div>}</div>
+    <div className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm sm:grid-cols-2"><div><p className="text-xs font-semibold text-slate-500">Solicitante</p><p className="mt-1 font-medium text-slate-900">{current.requesterName||(addendum?"Gestor da instituição":isAdmin?"Colaborador":"Minha conta")}</p></div><div><p className="text-xs font-semibold text-slate-500">Enviado em</p><p className="mt-1 font-medium text-slate-900">{fmtDate(current.createdAt)}</p></div>{resourceText(current)&&<div><p className="text-xs font-semibold text-slate-500">Registro relacionado</p><p className="mt-1 break-words text-slate-900">{resourceText(current)}</p></div>}{current.reviewedAt&&<div><p className="text-xs font-semibold text-slate-500">Decisão</p><p className="mt-1 font-medium text-slate-900">{requestStatus(current)} em {fmtDate(current.reviewedAt)}</p>{current.reviewerName&&<p className="mt-1 text-xs text-slate-500">Por {current.reviewerName}</p>}</div>}</div>
     {current.status==="PENDING"&&<Notice kind="warning">Pendente de análise. Os valores propostos ainda não foram aplicados à instituição.</Notice>}
     {current.status==="APPROVED"&&<Notice kind="success">A solicitação foi aprovada. As alterações foram aplicadas no momento da aprovação.</Notice>}
     {current.status==="REJECTED"&&<Notice>A solicitação foi rejeitada. As alterações propostas não foram aplicadas.{current.reason&&<p className="mt-2 whitespace-pre-wrap break-words"><strong>Motivo:</strong> {current.reason}</p>}</Notice>}
@@ -227,8 +232,9 @@ export default function InstitutionApprovals({staffRole}){
     {detailLoading?<Loading label="Conferindo o registro no servidor…"/>:detail.error?<Notice>{detail.error}</Notice>:null}
     <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-bold text-slate-900">Alterações solicitadas</h3><p className="mt-1 text-xs leading-5 text-slate-500">Compare os valores registrados no momento da solicitação com a proposta.</p></div><button type="button" className={secondary} onClick={()=>setReveal(value=>!value)}>{reveal?<EyeOff className="size-4"/>:<Eye className="size-4"/>}{reveal?"Ocultar dados":"Exibir dados completos"}</button></div>
     <Comparison request={current} reveal={reveal}/>
+    {addendum&&<section className="space-y-3 rounded-xl border border-teal-100 bg-teal-50/50 p-4"><h3 className="font-bold text-slate-900">Condições contratuais</h3><p className="text-xs leading-5 text-slate-600">Valor mensal atual por aluno: <strong>{money(current.before?.profile?.pricePerStudentCents)}</strong>. O aditivo não altera a modalidade, a vigência nem gera cobrança automática.</p>{current.status==="APPROVED"&&<p className="text-sm font-semibold text-teal-800">Valor mensal por aluno aprovado: {money(current.result?.profile?.pricePerStudentCents)}</p>}{canDecide&&<><label className="block space-y-1.5 text-xs font-semibold text-slate-700">Novo valor mensal negociado por aluno (R$)<input className={field} required type="text" inputMode="decimal" placeholder="Ex.: 17,00" value={price} maxLength={10} onChange={e=>{setPrice(e.target.value);setTermsConfirmed(false);}} disabled={Boolean(working)} /></label><label className="flex items-start gap-2 text-xs leading-5 text-slate-700"><input className="mt-0.5 size-4 shrink-0 accent-teal-700" type="checkbox" checked={termsConfirmed} onChange={e=>setTermsConfirmed(e.target.checked)} disabled={!validPrice||Boolean(working)}/>Confirmo que as condições foram negociadas e que este valor, capacidade e recursos devem constar do contrato registrado.</label></>}{!isAdmin&&current.status==="PENDING"&&<p className="text-xs text-slate-500">A negociação pode ser acompanhada pelo comercial; a decisão final cabe ao administrador.</p>}</section>}
     {canDecide&&rejecting&&<form onSubmit={e=>{e.preventDefault();decide("reject")}} className="space-y-3 rounded-xl border border-rose-200 bg-rose-50 p-4"><p className="text-sm font-bold text-rose-900">Motivo da rejeição</p><label className="block"><span className="sr-only">Motivo da rejeição</span><textarea required maxLength={500} rows={4} value={reason} onChange={e=>setReason(e.target.value)} disabled={Boolean(working)} className={field+" resize-y"} placeholder="Explique o que precisa ser corrigido." /></label><div className="flex flex-wrap justify-end gap-2"><button type="button" onClick={()=>{setRejecting(false);setReason("")}} disabled={Boolean(working)} className={secondary}>Cancelar</button><button type="submit" className={danger} disabled={Boolean(working)||!clean(reason)}>{working==="reject"?<LoaderCircle className="size-4 animate-spin"/>:<X className="size-4"/>} Confirmar rejeição</button></div></form>}
-    <footer className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-white pt-4"><button type="button" onClick={refreshDetails} disabled={Boolean(working)||detailLoading} className={secondary}><RefreshCw className="size-4"/> Atualizar detalhes</button><div className="flex flex-wrap gap-2"><button type="button" onClick={close} disabled={Boolean(working)} className={secondary}>Fechar</button>{canDecide&&!rejecting&&<><button type="button" disabled={Boolean(working)} onClick={()=>setRejecting(true)} className={danger}><X className="size-4"/> Rejeitar</button><button type="button" disabled={Boolean(working)||unknown} onClick={()=>decide("approve")} className={primary}>{working==="approve"?<LoaderCircle className="size-4 animate-spin"/>:<Check className="size-4"/>} Aprovar alterações</button></>}</div></footer>
+    <footer className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-white pt-4"><button type="button" onClick={refreshDetails} disabled={Boolean(working)||detailLoading} className={secondary}><RefreshCw className="size-4"/> Atualizar detalhes</button><div className="flex flex-wrap gap-2"><button type="button" onClick={close} disabled={Boolean(working)} className={secondary}>Fechar</button>{canDecide&&!rejecting&&<><button type="button" disabled={Boolean(working)} onClick={()=>setRejecting(true)} className={danger}><X className="size-4"/> Rejeitar</button><button type="button" disabled={Boolean(working)||unknown||addendum&&(!validPrice||!termsConfirmed)} onClick={()=>decide("approve")} className={primary}>{working==="approve"?<LoaderCircle className="size-4 animate-spin"/>:<Check className="size-4"/>} {addendum?"Aprovar aditivo":"Aprovar alterações"}</button></>}</div></footer>
   </div></Dialog>}
  </>;
 }

@@ -100,7 +100,7 @@ async function listTeam(db,actor,query={}){
  return readTx(db,async tx=>{
   const ctx=await live(tx,actor);assertManager(ctx);
   const where={institutionId:ctx.institution.id,...(p.search?{OR:[{name:contains(p.search)},{email:contains(p.search)}]}:{})};
-  const [rows,total]=await Promise.all([tx.institutionTeamMember.findMany({where,select:memberSelect,skip:p.skip,take:p.take,orderBy:[{active:"desc"},{name:"asc"},{id:"asc"}]}),tx.institutionTeamMember.count({where})]);
+  const [rows,total]=await Promise.all([tx.institutionTeamMember.findMany({where,select:memberSelect,skip:p.skip,take:p.take,orderBy:[{isMaster:"desc"},{active:"desc"},{name:"asc"},{id:"asc"}]}),tx.institutionTeamMember.count({where})]);
   return paginate(rows.map(publicMember),total,p);
  });
 }
@@ -138,7 +138,7 @@ async function updateTeamMember(db,actor,id,input){
   const old=await tx.institutionTeamMember.findFirst({where:{id,institutionId:ctx.institution.id},select:memberSelect});
   if(!old)throw fail("Pessoa não encontrada nesta instituição.",404);
   const nextRole=data.role??old.role;
-  if(id===ctx.member.id||!mayManageRole(ctx,old.role)||!mayManageRole(ctx,nextRole))throw fail("Esta função não pode ser alterada pelo seu acesso.",403);
+  if(old.isMaster||id===ctx.member.id||!mayManageRole(ctx,old.role)||!mayManageRole(ctx,nextRole))throw fail("Esta função não pode ser alterada pelo seu acesso.",403);
   const changes={...data};
   if(Object.hasOwn(body,"subjects"))changes.subjects=subjectsValue(body.subjects,nextRole);
   else if(nextRole!=="TEACHER")changes.subjects=[];

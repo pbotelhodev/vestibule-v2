@@ -6,6 +6,7 @@ import Loading from "../../components/ui/Loading";
 import Alert from "../../components/ui/Alert";
 import Logo from "../../components/ui/Logo";
 import { loginStudent } from "../../services/authServices";
+import InstitutionLoginMode from "../institution/InstitutionLoginMode";
 import {useInstitutionTenant} from "../institution/institutionTenantContext";
 import AccountAccessNotice from "./AccountAccessNotice";
 import { postAuthDestination, checkoutReturnFrom, checkoutAuthPath } from "../../services/checkout";
@@ -80,10 +81,11 @@ export default function LoginPage() {
         <div className="mx-auto flex w-full max-w-[420px] flex-1 flex-col justify-center py-12 sm:py-14">
           {accountAccess?<AccountAccessNotice key={accountAccess.supportToken} access={accountAccess} onBack={()=>setAccountAccess(null)}/>:<>
           <div>
-            <h1 className="text-[36px] font-extrabold leading-tight tracking-[-.045em] text-[#102b3b] sm:text-[42px]">{tenant?tenant.name:"Bem-vindo de volta."}</h1>
-            <p className="mt-3 text-[15px] leading-6 text-slate-500">{tenant?"Acesse sua conta de estudante vinculada a esta instituição.":"Entre na sua conta para continuar seus estudos."}</p>
+            {tenant&&<p className="mb-2 text-sm font-semibold text-[var(--inst-primary,#087E76)]">{tenant.name}</p>}<h1 className="text-[36px] font-extrabold leading-tight tracking-[-.045em] text-[#102b3b] sm:text-[42px]">{tenant?"Entre como aluno":"Bem-vindo de volta."}</h1>
+            <p className="mt-3 text-[15px] leading-6 text-slate-500">{tenant?"Use o e-mail e a senha que você cadastrou para estudar.":"Entre na sua conta para continuar seus estudos."}</p>
           </div>
-          <form onSubmit={handleLogin} className="mt-8 space-y-5">
+          {tenant&&<InstitutionLoginMode/>}
+          <form onSubmit={handleLogin} className={tenant?"mt-6 space-y-5":"mt-8 space-y-5"}>
             <div>
               <label htmlFor="login-email" className="block text-sm font-semibold text-slate-800">E-mail</label>
               <input id="login-email" type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="Seu e-mail" className={inputClass}/>
@@ -108,7 +110,7 @@ export default function LoginPage() {
           <p className="mt-7 text-center text-sm text-slate-500">Ainda não tem conta?{" "}<Link to={checkoutAuthPath("signup", checkoutReturn)} state={{infosLogin:{email},from:checkoutReturn}} className="font-bold text-teal-800 hover:underline">Criar conta</Link></p>
           </>}
         </div>
-        <div className="mx-auto mb-3 w-full max-w-xl text-center text-xs text-slate-500 sm:text-left"><div className="flex flex-wrap items-center gap-x-4 gap-y-2">{!tenant&&<><Link to="/staff/login" className="font-semibold text-teal-800 hover:underline">Acesso de colaboradores</Link><span className="text-slate-300" aria-hidden="true">·</span></>}<Link to="/instituicao/login" className="font-semibold text-teal-800 hover:underline">Acesso institucional</Link></div></div>
+        {!tenant&&<div className="mx-auto mb-3 w-full max-w-xl text-center text-xs text-slate-500 sm:text-left"><div className="flex flex-wrap items-center gap-x-4 gap-y-2">{!tenant&&<><Link to="/staff/login" className="font-semibold text-teal-800 hover:underline">Acesso de colaboradores</Link><span className="text-slate-300" aria-hidden="true">·</span></>}<Link to="/instituicao/login" className="font-semibold text-teal-800 hover:underline">Acesso institucional</Link></div></div>}
         <footer className="mx-auto w-full max-w-xl border-t border-slate-100 pt-4 text-center text-xs text-slate-400 sm:text-left">Vestibule • Sua jornada de estudos.</footer>
       </section>
     </main>
