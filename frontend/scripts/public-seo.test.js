@@ -20,6 +20,7 @@ for(const slug of pages) {
   assert(html.match(/<h1>.+?<\/h1>/));
   assert(html.includes('id="root"><main'));
   assert(html.includes('id="vestibule-boot"'));
+  assert(/vestibule-boot-brand"><img src="data:image\/png;base64,[A-Za-z0-9+/=]+"/.test(html));
   assert(html.includes('href="/fonts/fonts.css"'));
   assert(html.includes('class="seo-static-sections"'));
   const ld=JSON.parse(html.match(/<script type="application\/ld\+json" id="public-seo-schema">(.+?)<\/script>/)[1]);
@@ -32,6 +33,7 @@ assert(read("app-shell.html").includes('name="robots" content="noindex, nofollow
 assert(!read("app-shell.html").includes('rel="canonical"'));
 assert(!read("app-shell.html").includes('id="root"><main'));
 assert(read("app-shell.html").includes('id="vestibule-boot"'));
+assert(/vestibule-boot-brand"><img src="data:image\/png;base64,/.test(read("app-shell.html")));
 assert(read("robots.txt").includes("User-agent: OAI-SearchBot"));
 assert(read("robots.txt").includes("Allow: /fonts/"));
 assert(fs.readFileSync(path.join(output,"fonts","plus-jakarta-sans-latin.woff2")).subarray(0,4).toString()==="wOF2");

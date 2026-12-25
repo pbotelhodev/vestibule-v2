@@ -49,7 +49,11 @@ export function publicSeoBuild() {
     async closeBundle() {
       const outDir = resolve(config.root, config.build.outDir);
       const index = resolve(outDir,"index.html");
-      const template = await readFile(index,"utf8");
+      const source = await readFile(index,"utf8");
+      const bootLogo = await readFile(resolve(outDir,"boot-logo.png"));
+      if (bootLogo.length > 16000) throw new Error("Logo de carregamento acima do limite de 16 KB.");
+      // Embed the tiny exact logo in HTML so it needs no asset request.
+      const template = source.replace('src="/boot-logo.png"','src="data:image/png;base64,'+bootLogo.toString("base64")+'"');
       if (!template.includes('<div id="root"></div>')) throw new Error("SEO: raiz React não encontrada no HTML gerado");
       const shell = setHead(template,`<title>Vestibule</title>\n    ${meta("robots","noindex, nofollow")}`);
       await writeFile(resolve(outDir,"app-shell.html"),shell);
