@@ -57,6 +57,7 @@ function decodeImage(dataUrl,kind){
  if(buffer.length>max)throw fail("Imagem acima do limite permitido.",413);
  if(buffer.toString("base64")!==m[2])throw fail("Imagem inválida.");
  const [width,height]=imageDimensions(buffer,m[1]);dimensionCheck(width,height);
+ if(kind==="logo"&&width!==height)throw fail("A logo da instituição deve ser quadrada (1:1), com largura e altura iguais. Ex.: 512 × 512 pixels.");
  return {buffer,ext:m[1],mime:TYPES[m[1]],size:buffer.length,width,height};
 }
 function bucket(meta){

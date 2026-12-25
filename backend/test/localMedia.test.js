@@ -33,6 +33,18 @@ test("raster upload validates dimensions, canonical base64, signature, maximum a
  const wide=Buffer.from(png,"base64");wide.writeUInt32BE(20000,16);
  assert.throws(()=>decodeImage("data:image/png;base64,"+wide.toString("base64"),"exam"),{status:400});
 });
+test("institutional logos require square dimensions, other uploads retain their aspect ratios",async t=>{
+ const {store}=await workspace(t);
+ const rectangular=Buffer.from(png,"base64");rectangular.writeUInt32BE(2,16);
+ const rectangle="data:image/png;base64,"+rectangular.toString("base64");
+ assert.equal(decodeImage(dataUrl,"logo").width,1);
+ assert.throws(()=>decodeImage(rectangle,"logo"),{status:400});
+ assert.equal(decodeImage(rectangle,"exam").width,2);
+ assert.equal(decodeImage(rectangle,"avatar").height,1);
+ await assert.rejects(store.write(rectangle,{kind:"logo",scope:"institution",ownerId:"manager",tenantId:"school-a"}),{status:400});
+ const valid=await store.write(dataUrl,{kind:"logo",scope:"institution",ownerId:"manager",tenantId:"school-a"});
+ assert.equal(valid.meta.width,valid.meta.height);
+});
 test("persistent opaque files and metadata stay in typed folders; reject traversal and symlink root",async t=>{
  const {root,store}=await workspace(t);
  const saved=await store.write(dataUrl,scope());
