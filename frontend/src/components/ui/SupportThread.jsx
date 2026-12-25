@@ -43,7 +43,7 @@ export default function SupportThread({ api, endpoint, viewer = "STAFF", legacyR
   }
   return <section className="rounded-xl border border-slate-200 bg-slate-50/60 p-3 sm:p-4">
     <header className="mb-3 flex items-center justify-between gap-3"><div><h3 className="flex items-center gap-2 text-sm font-bold text-[#17332f]"><MessageSquare className="size-4 text-teal-700"/>Conversas do chamado</h3><p className="mt-1 text-xs text-slate-500">{internal?"Atualizações internas da equipe, não exibidas ao aluno.":"As respostas ficam registradas neste protocolo."}</p></div><button type="button" onClick={()=>setRevision(v=>v+1)} className="cursor-pointer rounded-lg border border-slate-200 bg-white p-2 text-slate-500 hover:bg-teal-50 hover:text-teal-700" aria-label="Atualizar respostas" title="Atualizar respostas"><RefreshCw className="size-4"/></button></header>
-    <div aria-live="polite" className="max-h-72 space-y-2 overflow-y-auto pr-1">
+    <div aria-live="polite" className={"space-y-2 overflow-y-auto pr-1 "+(viewer==="STUDENT"?"max-h-[48dvh]":"max-h-72")}>
       {legacyResponse&&bubble({id:"legacy-response",authorType:"STAFF",body:legacyResponse})}
       {!data&&!error?<div className="h-14 animate-pulse rounded-xl bg-slate-100"/>:messages.map(bubble)}
       {data&&!legacyResponse&&messages.length===0&&<p className="rounded-lg bg-white p-3 text-center text-xs text-slate-500">Nenhuma resposta por enquanto.</p>}
