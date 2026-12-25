@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useOutletContext } from "react-router-dom";
-import { UserRound, Target, ShieldCheck, CreditCard, KeyRound, LogOut, Save, Check, TrendingUp, School } from "lucide-react";
-import { updateMe, changePassword, logoutStudent, cancelInstitutionRequest } from "../../../services/authServices";
+import { UserRound, Target, ShieldCheck, CreditCard, KeyRound, LogOut, Save, Check, TrendingUp } from "lucide-react";
+import { updateMe, changePassword, logoutStudent } from "../../../services/authServices";
 
 import { formatPhone, digitsOnly } from "../../../services/formatters";
 import { getStudentResults } from "../../../services/dashboard/callDashboard";
@@ -12,7 +12,8 @@ import StudentSupportPanel from "./StudentSupportPanel";
 import EmailChangeButton from "../../../components/ui/EmailChangeButton";
 import ProfileAddressCard from "../../../components/ui/ProfileAddressCard";
 import api from "../../../services/api";
-import {institutionPageUrl} from "../../../services/institutionHost";
+import InstitutionAccountsCard from "./InstitutionAccountsCard";
+import GoalAchievement from "./GoalAchievement";
 import ImageUpload from "../../../components/ui/ImageUpload";
 import MediaImage from "../../../components/ui/MediaImage";
 
@@ -42,9 +43,6 @@ export default function StudentProfile(){
   const [phone,setPhone] = useState(formatPhone(student.phone));
   const [course,setCourse] = useState(student.targetCourse ?? "");
   const [score,setScore] = useState(student.targetScore ?? "");
-  const [institutionCode,setInstitutionCode] = useState("");
-  const [institutionBusy,setInstitutionBusy] = useState(false);
-  const [institutionMessage,setInstitutionMessage] = useState(null);
   const [busy,setBusy] = useState(false);
   const [message,setMessage] = useState(null);
   const [showPassword,setShowPassword] = useState(false);
@@ -57,17 +55,6 @@ export default function StudentProfile(){
     catch(e){console.error("Falha ao salvar perfil:", e);setMessage({success:false,text:e.response?.data?.message ?? "Não foi possível salvar as alterações."});}
     finally{setBusy(false)}
   };
-  const submitInstitution = async event => {
-    event.preventDefault();
-    if (institutionBusy || student.institutionCode || student.institutionMembership?.status==="PENDING") return;
-    setInstitutionBusy(true); setInstitutionMessage(null);
-    try {
-      const url=institutionPageUrl(institutionCode.trim(),"/signup");if(!url)throw new Error("Código institucional inválido.");window.location.assign(url);
-    } catch (error) {
-      setInstitutionMessage({success:false,text:error.response?.data?.message || "Não foi possível vincular a instituição."});
-    } finally { setInstitutionBusy(false); }
-  };
-  const cancelMembership=async()=>{if(institutionBusy||!student.institutionMembership?.id)return;setInstitutionBusy(true);setInstitutionMessage(null);try{setStudent(await cancelInstitutionRequest(student.institutionMembership.id));setInstitutionMessage({success:true,text:"Solicitação cancelada."});}catch(e){setInstitutionMessage({success:false,text:e?.response?.data?.message||"Não foi possível cancelar."});}finally{setInstitutionBusy(false);}};
   const submitPassword = async event => {
     event.preventDefault(); if(busy) return; if(passwords.newPassword!==passwords.confirmPassword){setMessage({success:false,text:"As senhas não coincidem."});return} setBusy(true);setMessage(null);
     try{await changePassword(passwords);navigate("/login",{replace:true,state:{alert:{type:"success",title:"Senha alterada",message:"Entre novamente com a nova senha."}}});}
@@ -104,26 +91,7 @@ export default function StudentProfile(){
             {[["Estado",student.status==="ACTIVE"?"Conta ativa":student.status],["Verificação de e-mail",student.emailVerifiedAt?"Verificado":"Não verificado"],["Tipo de estudante",student.studentType==="INDIVIDUAL"?"Individual":"Institucional"],["Cadastro",formatDate(student.createdAt)],["Último acesso",formatDate(student.lastLoginAt)]].map(([label,val])=><div key={label} className="flex items-center justify-between gap-3 py-2.5"><dt className="text-slate-500">{label}</dt><dd className="text-right font-semibold text-blue-950">{val}</dd></div>)}
           </dl>
         </article>
-        <article className={cardClass+" xl:col-span-2"}>
-          <h2 className="flex items-center gap-2 text-lg font-bold text-blue-950"><School className={`size-5 ${theme.color}`}/> Vínculo institucional</h2>
-          {student.institutionCode ? (
-            <p className="mt-2 flex items-center gap-2 text-sm text-emerald-700"><Check className="size-4" /> Você está vinculado a {student.institutionMembership?.institution?.name||"sua instituição"}.{student.institutionMembership?.institutionAvailable===false&&<span className="text-amber-800"> A instituição está indisponível no momento.</span>}</p>
-          ) : student.institutionMembership?.status==="PENDING"?(
-            <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"><p className="font-semibold">Aguardando aprovação</p><p className="mt-1">Sua solicitação para {student.institutionMembership.institution?.name||"a instituição"} está pendente.</p><button type="button" disabled={institutionBusy} onClick={cancelMembership} className="mt-3 cursor-pointer text-xs font-semibold underline disabled:opacity-50">Cancelar solicitação</button></div>
-          ) : (
-            <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-center">
-              <p className="mt-2 text-xs leading-5 text-slate-500">Estuda em uma escola ou cursinho parceiro? Insira o código fornecido pela instituição.</p>
-              <form onSubmit={submitInstitution} className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-end">
-                <label className="min-w-0 flex-1 text-xs font-semibold text-slate-600">Código da instituição
-                  <input className={inputClass} value={institutionCode} onChange={e=>setInstitutionCode(e.target.value)} required minLength={3} maxLength={64} autoComplete="off" autoCapitalize="none" placeholder="Ex.: colegiofoco"/>
-                </label>
-                <button type="submit" disabled={institutionBusy || institutionCode.trim().length < 3} className={`min-h-10 shrink-0 rounded-lg px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60 ${theme.button}`}>{institutionBusy?"Enviando...":"Solicitar vínculo"}</button>
-              </form>
-            </div>
-          )}
-          {student.institutionMembership?.status==="REJECTED"&&!student.institutionCode&&!institutionMessage&&<p className="mt-2 text-xs font-medium text-rose-700">Solicitação anterior não aprovada.{student.institutionMembership.reason?" "+student.institutionMembership.reason:""}</p>}
-          {institutionMessage && <p role="status" className={`mt-2 text-xs font-medium ${institutionMessage.success?"text-emerald-700":"text-rose-700"}`}>{institutionMessage.text}</p>}
-        </article>
+        <InstitutionAccountsCard student={student} theme={theme} cardClass={cardClass} inputClass={inputClass}/>
         <form className={cardClass+" flex flex-col"} onSubmit={e=>save(e,{targetCourse:course.trim()||null,targetScore:score===""?null:Number(score)})}>
           <div className="flex items-center gap-3"><Target className={`size-5 shrink-0 ${theme.color}`} aria-hidden="true"/><div><h2 className="text-lg font-bold text-blue-950">Meta de aprovação</h2><p className="text-xs text-slate-500">Personalize seu objetivo de estudo.</p></div></div>
           <div className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,.7fr)]">
@@ -131,7 +99,7 @@ export default function StudentProfile(){
             <label className="text-xs font-semibold text-slate-600">Nota meta (0 a 1000)<input className={inputClass} value={score} onChange={e=>setScore(e.target.value)} type="number" min="0" max="1000" step="1" placeholder="Ex.: 750"/></label>
           </div>
           <button type="submit" disabled={busy} className={`mt-4 inline-flex w-fit items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60 ${theme.button}`}><Save className="size-4"/> Salvar meta</button>
-          <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4"><div className="flex items-center gap-2"><TrendingUp className={`size-4 ${theme.color}`}/><h3 className="text-sm font-bold text-blue-950">Acompanhamento da meta</h3></div><p className="mt-2 text-xs text-slate-500">{student.targetCourse || "Curso ainda não definido"}</p>{resultsStatus==="loading" ? <p className="mt-3 text-xs text-slate-500">Consultando seus resultados...</p> : resultsStatus==="error" ? <p className="mt-3 text-xs text-slate-500">Não foi possível consultar o desempenho agora.</p> : estimatedScore===null ? <p className="mt-3 text-xs text-slate-500">Conclua seu primeiro simulado para acompanhar a evolução.</p> : <><div className="mt-3 flex flex-wrap items-end justify-between gap-2"><div><p className="text-xs text-slate-500">Pontuação estimada</p><p className="text-xl font-bold text-blue-950">{estimatedScore}<span className="text-xs text-slate-500"> / 1000</span></p></div><div className="text-right"><p className="text-xs text-slate-500">Meta cadastrada</p><p className="font-bold text-blue-950">{savedGoal ?? "—"}</p></div></div><div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-label="Pontuação estimada" aria-valuemin={0} aria-valuemax={1000} aria-valuenow={estimatedScore}><div className={`h-full rounded-full ${theme.bar}`} style={{width:`${estimatedScore/10}%`}} /></div>{savedGoal!==null && <p className="mt-2 text-xs font-semibold text-slate-700">{estimatedScore>=savedGoal ? "Estimativa acima da meta" : `Faltam ${savedGoal-estimatedScore} pontos estimados para a meta.`}</p>}<p className="mt-2 text-[11px] leading-relaxed text-slate-500">Estimativa simples baseada no percentual médio de acertos. Não é nota TRI nem previsão de aprovação.</p></>}</div>
+          <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4"><div className="flex items-center gap-2"><TrendingUp className={`size-4 ${theme.color}`}/><h3 className="text-sm font-bold text-blue-950">Acompanhamento da meta</h3></div><p className="mt-2 text-xs text-slate-500">{student.targetCourse || "Curso ainda não definido"}</p>{resultsStatus==="loading" ? <p className="mt-3 text-xs text-slate-500">Consultando seus resultados...</p> : resultsStatus==="error" ? <p className="mt-3 text-xs text-slate-500">Não foi possível consultar o desempenho agora.</p> : estimatedScore===null ? <p className="mt-3 text-xs text-slate-500">Conclua seu primeiro simulado para acompanhar a evolução.</p> : <><div className="mt-3 flex flex-wrap items-end justify-between gap-2"><div><p className="text-xs text-slate-500">Pontuação estimada</p><p className="text-xl font-bold text-blue-950">{estimatedScore}<span className="text-xs text-slate-500"> / 1000</span></p></div><div className="text-right"><p className="text-xs text-slate-500">Meta cadastrada</p><p className="font-bold text-blue-950">{savedGoal ?? "—"}</p></div></div><div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-label="Pontuação estimada" aria-valuemin={0} aria-valuemax={1000} aria-valuenow={estimatedScore}><div className={`h-full rounded-full ${theme.bar}`} style={{width:`${estimatedScore/10}%`}} /></div>{savedGoal!==null && (estimatedScore>=savedGoal ? <GoalAchievement score={estimatedScore} goal={savedGoal}/> : <p className="mt-2 text-xs font-semibold text-slate-700">{`Faltam ${savedGoal-estimatedScore} pontos estimados para a meta.`}</p>)}<p className="mt-2 text-[11px] leading-relaxed text-slate-500">Estimativa simples baseada no percentual médio de acertos. Não é nota TRI nem previsão de aprovação.</p></>}</div>
         </form>
         <article className={cardClass+" flex flex-col"}>
           <h2 className="flex items-center gap-2 text-lg font-bold text-blue-950"><CreditCard className={`size-5 ${theme.color}`}/> Assinatura</h2>

@@ -15,6 +15,11 @@ exports.login = async (req, res) => {
   catch (error) { return handleError(res, error); }
 };
 exports.selectAccount=async(req,res)=>{res.set('Cache-Control','no-store');try{return res.json(await selectAccount(req.body,req.tenantCode));}catch(e){return handleError(res,e);}};
+exports.institutionAccounts=async(req,res)=>{
+ res.set("Cache-Control","no-store");
+ try {if(req.tenantCode)return res.status(403).json({message:"Acesse sua conta individual."});return res.json({items:await require("../services/StudentAccountScopes").institutionAccounts(require("../db/prisma"),req.user)});}
+ catch(error){return handleError(res,error);}
+};
 exports.me = async (req, res) => {
   try { return res.json({ student: await serializeStudent(req.user) }); }
   catch (error) { return handleError(res, error); }

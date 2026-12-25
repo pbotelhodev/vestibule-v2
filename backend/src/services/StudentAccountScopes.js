@@ -62,4 +62,23 @@ async function redeemChoiceGrant(db,rawGrant,tenantCode){
   return row;
  },{isolationLevel:"ReadCommitted"});
 }
-module.exports={PERSONAL,NON_STUDENT,schoolScope,schoolId,emailWhere,scopedEmail,matchingCredentials,assertSignupAllowed,loginCandidates,accountTenant,issueChoiceGrants,redeemChoiceGrant};
+// Account directory is derived exclusively from the authenticated personal profile.
+async function institutionAccounts(db,student){
+ if(student?.accountScope!==PERSONAL||student.role!=="STUDENT"||student.status!=="ACTIVE"||student.deletedAt)throw fail("Acesse sua conta individual.",403);
+ const rows=await db.student.findMany({where:{...emailWhere(student.email),role:"STUDENT",deletedAt:null,accountScope:{startsWith:"SCHOOL:"}},select:{id:true,accountScope:true,status:true,institutionCode:true}});
+ const ids=[...new Set(rows.map(schoolId).filter(Boolean))];
+ if(!ids.length)return [];
+ const [schools,memberships]=await Promise.all([
+  db.student.findMany({where:{id:{in:ids},role:"INSTITUTION",deletedAt:null},select:{id:true,name:true,institutionCode:true,status:true}}),
+  db.institutionMembershipRequest.findMany({where:{studentId:{in:rows.map(r=>r.id)},institutionId:{in:ids}},select:{studentId:true,institutionId:true,status:true},orderBy:[{createdAt:"desc"},{id:"desc"}]})
+ ]);
+ const byId=new Map(schools.map(s=>[s.id,s]));
+ return rows.flatMap(row=>{
+  const id=schoolId(row),school=byId.get(id);
+  if(!school?.institutionCode)return [];
+  const latest=memberships.find(m=>m.studentId===row.id&&m.institutionId===id);
+  const active=school.status==="ACTIVE"&&row.status==="ACTIVE";
+  return [{name:school.name,code:school.institutionCode,status:!active?"UNAVAILABLE":latest?.status==="APPROVED"&&row.institutionCode?.toLowerCase()===school.institutionCode.toLowerCase()?"APPROVED":latest?.status==="PENDING"?"PENDING":"UNAVAILABLE"}];
+ }).sort((a,b)=>a.name.localeCompare(b.name,"pt-BR"));
+}
+module.exports={PERSONAL,NON_STUDENT,schoolScope,schoolId,emailWhere,scopedEmail,matchingCredentials,assertSignupAllowed,loginCandidates,accountTenant,issueChoiceGrants,redeemChoiceGrant,institutionAccounts};

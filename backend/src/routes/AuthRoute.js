@@ -12,6 +12,7 @@ router.post("/select-account",authLimit,auth.selectAccount);
 router.post("/institution-password-reset/confirm",authLimit,async(req,res,next)=>{res.set("Cache-Control","no-store");try{res.json(await require("../services/InstitutionPasswordResetService").confirm(require("../db/prisma"),req.tenantCode,req.body));}catch(e){if(e.status)return res.status(e.status).json({message:e.message});next(e);}});
 router.post("/account-support", authLimit, auth.openAccessTicket);
 router.get("/me", identity, auth.me);
+router.get("/institution-accounts",identity,auth.institutionAccounts);
 router.patch("/me", identity, auth.update);
 router.post("/institution", authLimit, identity, auth.joinInstitution);
 router.delete("/institution/:id",authLimit,identity,auth.cancelInstitution);

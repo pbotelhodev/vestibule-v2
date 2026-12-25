@@ -75,3 +75,27 @@ test("direct tenant login only offers its own candidate even when emails coincid
  assert.equal((await scopes.matchingCredentials(second.rows,otherPassword))[0].id,schoolB.id);
  assert.deepEqual((await scopes.loginCandidates(db,personal.email,"unknown")).rows,[]);
 });
+
+test("personal account can discover each school profile without exposing credentials or school data",async()=>{
+ const {personal,a,b,schoolA,schoolB}=await fixture();
+ const unrelated={...schoolA,id:"other-person",email:"other@example.invalid"};
+ let query;
+ const schoolBPending={...schoolB,institutionCode:null};
+ const db={
+   student:{findMany:async ({where,select})=>{
+     if(where.role==="INSTITUTION")return [a,b].filter(s=>where.id.in.includes(s.id));
+     query={where,select};return [personal,schoolA,schoolBPending,unrelated].filter(s=>s.email===where.email.equals&&s.accountScope.startsWith(where.accountScope.startsWith));
+   }},
+   institutionMembershipRequest:{findMany:async ({where})=>[
+     {studentId:schoolA.id,institutionId:a.id,status:"APPROVED"},
+     {studentId:schoolB.id,institutionId:b.id,status:"PENDING"},
+     {studentId:unrelated.id,institutionId:a.id,status:"APPROVED"}
+    ].filter(m=>where.studentId.in.includes(m.studentId)&&where.institutionId.in.includes(m.institutionId))}
+ };
+ const accounts=await scopes.institutionAccounts(db,personal);
+ assert.deepEqual(accounts,[{name:a.name,code:a.institutionCode,status:"APPROVED"},{name:b.name,code:b.institutionCode,status:"PENDING"}]);
+ assert.equal(query.where.email.equals,personal.email);
+ assert.equal(query.select.passwordHash,undefined);
+ await assert.rejects(scopes.institutionAccounts(db,schoolA),{statusCode:403});
+ await assert.rejects(scopes.institutionAccounts(db,{...personal,status:"SUSPENDED"}),{statusCode:403});
+});
