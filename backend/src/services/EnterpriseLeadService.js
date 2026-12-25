@@ -1,5 +1,5 @@
-const MODULE_PRICES = Object.freeze({simulados:300,provas:200,relatorios:200,questoes:100,redacao:400});
-const BASE_PRICE = 500;
+const MODULE_PRICES = Object.freeze({simulados:0,provas:0,relatorios:200,questoes:100,redacao:400});
+const BASE_PRICE = 700;
 const ANNUAL_DISCOUNT = 10;
 const invalid = message => Object.assign(new Error(message),{status:400});
 

@@ -1,4 +1,4 @@
-const COLORS=Object.freeze(["teal","blue","violet","rose","emerald","amber","indigo","cyan","navy","slate"]);
+const COLORS=Object.freeze(["teal","blue","violet","rose","emerald","amber","indigo","cyan","navy","slate","red","orange","fuchsia","lime","sky","green"]);
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
 const normalize=(profile)=>({color:COLORS.includes(profile?.brandColor)?profile.brandColor:"teal",logoUrl:profile?.logoUrl??null});
 async function getBranding(db,institutionId){

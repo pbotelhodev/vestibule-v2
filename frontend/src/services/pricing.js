@@ -31,10 +31,11 @@ export function premiumUpgradeQuote(student, total, billing) {
     reference: confirmed ? null : (annualReference ? "Pro anual, 365 dias" : "Pro mensal, 30 dias"),
   };
 }
-export const enterpriseBase = 5;
+export const enterpriseBase = 7;
+export const enterpriseDefaultModules = Object.freeze(["simulados", "provas"]);
 export const enterpriseServices = [
-  { id: "simulados", label: "Simulados do Vestibule", price: 3 },
-  { id: "provas", label: "Provas e simulados próprios", price: 2 },
+  { id: "simulados", label: "Simulados do Vestibule", price: 0 },
+  { id: "provas", label: "Provas e simulados próprios", price: 0 },
   { id: "relatorios", label: "Relatórios avançados", price: 2 },
   { id: "questoes", label: "Banco de questões", price: 1 },
   { id: "redacao", label: "Redação com IA", price: 4 },

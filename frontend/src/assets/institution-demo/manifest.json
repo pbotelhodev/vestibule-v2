@@ -1,0 +1,107 @@
+{
+  "desktop": {
+    "gestao": {
+      "file": "desktop-gestao.webp",
+      "coordinate": [
+        31.11,
+        30.83
+      ]
+    },
+    "gestao-desempenho": {
+      "file": "desktop-gestao-desempenho.webp",
+      "coordinate": null
+    },
+    "docencia": {
+      "file": "desktop-docencia.webp",
+      "coordinate": [
+        28.57,
+        33.25
+      ]
+    },
+    "docencia-mapa": {
+      "file": "desktop-docencia-mapa.webp",
+      "coordinate": null
+    },
+    "estudo": {
+      "file": "desktop-estudo.webp",
+      "coordinate": [
+        28.33,
+        34.36
+      ]
+    },
+    "estudo-catalogo": {
+      "file": "desktop-estudo-catalogo.webp",
+      "coordinate": null
+    }
+  },
+  "tablet": {
+    "gestao": {
+      "file": "tablet-gestao.webp",
+      "coordinate": [
+        28.87,
+        26.31
+      ]
+    },
+    "gestao-desempenho": {
+      "file": "tablet-gestao-desempenho.webp",
+      "coordinate": null
+    },
+    "docencia": {
+      "file": "tablet-docencia.webp",
+      "coordinate": [
+        23.58,
+        28.44
+      ]
+    },
+    "docencia-mapa": {
+      "file": "tablet-docencia-mapa.webp",
+      "coordinate": null
+    },
+    "estudo": {
+      "file": "tablet-estudo.webp",
+      "coordinate": [
+        25.43,
+        34.88
+      ]
+    },
+    "estudo-catalogo": {
+      "file": "tablet-estudo-catalogo.webp",
+      "coordinate": null
+    }
+  },
+  "mobile": {
+    "gestao": {
+      "file": "mobile-gestao.webp",
+      "coordinate": [
+        48.55,
+        31.96
+      ]
+    },
+    "gestao-desempenho": {
+      "file": "mobile-gestao-desempenho.webp",
+      "coordinate": null
+    },
+    "docencia": {
+      "file": "mobile-docencia.webp",
+      "coordinate": [
+        39.14,
+        34.23
+      ]
+    },
+    "docencia-mapa": {
+      "file": "mobile-docencia-mapa.webp",
+      "coordinate": null
+    },
+    "estudo": {
+      "file": "mobile-estudo.webp",
+      "coordinate": [
+        39.66,
+        39.5
+      ]
+    },
+    "estudo-catalogo": {
+      "file": "mobile-estudo-catalogo.webp",
+      "coordinate": null
+    }
+  }
+}

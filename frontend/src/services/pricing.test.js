@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { individualPrices, individualBilling, individualAnnualPaidMonths, premiumUpgradeQuote, planPrice, enterpriseRate, annualEnterpriseRate, enterpriseServices } from "./pricing.js";
+import { individualPrices, individualBilling, individualAnnualPaidMonths, premiumUpgradeQuote, planPrice, enterpriseRate, annualEnterpriseRate, enterpriseServices, enterpriseDefaultModules } from "./pricing.js";
 
 test("individual plan prices consistently match commercial pricing", () => {
   assert.equal(individualPrices.pro, 24.9);
@@ -8,12 +8,16 @@ test("individual plan prices consistently match commercial pricing", () => {
   assert.match(planPrice("pro"), /24,90/);
   assert.match(planPrice("premium"), /44,90/);
 });
-test("institutional pricing starts at R$5 and all five modules cost R$17", () => {
-  assert.equal(enterpriseRate([]), 5);
-  assert.equal(enterpriseRate(["simulados", "relatorios"]), 10);
-  assert.equal(enterpriseRate(enterpriseServices.map(module => module.id)), 17);
-  assert.equal(enterpriseRate(["simulados", "simulados", "unknown"]), 8);
-  assert.equal(annualEnterpriseRate(17), 15.3);
+test("institutional pricing includes both evaluation modules for R$7 and all resources cost R$14", () => {
+  assert.equal(enterpriseRate([]), 7);
+  assert.deepEqual(enterpriseDefaultModules, ["simulados", "provas"]);
+  assert.equal(enterpriseRate(enterpriseDefaultModules), 7);
+  assert.equal(enterpriseRate(["simulados"]), 7);
+  assert.equal(enterpriseRate(["provas"]), 7);
+  assert.equal(enterpriseRate(["simulados", "relatorios"]), 9);
+  assert.equal(enterpriseRate(enterpriseServices.map(module => module.id)), 14);
+  assert.equal(enterpriseRate(["simulados", "simulados", "unknown"]), 7);
+  assert.equal(annualEnterpriseRate(14), 12.6);
 });
 
 test("annual individual subscriptions apply the discount to the full year in cents", () => {

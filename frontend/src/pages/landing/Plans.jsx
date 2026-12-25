@@ -7,7 +7,7 @@ import { referralFromSearch } from "../../services/referral";
 import api from "../../services/api";
 import { formatCnpj, formatPhone, digitsOnly } from "../../services/formatters";
 
-import { enterpriseBase, enterpriseServices as serviceOptions, enterpriseRate, annualEnterpriseRate, money } from "../../services/pricing";
+import { enterpriseBase, enterpriseDefaultModules, enterpriseServices as serviceOptions, enterpriseRate, annualEnterpriseRate, money } from "../../services/pricing";
 
 const fieldClass = "mt-2 min-h-12 w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-900 outline-none transition placeholder:font-normal placeholder:text-slate-400 hover:border-slate-400 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15";
 
@@ -54,7 +54,7 @@ export default function PlansPage() {
         </div>
       </section>
       {view === "enterprise" ? <EnterprisePlans/> : <UserPlans referral={referral}/>}
-      <footer className="border-t border-slate-200 bg-white px-4 py-6 text-center text-xs text-slate-500">Vestibule • Preparação com clareza e direção.</footer>
+      <footer className="border-t border-slate-200 bg-white px-4 py-6 text-center text-xs text-slate-500">Vestibule • Preparação com clareza e direção.<span className="mt-2 block">Desenvolvido com tecnologia de ponta por <a className="font-semibold text-teal-800 hover:underline" href="https://smarttex.com.br" target="_blank" rel="noopener noreferrer">Smarttex</a></span></footer>
     </main>
   );
 }
@@ -68,7 +68,7 @@ function UserPlans({referral}) {
 }
 function EnterprisePlans() {
   const [data, setData] = useState({ instituicao:"", cnpj:"", cidade:"", alunos:"", nome:"", cargo:"", email:"", whatsapp:"" });
-  const [selected, setSelected] = useState([]);
+  const [selected, setSelected] = useState(() => [...enterpriseDefaultModules]);
   const [billingCycle, setBillingCycle] = useState("monthly");
   const [summary, setSummary] = useState("");
   const [receipt, setReceipt] = useState(null);
@@ -141,8 +141,8 @@ function EnterprisePlans() {
         "E-mail: " + payload.email,
         "WhatsApp: " + formatPhone(nationalPhone),
         "",
-        "Base: cadastro de alunos, professores e turmas, acompanhamento básico, ambiente exclusivo e implantação guiada.",
-        "Recursos adicionais: " + (selectedLabels.join(", ") || "Nenhum"),
+        "Base: cadastro de alunos, professores e turmas, acompanhamento básico, ambiente exclusivo, implantação guiada e os dois tipos de avaliação sem custo adicional.",
+        "Recursos selecionados: " + (selectedLabels.join(", ") || "Nenhum"),
         "Modalidade: " + (billingCycle === "annual" ? "Anual" : "Mensal"),
         "Mensal: " + money(quotePrice.pricePerStudent) + " por aluno/mês · " + money(quotePrice.monthlyTotal) + "/mês",
         "Anual: " + money(annualEnterpriseRate(quotePrice.pricePerStudent)) + " por aluno/mês · " + money(annualEnterpriseRate(quotePrice.pricePerStudent)*quantity*12) + "/ano",
@@ -168,7 +168,7 @@ function EnterprisePlans() {
   return <section id="proposta-institucional" className="mx-auto max-w-7xl scroll-mt-20 px-4 py-10 sm:px-8 sm:py-14">
     <div className="mb-6">
       <h2 className="text-2xl font-bold tracking-tight text-[#102b3b]">Configure sua solução institucional</h2>
-      <p className="mt-1 text-sm text-slate-500">Comece com {money(enterpriseBase)} por aluno ativo/mês e adicione apenas os recursos de que sua instituição precisa.</p>
+      <p className="mt-1 text-sm text-slate-500">Comece com {money(enterpriseBase)} por aluno ativo/mês, incluindo simulados do Vestibule e avaliações próprias. Acrescente recursos conforme a necessidade.</p>
     </div>
     <form onSubmit={quote} className="space-y-6">
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_24rem] xl:grid-cols-[minmax(0,1fr)_25rem]">
@@ -196,10 +196,10 @@ function EnterprisePlans() {
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
               {serviceOptions.map(option => <label key={option.id} className={"flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-4 transition "+(selected.includes(option.id)?"border-teal-300 bg-teal-50":"border-slate-200 bg-white hover:border-teal-200")}>
                 <span className="flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" checked={selected.includes(option.id)} disabled={busy} onChange={()=>toggle(option.id)} className="size-4 shrink-0 accent-teal-700"/>{option.label}</span>
-                <span className="shrink-0 text-xs font-bold text-teal-800">+{money(option.price)}</span>
+                <span className="shrink-0 text-xs font-bold text-teal-800">{option.price === 0 ? "Incluso" : "+" + money(option.price)}</span>
               </label>)}
             </div>
-            <p className="mt-4 text-xs leading-5 text-slate-500">Base inclusa: cadastro de alunos, professores e turmas, acompanhamento básico, ambiente exclusivo e implantação guiada.</p>
+            <p className="mt-4 text-xs leading-5 text-slate-500">A base inclui gestão de turmas, ambiente exclusivo e implantação guiada. Os dois tipos de avaliação podem ser selecionados sem alterar o valor.</p>
           </article>
         </div>
         <aside className="min-w-0 rounded-2xl bg-[#073D3B] p-6 text-white lg:sticky lg:top-24 sm:p-7">
@@ -207,7 +207,7 @@ function EnterprisePlans() {
           <p className="mt-2 text-sm text-teal-50/75">Valores por aluno ativo, sem compromisso.</p>
           <dl className="mt-6 space-y-3 text-sm">
             <div className="flex justify-between gap-2"><dt className="text-teal-50/75">Base institucional</dt><dd>{money(enterpriseBase)}</dd></div>
-            {serviceOptions.filter(o=>selected.includes(o.id)).map(o=><div className="flex justify-between gap-2" key={o.id}><dt className="text-teal-50/75">{o.label}</dt><dd className="shrink-0">{money(o.price)}</dd></div>)}
+            {serviceOptions.filter(o=>selected.includes(o.id)).map(o=><div className="flex justify-between gap-2" key={o.id}><dt className="text-teal-50/75">{o.label}</dt><dd className="shrink-0">{o.price === 0 ? "Incluso" : money(o.price)}</dd></div>)}
             <div className="flex justify-between gap-2"><dt className="text-teal-50/75">Professores e implantação</dt><dd>Inclusos</dd></div>
           </dl>
           <div className="my-5 h-px bg-white/15"/>

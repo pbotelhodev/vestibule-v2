@@ -16,16 +16,16 @@ test("lead normalizes inputs and prices annual quote in integer cents", () => {
   assert.equal(lead.whatsapp,"+5538999990000");
   assert.equal(lead.studentCount,100);
   assert.deepEqual(lead.moduleIds,["simulados","redacao"]);
-  assert.equal(lead.monthlyTotalCents,120000);
-  assert.equal(lead.totalCents,1296000);
+  assert.equal(lead.monthlyTotalCents,110000);
+  assert.equal(lead.totalCents,1188000);
   assert.equal(lead.annualDiscountPercent,10);
   assert.equal(lead.status,undefined);
 });
 
 test("base only monthly quote allows omitted optional fields",()=>{
   const lead=normalizeLead({...fixture,billingCycle:"monthly",moduleIds:[],city:"",role:"",cnpj:"  "});
-  assert.equal(lead.monthlyTotalCents,50000);
-  assert.equal(lead.totalCents,50000);
+  assert.equal(lead.monthlyTotalCents,70000);
+  assert.equal(lead.totalCents,70000);
   assert.equal(lead.annualDiscountPercent,0);
   assert.equal(lead.cnpj,null);
   assert.equal(lead.city,"");
@@ -34,8 +34,8 @@ test("base only monthly quote allows omitted optional fields",()=>{
 
 test("all five module prices are authoritative and integer safe for maximum",()=>{
   const lead=normalizeLead({...fixture,studentCount:100000,moduleIds:["simulados","provas","relatorios","questoes","redacao"]});
-  assert.equal(lead.pricePerStudentCents,1700);
-  assert.equal(lead.totalCents,1836000000);
+  assert.equal(lead.pricePerStudentCents,1400);
+  assert.equal(lead.totalCents,1512000000);
 });
 
 test("invalid contact, quantities, cycles, unknown or repeated modules are rejected before persistence",async()=>{
@@ -62,14 +62,14 @@ test("valid lead is persisted only once and receipt exposes only own contact and
     calls++;
     assert.deepEqual(q.select,{id:true});
     assert.equal(q.data.city,"Montes Claros");
-    assert.equal(q.data.totalCents,1296000);
+    assert.equal(q.data.totalCents,1188000);
     return {id:"fixture-receipt"};
   }}},fixture);
   assert.equal(calls,1);
   assert.equal(result.receiptId,"fixture-receipt");
   assert.deepEqual(result.contact,{representativeName:"Responsável de Teste",email:"teste@example.invalid",whatsapp:"+5538999990000"});
-  assert.equal(result.pricing.total,12960);
-  assert.equal(result.pricing.monthlyTotal,1200);
+  assert.equal(result.pricing.total,11880);
+  assert.equal(result.pricing.monthlyTotal,1100);
   assert.deepEqual(Object.keys(result),["receiptId","contact","pricing"]);
 });
 
@@ -98,4 +98,17 @@ test("registered lead route sends no-store and 201, invalid request cannot creat
     assert.equal((await invoke({})).status,400);
     assert.equal(created,1);
   }finally {delete require.cache[path];}
+});
+
+test("both base assessment modules are selectable without surcharge",()=>{
+  for(const moduleIds of [[],["simulados"],["provas"],["simulados","provas"]]){
+    const result=normalizeLead({...fixture,moduleIds,billingCycle:"monthly"});
+    assert.deepEqual(result.moduleIds,moduleIds);
+    assert.equal(result.modulePricePerStudentCents,0);
+    assert.equal(result.pricePerStudentCents,700);
+  }
+  const result=normalizeLead({...fixture,moduleIds:["simulados","provas","relatorios","questoes","redacao"],billingCycle:"annual"});
+  assert.equal(result.pricePerStudentCents,1400);
+  assert.equal(result.monthlyTotalCents,140000);
+  assert.equal(result.totalCents,1512000);
 });

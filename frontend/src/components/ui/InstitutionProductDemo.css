@@ -1,0 +1,24 @@
+.institution-product-demo{margin:0 auto;width:100%;max-width:960px;min-width:0}
+.idp-controls{display:flex;justify-content:center;align-items:center;gap:7px;margin-bottom:9px;flex-wrap:wrap}
+.idp-device-controls{display:flex;justify-content:center;gap:3px;padding:4px;background:#fff;border:1px solid #dce9e7;border-radius:12px;max-width:100%}
+.idp-device-controls button,.idp-play-control,.idp-profiles button{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:7px 11px;border:0;border-radius:8px;font-size:12px;font-weight:650;color:#64748b;background:transparent;cursor:pointer;transition:background .2s,color .2s}
+.idp-device-controls button[aria-pressed=true],.idp-profiles button[aria-pressed=true]{color:#076961;background:#e8f6f3}
+.idp-device-controls button:hover,.idp-play-control:hover,.idp-profiles button:hover{background:#edf6f4;color:#076961}
+.idp-device-controls button:focus-visible,.idp-play-control:focus-visible,.idp-profiles button:focus-visible{outline:2px solid #087e76;outline-offset:2px}
+.idp-play-control{background:#fff;min-width:38px;min-height:38px;border:1px solid #dce9e7;color:#087e76}
+.idp-profiles{display:flex;justify-content:center;flex-wrap:wrap;gap:3px;margin-bottom:13px}
+.idp-profiles button{font-size:12px;min-height:30px;border:1px solid transparent}
+.idp-frame{position:relative;margin:0 auto;width:100%;overflow:hidden;border-radius:12px;background:#f7faf9;box-shadow:0 0 0 1px #dce7e6,0 10px 35px -20px #17423e60;isolation:isolate}
+.idp-camera{position:absolute;inset:0;transform-origin:0 0;transition:transform 1.3s cubic-bezier(.22,.61,.36,1);will-change:transform}
+.idp-screen{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .5s ease;pointer-events:none;z-index:0}
+.idp-previous{opacity:1;z-index:1}.idp-active{opacity:1;z-index:2}
+.idp-pointer{position:absolute;pointer-events:none;z-index:10;opacity:0;transition:left 1.1s cubic-bezier(.42,0,.3,1),top 1.1s cubic-bezier(.42,0,.3,1),opacity .25s;transform:translate(-3px,-3px);will-change:left,top}
+.idp-pointer-show{opacity:1}.idp-pointer svg{filter:drop-shadow(0 2px 2px #002b284f)}.idp-pointer-click svg{transform:scale(.84);transition:transform .18s}
+.idp-pointer b{position:absolute;left:-7px;top:-6px;width:25px;height:25px;border:2px solid #14b8a6;border-radius:50%;opacity:0}.idp-pointer-click b{animation:idp-click .45s ease-out both}
+@keyframes idp-click{from{opacity:.9;transform:scale(.6)}to{opacity:0;transform:scale(1.9)}}
+.idp-touch{transform:translate(-50%,-50%)}.idp-touch i{display:block;width:21px;height:21px;border:2px solid #fff;background:#087e7690;border-radius:50%;box-shadow:0 0 0 1px #087e7650;transition:transform .2s ease}.idp-touch b{left:-2px;top:-2px}.idp-touch.idp-pointer-click i{transform:scale(.78)}
+.idp-progress{display:flex;justify-content:center;gap:5px;margin-top:12px}.idp-progress span{width:15px;height:3px;border-radius:3px;background:#dce9e6;transition:width .3s,background .3s}.idp-progress .idp-progress-active{width:27px;background:#087e76}
+.idp-caption{margin:8px auto 0;text-align:center;font-size:11px;line-height:1.55;color:#64748b;max-width:560px;padding-inline:4px}
+@media(max-width:390px){.idp-device-controls button{font-size:11px;padding:7px 6px;gap:4px}.idp-device-controls button svg{width:14px;height:14px}.idp-controls{gap:5px}.idp-profiles button{padding:6px 8px;font-size:11px}}
+@media(prefers-reduced-motion:reduce){.institution-product-demo *{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+@media(min-width:1024px){dialog .idp-mode-desktop{max-width:min(960px,max(390px,calc((94dvh - 350px) * 1.7778)))!important}}

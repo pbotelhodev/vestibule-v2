@@ -156,7 +156,7 @@ const LandingPage = () => {
               <BrandMotionLines dark className="-z-10"/>
               <div className="min-w-0">
                 <div className="flex items-center gap-3"><Building2 className="size-6 text-[#9DEBDD]" aria-hidden="true" /><h3 className="text-lg font-bold text-white">Institucional</h3></div>
-                <p className="mt-2 text-sm leading-6 text-teal-50/85">Uma solução personalizada para escolas e cursinhos, com gestão de turmas, simulados próprios e relatórios institucionais.</p>
+                <p className="mt-2 text-sm leading-6 text-teal-50/85">Uma solução personalizada para escolas e cursinhos, com gestão de turmas, simulados do Vestibule e avaliações próprias já na base, além de recursos opcionais.</p>
                 <p className="mt-2 text-sm font-bold text-[#9DEBDD]">A partir de {money(enterpriseBase)} por aluno/mês</p>
               </div>
               <Link to="/planos?view=enterprise#proposta-institucional" state={{ view: "enterprise" }} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#9DEBDD] px-5 text-sm font-bold text-[#073D3B] transition hover:bg-[#BCF5EB]">Solicitar proposta <ArrowRight className="size-4" /></Link>

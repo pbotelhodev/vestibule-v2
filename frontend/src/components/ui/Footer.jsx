@@ -111,7 +111,7 @@ const Footer = () => {
           <Link to="/staff/login" className="inline-flex min-h-9 items-center rounded-lg px-2 font-semibold text-teal-800 transition hover:bg-teal-50 hover:underline focus-visible:outline-2 focus-visible:outline-teal-600">Área do colaborador</Link>
 
           <p>
-            Desenvolvido por{" "}
+            Desenvolvido com tecnologia de ponta por{" "}
             <a
               href="https://smarttex.com.br"
               target="_blank"
