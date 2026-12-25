@@ -1,5 +1,5 @@
 /* eslint-disable no-unused-vars */
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { getPlanPalette } from "../../../styles/planPalette";
 import { logoutStudent } from "../../../services/authServices";
@@ -107,6 +107,16 @@ const PanelAside = ({ student }) => {
   const [isOpen, setIsOpen] = useState(false);
 
   const navigate = useNavigate();
+  useEffect(() => {
+    if (!isOpen) return;
+    const desktop=window.matchMedia("(min-width: 768px)");
+    const closeOnDesktop=()=>{if(desktop.matches)setIsOpen(false);};
+    const closeOnEscape=e=>{if(e.key==="Escape")setIsOpen(false);};
+    desktop.addEventListener("change",closeOnDesktop);
+    window.addEventListener("keydown",closeOnEscape);
+    closeOnDesktop();
+    return()=>{desktop.removeEventListener("change",closeOnDesktop);window.removeEventListener("keydown",closeOnEscape);};
+  },[isOpen]);
   const gradientId = `premium-aside-${useId().replace(/:/g, "")}`;
 
   const planKey = student?.planActive?.toLowerCase() ?? "free";
@@ -188,8 +198,8 @@ const PanelAside = ({ student }) => {
           "fixed inset-y-0 left-0 z-50 flex w-20 flex-col overflow-hidden border-r bg-white shadow-sm",
           "transition-transform duration-300 ease-in-out",
           theme.border,
-          isOpen ? "translate-x-0" : "-translate-x-full",
-          "md:translate-x-0",
+          isOpen ? "visible translate-x-0" : "invisible -translate-x-full",
+          "md:visible md:translate-x-0",
         ].join(" ")}
       >
         {/* Cabeçalho */}

@@ -68,7 +68,7 @@ export default function StudentProfile(){
       <header className="student-editorial-header min-w-0 rounded-2xl border p-4 shadow-sm sm:p-5">
         <div className="flex flex-wrap items-center gap-4">
           <MediaImage src={student.avatarUrl} api={api} alt="Foto de perfil" loading="eager" className={`grid size-16 shrink-0 place-items-center rounded-2xl object-cover text-xl font-bold text-white ${theme.avatar}`} fallback={initials}/>
-          <div className="min-w-0 flex-1"><span className="text-xs font-semibold student-editorial-accent">Meu perfil</span><h1 className="mt-1 wrap-break-word text-2xl font-bold student-editorial-title">{displayName}</h1>{student.nickname && student.nickname !== student.name && <p className="mt-1 text-sm student-editorial-copy">{student.name}</p>}<p className="mt-1 break-all text-sm student-editorial-muted">{student.email}</p></div>
+          <div className="min-w-0 flex-1"><span className="text-xs font-semibold student-editorial-accent">Meu perfil</span><h1 className="mt-1 wrap-break-word text-2xl font-bold student-editorial-title">{displayName}</h1>{student.nickname && student.nickname !== student.name && <p className="mt-1 wrap-break-word text-sm student-editorial-copy">{student.name}</p>}<p className="mt-1 break-all text-sm student-editorial-muted">{student.email}</p></div>
           <span className={`rounded-lg border px-3 py-2 text-xs font-semibold capitalize ${theme.soft}`}>Plano {student.planActive}</span>
         </div>
       </header>
@@ -88,7 +88,7 @@ export default function StudentProfile(){
         <article className={cardClass+" flex flex-col"}>
           <h2 className="flex items-center gap-2 text-lg font-bold text-blue-950"><ShieldCheck className={`size-5 ${theme.color}`}/> Informações da conta</h2>
           <dl className="mt-3 flex flex-1 flex-col justify-center divide-y divide-slate-100 text-sm">
-            {[["Estado",student.status==="ACTIVE"?"Conta ativa":student.status],["Verificação de e-mail",student.emailVerifiedAt?"Verificado":"Não verificado"],["Tipo de estudante",student.studentType==="INDIVIDUAL"?"Individual":"Institucional"],["Cadastro",formatDate(student.createdAt)],["Último acesso",formatDate(student.lastLoginAt)]].map(([label,val])=><div key={label} className="flex items-center justify-between gap-3 py-2.5"><dt className="text-slate-500">{label}</dt><dd className="text-right font-semibold text-blue-950">{val}</dd></div>)}
+            {[["Estado",student.status==="ACTIVE"?"Conta ativa":student.status],["Verificação de e-mail",student.emailVerifiedAt?"Verificado":"Não verificado"],["Tipo de estudante",student.studentType==="INDIVIDUAL"?"Individual":"Institucional"],["Cadastro",formatDate(student.createdAt)],["Último acesso",formatDate(student.lastLoginAt)]].map(([label,val])=><div key={label} className="flex items-center justify-between gap-3 py-2.5"><dt className="text-slate-500">{label}</dt><dd className="min-w-0 wrap-break-word text-right font-semibold text-blue-950">{val}</dd></div>)}
           </dl>
         </article>
         <InstitutionAccountsCard student={student} theme={theme} cardClass={cardClass} inputClass={inputClass}/>

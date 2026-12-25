@@ -25,18 +25,18 @@ export default function InstitutionLogin(){
         <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-teal-300/25 bg-white/5 px-3 py-1.5 text-xs font-semibold tracking-wide text-teal-100"><Building2 size={16}/> Vestibule Instituições</div>
         <h2 className="max-w-xl text-4xl font-extrabold tracking-[-.04em] lg:text-5xl xl:text-6xl">Educação conectada, gestão que transforma.</h2>
         <p className="mt-6 max-w-md text-base leading-7 text-teal-50/80">Centralize sua equipe, alunos e simulados em um ambiente com a identidade da sua instituição.</p>
-        <div className="mt-10 grid max-w-lg grid-cols-3 gap-3">{[[Users,"Equipe"],[GraduationCap,"Estudantes"],[FileCheck2,"Simulados"]].map(([Icon,label])=><div key={label} className="rounded-2xl border border-white/15 bg-white/[.06] p-4 backdrop-blur">{createElement(Icon,{className:"size-5 text-teal-200"})}<span className="mt-4 block text-sm font-semibold">{label}</span></div>)}</div>
+        <div className="mt-10 grid max-w-lg grid-cols-2 gap-3 xl:grid-cols-3">{[[Users,"Equipe"],[GraduationCap,"Estudantes"],[FileCheck2,"Simulados"]].map(([Icon,label])=><div key={label} className="rounded-2xl border border-white/15 bg-white/[.06] p-4 backdrop-blur">{createElement(Icon,{className:"size-5 text-teal-200"})}<span className="mt-4 block text-sm font-semibold">{label}</span></div>)}</div>
       </div>
       <p className="text-xs font-medium text-teal-50/65">Vestibule • Ambiente institucional seguro</p>
     </aside>
     <section className="flex min-h-dvh flex-col px-5 py-6 sm:px-10 sm:py-8 lg:px-12 xl:px-20">
-      <header className="mx-auto flex w-full max-w-[440px] items-center justify-between gap-3">
+      <header className="mx-auto flex w-full max-w-[440px] min-w-0 items-center justify-between gap-3">
         <div className="[&_img]:max-h-12 [&_img]:max-w-38 [&_img]:object-contain">{tenant?.logo?<img src={tenant.logo} alt={tenant.name} className="max-h-12 max-w-40 object-contain" referrerPolicy="no-referrer"/>:<Logo variant="teal"/>}</div>
         <Link to="/" className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-500 hover:text-teal-800 lg:hidden"><ArrowLeft size={16}/> Voltar</Link>
       </header>
       <div className="mx-auto flex w-full max-w-[440px] flex-1 flex-col justify-center py-10">
         {tenant?<p className="mb-2 text-sm font-semibold text-[var(--inst-primary,#087E76)]">{tenant.name}</p>:<span className="mb-3 inline-flex w-fit items-center gap-1.5 rounded-full bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-800"><ShieldCheck size={15}/> Acesso institucional</span>}
-        <h1 className="text-[36px] font-extrabold leading-tight tracking-[-.045em] text-[#102b3b] sm:text-[42px]">{tenant?"Entre como colaborador":"Sua instituição."}</h1>
+        <h1 className="text-[30px] font-extrabold leading-tight tracking-[-.045em] text-[#102b3b] sm:text-[42px]">{tenant?"Entre como colaborador":"Sua instituição."}</h1>
         <p className="mt-3 text-[15px] leading-6 text-slate-500">{tenant?"Use o e-mail e a senha de master, gestor ou professor.":"Informe o código da instituição e suas credenciais de gestor ou professor."}</p>
         {tenant&&<InstitutionLoginMode/>}
         <form onSubmit={submit} className="mt-6 space-y-5">

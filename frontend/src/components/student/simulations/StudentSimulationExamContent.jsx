@@ -174,7 +174,7 @@ const StudentSimulationContent = ({ simulation, student, schoolMode=false, submi
             <LockKeyhole className="size-5 sm:size-6" strokeWidth={1.7} />
           </div>
 
-          <h1 className="text-xl font-bold tracking-tight text-blue-950 sm:text-2xl xl:text-3xl">
+          <h1 className="min-w-0 wrap-break-word text-xl font-bold tracking-tight text-blue-950 sm:text-2xl xl:text-3xl">
             Desbloqueie este simulado
           </h1>
 

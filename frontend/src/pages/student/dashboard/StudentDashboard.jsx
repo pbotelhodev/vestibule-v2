@@ -955,7 +955,7 @@ export default function StudentDashboard() {
     <section className="mx-auto w-full max-w-450 space-y-4 pb-8 md:space-y-5">
       <header className="student-editorial-header rounded-2xl border p-4 shadow-sm sm:p-6">
         <BrandMotionLines dark className="-z-10"/>
-        <div className="relative grid gap-4 lg:grid-cols-[minmax(0,1fr)_17rem] lg:items-center 2xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="relative grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_17rem] lg:items-center 2xl:grid-cols-[minmax(0,1fr)_20rem]">
           <div>
             <p
               className={
@@ -968,7 +968,7 @@ export default function StudentDashboard() {
                   ? "Seu espaço Pro"
                   : "Seu espaço de estudos"}
             </p>
-            <h1 className="mt-3 max-w-3xl text-3xl font-bold leading-tight student-editorial-title sm:text-4xl">
+            <h1 className="mt-3 min-w-0 max-w-3xl wrap-break-word text-3xl font-bold leading-tight student-editorial-title sm:text-4xl">
               Olá,{" "}
               {student.nickname?.trim() ||
                 student.name?.split(" ")[0] ||
@@ -1072,7 +1072,7 @@ export default function StudentDashboard() {
                   className={"hidden size-5 shrink-0 sm:block " + theme.color}
                 />
                 <div className="min-w-0">
-                  <strong className="block text-xl font-bold tabular-nums tracking-tight text-blue-950 sm:text-2xl">
+                  <strong className="block wrap-break-word text-xl font-bold tabular-nums tracking-tight text-blue-950 sm:text-2xl">
                     {value}
                   </strong>
                   <p className="mt-1 text-xs font-medium leading-5 text-slate-500">

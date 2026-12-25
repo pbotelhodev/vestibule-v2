@@ -351,7 +351,7 @@ function QuestionEditor({
           type="button"
           onClick={() => setExpanded((v) => !v)}
           aria-expanded={expanded}
-          className="group flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
+          className="group flex min-w-0 basis-full flex-1 cursor-pointer items-center gap-3 text-left sm:basis-auto"
         >
           <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-teal-50 text-sm font-bold tabular-nums text-teal-800">
             {index + 1}
@@ -368,7 +368,7 @@ function QuestionEditor({
           <span className="ml-auto shrink-0 text-xs font-semibold text-slate-500 group-hover:text-teal-800">{expanded?"Recolher":"Expandir"}</span>
         </button>
         {!disabled && (
-          <div className="flex shrink-0 gap-1">
+          <div className="ml-auto flex shrink-0 gap-1">
             <button
               type="button"
               aria-label="Mover questão para cima"
@@ -1014,7 +1014,7 @@ const noticeBanner = notice && (
                 </div>
                 <Status simulation={form} />
               </div>
-              <div className="mt-3 grid grid-cols-3 gap-2 text-xs font-semibold text-slate-500">
+              <div className="mt-3 grid grid-cols-1 gap-2 text-xs font-semibold text-slate-500 min-[480px]:grid-cols-3">
                 <div
                   className={
                     "rounded-lg border p-2.5 " +
@@ -1443,7 +1443,7 @@ const noticeBanner = notice && (
       {listError?<div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{listError} <button type="button" className="font-bold underline" onClick={retryList}>Tentar novamente</button></div>:
         loading?<div aria-busy="true" className="space-y-3 motion-safe:animate-pulse">{[1,2,3,4].map(i=><div key={i} className="h-14 rounded-xl bg-slate-100"/>)}</div>:
         !catalog.items.length?<div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-5 py-8 text-center"><p className="text-sm leading-relaxed text-slate-500">{reviewFilter==="TRASH"?"Nenhum simulado na lixeira.":reviewFilter==="PENDING"?"Nenhuma solicitação pendente.":"Nenhum simulado encontrado."}</p></div>:
-        <div className="w-full overflow-x-auto rounded-xl border border-slate-100"><table className="w-full min-w-155 border-collapse text-left text-sm"><thead className="bg-[#f5f9f8]"><tr className="border-b border-slate-100 text-[11px] font-semibold uppercase tracking-[.09em] text-slate-500">{["Simulado","Matéria","Plano","Status","Ações"].map(label=><th key={label} scope="col" className="whitespace-nowrap px-4 py-3.5">{label}</th>)}</tr></thead><tbody>
+        <div className="w-full min-w-0 max-w-full overflow-x-auto overscroll-x-contain rounded-xl border border-slate-100"><table className="w-full min-w-155 border-collapse text-left text-sm"><thead className="bg-[#f5f9f8]"><tr className="border-b border-slate-100 text-[11px] font-semibold uppercase tracking-[.09em] text-slate-500">{["Simulado","Matéria","Plano","Status","Ações"].map(label=><th key={label} scope="col" className="whitespace-nowrap px-4 py-3.5">{label}</th>)}</tr></thead><tbody>
           {catalog.items.map(item=>{
             const itemReview=reviewOf(item),canEditItem=mayManage&&editable(item,isAdmin),reviewing=isAdmin&&itemReview==="PENDING";
             return <tr key={item.id} className="border-b border-slate-100 align-middle last:border-0 hover:bg-slate-50/60">

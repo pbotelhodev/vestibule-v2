@@ -407,7 +407,7 @@ function Table({
 }) {
   if (!items?.length) return <Empty>{empty}</Empty>;
   return (
-    <div className="w-full overflow-x-auto rounded-xl border border-slate-100">
+    <div className="w-full min-w-0 max-w-full overflow-x-auto overscroll-x-contain rounded-xl border border-slate-100">
       <table className="w-full min-w-155 border-collapse text-left text-sm">
         <thead className="bg-[#f5f9f8]">
           <tr className="border-b border-slate-100 text-[11px] font-semibold uppercase tracking-[.09em] text-slate-500">
@@ -500,9 +500,9 @@ function FormModal({ title, subtitle, onClose, children }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="staff-form-title"
-        className="w-full max-w-165 max-h-[92dvh] overflow-y-auto rounded-t-2xl border border-slate-200 bg-white shadow-2xl sm:rounded-2xl"
+        className="w-full min-w-0 max-w-165 max-h-[92dvh] overflow-y-auto rounded-t-2xl border border-slate-200 bg-white shadow-2xl sm:rounded-2xl"
       >
-        <header className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-slate-100 bg-white p-5 sm:p-6">
+        <header className="sticky top-0 z-10 flex min-w-0 items-start justify-between gap-3 border-b border-slate-100 bg-white p-4 sm:p-6">
           <div>
             <h2
               id="staff-form-title"
@@ -518,7 +518,7 @@ function FormModal({ title, subtitle, onClose, children }) {
           </div>
           <button
             type="button"
-            className={secondary + " min-h-9! px-2.5!"}
+            className={secondary + " shrink-0 min-h-9! px-2.5!"}
             onClick={onClose}
             aria-label="Fechar formulário"
           >
@@ -538,7 +538,7 @@ function FormActions({
   createLabel = "Cadastrar",
 }) {
   return (
-    <footer className="mt-6 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-4">
+    <footer className="mt-6 flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:flex-wrap sm:justify-end">
       <button
         type="button"
         className={secondary}
@@ -2093,19 +2093,19 @@ export default function StaffPanel() {
   const fullName=staff.displayName || staff.student?.name || staff.username || "Colaborador",
     tabLabel=tab==="profile"?"Meu perfil":available.find((t) => t.id === tab)?.label || "Gestão";
   return (
-    <main className="min-h-dvh bg-[#f7faf9] text-slate-900">
+    <main data-staff-shell className="min-h-dvh min-w-0 w-full bg-[#f7faf9] text-slate-900">
       <aside className="z-30 border-b border-slate-200/90 bg-white lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:w-[270px] lg:flex-col lg:border-b-0 lg:border-r">
-        <div className="flex min-h-[84px] items-center justify-between gap-3 px-5 py-4 lg:px-6">
+        <div className="flex min-h-[72px] min-w-0 items-center justify-between gap-3 px-4 py-3 sm:min-h-[84px] sm:px-5 lg:px-6">
           <Link
             to="/staff"
             onClick={() => setMobileMenu(false)}
             aria-label="Vestibule, visão geral"
-            className="flex items-center"
+            className="flex min-w-0 items-center"
           >
             <img
               src={VestibuleLogo}
               alt="Vestibule"
-              className="h-12 w-auto max-w-[205px] object-contain sm:h-14 lg:h-16 lg:max-w-[218px]"
+              className="h-11 w-auto max-w-full object-contain sm:h-14 sm:max-w-[205px] lg:h-16 lg:max-w-[218px]"
             />
           </Link>
           <button
@@ -2125,7 +2125,7 @@ export default function StaffPanel() {
         <div
           className={
             (mobileMenu ? "block" : "hidden") +
-            " border-t border-slate-100 px-4 pb-4 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:border-t-0 lg:px-4 lg:pb-3"
+            " max-h-[calc(100dvh-72px)] overflow-y-auto overscroll-contain border-t border-slate-100 px-4 pb-4 sm:max-h-[calc(100dvh-84px)] lg:flex lg:min-h-0 lg:max-h-none lg:flex-1 lg:flex-col lg:overflow-hidden lg:border-t-0 lg:px-4 lg:pb-3"
           }
         >
           <nav
@@ -2183,7 +2183,7 @@ export default function StaffPanel() {
           </div>
         </div>
       </aside>
-      <div className="lg:ml-[270px]">
+      <div className="min-w-0 lg:ml-[270px]">
         <header className="border-b border-slate-200/80 bg-white px-5 py-3.5 md:px-8 lg:px-10">
           <div className="mx-auto flex max-w-[1500px] items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-2 text-xs font-medium text-slate-400 sm:text-sm">
@@ -2208,7 +2208,7 @@ export default function StaffPanel() {
         </header>
         <section
           key={tab}
-          className="mx-auto max-w-[1500px] p-5 md:p-8 lg:p-10"
+          className="mx-auto w-full min-w-0 max-w-[1500px] p-4 sm:p-5 md:p-8 lg:p-10"
         >
           {membership.includes("AFFILIATE")&&tab!=="my-sales"&&<CommissionRefundNotice onOpen={()=>onTab("my-sales")}/>}
         {contents[tab]}

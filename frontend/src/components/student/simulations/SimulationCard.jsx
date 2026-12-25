@@ -271,7 +271,7 @@ const SimulationCard = ({ simulation, studentPlan, preview = false }) => {
               </p>
             </div>
 
-            <h3 className="mt-2 line-clamp-2 text-[1.05rem] font-bold leading-snug text-slate-950 xl:text-[0.98rem] 2xl:text-lg">
+            <h3 className="mt-2 min-w-0 line-clamp-2 wrap-break-word text-[1.05rem] font-bold leading-snug text-slate-950 xl:text-[0.98rem] 2xl:text-lg">
               {simulation.title}
             </h3>
 
