@@ -58,14 +58,13 @@ function effectiveModules(ids=[]){
 function validateRequest(input,current){
  const body=pick(input,["seatLimit","moduleIds","requestReason"],{requireFields:true});
  if(!activeInstitutionContract(current))throw fail("O aditivo exige contrato vigente. Entre em contato com o comercial para regularizar.",409);
- if(!Number.isSafeInteger(current.seatLimit)||current.seatLimit<1)throw fail("O contrato não possui capacidade definida.",409);
- if(!Number.isSafeInteger(body.seatLimit)||body.seatLimit<current.seatLimit||body.seatLimit>100000)throw fail("Informe a nova capacidade, igual ou maior que a atual, até 100.000 estudantes.");
+ // An enrollment forecast is not a contracted capacity. Preserve the original for historical requests.
  const old=effectiveModules(current.moduleIds),next=effectiveModules(body.moduleIds);
  if(old.some(id=>!next.includes(id)))throw fail("Um aditivo não pode retirar recursos contratados.");
- if(body.seatLimit===current.seatLimit&&next.every(id=>old.includes(id)))throw fail("Aumente as vagas ou selecione pelo menos um recurso adicional.");
+ if(next.every(id=>old.includes(id)))throw fail("Selecione ao menos um recurso adicional. Não é necessário aditivo para aumentar a quantidade de estudantes.");
  const reason=typeof body.requestReason==="string"?body.requestReason.trim():"";
  if(!reason||reason.length>500||/[\p{Cc}\p{Cf}]/u.test(reason.replace(/\r?\n/g,"")))throw fail("Informe o motivo do aditivo com até 500 caracteres.");
- return {seatLimit:body.seatLimit,moduleIds:next,requestReason:reason};
+ return {seatLimit:current.seatLimit??null,moduleIds:next,requestReason:reason};
 }
 const safeRequest=row=>({id:row.id,status:row.status,payload:{seatLimit:row.payload.seatLimit,moduleIds:row.payload.moduleIds,requestReason:row.payload.requestReason},reason:row.reason,createdAt:row.createdAt,reviewedAt:row.reviewedAt,approvedProfile:row.status==="APPROVED"&&row.result?.profile?Object.fromEntries(terms.map(k=>[k,row.result.profile[k]])):null});
 async function listAddenda(db,actor,query={}){
@@ -98,9 +97,9 @@ async function applyAddendum(tx,row,staff,input){
  const ctx=await contextFor(tx,row.requestedBy,id);
  if(!manager(ctx))throw fail("O solicitante não possui acesso ativo de gestor. Rejeite e solicite novo envio.",409);
  const profile=await tx.institutionProfile.findUnique({where:{institutionId:id},select:selectTerms});
- if(!profile||!row.before?.profile||JSON.stringify(terms.map(k=>serialize(profile[k])))!==JSON.stringify(terms.map(k=>row.before.profile[k])))throw fail("O contrato mudou desde o envio. Rejeite e solicite um novo aditivo.",409);
+ if(!profile||!row.before?.profile||JSON.stringify(terms.filter(k=>k!=="seatLimit").map(k=>serialize(profile[k])))!==JSON.stringify(terms.filter(k=>k!=="seatLimit").map(k=>row.before.profile[k])))throw fail("O contrato mudou desde o envio. Rejeite e solicite um novo aditivo.",409);
  const payload=validateRequest(row.payload,profile);
  const bound={$transaction:async fn=>fn(tx)};
- return updateProfile(bound,staff,id,{seatLimit:payload.seatLimit,moduleIds:payload.moduleIds,pricePerStudentCents:body.pricePerStudentCents});
+ return updateProfile(bound,staff,id,{moduleIds:payload.moduleIds,pricePerStudentCents:body.pricePerStudentCents});
 }
 module.exports={ACTION,getAccount,updateContact,listAddenda,requestAddendum,applyAddendum,validateRequest,effectiveModules,normalizeContact};

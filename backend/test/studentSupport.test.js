@@ -4,8 +4,9 @@ const support=require("../src/services/StaffSupportService");
 const now=new Date("2026-12-24T15:00:00Z");
 const bill={id:"invoice",accountId:"student",status:"CONFIRMED",billing:"monthly",amountCents:2490,paidAt:new Date("2026-12-01T03:00:00Z"),refundedAt:null,refundRequest:null};
 const sales={studentId:"sales",roles:["SALES"],active:true},admin={studentId:"admin",roles:["ADMIN"],active:true};
-test("refund eligibility uses São Paulo calendar month or annual seven-day window, confirmed payment only",()=>{
+test("refund eligibility preserves monthly requests across the seven-day calendar rollover, confirmed payment only",()=>{
  assert.ok(svc.eligibleInvoice(bill,now));
+ const january=new Date("2027-01-02T15:00:00Z");assert.ok(svc.eligibleInvoice({...bill,paidAt:new Date("2026-12-30T15:00:00Z")},january));assert.equal(svc.eligibleInvoice({...bill,paidAt:new Date("2026-12-20T15:00:00Z")},january),false);
  assert.equal(svc.eligibleInvoice({...bill,paidAt:new Date("2026-12-01T02:59:59Z")},now),false);
  assert.ok(svc.eligibleInvoice({...bill,billing:"annual",paidAt:new Date(+now-7*86400000)},now));
  assert.equal(svc.eligibleInvoice({...bill,billing:"annual",paidAt:new Date(+now-7*86400000-1)},now),false);

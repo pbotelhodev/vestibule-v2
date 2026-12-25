@@ -12,7 +12,8 @@ function eligibleInvoice(invoice,now=new Date()){
  if(!invoice||invoice.status!=="CONFIRMED"||!invoice.paidAt||invoice.refundedAt||!["monthly","annual"].includes(invoice.billing)||!(invoice.amountCents>0))return false;
  const paid=new Date(invoice.paidAt);
  if(!Number.isFinite(+paid)||paid>now)return false;
- return invoice.billing==="monthly"?monthKey(paid)===monthKey(now):now-paid<=7*86400000;
+ const withinSevenDays=now-paid<=7*86400000;
+ return invoice.billing==="monthly"?monthKey(paid)===monthKey(now)||withinSevenDays:withinSevenDays;
 }
 const tx=async(db,fn)=>{try{return await db.$transaction(fn,{isolationLevel:"Serializable"});}catch(e){if(e.code==="P2002")throw fail("Já existe uma solicitação para este pagamento.",409);if(e.code==="P2034")throw fail("Alteração concorrente. Atualize e tente novamente.",409);throw e;}};
 function fields(input,allowed){if(!input||typeof input!=="object"||Array.isArray(input)||Object.keys(input).some(k=>!allowed.includes(k)))throw fail("Dados inválidos.");return input;}

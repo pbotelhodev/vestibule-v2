@@ -17,7 +17,7 @@ const contains=value=>({contains:value,mode:"insensitive"});
 const paginate=(items,total,p)=>({items,total,page:p.page,pageSize:p.pageSize});
 const manager=ctx=>MANAGERS.includes(ctx?.member?.role);
 function assertManager(ctx){if(!manager(ctx))throw fail("Acesso exclusivo da gestão da instituição.",403);}
-function assertCurrentContract(ctx){if(!ctx.contract.active)throw fail("O contrato institucional não está vigente.",403);}
+function assertEnrollmentAllowed(ctx){if(!ctx.permissions.canEnrollStudents)throw fail("As matrículas estão indisponíveis para esta situação do contrato.",403);}
 function assertViewingStudents(ctx){if(!manager(ctx)&&!ctx.contract.active)throw fail("O contrato institucional não está vigente.",403);}
 async function live(db,actor){
  if(!actor?.id||!actor?.institutionId)throw fail("Acesso não autorizado.",403);
@@ -64,13 +64,7 @@ function mayManageRole(ctx,role){
  assertManager(ctx);return role==="TEACHER"||role==="MANAGER"&&ctx.member.role==="ADMIN";
 }
 const institutionStudentWhere=ctx=>({role:"STUDENT",status:{not:"DELETED"},deletedAt:null,studentType:"INSTITUTIONAL",institutionCode:{equals:ctx.institution.institutionCode,mode:"insensitive"},membershipApplications:{some:{institutionId:ctx.institution.id,status:"APPROVED"}}});
-const capacityWhere=ctx=>({role:"STUDENT",status:{not:"DELETED"},deletedAt:null,studentType:"INSTITUTIONAL",institutionCode:{equals:ctx.institution.institutionCode,mode:"insensitive"}});
-async function assertCapacity(db,ctx){
- assertCurrentContract(ctx);
- if(!Number.isSafeInteger(ctx.contract.seatLimit)||ctx.contract.seatLimit<1)throw fail("O limite de alunos ainda não foi configurado no contrato.",409);
- const count=await db.student.count({where:capacityWhere(ctx)});
- if(count>=ctx.contract.seatLimit)throw fail("A instituição atingiu o limite de alunos contratado.",409);
-}
+const {billableStudentWhere,billingProjection}=require("./institutionBilling");
 function visibleStudent(row,isManager){
  if(isManager)return row;
  const {email,phone,...rest}=row;return rest;
@@ -83,16 +77,16 @@ async function overview(db,actor){
  return readTx(db,async tx=>{
   const ctx=await live(tx,actor);
   const isManager=manager(ctx),canView=ctx.permissions.canViewStudents;
-  const [students,teachers,team,pendingMemberships,occupiedSeats,simulations,attempts]=await Promise.all([
+  const [students,teachers,team,pendingMemberships,billableStudents,simulations,attempts]=await Promise.all([
    canView?tx.student.count({where:{...institutionStudentWhere(ctx),...(!isManager?{status:"ACTIVE"}:{})}}):0,
    isManager?tx.institutionTeamMember.count({where:{institutionId:ctx.institution.id,active:true,role:"TEACHER"}}):null,
    isManager?tx.institutionTeamMember.count({where:{institutionId:ctx.institution.id,active:true}}):null,
    isManager?tx.institutionMembershipRequest.count({where:{institutionId:ctx.institution.id,status:"PENDING"}}):null,
-   isManager?tx.student.count({where:capacityWhere(ctx)}):null,
+   isManager?tx.student.count({where:billableStudentWhere(ctx.institution)}):null,
    ctx.permissions.canManageSimulations?tx.simulation.count({where:{ownerInstitutionId:ctx.institution.id,deletedAt:null,...subjectScope(ctx)}}):0,
    reportsEnabled(ctx)?tx.attempt.count({where:{institutionId:ctx.institution.id,deletedAt:null,simulation:subjectScope(ctx)}}):null,
   ]);
-  return {...ctx,stats:{students,totalStudents:students,teachers,team,pendingMemberships,occupiedSeats,seatLimit:ctx.contract.seatLimit,simulations,attempts}};
+  return {...ctx,stats:{students,totalStudents:students,teachers,team,pendingMemberships,billableStudents,seatLimit:ctx.contract.seatLimit,simulations,attempts},billing:isManager?billingProjection(ctx.contract,billableStudents):null};
  });
 }
 async function listTeam(db,actor,query={}){
@@ -172,7 +166,7 @@ async function createStudent(db,actor,input){
  const name=textValue(body.name,"o nome",120,true),nickname=nicknameValue(body.nickname),email=normalizeEmail(body.email),phone=phoneValue(body.phone);
  const passwordHash=await bcrypt.hash(assertPassword(body.password),12);
  return transaction(db,async tx=>{
-  const ctx=await live(tx,actor);assertManager(ctx);await assertCapacity(tx,ctx);
+  const ctx=await live(tx,actor);assertManager(ctx);assertEnrollmentAllowed(ctx);
   const duplicate=await tx.student.findFirst({where:{email:{equals:email,mode:"insensitive"}},select:{id:true}});
   if(duplicate)throw fail("Não é possível cadastrar este e-mail. Se o aluno já tem uma conta, peça que solicite o vínculo pelo próprio perfil.",409);
   const item=await tx.student.create({data:{name,nickname,email,phone,passwordHash,role:"STUDENT",status:"ACTIVE",authProvider:"LOCAL",studentType:"INSTITUTIONAL",institutionCode:ctx.institution.institutionCode,planActive:"FREE"},select:studentSelect});
@@ -200,7 +194,7 @@ async function reviewMembership(db,actor,id,input){
   const row=await tx.institutionMembershipRequest.findFirst({where:{id,institutionId:ctx.institution.id,status:"PENDING"},select:{id:true,studentId:true}});
   if(!row)throw fail("Solicitação não encontrada nesta instituição ou já analisada.",404);
   if(body.decision==="APPROVED"){
-   await assertCapacity(tx,ctx);
+   assertEnrollmentAllowed(ctx);
    const updated=await tx.student.updateMany({where:{id:row.studentId,role:"STUDENT",status:"ACTIVE",deletedAt:null,studentType:"INDIVIDUAL",institutionCode:null,membershipApplications:{none:{status:"APPROVED"}}},data:{institutionCode:ctx.institution.institutionCode,studentType:"INSTITUTIONAL"}});
    if(updated.count!==1)throw fail("O aluno não está disponível para este vínculo. Peça que verifique sua conta com o suporte.",409);
   }
@@ -271,4 +265,4 @@ async function setPlatformMemberCredentials(db,staff,institutionId,id,input){
   return {item:publicMember(item)};
  });
 }
-module.exports={overview,listTeam,createTeamMember,updateTeamMember,listStudents,createStudent,listMemberships,reviewMembership,unlinkStudent,studentDetail,getPlatformMemberCredentials,setPlatformMemberCredentials,subjectsValue,institutionStudentWhere,capacityWhere};
+module.exports={overview,listTeam,createTeamMember,updateTeamMember,listStudents,createStudent,listMemberships,reviewMembership,unlinkStudent,studentDetail,getPlatformMemberCredentials,setPlatformMemberCredentials,subjectsValue,institutionStudentWhere};

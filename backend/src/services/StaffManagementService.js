@@ -321,7 +321,7 @@ async function convertLead(db,actor,id,input){
     // equivalent must not be discounted twice when creating the actual contract.
     const netMonthly=lead.billingCycle==="annual"?Math.round(lead.totalCents/(12*lead.studentCount)):lead.pricePerStudentCents;
     const data={name:lead.institutionName,email:lead.email,cnpj:lead.cnpj,city:lead.city,responsibleName:lead.representativeName,phone:lead.whatsapp,seatLimit:lead.studentCount,billingCycle:lead.billingCycle,pricePerStudentCents:netMonthly,moduleIds:lead.moduleIds,...body};
-    if(data.pricePerStudentCents==null||data.seatLimit==null||!["monthly","annual"].includes(data.billingCycle))throw fail("Informe o valor mensal por aluno, a quantidade e a modalidade contratada.");
+    if(data.pricePerStudentCents==null||data.seatLimit==null||!["monthly","annual"].includes(data.billingCycle))throw fail("Informe o valor mensal por aluno, a previsão de alunos e a modalidade contratada.");
     const institution=await createInstitution({$transaction:fn=>fn(tx)},actor,data);
     const updated=await tx.enterpriseLead.updateMany({where:{id,status:"CONTACTED",archivedAt:null,convertedInstitutionId:null},data:{status:"CLOSED",convertedInstitutionId:institution.id}});
     if(updated.count!==1)throw fail("Solicitação alterada. Atualize e tente novamente.",409);

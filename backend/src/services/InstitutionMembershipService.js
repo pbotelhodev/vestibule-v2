@@ -75,11 +75,6 @@ async function reviewMembershipRequest(db,staff,institutionId,id,input){
     if(!row)throw fail("Solicitação não encontrada ou já analisada.",409);
     if(input.decision==="APPROVED"){
       if(await tx.student.count({where:{role:"INSTITUTION",institutionCode:{equals:school.institutionCode,mode:"insensitive"}}})!==1)throw fail("Código institucional ambíguo.",409);
-      const profile=await tx.institutionProfile.findUnique({where:{institutionId},select:{seatLimit:true}});
-      if(profile?.seatLimit!=null){
-        const occupied=await tx.student.count({where:{role:"STUDENT",status:{not:"DELETED"},studentType:"INSTITUTIONAL",institutionCode:{equals:school.institutionCode,mode:"insensitive"}}});
-        if(occupied>=profile.seatLimit)throw fail("A instituição atingiu o limite de alunos contratado.",409);
-      }
       const updated=await tx.student.updateMany({where:{id:row.studentId,role:"STUDENT",status:"ACTIVE",institutionCode:null},data:{institutionCode:school.institutionCode,studentType:"INSTITUTIONAL"}});
       if(updated.count!==1)throw fail("O aluno não está disponível para vínculo.",409);
     }

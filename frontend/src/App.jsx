@@ -4,6 +4,7 @@ import { Routes, Route, Navigate } from "react-router-dom";
 import RouteScroll from "./components/ui/RouteScroll";
 import GuestOnly from "./components/ui/GuestOnly";
 import {currentTenantCode} from "./services/institutionHost";
+import InstitutionTenantLogin from "./pages/institution/InstitutionTenantLogin";
 import InstitutionTenantShell,{InstitutionTenantHome} from "./pages/institution/InstitutionTenantShell";
 
 /* Landing Page */
@@ -56,7 +57,7 @@ export default function App() {
       {/* Landing Page */}
       <Route path="/" element={tenant?<InstitutionTenantHome/>:<LandingHome />} />
       <Route element={<GuestOnly />}>
-        <Route path="/login" element={<LoginPage />} />
+        <Route path="/login" element={tenant?<InstitutionTenantLogin key="tenant-student" mode="student"/>:<LoginPage />} />
         <Route path="/signup" element={<SigUpPage />} />
       </Route>
       <Route path="/credenciais/recuperar" element={<ForgetPass />} />
@@ -102,7 +103,7 @@ export default function App() {
         <Route path="*" element={<ErrorPage inPanel />} />
       </Route>
 
-      <Route path="/instituicao/login" element={<Suspense fallback={<Loading/>}><InstitutionLogin /></Suspense>} />
+      <Route path="/instituicao/login" element={tenant?<InstitutionTenantLogin key="tenant-staff" mode="staff"/>:<Suspense fallback={<Loading/>}><InstitutionLogin /></Suspense>} />
       <Route path="/instituicao/*" element={<Suspense fallback={<Loading/>}><InstitutionPortal /></Suspense>} />
       <Route path="/staff/login" element={tenant?<Navigate to="/" replace/>:<StaffLogin />} />
       <Route path="/staff" element={tenant?<Navigate to="/" replace/>:<StaffPanel />} />

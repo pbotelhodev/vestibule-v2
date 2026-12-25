@@ -3,9 +3,9 @@ const assert=require("node:assert/strict");
 const service=require("../src/services/InstitutionAccountService");
 const profile={seatLimit:20,moduleIds:["simulados","simulados_proprios"],planStatus:"ACTIVE",planStartsAt:new Date(Date.now()-86400000),planEndsAt:new Date(Date.now()+86400000),billingCycle:"monthly",pricePerStudentCents:1800};
 const proposal={seatLimit:25,moduleIds:["simulados","simulados_proprios","simulados_vestibule"],requestReason:"Nova turma"};
-test("contract addendum only adds capacity or modules, and cannot remove an existing resource",()=>{
- assert.deepEqual(service.validateRequest(proposal,profile),{...proposal,moduleIds:["simulados","simulados_vestibule","simulados_proprios"]});
- for(const bad of [{...proposal,seatLimit:19},{...proposal,moduleIds:["simulados","simulados_vestibule"]},{...proposal,seatLimit:20,moduleIds:profile.moduleIds},{...proposal,pricePerStudentCents:0},{...proposal,requestReason:" "},{...proposal,moduleIds:["redacao"]}])assert.throws(()=>service.validateRequest(bad,profile),{status:400});
+test("contract addendum adds modules without changing the enrollment forecast",()=>{
+ assert.deepEqual(service.validateRequest(proposal,profile),{...proposal,seatLimit:20,moduleIds:["simulados","simulados_vestibule","simulados_proprios"]});
+ for(const bad of [{...proposal,seatLimit:25,moduleIds:profile.moduleIds},{...proposal,moduleIds:["simulados","simulados_vestibule"]},{...proposal,seatLimit:20,moduleIds:profile.moduleIds},{...proposal,pricePerStudentCents:0},{...proposal,requestReason:" "},{...proposal,moduleIds:["redacao"]}])assert.throws(()=>service.validateRequest(bad,profile),{status:400});
  assert.throws(()=>service.validateRequest(proposal,{...profile,planStatus:"ENDED"}),{status:409});
 });
 test("legacy simulados implicit BOTH is preserved and cannot be reduced",()=>{

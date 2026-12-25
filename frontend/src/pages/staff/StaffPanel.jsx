@@ -532,7 +532,7 @@ function InstitutionEditor({ item, lead, staffRole, onSaved, onClose }) {
     const price = create ? parseInstitutionPrice(priceText) : null;
     const seats = create && seatLimit!=="" ? Number(seatLimit) : null;
     if(seats!==null&&(!Number.isSafeInteger(seats)||seats<1||seats>100000)){setError("Informe uma quantidade de alunos entre 1 e 100.000.");return;}
-    if(lead&&(price===null||seats===null)){setError("Informe o valor mensal e a quantidade contratada de alunos.");return;}
+    if(lead&&(price===null||seats===null)){setError("Informe o valor mensal e a previsão de alunos.");return;}
     if (Number.isNaN(price)) {
       setError("Informe um valor válido, de R$ 0,00 até R$ 1.000.000,00.");
       return;
@@ -725,7 +725,7 @@ function InstitutionEditor({ item, lead, staffRole, onSaved, onClose }) {
           {create && (
             <>
             <Label label="Tipo de contrato"><select className={field} value={billingCycle} onChange={e=>setBillingCycle(e.target.value)}><option value="monthly">Mensal</option><option value="annual">Anual</option></select></Label>
-            <Label label="Quantidade de alunos contratados"><input className={field} type="number" min="1" max="100000" step="1" value={seatLimit} onChange={e=>setSeatLimit(e.target.value)} placeholder="100"/></Label>
+            <Label label="Previsão de alunos (sem limite)"><input className={field} type="number" min="1" max="100000" step="1" value={seatLimit} onChange={e=>setSeatLimit(e.target.value)} placeholder="100"/></Label>
             <Label label="Valor mensal contratado por aluno (R$)" span>
               <div className="relative">
                 <span className="pointer-events-none absolute left-3.5 top-3.5 text-sm font-semibold text-slate-500">

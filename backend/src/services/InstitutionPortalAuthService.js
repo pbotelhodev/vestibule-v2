@@ -55,7 +55,7 @@ function publicInstitution(school,contract){
 function permissionsFor(member,contract){
  const manager=["ADMIN","MANAGER"].includes(member.role),admin=member.role==="ADMIN";
  const own=contract.active&&["OWN","BOTH"].includes(simulationSource(contract.moduleIds));
- return {canManageTeam:manager,canManageStudents:manager,canManageManagers:admin,canViewStudents:manager||contract.active,canManageBranding:manager,contractActive:contract.active,canManageSimulations:own&&(manager||member.subjects?.length>0),canPublishSimulations:own&&manager};
+ return {canManageTeam:manager,canManageStudents:manager,canEnrollStudents:manager&&(contract.active||contract.planStatus==="PROPOSED"),canManageManagers:admin,canViewStudents:manager||contract.active,canManageBranding:manager,contractActive:contract.active,canManageSimulations:own&&(manager||member.subjects?.length>0),canPublishSimulations:own&&manager};
 }
 async function resolveSchool(db,institutionId){
  const institution=await db.student.findFirst({where:{id:institutionId,...allowedSchool},select:schoolSelect});

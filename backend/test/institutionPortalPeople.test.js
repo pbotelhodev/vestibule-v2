@@ -36,7 +36,7 @@ function fixture(){
     findMany:async({where})=>{calls.push(["students.findMany",where]);return where.role==="INSTITUTION"?filterSchools(where):filterStudents(where);},
     findFirst:async({where})=>where.role==="INSTITUTION"?filterSchools(where)[0]||null:filterStudents(where)[0]||null,
     count:async({where})=>{calls.push(["students.count",where]);return filterStudents(where).length;},
-    create:async({data})=>{const row={id:"created-"+(++counter),...data};students.push(row);return Object.fromEntries(Object.entries(row).filter(([k])=>k!=="passwordHash"));},
+    create:async({data})=>{const row={id:"created-"+(++counter),deletedAt:null,...data};students.push(row);return Object.fromEntries(Object.entries(row).filter(([k])=>k!=="passwordHash"));},
     updateMany:async({where,data})=>{const rows=filterStudents(where);rows.forEach(row=>Object.assign(row,data));return {count:rows.length};}
   },
   institutionTeamMember:{
@@ -107,23 +107,23 @@ test("manager creates teacher with subjects, may not create manager or modify ad
  await people.updateTeamMember(f.db,f.manager,"teacher-a",{subjects:["FISICA"],active:false});
  assert.equal(f.teacher.active,false);assert.ok(f.calls.some(([k,w])=>k==="session.delete"&&w.memberId==="teacher-a"));
 });
-test("new student enrollment only creates new identity, enforces capacity and role, teacher sees no private contact fields",async()=>{
+test("new student enrollment only creates new identity, allows enrollment above forecast and enforces role, teacher sees no private contact fields",async()=>{
  const f=fixture();const data={name:"Nova estudante",email:"new-student@example.invalid",password:"Password123"};
  await assert.rejects(people.createStudent(f.db,f.teacher,data),{status:403});
  await assert.rejects(people.createStudent(f.db,f.manager,{...data,email:"student-b@example.invalid"}),{status:409});
- f.profile.seatLimit=1;await assert.rejects(people.createStudent(f.db,f.manager,data),{status:409});
- f.profile.seatLimit=4;const {item,membership}=await people.createStudent(f.db,f.manager,data);
+ f.profile.seatLimit=1;const {item,membership}=await people.createStudent(f.db,f.manager,data);
+ const overview=await people.overview(f.db,f.manager);assert.equal(overview.billing.billableStudents,2);assert.equal(overview.billing.forecastStudents,1);assert.equal(overview.billing.monthlyCents,3400);assert.equal((await people.overview(f.db,f.teacher)).billing,null);
  assert.equal(item.institutionCode,"alpha");assert.equal(item.planActive,"FREE");assert.equal(membership.status,"APPROVED");
  const listing=await people.listStudents(f.db,f.teacher);
  assert.equal(listing.items.some(s=>s.id==="student-b"),false);assert.equal(listing.items[0].email,undefined);assert.equal(listing.items[0].phone,undefined);
  assert.ok(f.calls.some(([kind,where])=>kind==="students.findMany"&&where.membershipApplications?.some?.institutionId==="school-a"));
 });
-test("only current school's pending applications may be reviewed, contract and seat limits are checked, unlink preserves account and personal plan",async()=>{
+test("only current school's pending applications may be reviewed, contract is checked but forecast is not a limit, unlink preserves account and personal plan",async()=>{
  const f=fixture();
  await assert.rejects(people.reviewMembership(f.db,f.manager,"request-b",{decision:"APPROVED"}),{status:404});
  f.profile.planStatus="SUSPENDED";await assert.rejects(people.reviewMembership(f.db,f.manager,"request-a",{decision:"APPROVED"}),{status:403});
- f.profile.planStatus="ACTIVE";await people.reviewMembership(f.db,f.manager,"request-a",{decision:"APPROVED"});
- assert.equal(f.students.find(s=>s.id==="applicant").institutionCode,"alpha");assert.equal(f.memberships.find(m=>m.id==="request-b").status,"PENDING");
+ f.profile.planStatus="ACTIVE";f.profile.seatLimit=1;await people.reviewMembership(f.db,f.manager,"request-a",{decision:"APPROVED"});
+ assert.equal((await people.overview(f.db,f.manager)).billing.billableStudents,2);assert.equal(f.students.find(s=>s.id==="applicant").institutionCode,"alpha");assert.equal(f.memberships.find(m=>m.id==="request-b").status,"PENDING");
  await assert.rejects(people.unlinkStudent(f.db,f.manager,"student-b",{confirmation:"DESVINCULAR"}),{status:404});
  await people.unlinkStudent(f.db,f.manager,"student-a",{confirmation:"DESVINCULAR"});
  assert.equal(f.students[0].institutionCode,null);assert.equal(f.students[0].planActive,"PREMIUM");assert.equal(f.students[0].status,"ACTIVE");assert.equal(f.memberships[1].status,"APPROVED");

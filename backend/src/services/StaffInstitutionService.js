@@ -3,6 +3,7 @@ const {hasStaffRole}=require("./staffRoles");
 const TEAM_ROLES=["TEACHER","MANAGER","ADMIN"];
 const PLAN_STATUSES=["NOT_CONFIGURED","PROPOSED","ACTIVE","SUSPENDED","ENDED"];
 const {normalizeContractModules}=require("./institutionContract");
+const {billableStudentWhere,billingProjection}=require("./institutionBilling");
 const contactFields=["cnpj","city","phone","responsibleName"];
 const planFields=["seatLimit","moduleIds","billingCycle","pricePerStudentCents","planStatus","planStartsAt","planEndsAt"];
 const profileFields=[...contactFields,...planFields];
@@ -82,18 +83,19 @@ async function getDetail(db,staff,id){
   return readTx(db,async tx=>{
     const institution=await institutionById(tx,id);
     const linked=await studentsScope(tx,institution);
-    const [profile,ids,activeStudents,assigned,teamCount,activeTeamMembers,owned]=await Promise.all([
+    const [profile,ids,activeStudents,assigned,teamCount,activeTeamMembers,owned,billableStudents]=await Promise.all([
       tx.institutionProfile.findUnique({where:{institutionId:id},select:profileSelect}),
       allStudentIds(tx,linked),tx.student.count({where:{...linked,status:"ACTIVE"}}),
       tx.institutionSimulation.findMany({where:{institutionId:id},select:{simulationId:true}}),
       tx.institutionTeamMember.count({where:{institutionId:id}}),
       tx.institutionTeamMember.count({where:{institutionId:id,active:true}}),
       tx.simulation.findMany({where:{ownerInstitutionId:id,deletedAt:null},select:{id:true}}),
+      tx.student.count({where:billableStudentWhere(institution)}),
     ]);
     const groups=await groupedAttempts(tx,ids,["studentId","simulationId"],id);
     const attemptStats=institutionAttemptStats(groups);
     const allSimulations=new Set([...assigned.map(a=>a.simulationId),...owned.map(x=>x.id),...attemptStats.simulations.keys()]);
-    return {institution,profile:profile??emptyProfile(id),stats:{totalStudents:ids.length,activeStudents,
+    return {institution,profile:profile??emptyProfile(id),billing:billingProjection(profile,billableStudents,new Date(),institution.status==="ACTIVE"),stats:{totalStudents:ids.length,activeStudents,billableStudents,
       participatingStudents:attemptStats.participatingStudents,totalAttempts:attemptStats.totalAttempts,
       totalSimulations:allSimulations.size,assignedSimulations:assigned.length,totalTeamMembers:teamCount,activeTeamMembers}};
   });
@@ -207,7 +209,7 @@ function profilePatch(staff,previous,input){
   guard(staff);const body=pickInput(input,profileFields);const data={};
   for(const [field,validator] of Object.entries({
     cnpj:cnpjValue,city:v=>textValue(v,"a cidade"),phone:phoneValue,responsibleName:v=>textValue(v,"o responsável",180),
-    seatLimit:v=>boundedInt(v,1,100000,"a quantidade de vagas"),pricePerStudentCents:v=>boundedInt(v,0,100000000,"o valor por aluno"),
+    seatLimit:v=>boundedInt(v,1,100000,"a previsão de alunos"),pricePerStudentCents:v=>boundedInt(v,0,100000000,"o valor por aluno"),
     planStartsAt:dateValue,planEndsAt:dateValue,
     billingCycle:v=>{if(v==null||v==="")return null;if(!["monthly","annual"].includes(v))throw fail("Modalidade inválida.");return v;},
     moduleIds:normalizeContractModules,
@@ -221,7 +223,7 @@ function profilePatch(staff,previous,input){
   if(hasStaffRole(staff,"SALES")&&Object.hasOwn(data,"planStatus")&&!["NOT_CONFIGURED","PROPOSED"].includes(data.planStatus))throw fail("Somente o administrador pode registrar este status.",403);
   const next={...previous,...data};
   if(next.planStartsAt&&next.planEndsAt&&+new Date(next.planEndsAt)<=+new Date(next.planStartsAt))throw fail("A data final deve ser posterior à data inicial.");
-  if(next.planStatus==="ACTIVE"&&(!next.seatLimit||!next.billingCycle||next.pricePerStudentCents==null||!next.planStartsAt||!next.planEndsAt))throw fail("Preencha vagas, valor, modalidade e vigência antes de registrar um contrato ativo.");
+  if(next.planStatus==="ACTIVE"&&(!next.billingCycle||next.pricePerStudentCents==null||!next.planStartsAt||!next.planEndsAt))throw fail("Preencha o valor, modalidade e vigência antes de registrar um contrato ativo.");
   return data;
 }
 async function updateProfile(db,staff,id,input){

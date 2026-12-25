@@ -7,11 +7,11 @@
 3. Em **Equipe**, localize o master. O administrador da Vestibule usa **Gerenciar acesso** para configurar as credenciais iniciais com segurança, sem senha padrão compartilhada.
 4. Abra o subdomínio da escola ou /instituicao/login. Entre com o código institucional, e-mail e senha do master.
 5. Pelo master, cadastre o gestor responsável. O gestor pode gerenciar professores, alunos e simulados dentro da instituição; não pode assumir, desativar ou substituir o master.
-6. Em **Contrato**, configure vigência, vagas e situação **Ativo** somente quando o contrato estiver efetivamente vigente.
+6. Em **Contrato**, configure vigência, previsão de alunos e situação **Ativo** somente quando o contrato estiver efetivamente vigente.
 
 As contas institucionais são independentes dos usuários comuns e dos colaboradores da Vestibule. A gestão pode cadastrar professores (inclusive matérias autorizadas), novos estudantes, analisar solicitações de vínculo e desvincular alunos sem apagar suas contas pessoais. O professor só acessa recursos e matérias atribuídos. Nenhum gestor pode modificar a assinatura pessoal de um aluno, credenciais de contas existentes de terceiros ou dados de outra instituição.
 
-O gestor e o master podem atualizar contatos institucionais permitidos e solicitar aditivo contratual. Solicitações ficam pendentes para análise da Vestibule e não alteram automaticamente o contrato, a cobrança ou os limites; a decisão e o ajuste contratual são registrados no painel administrativo.
+O gestor e o master podem atualizar contatos institucionais permitidos e solicitar aditivo contratual para novos recursos. Crescimento de matrículas não exige aditivo. Solicitações ficam pendentes para análise da Vestibule e não alteram automaticamente o contrato, a cobrança ou os limites; a decisão e o ajuste contratual são registrados no painel administrativo.
 
 ## Simulados
 
@@ -53,3 +53,6 @@ Para execução local: no backend, `npm run db:migrate`, `npm run db:generate`, 
 - No portal de gestão, **Dados da instituição** permite alterar responsável, cidade/UF e telefone/WhatsApp. Código, razão/nome cadastral, e-mail e CNPJ são exibidos para conferência, mas alterações legais devem ser tratadas com o comercial. O servidor restringe o acesso a gestores da própria escola e exige a versão atual do cadastro.
 - Em **Contrato e recursos**, um gestor com contrato vigente solicita aumento de vagas ou inclusão de recursos, sem retirar os atuais. O motivo é obrigatório. O histórico distingue solicitações pendentes, aprovadas e rejeitadas e mostra o preço aprovado; somente um aditivo pode ficar pendente por escola.
 - No admin da Vestibule, **Instituições → Aprovações**, a equipe comercial pode consultar os aditivos, mas só o administrador global pode rejeitar ou aprovar. A aprovação exige o valor mensal por aluno negociado e confirmação explícita das condições. A vigência e modalidade originais são mantidas; não há cobrança automática. Se os termos contratuais mudarem depois do pedido, o sistema impede a aprovação desatualizada e exige novo envio. As decisões ficam auditadas.
+
+## Quantidade de alunos e cobrança institucional
+A quantidade registrada na proposta é uma previsão, nunca um limite de matrícula nem um valor mínimo. A gestão cadastra e aprova quantos alunos precisar com contrato vigente, ou para preparar a matrícula quando o cadastro estiver em proposta. Estudantes pré-vinculados não recebem recursos institucionais nem geram cobrança antes da vigência. A projeção de cobrança usa os alunos ativos, não excluídos, com vínculo aprovado e código correspondente à instituição, contados uma única vez. Multiplica-se esse total pelo valor mensal negociado por aluno; para contratos anuais, a projeção anual usa doze meses da composição atual. Não há cobrança automática nem fatura criada nesta etapa. Na integração do gateway, cada cobrança deve usar uma fotografia imutável da base e do preço daquele ciclo, com idempotência e confirmação do provedor; eventuais ajustes proporcionais e vigências seguem o contrato.

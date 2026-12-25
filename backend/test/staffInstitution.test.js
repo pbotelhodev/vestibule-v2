@@ -12,7 +12,7 @@ function dbFor(read={}){
   student:{findFirst:async q=>{assert.deepEqual(q.where,{id:"school",role:"INSTITUTION",status:{not:"DELETED"},deletedAt:null});assert.equal(q.select.passwordHash,undefined);return institution;},
    findMany:async q=>{if(q.where.role==="INSTITUTION"){assert.deepEqual(q.where.institutionCode,{equals:"SCHOOL-123",mode:"insensitive"});return [{id:"school"}];}
     assert.equal(q.where.role,"STUDENT");assert.equal(q.where.studentType,scope.studentType);assert.equal(q.where.institutionCode,scope.institutionCode);return [{id:"s1"},{id:"s2"}];},
-   count:async q=>{assert.deepEqual(q.where,{...scope,status:"ACTIVE"});return 1;}},
+   count:async q=>{if(q.where.membershipApplications){assert.deepEqual(q.where,require("../src/services/institutionBilling").billableStudentWhere(institution));return 1;}assert.deepEqual(q.where,{...scope,status:"ACTIVE"});return 1;}},
   simulation:{findMany:async q=>{assert.deepEqual(q.where,{ownerInstitutionId:"school",deletedAt:null});return [];}},
   institutionProfile:{findUnique:async q=>{assert.deepEqual(q.where,{institutionId:"school"});return null;}},
   institutionSimulation:{findMany:async q=>{assert.deepEqual(q.where,{institutionId:"school"});return [{simulationId:"assigned",createdAt:"2027-01-01"},{simulationId:"both",createdAt:"2027-01-01"}];}},
@@ -25,7 +25,7 @@ function dbFor(read={}){
 test("dossier counts only actual linked students, union of assigned and attempted simulations",async()=>{
  const result=await svc.getDetail(dbFor(),admin,"school");
  assert.deepEqual(result.profile,empty);
- assert.deepEqual(result.stats,{totalStudents:2,activeStudents:1,participatingStudents:1,totalAttempts:3,totalSimulations:3,assignedSimulations:2,totalTeamMembers:3,activeTeamMembers:2});
+ assert.deepEqual(result.stats,{totalStudents:2,activeStudents:1,billableStudents:1,participatingStudents:1,totalAttempts:3,totalSimulations:3,assignedSimulations:2,totalTeamMembers:3,activeTeamMembers:2});
  assert.equal(result.institution.id,"school");
 });
 test("institution role validated, ambiguous code and content/affiliate denied",async()=>{
