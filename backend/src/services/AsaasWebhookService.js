@@ -12,8 +12,14 @@ const financialEvents=new Set(["PAYMENT_CONFIRMED","PAYMENT_RECEIVED","PAYMENT_R
 const ref=paymentId=>"asaas-sandbox:"+paymentId;
 const periodSnapshot=student=>({planActive:student.planActive,planExpiresAt:student.planExpiresAt?.toISOString?.()??null,planStartedAt:student.planStartedAt?.toISOString?.()??null,planPaidCents:student.planPaidCents??null});
 function matchOrder(order,payment){
- if(!order||!id(payment.id)||!order.customerId||payment.customer!==order.customerId||cents(payment.value)!==order.amountCents)return false;
+ if(!order||!id(payment.id)||!id(payment.customer)||cents(payment.value)!==order.amountCents)return false;
  if(payment.billingType!==(order.paymentMethod==="card"?"CREDIT_CARD":"PIX"))return false;
+ if(order.paymentMethod==="card"){
+  if(order.customerId&&payment.customer!==order.customerId)return false;
+  if(payment.externalReference&&/^[a-f0-9]{32}$/.test(payment.externalReference)&&payment.externalReference!==order.id)return false;
+  return Boolean(order.providerCheckoutId&&payment.checkoutSession===order.providerCheckoutId||order.providerSubscriptionId&&payment.subscription===order.providerSubscriptionId);
+ }
+ if(!order.customerId||payment.customer!==order.customerId)return false;
  if(order.providerPaymentId===payment.id)return true;
  if(order.providerCheckoutId&&payment.checkoutSession===order.providerCheckoutId)return true;
  if(order.providerSubscriptionId&&payment.subscription===order.providerSubscriptionId)return true;
@@ -24,9 +30,10 @@ function matchOrder(order,payment){
 }
 async function locatePayment(tx,payment){
  const candidates=[];
- for(const [key,value] of [["providerPaymentId",payment.id],["providerSubscriptionId",payment.subscription],["providerCheckoutId",payment.checkoutSession],["id",payment.externalReference],["customerId",payment.customer]])if(id(value))candidates.push({[key]:value});
+ for(const [key,value] of [["providerPaymentId",payment.id],["providerSubscriptionId",payment.subscription],["providerCheckoutId",payment.checkoutSession],["id",payment.externalReference]])if(id(value))candidates.push({[key]:value});
  if(!candidates.length)return null;
- const orders=await tx.asaasOrder.findMany({where:{OR:candidates},take:3});
+ let orders=await tx.asaasOrder.findMany({where:{OR:candidates},take:3});
+ if(!orders.length&&id(payment.customer))orders=await tx.asaasOrder.findMany({where:{customerId:payment.customer,paymentMethod:"pix_automatic"},take:3});
  if(!orders.length)return null;
  if(orders.length!==1||!matchOrder(orders[0],payment))throw fail("Pagamento exige conciliação de referência, método ou valor.",409);
  return orders[0];
@@ -109,10 +116,10 @@ async function updateRecurrence(tx,event){
  const subscription=event.subscription,authorization=event.authorization;
  if(subscription&&id(subscription.id)){
   const choices=[{providerSubscriptionId:subscription.id}];if(id(subscription.externalReference))choices.push({id:subscription.externalReference});if(id(subscription.checkoutSession))choices.push({providerCheckoutId:subscription.checkoutSession});
-  if(id(subscription.customer))choices.push({customerId:subscription.customer});
+  if(id(subscription.customer))choices.push({customerId:subscription.customer,paymentMethod:"pix_automatic"});
   const orders=await tx.asaasOrder.findMany({where:{OR:choices},take:3});
   const row=orders.length===1?orders[0]:null;
-  if(row?.recurring&&row.customerId===subscription.customer){
+  if(row?.recurring&&id(subscription.customer)&&(row.customerId===subscription.customer||row.paymentMethod==="card"&&!row.customerId&&(subscription.checkoutSession===row.providerCheckoutId&&row.providerCheckoutId||subscription.externalReference===row.id))){
    const status=event.event==="SUBSCRIPTION_DELETED"||["INACTIVE","EXPIRED"].includes(subscription.status)?"CANCELED":subscription.status==="ACTIVE"&&row.paymentMethod==="card"?"ACTIVE":row.recurrenceStatus;
    await tx.asaasOrder.update({where:{id:row.id},data:{providerSubscriptionId:subscription.id,recurrenceStatus:row.recurrenceStatus==="CANCELED"?"CANCELED":status}});
   }

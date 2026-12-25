@@ -27,7 +27,7 @@ export default function AsaasPaymentModal({open,onClose,plan,method,pricing,mode
  const billing=pricing.annual?"annual":"monthly",paymentMethod=method==="card"?"card":billing==="monthly"?"pix_automatic":"pix",recurring=billing==="monthly",annualUpgrade=mode==="upgrade"&&pricing.annual;
  const estimate=annualUpgrade?upgradeQuote?.totalDue:null;
  const document=digitsOnly(taxId),matchedMethod=config?.enabled&&(paymentMethod==="card"?config.card:paymentMethod==="pix_automatic"?config.pixAutomatic:config.pix);
- const createAllowed=ordersReady&&!configError&&matchedMethod&&payerName.trim().length>=2&&[11,14].includes(document.length)&&!/^([0-9])\1+$/.test(document)&&(!recurring||consent)&&(!annualUpgrade||upgradeQuote?.confirmed);
+ const createAllowed=ordersReady&&!configError&&matchedMethod&&(paymentMethod==="card"||(payerName.trim().length>=2&&[11,14].includes(document.length)&&!/^([0-9])\1+$/.test(document)))&&(!recurring||consent)&&(!annualUpgrade||upgradeQuote?.confirmed);
  const orderAmount=Number.isSafeInteger(order?.amountCents)?order.amountCents/100:null;
  const displayTotal=orderAmount??(annualUpgrade?estimate:pricing.total);
  const hostedUrl=secureHostedUrl(order?.hostedUrl),qr=qrSource(order?.qr?.encodedImage),payload=typeof order?.qr?.payload==="string"?order.qr.payload:"";
@@ -58,7 +58,7 @@ export default function AsaasPaymentModal({open,onClose,plan,method,pricing,mode
   inflight.current=true;setBusy(true);setError("");
   if(!key.current)key.current=crypto.randomUUID();
   try{
-   const {data}=await api.post(providerPath+"/orders",{plan:plan.toLowerCase(),billing,paymentMethod,code:pricing.couponCode||requestedCoupon||undefined,idempotencyKey:key.current,payerName:payerName.trim(),cpfCnpj:document,...(recurring?{consentRecurring:consent}:{})});
+   const {data}=await api.post(providerPath+"/orders",{plan:plan.toLowerCase(),billing,paymentMethod,code:pricing.couponCode||requestedCoupon||undefined,idempotencyKey:key.current,...(paymentMethod==="card"?{}:{payerName:payerName.trim(),cpfCnpj:document}),...(recurring?{consentRecurring:consent}:{})});
    if(!data?.id)throw Error("Resposta de pagamento inválida.");
    setOrder(data);setCopied(false);
   }catch(error){setError(errorText(error));}
@@ -92,9 +92,9 @@ export default function AsaasPaymentModal({open,onClose,plan,method,pricing,mode
     <button type="button" className={secondary} disabled={busy} onClick={reconcile}><RefreshCw size={16}/>Consultar pagamento no Asaas</button>
     <button type="button" className="w-full cursor-pointer text-xs font-semibold text-slate-500 hover:text-rose-700" disabled={busy} onClick={cancel}>Cancelar pedido</button>
    </div>:<form onSubmit={create} className="space-y-3">
-    <p className="text-sm leading-6 text-slate-600">Identifique o responsável pelo pagamento. {paymentMethod==="card"?"Você preencherá os dados do cartão no ambiente seguro do Asaas.":"O código Pix será gerado pelo Asaas."}</p>
-    <label className="block text-xs font-semibold text-slate-700">Nome do pagador<input required autoComplete="off" value={payerName} onChange={e=>setPayerName(e.target.value)} minLength={2} maxLength={120} className={field}/></label>
-    <label className="block text-xs font-semibold text-slate-700">CPF ou CNPJ do pagador<input required autoComplete="off" inputMode="numeric" value={fmtTaxId(taxId)} onChange={e=>setTaxId(digitsOnly(e.target.value).slice(0,14))} maxLength={18} className={field} placeholder="Documento do pagador"/></label>
+    <p className="text-sm leading-6 text-slate-600">{paymentMethod==="card"?"Você preencherá os dados do pagador e do cartão no ambiente seguro do Asaas.":"Identifique o responsável pelo pagamento. O código Pix será gerado pelo Asaas."}</p>
+    {paymentMethod!=="card"&&<><label className="block text-xs font-semibold text-slate-700">Nome do pagador<input required autoComplete="off" value={payerName} onChange={e=>setPayerName(e.target.value)} minLength={2} maxLength={120} className={field}/></label>
+    <label className="block text-xs font-semibold text-slate-700">CPF ou CNPJ do pagador<input required autoComplete="off" inputMode="numeric" value={fmtTaxId(taxId)} onChange={e=>setTaxId(digitsOnly(e.target.value).slice(0,14))} maxLength={18} className={field} placeholder="Documento do pagador"/></label></>}
     {recurring&&<label className="flex items-start gap-2 rounded-xl border border-teal-100 bg-teal-50 p-3 text-xs leading-5 text-teal-900"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)} required className="mt-0.5 size-4 shrink-0 accent-teal-700"/><span>Autorizo a cobrança mensal recorrente de {money(pricing.total)} pelo método selecionado. Poderei cancelar a renovação futura.</span></label>}
     <button type="submit" className={action} disabled={!createAllowed||busy||!open}>{busy?"Preparando pagamento…":paymentMethod==="card"?"Continuar para pagamento seguro":recurring?"Gerar autorização Pix":"Gerar Pix"}{paymentMethod==="card"?<CreditCard size={16}/>:<QrCode size={16}/>}</button>
    </form>}

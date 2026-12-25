@@ -27,7 +27,7 @@ test("annual one-time and monthly consent; card PAN not accepted",()=>{
  assert.equal(svc.normalize(input).cpfCnpj,"52998224725");
  assert.throws(()=>svc.normalize({...input,cardNumber:"4111111111111111"}),{status:400});
  assert.throws(()=>svc.normalize({...input,billing:"monthly",paymentMethod:"card"}),{status:400});
- assert.doesNotThrow(()=>svc.normalize({...input,billing:"monthly",paymentMethod:"card",consentRecurring:true}));
+ assert.doesNotThrow(()=>svc.normalize({...input,billing:"monthly",paymentMethod:"card",consentRecurring:true,payerName:undefined,cpfCnpj:undefined}));
  assert.throws(()=>svc.normalize({...input,cpfCnpj:"11111111111"}),{status:400});
 });
 function fixture(){
@@ -88,7 +88,7 @@ test("card PAN never sent to our backend; annual payment detached, monthly recur
   const f=fixture(),messages=[],api={post:async(path,body)=>{messages.push([path,body]);return path==="/customers"?{id:"cus_fixture"}:{id:"checkout_fixture",link:"https://sandbox.asaas.com/checkoutSession/show?id=checkout_fixture"};}};
   const result=await svc.createOrder(f.db,user,{...input,billing,paymentMethod:"card",consentRecurring:true},{env,api,now});
   assert.equal(result.hostedUrl,"https://sandbox.asaas.com/checkoutSession/show?id=checkout_fixture");
-  const payload=messages[1][1];assert.deepEqual(payload.chargeTypes,[billing==="monthly"?"RECURRENT":"DETACHED"]);assert.equal("creditCard" in payload,false);
+  const payload=messages[0][1];assert.equal(messages.length,1);assert.equal("customer" in payload,false);assert.equal("customerData" in payload,false);assert.deepEqual(payload.chargeTypes,[billing==="monthly"?"RECURRENT":"DETACHED"]);assert.equal("creditCard" in payload,false);
  }
 });
 
@@ -167,4 +167,13 @@ test("authenticated reconciliation only trusts provider and same owned order, no
  await wh.reconcileOrder(f.db,user,order.id,{env,api:{get:async()=>payment},now});
  assert.equal(f.calls.length,1);
  await assert.rejects(()=>wh.reconcileOrder(f.db,{...user,id:"other"},order.id,{env,api:{get:async()=>{throw Error("unauthorized");}},now}),{status:403});
+});
+
+test("hosted card binds only exact server checkout/subscription, not external reference alone",()=>{
+ const order={id:"order",paymentMethod:"card",amountCents:2490,providerCheckoutId:"checkout_123",providerSubscriptionId:null,customerId:null};
+ const payment={id:"pay_fixture",customer:"cus_fixture",value:24.9,billingType:"CREDIT_CARD",checkoutSession:"checkout_123",externalReference:"order"};
+ assert.equal(wh.matchOrder(order,payment),true);
+ assert.equal(wh.matchOrder(order,{...payment,checkoutSession:"other"}),false);
+ assert.equal(wh.matchOrder(order,{...payment,value:1}),false);
+ assert.equal(wh.matchOrder({...order,providerSubscriptionId:"sub_1"},{...payment,checkoutSession:null,subscription:"sub_1"}),true);
 });

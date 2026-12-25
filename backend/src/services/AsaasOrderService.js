@@ -22,9 +22,12 @@ function normalize(body){
  const {plan,billing,paymentMethod,idempotencyKey}=body;
  if(!Object.hasOwn(plans,plan)||!["monthly","annual"].includes(billing)||!(billing==="monthly"?["card","pix_automatic"]:["card","pix"]).includes(paymentMethod)||!safeId(idempotencyKey)||idempotencyKey.length<16)throw fail("Plano, pagamento ou referência inválidos.");
  if(billing==="monthly"&&body.consentRecurring!==true)throw fail("Confirme sua autorização para os pagamentos mensais.");
- if(typeof body.cpfCnpj!=="string"||!/^[\d.\/-\s]+$/.test(body.cpfCnpj))throw fail("Informe CPF ou CNPJ válido.");
- const cpfCnpj=validDocument(body.cpfCnpj),payerName=typeof body.payerName==="string"?body.payerName.trim().replace(/\s+/g," "):"";
- if(!cpfCnpj||payerName.length<3||payerName.length>150||/[<>\p{Cc}]/u.test(payerName))throw fail("Informe o nome e CPF/CNPJ válidos do pagador.");
+ let cpfCnpj=null,payerName=null;
+ if(paymentMethod!=="card"){
+  if(typeof body.cpfCnpj!=="string"||!/^[\d.\/-\s]+$/.test(body.cpfCnpj))throw fail("Informe CPF ou CNPJ válido.");
+  cpfCnpj=validDocument(body.cpfCnpj);payerName=typeof body.payerName==="string"?body.payerName.trim().replace(/\s+/g," "):"";
+  if(!cpfCnpj||payerName.length<3||payerName.length>150||/[<>\p{Cc}]/u.test(payerName))throw fail("Informe o nome e CPF/CNPJ válidos do pagador.");
+ }
  const code=typeof body.code==="string"?body.code.trim().toUpperCase():null;
  return {plan,billing,paymentMethod,idempotencyKey,cpfCnpj,payerName,code};
 }
@@ -73,14 +76,18 @@ async function createOrder(db,user,body,{env=process.env,api=undefined,now=new D
  if(order.existing)return orderPublic(order);
  let patch={status:"OPEN"};
  try{
-  // No email/phone is supplied and charge notifications are disabled.
-  const customer=await api.post("/customers",{name:input.payerName,cpfCnpj:input.cpfCnpj,notificationDisabled:true,externalReference:order.id});
-  const customerId=providerId(customer.id);
-  await db.asaasOrder.update({where:{id:order.id},data:{customerId}});
+  // Hosted card identification and PAN/CVV are supplied exclusively to Asaas.
+  // Direct Pix needs a dedicated customer with notifications disabled.
+  let customerId=null;
+  if(input.paymentMethod!=="card"){
+   const customer=await api.post("/customers",{name:input.payerName,cpfCnpj:input.cpfCnpj,notificationDisabled:true,externalReference:order.id});
+   customerId=providerId(customer.id);
+   await db.asaasOrder.update({where:{id:order.id},data:{customerId}});
+  }
   const value=order.amountCents/100,description="Vestibule "+order.plan;
   if(input.paymentMethod==="card"){
    const callbackUrl="https://vestibule.com.br/checkout/"+order.plan.toLowerCase()+"?billing="+order.billing+"&method=card&order="+encodeURIComponent(order.id);
-   const checkout=await api.post("/checkouts",{customer:customerId,billingTypes:["CREDIT_CARD"],chargeTypes:[order.recurring?"RECURRENT":"DETACHED"],minutesToExpire:60,externalReference:order.id,callback:{successUrl:callbackUrl,cancelUrl:callbackUrl,expiredUrl:callbackUrl},items:[{name:description,description,quantity:1,value,imageBase64:readFileSync(join(__dirname,"../assets/asaas-checkout-icon.png")).toString("base64")}],...(order.recurring?{subscription:{cycle:"MONTHLY",nextDueDate:currentDate(now)}}:{})});
+   const checkout=await api.post("/checkouts",{billingTypes:["CREDIT_CARD"],chargeTypes:[order.recurring?"RECURRENT":"DETACHED"],minutesToExpire:60,externalReference:order.id,callback:{successUrl:callbackUrl,cancelUrl:callbackUrl,expiredUrl:callbackUrl},items:[{name:description,description,quantity:1,value,imageBase64:readFileSync(join(__dirname,"../assets/asaas-checkout-icon.png")).toString("base64")}],...(order.recurring?{subscription:{cycle:"MONTHLY",nextDueDate:currentDate(now)}}:{})});
    const providerCheckoutId=providerId(checkout.id);await db.asaasOrder.update({where:{id:order.id},data:{providerCheckoutId}});
    patch={...patch,providerCheckoutId,hostedUrl:hostedLink(checkout)};
   }else if(input.paymentMethod==="pix"){
