@@ -11,11 +11,13 @@ import { checkoutReturnFrom, postAuthDestination } from "../../services/checkout
 // before redirecting away from the sign-in or registration screen.
 export default function GuestOnly() {
   const location = useLocation();
-  const [status, setStatus] = useState(() => getSessionToken() ? "checking" : "guest");
+  const handoff=Boolean(currentTenantCode()&&/^#conta:[a-f0-9]{64}$/.test(location.hash));
+  const [status, setStatus] = useState(() => handoff?"guest":getSessionToken() ? "checking" : "guest");
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     let active = true;
+    if(handoff)return;
     if (!getSessionToken()) {
       queueMicrotask(()=>{if(active)setStatus("guest");});
       return()=>{active=false;};
@@ -32,7 +34,7 @@ export default function GuestOnly() {
       } else setStatus("error");
     });
     return () => { active = false; };
-  }, [retry, location.key]);
+  }, [retry, location.key, handoff]);
 
   if (status === "checking") return <Loading/>;
   if (status === "verified") return <Navigate replace to={currentTenantCode()?"/aluno":postAuthDestination(checkoutReturnFrom(location) || location.state?.from)}/>;

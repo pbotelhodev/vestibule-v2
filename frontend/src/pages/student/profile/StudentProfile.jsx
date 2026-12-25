@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useOutletContext } from "react-router-dom";
 import { UserRound, Target, ShieldCheck, CreditCard, KeyRound, LogOut, Save, Check, TrendingUp, School } from "lucide-react";
-import { updateMe, changePassword, logoutStudent, joinInstitution, cancelInstitutionRequest } from "../../../services/authServices";
+import { updateMe, changePassword, logoutStudent, cancelInstitutionRequest } from "../../../services/authServices";
 
 import { formatPhone, digitsOnly } from "../../../services/formatters";
 import { getStudentResults } from "../../../services/dashboard/callDashboard";
@@ -12,6 +12,7 @@ import StudentSupportPanel from "./StudentSupportPanel";
 import EmailChangeButton from "../../../components/ui/EmailChangeButton";
 import ProfileAddressCard from "../../../components/ui/ProfileAddressCard";
 import api from "../../../services/api";
+import {institutionPageUrl} from "../../../services/institutionHost";
 import ImageUpload from "../../../components/ui/ImageUpload";
 import MediaImage from "../../../components/ui/MediaImage";
 
@@ -61,9 +62,7 @@ export default function StudentProfile(){
     if (institutionBusy || student.institutionCode || student.institutionMembership?.status==="PENDING") return;
     setInstitutionBusy(true); setInstitutionMessage(null);
     try {
-      const updated = await joinInstitution(institutionCode.trim());
-      setStudent(updated); setInstitutionCode("");
-      setInstitutionMessage({success:true,text:"Solicitação enviada à instituição. Aguarde a aprovação."});
+      const url=institutionPageUrl(institutionCode.trim(),"/signup");if(!url)throw new Error("Código institucional inválido.");window.location.assign(url);
     } catch (error) {
       setInstitutionMessage({success:false,text:error.response?.data?.message || "Não foi possível vincular a instituição."});
     } finally { setInstitutionBusy(false); }

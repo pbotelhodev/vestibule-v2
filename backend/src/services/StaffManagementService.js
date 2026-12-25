@@ -183,8 +183,10 @@ async function createUser(db,actor,input,actorRole="ADMIN"){
   if(Object.hasOwn(body,"statusReason")&&data.status!=="ACTIVE")data.statusReason=statusReasonValue(body.statusReason,data.status);
   data.passwordHash=await passwordValue(body.password);
   return transact(db,async tx=>{
+    const school=typeof body.institutionCode==="string"&&body.institutionCode.trim()?await require("./InstitutionMembershipService").lookupInstitution(tx,body.institutionCode):null;
+    data.accountScope=school?"SCHOOL:"+school.id:"PERSONAL";
     const item=await tx.student.create({data,select:userSelect});
-    if(typeof body.institutionCode==="string"&&body.institutionCode.trim())await requestInstitutionWithin(tx,item.id,body.institutionCode);
+    if(school)await requestInstitutionWithin(tx,item.id,school.institutionCode);
     await audit(tx,actor,"CREATE_USER","STUDENT",item.id,{status:item.status,planActive:item.planActive,planExpiresAt:item.planExpiresAt});
     return item;
   });
@@ -264,7 +266,7 @@ async function createInstitution(db,actor,input){
   const contactData=Object.fromEntries(Object.entries(contact).filter(([,value])=>value!==null));
   return transact(db,async tx=>{
     const institutionCode=await allocateInstitutionSlug(tx,name,body.institutionCode);
-    const item=await tx.student.create({data:{name,email,role:"INSTITUTION",status:"ACTIVE",studentType:"INSTITUTIONAL",institutionCode,
+    const item=await tx.student.create({data:{name,email,accountScope:"NON_STUDENT",role:"INSTITUTION",status:"ACTIVE",studentType:"INSTITUTIONAL",institutionCode,
       institutionTeam:{create:{name:"Conta master",email,role:"ADMIN",isMaster:true,active:true}}},select:userSelect});
     const contractData={...(price!==null?{pricePerStudentCents:price}:{}),...(billingCycle!==null?{billingCycle}:{}),...(seatLimit!==null?{seatLimit}:{}),...(moduleIds!==undefined?{moduleIds}:{})};
     if(Object.keys(contractData).length||Object.keys(contactData).length)await tx.institutionProfile.create({data:{institutionId:item.id,...contactData,...contractData,planStatus:Object.keys(contractData).length?"PROPOSED":"NOT_CONFIGURED"}});
@@ -390,13 +392,13 @@ async function grantCollaborator(db,actor,input){
     const duplicate=await tx.staffAccess.findUnique({where:{username},select:{studentId:true,removedAt:true}});
     if(duplicate)throw fail(duplicate.removedAt?"Este usuário está na lixeira. Restaure o colaborador em vez de criar outro.":"Usuário já utilizado.",409);
     const backingEmail=email??username+"@staff.vestibule.invalid";
-    let student=await tx.student.findUnique({where:{email:backingEmail},select:{id:true,role:true,status:true}});
+    let student=await tx.student.findFirst({where:{email:backingEmail,accountScope:{in:["PERSONAL","NON_STUDENT"]}},orderBy:{accountScope:"desc"},select:{id:true,role:true,status:true}});
     if(student&&(student.role!=="STUDENT"||student.status!=="ACTIVE"))throw fail("Conta vinculada deve ser de estudante ativo.",409);
     if(!student){
       // A staff-only account uses a backing identity but has no student credentials.
       // The reserved address cannot receive mail and is never exposed as a user login.
       student=await tx.student.create({
-        data:{name:nameValue(body.name),email:backingEmail,role:"STUDENT",status:"ACTIVE",passwordHash:null},
+        data:{name:nameValue(body.name),email:backingEmail,accountScope:"NON_STUDENT",role:"STUDENT",status:"ACTIVE",passwordHash:null},
         select:{id:true,role:true,status:true}
       });
     }
@@ -437,7 +439,7 @@ async function updateCollaborator(db,actor,id,input){
       }else if(email===null){
         if(prev.linkedStudentId)data.linkedStudentId=null;
       }else{
-        const linkedStudent=await tx.student.findUnique({where:{email},select:{id:true,role:true,status:true,deletedAt:true}});
+        const linkedStudent=await tx.student.findFirst({where:{email,accountScope:"PERSONAL"},select:{id:true,role:true,status:true,deletedAt:true}});
         if(!linkedStudent)throw fail("Nenhuma conta de aluno foi encontrada para este e-mail.",404);
         if(linkedStudent.role!=="STUDENT"||linkedStudent.status!=="ACTIVE"||linkedStudent.deletedAt)throw fail("O vínculo requer uma conta de aluno ativa.",409);
         if(linkedStudent.id===id||linkedStudent.id===actor)throw fail("Esta conta não pode ser vinculada ao colaborador.",409);

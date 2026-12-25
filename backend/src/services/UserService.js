@@ -1,5 +1,7 @@
 const db = require("../db/prisma");
 const bcrypt = require("bcrypt");
+const scopes = require("./StudentAccountScopes");
+const {schoolForCode,studentAllowedOnTenant}=require("./institutionHost");
 const { createHash } = require("node:crypto");
 const { issueSessionToken, verifySessionToken } = require("./sessionJwt");
 const { getQuota } = require("./attemptQuota");
@@ -10,7 +12,6 @@ const {
 } = require("./subscriptionPeriod");
 const {
   requestInstitutionWithin,
-  requestInstitution,
   membershipState,
   cancelInstitutionRequest,
 } = require("./InstitutionMembershipService");
@@ -22,6 +23,7 @@ const publicSelect = {
   name: true,
   nickname: true,
   email: true,
+  accountScope: true,
   role: true,
   status: true,
   authProvider: true,
@@ -154,25 +156,18 @@ const registerStudent = async (data = {}) => {
       typeof data.institutionCode === "string"
         ? data.institutionCode.trim()
         : "";
-    const student = institutionCode
-      ? await db.$transaction(
-          async (tx) => {
-            const row = await tx.student.create({
-              data: { name, nickname, email, passwordHash },
-              select: publicSelect,
-            });
-            await requestInstitutionWithin(tx, row.id, institutionCode);
-            return row;
-          },
-          { isolationLevel: "Serializable" },
-        )
-      : await db.student.create({
-          data: { name, nickname, email, passwordHash },
-          select: publicSelect,
-        });
+    const student = await db.$transaction(async tx=>{
+      const school=institutionCode?await schoolForCode(tx,institutionCode.toLowerCase()):null;
+      if(institutionCode&&!school)throw error("Instituição indisponível.",404);
+      const accountScope=school?scopes.schoolScope(school.id):scopes.PERSONAL;
+      await scopes.assertSignupAllowed(tx,email,accountScope,password);
+      const row=await tx.student.create({data:{name,nickname,email,passwordHash,accountScope},select:publicSelect});
+      if(school)await requestInstitutionWithin(tx,row.id,school.institutionCode);
+      return row;
+    },{isolationLevel:"Serializable"});
     return serializeStudent(student);
   } catch (e) {
-    if (e.code === "P2002")
+    if (["P2002","P2034"].includes(e.code))
       throw error("Já existe uma conta com este e-mail.", 409);
     throw e;
   }
@@ -192,43 +187,43 @@ const loginStudent = async (data = {}, tenantCode = null) => {
   )
     throw error("Informe e-mail e senha.");
   if (isInternalEmail(email)) throw error("E-mail ou senha inválidos.", 401);
-  const student = await db.student.findUnique({ where: { email } });
-  // Uniform failure message; no privileged fields are returned.
-  const valid = await bcrypt.compare(
-    password,
-    student?.passwordHash ||
-      "$2b$12$C6UzMDM.H6dfI/f/IKcEe.9DwkQxM15W7sk28eZmcE2ozs1uyRQ6W",
-  );
-  if (!valid || !student?.passwordHash || student.role !== "STUDENT") {
-    throw error("E-mail ou senha inválidos.", 401);
+  const {tenant,rows:candidates}=await scopes.loginCandidates(db,email,tenantCode);
+  const matches=await scopes.matchingCredentials(candidates,password);
+  if(!matches.length)throw error("E-mail ou senha inválidos.",401);
+  const active=matches.filter(row=>row.status==="ACTIVE"&&!row.deletedAt);
+  if(!active.length)throw blockedAccountError(matches[0]);
+  if(tenantCode){
+    const student=active[0];
+    if(!tenant||!await studentAllowedOnTenant(db,student,tenantCode))throw error("Seu acesso a esta instituição está indisponível.",403);
+    return createStudentSession(student);
   }
-  if (student.status !== "ACTIVE") throw blockedAccountError(student);
-  if (!tenantCode && student.studentType === "INSTITUTIONAL" && student.institutionCode) { throw Object.assign(error("Esta conta pertence à sua instituição. Entre pelo portal da escola.",403),{schoolCode:student.institutionCode}); }
-  if (
-    tenantCode &&
-    !(await require("./institutionHost").studentAllowedOnTenant(
-      db,
-      student,
-      tenantCode,
-    ))
-  )
-    throw error(
-      "Sua conta não possui vínculo ou solicitação com esta instituição. Acesse vestibule.com.br para solicitar o vínculo.",
-      403,
-    );
+  if(active.length===1&&active[0].accountScope===scopes.PERSONAL)return createStudentSession(active[0]);
+  const choices=await scopes.issueChoiceGrants(db,active);
+  if(!choices.length)throw error("Seu acesso está indisponível.",403);
+  return {choices,canCreateIndividual:!active.some(row=>row.accountScope===scopes.PERSONAL)};
+};
+const selectAccount=async(data={},tenantCode=null)=>{
+  const student=await scopes.redeemChoiceGrant(db,data?.grant,tenantCode);
+  return createStudentSession(student);
+};
+const createStudentSession=async student=>{
   const { token, expiresAt } = issueSessionToken(student.id);
   const updated = await db.$transaction(async (tx) => {
+    // Lock against the same verified credential. A simultaneous reset, email change,
+    // suspension or scope change must not leave a fresh session authenticated by old data.
+    const verified=await tx.student.updateMany({
+      where:{id:student.id,email:student.email,passwordHash:student.passwordHash,accountScope:student.accountScope,role:"STUDENT",status:"ACTIVE",deletedAt:null},
+      data:{lastLoginAt:new Date()},
+    });
+    if(verified.count!==1)throw error("Sua sessão mudou. Entre novamente.",401);
+
     await tx.studentSession.deleteMany({
       where: { studentId: student.id, expiresAt: { lte: new Date() } },
     });
     await tx.studentSession.create({
       data: { tokenHash: tokenHash(token), studentId: student.id, expiresAt },
     });
-    return tx.student.update({
-      where: { id: student.id },
-      data: { lastLoginAt: new Date() },
-      select: publicSelect,
-    });
+    return tx.student.findUnique({where:{id:student.id},select:publicSelect});
   });
   return { token, expiresAt, student: await serializeStudent(updated) };
 };
@@ -330,13 +325,8 @@ const changePassword = async (studentId, data = {}) => {
     db.studentSession.deleteMany({ where: { studentId } }),
   ]);
 };
-const joinInstitution = async (studentId, data = {}) => {
-  await requestInstitution(db, studentId, data?.code);
-  const student = await db.student.findUnique({
-    where: { id: studentId },
-    select: publicSelect,
-  });
-  return serializeStudent(student);
+const joinInstitution = async () => {
+  throw error("Crie uma conta independente no portal da sua instituição para solicitar o vínculo.",409);
 };
 const cancelInstitution = async (studentId, id) => {
   await cancelInstitutionRequest(db, studentId, id);
@@ -352,6 +342,7 @@ module.exports = {
   cancelInstitution,
   registerStudent,
   loginStudent,
+  selectAccount,
   getSession,
   logoutStudent,
   serializeStudent,

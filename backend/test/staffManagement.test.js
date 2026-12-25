@@ -80,7 +80,7 @@ test("staff collaborators cannot promote or revoke admin; affiliate codes and co
   await assert.rejects(()=>service.grantCollaborator({},"actor",{email:"test@example.invalid",role:"ADMIN"}),{status:400});
   await assert.rejects(()=>service.updateCollaborator(dbTx({staffAccess:{findUnique:async()=>({role:"ADMIN"})}}),"actor","admin",{active:false}),{status:403});
   let created,audit;
-  const db=dbTx({student:{findUnique:async()=>student},staffAccess:{findUnique:async()=>null,create:async q=>{secureSelect(q);created=q.data;return {studentId:q.data.studentId,role:q.data.role,active:true,promoCode:q.data.promoCode,commissionBps:q.data.commissionBps};}},staffAudit:{create:async q=>{audit=q.data;}}});
+  const db=dbTx({student:{findFirst:async()=>student},staffAccess:{findUnique:async()=>null,create:async q=>{secureSelect(q);created=q.data;return {studentId:q.data.studentId,role:q.data.role,active:true,promoCode:q.data.promoCode,commissionBps:q.data.commissionBps};}},staffAudit:{create:async q=>{audit=q.data;}}});
   for(const commissionBps of [-1,10001,10.5,"1000"]){
     await assert.rejects(()=>service.grantCollaborator(db,"actor",{email:"test@example.invalid",username:"seller-1",password:"secure-password",role:"AFFILIATE",commissionBps}),{status:400});
   }
@@ -97,7 +97,7 @@ test("staff collaborators cannot promote or revoke admin; affiliate codes and co
 });
 test("staff-only account has no student login and no inherited password",async()=>{
   let backing,grant;
-  const db=dbTx({student:{findUnique:async()=>null,create:async q=>{backing=q.data;return {id:"staff-only",role:"STUDENT",status:"ACTIVE"};}},staffAccess:{findUnique:async()=>null,create:async q=>{grant=q.data;secureSelect(q);return {role:q.data.role};}},staffAudit:{create:async()=>{}}});
+  const db=dbTx({student:{findFirst:async()=>null,create:async q=>{backing=q.data;return {id:"staff-only",role:"STUDENT",status:"ACTIVE"};}},staffAccess:{findUnique:async()=>null,create:async q=>{grant=q.data;secureSelect(q);return {role:q.data.role};}},staffAudit:{create:async()=>{}}});
   await service.grantCollaborator(db,"actor",{name:"Content person",username:"content_1",password:"secure-password",role:"CONTENT"});
   assert.equal(backing.passwordHash,null);
   assert.equal(backing.email,"content_1@staff.vestibule.invalid");
@@ -259,13 +259,13 @@ test("grant of a removed username or linked identity instructs restoration",asyn
   const input={username:"seller",password:"test-password-123",role:"AFFILIATE",email:"test@example.invalid"};
   const duplicate=dbTx({staffAccess:{findUnique:async()=>({studentId:"former",removedAt:new Date()})}});
   await assert.rejects(()=>service.grantCollaborator(duplicate,"admin",input),e=>e.status===409&&/Restaure/.test(e.message));
-  const backing=dbTx({student:{findUnique:async()=>({id:"former",role:"STUDENT",status:"ACTIVE"})},staffAccess:{findUnique:async q=>q.where.username?null:{removedAt:new Date()}}});
+  const backing=dbTx({student:{findFirst:async()=>({id:"former",role:"STUDENT",status:"ACTIVE"})},staffAccess:{findUnique:async q=>q.where.username?null:{removedAt:new Date()}}});
   await assert.rejects(()=>service.grantCollaborator(backing,"admin",input),e=>e.status===409&&/Restaure/.test(e.message));
 });
 
 test("multiple roles grant one identity, canonical order, automatic coupon with commission suffix",async()=>{
   let saved,checked=[];
-  const db=dbTx({student:{findUnique:async()=>student},staffAccess:{findUnique:async q=>{
+  const db=dbTx({student:{findFirst:async()=>student},staffAccess:{findUnique:async q=>{
     if(q.where.promoCode){checked.push(q.where.promoCode);return q.where.promoCode==="JUNINHO12P5"?{studentId:"existing"}:null}
     return null;
   },create:async q=>{saved=q.data;secureSelect(q);return {...saved,passwordHash:undefined};}},staffAudit:{create:async()=>{}}});
@@ -321,7 +321,7 @@ test("route gates authorize role membership without granting admin from scalar l
 test("commercial alone or with content cannot receive a code or commission; adding affiliate enables them",async()=>{
   const credentials={email:"test@example.invalid",username:"comercial-1",password:"valid-password"};
   let saved,checks=[];
-  const db=dbTx({student:{findUnique:async()=>student},staffAccess:{findUnique:async q=>{if(q.where.promoCode)checks.push(q.where.promoCode);return null;},create:async q=>{saved=q.data;secureSelect(q);return {...saved,passwordHash:undefined};}},staffAudit:{create:async()=>{}}});
+  const db=dbTx({student:{findFirst:async()=>student},staffAccess:{findUnique:async q=>{if(q.where.promoCode)checks.push(q.where.promoCode);return null;},create:async q=>{saved=q.data;secureSelect(q);return {...saved,passwordHash:undefined};}},staffAudit:{create:async()=>{}}});
   for(const roles of [["SALES"],["CONTENT"],["SALES","CONTENT"]]){
     await assert.rejects(()=>service.grantCollaborator(db,"admin",{...credentials,roles,promoCode:"NOPE"}),{status:400});
     await assert.rejects(()=>service.grantCollaborator(db,"admin",{...credentials,roles,commissionBps:100}),{status:400});

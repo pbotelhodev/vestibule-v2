@@ -10,7 +10,7 @@ function fixture(overrides={}){
       findUnique:async({where})=>where.studentId==="staff"?prev:where.studentId===student.id?overrides.direct||null:where.linkedStudentId===student.id?overrides.owner||null:null,
       update:async({where,data,select})=>{assert.deepEqual(where,{studentId:"staff"});assert.equal(select.passwordHash,undefined);assert.equal(select.linkedStudentId,true);state.updates.push(data);const {passwordHash,...rest}=prev;return {...rest,...data};}
     },
-    student:{findUnique:async({where})=>{assert.equal(where.email,"real@example.invalid");return Object.hasOwn(overrides,"target")?overrides.target:student;}},
+    student:{findFirst:async({where})=>{assert.equal(where.email,"real@example.invalid");assert.equal(where.accountScope,"PERSONAL");return Object.hasOwn(overrides,"target")?overrides.target:student;}},
     staffSession:{deleteMany:async()=>{state.revoked++;}},
     staffAudit:{create:async({data})=>state.audits.push(data)}
   };
@@ -50,6 +50,6 @@ test("invalid emails, unknown/inactive/non-student/deleted targets and duplicate
   for(const [m,status] of cases){const {db,state}=fixture(m);await assert.rejects(service.updateCollaborator(db,"admin","staff",{studentEmail:"real@example.invalid"}),{status});assert.equal(state.updates.length,0);}
 });
 test("grant refuses an existing student already linked to another collaborator",async()=>{
-  const db={$transaction:async fn=>fn({student:{findUnique:async()=>student},staffAccess:{findUnique:async({where})=>where.linkedStudentId===student.id?{studentId:"other",removedAt:null}:null}})};
+  const db={$transaction:async fn=>fn({student:{findFirst:async()=>student},staffAccess:{findUnique:async({where})=>where.linkedStudentId===student.id?{studentId:"other",removedAt:null}:null}})};
   await assert.rejects(service.grantCollaborator(db,"admin",{email:"real@example.invalid",role:"SALES",username:"newagent",password:"test-secure-password"}),{status:409});
 });

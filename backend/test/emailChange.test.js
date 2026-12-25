@@ -5,13 +5,13 @@ const {createHash}=require("node:crypto");
 const service=require("../src/services/EmailChangeService");
 const hash=v=>createHash("sha256").update(v).digest("hex");
 function fixture(){
- const student={id:"student-1",email:"current@example.invalid",passwordHash:bcrypt.hashSync("TestPassword123",4)};
+ const student={id:"student-1",email:"current@example.invalid",accountScope:"PERSONAL",passwordHash:bcrypt.hashSync("TestPassword123",4)};
  let pending=null,deleted=0,audits=[];
  const occupied="occupied@example.invalid";
  const match=(where,row)=>Object.entries(where).every(([key,value])=>key==="expiresAt"?row.expiresAt>value.gt:row[key]===value);
  const db={
   $transaction:async fn=>fn(db),
-  student:{findFirst:async({where})=>where.id===student.id?student:null,findUnique:async({where})=>where.email===occupied||where.email===student.email?{id:"existing"}:null,
+  student:{findFirst:async({where})=>where.id===student.id?student:where.accountScope==="PERSONAL"&&(where.email?.equals===occupied||where.email?.equals===student.email)?{id:"existing"}:null,
    updateMany:async({where,data})=>{if(where.id!==student.id||where.email!==student.email)return {count:0};Object.assign(student,data);return {count:1};}},
   studentSession:{deleteMany:async()=>{deleted++;return {count:1};}},
   staffAudit:{create:async({data})=>{audits.push(data);return data;}},

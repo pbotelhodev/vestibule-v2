@@ -23,8 +23,9 @@ const transaction=async(db,fn)=>{
 };
 async function requestInstitutionWithin(tx,studentId,rawCode){
   const school=await lookupInstitution(tx,rawCode);
-  const student=await tx.student.findUnique({where:{id:studentId},select:{id:true,role:true,status:true,institutionCode:true}});
+  const student=await tx.student.findUnique({where:{id:studentId},select:{id:true,role:true,status:true,institutionCode:true,accountScope:true}});
   if(!student||student.role!=="STUDENT"||student.status!=="ACTIVE")throw fail("Conta inválida.",403);
+  if(student.accountScope!==undefined&&student.accountScope!=="SCHOOL:"+school.id)throw fail("Crie uma conta independente no portal da instituição.",409);
   if(student.institutionCode)throw fail("Você já possui um vínculo institucional. Entre em contato com o suporte para alterá-lo.",409);
   const prior=await tx.institutionMembershipRequest.findFirst({where:{studentId,status:"PENDING"},select:requestSelect});
   if(prior){
@@ -75,7 +76,7 @@ async function reviewMembershipRequest(db,staff,institutionId,id,input){
     if(!row)throw fail("Solicitação não encontrada ou já analisada.",409);
     if(input.decision==="APPROVED"){
       if(await tx.student.count({where:{role:"INSTITUTION",institutionCode:{equals:school.institutionCode,mode:"insensitive"}}})!==1)throw fail("Código institucional ambíguo.",409);
-      const updated=await tx.student.updateMany({where:{id:row.studentId,role:"STUDENT",status:"ACTIVE",institutionCode:null},data:{institutionCode:school.institutionCode,studentType:"INSTITUTIONAL"}});
+      const updated=await tx.student.updateMany({where:{id:row.studentId,role:"STUDENT",status:"ACTIVE",accountScope:"SCHOOL:"+school.id,institutionCode:null},data:{institutionCode:school.institutionCode,studentType:"INSTITUTIONAL"}});
       if(updated.count!==1)throw fail("O aluno não está disponível para vínculo.",409);
     }
     const result=await tx.institutionMembershipRequest.updateMany({where:{id,institutionId,status:"PENDING"},data:{status:input.decision,reviewedAt:new Date(),reviewedBy:staff.studentId,reason:input.decision==="REJECTED"?reason:null}});
@@ -105,4 +106,4 @@ async function unlinkStudent(db,staff,studentId,input){
     return {unlinked:true,studentId,institutionCode:null,studentType:"INDIVIDUAL"};
   });
 }
-module.exports={requestInstitutionWithin,requestInstitution,membershipState,cancelInstitutionRequest,listMembershipRequests,reviewMembershipRequest,unlinkStudent};
+module.exports={lookupInstitution,requestInstitutionWithin,requestInstitution,membershipState,cancelInstitutionRequest,listMembershipRequests,reviewMembershipRequest,unlinkStudent};

@@ -34,6 +34,7 @@ async function studentAllowedOnTenant(db,student,code){
  if(!code)return true;
  if(!student?.id||student.role!=="STUDENT"||student.status!=="ACTIVE")return false;
  const school=await schoolForCode(db,code);if(!school)return false;
+ if(student.accountScope!==undefined&&student.accountScope!=="SCHOOL:"+school.id)return false;
  if(student.institutionCode&&student.institutionCode.toLowerCase()!==code)return false;
  const status=student.institutionCode?"APPROVED":"PENDING";
  if(status==="APPROVED"&&student.studentType!=="INSTITUTIONAL")return false;

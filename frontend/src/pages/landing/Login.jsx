@@ -5,7 +5,7 @@ import { usePageTitle } from "../../components/hooks/usePageTitle";
 import Loading from "../../components/ui/Loading";
 import Alert from "../../components/ui/Alert";
 import Logo from "../../components/ui/Logo";
-import { loginStudent } from "../../services/authServices";
+import { loginStudent,selectStudentAccount } from "../../services/authServices";
 import InstitutionLoginMode from "../institution/InstitutionLoginMode";
 import {useInstitutionTenant} from "../institution/institutionTenantContext";
 import {institutionPageUrl} from "../../services/institutionHost";
@@ -25,6 +25,7 @@ export default function LoginPage() {
   const [accountAccess,setAccountAccess]=useState(null);
   const [email, setEmail] = useState(location.state?.email ?? "");
   const [password, setPassword] = useState("");
+  const [chooser,setChooser]=useState(null);
   usePageTitle("Entrar");
   useEffect(() => { document.title = "Entrar | Vestibule"; }, []);
 
@@ -35,7 +36,8 @@ export default function LoginPage() {
     setAlertData(null);
     setAccountAccess(null);
     try {
-      await loginStudent({ email, password });
+      const result=await loginStudent({ email, password });
+      if(result.choices){setPassword("");setChooser(result);return;}
       navigate(postAuthDestination(checkoutReturn || location.state?.from), { replace: true });
     } catch (error) {
       const schoolCode=error.response?.data?.schoolCode;
@@ -49,6 +51,7 @@ export default function LoginPage() {
     }
   };
 
+  const chooseAccount=async choice=>{if(loading)return;setLoading(true);try{if(choice.type==="institution"){const url=institutionPageUrl(choice.schoolCode,"/login");if(!url)throw new Error("Portal indisponível");window.location.replace(url+"#conta:"+choice.grant);return;}await selectStudentAccount(choice.grant);navigate(postAuthDestination(checkoutReturn || location.state?.from),{replace:true});}catch(error){setAlertData({type:"error",title:"Não foi possível abrir a conta",message:error.response?.data?.message||"Entre novamente para escolher a conta."});setChooser(null);}finally{setLoading(false);}};
   return (
     <main className="min-h-dvh bg-white text-slate-950 lg:grid lg:grid-cols-[minmax(0,.95fr)_minmax(0,1.05fr)]">
       {loading && <Loading/>}
@@ -82,7 +85,7 @@ export default function LoginPage() {
           <div className="col-start-2 flex h-16 w-[min(42vw,13rem)] min-w-0 items-center justify-center sm:h-20 [&_div]:h-full [&_div]:w-full [&_img]:h-full [&_img]:w-full [&_img]:object-contain">{tenant?.logo?<img src={tenant.logo} alt={tenant.name} className="max-h-12 max-w-40 object-contain" referrerPolicy="no-referrer"/>:<Logo variant="teal"/>}</div>
           <button type="button" onClick={()=>checkoutReturn?navigate(checkoutReturn):window.history.state?.idx>0?navigate(-1):navigate("/")} className="col-start-3 inline-flex shrink-0 items-center justify-self-end gap-1.5 rounded-lg px-2 py-2 text-sm font-semibold text-slate-500 hover:bg-teal-50 hover:text-teal-800 lg:hidden"><ArrowLeft className="size-4"/> Voltar</button>
         </header>
-          {accountAccess?<AccountAccessNotice key={accountAccess.supportToken} access={accountAccess} onBack={()=>setAccountAccess(null)}/>:<>
+          {chooser?<section><h1 className="text-[36px] font-extrabold tracking-tight text-[#102b3b]">Qual conta quer acessar?</h1><p className="mt-3 text-slate-500">Seus estudos e resultados ficam separados em cada ambiente.</p><div className="mt-7 space-y-3">{chooser.choices.map(choice=><button type="button" key={choice.grant} onClick={()=>chooseAccount(choice)} disabled={loading} className="flex w-full items-center justify-between gap-4 rounded-xl border border-slate-200 p-4 text-left transition hover:border-teal-600 hover:bg-teal-50"><span><span className="block text-base font-bold text-slate-900">{choice.name}</span><span className="mt-1 block text-xs text-slate-500">{choice.type==="institution"?"Conta institucional":"Conta individual"}</span></span><ArrowRight className="size-5 text-teal-700"/></button>)}</div>{chooser.canCreateIndividual&&<Link to={checkoutAuthPath("signup",checkoutReturn)} state={{infosLogin:{email},from:checkoutReturn}} className="mt-6 block text-sm font-bold text-teal-800 hover:underline">Criar minha conta individual Vestibule</Link>}<button type="button" onClick={()=>setChooser(null)} className="mt-6 text-sm font-semibold text-slate-500 hover:underline">Voltar ao login</button></section>:accountAccess?<AccountAccessNotice key={accountAccess.supportToken} access={accountAccess} onBack={()=>setAccountAccess(null)}/>:<>
           <div>
             {tenant&&<p className="mb-2 text-sm font-semibold text-[var(--inst-primary,#087E76)]">{tenant.name}</p>}<h1 className="text-[36px] font-extrabold leading-tight tracking-[-.045em] text-[#102b3b] sm:text-[42px]">{tenant?"Entre como aluno":"Bem-vindo de volta."}</h1>
             <p className="mt-3 text-[15px] leading-6 text-slate-500">{tenant?"Use o e-mail e a senha que você cadastrou para estudar.":"Entre na sua conta para continuar seus estudos."}</p>

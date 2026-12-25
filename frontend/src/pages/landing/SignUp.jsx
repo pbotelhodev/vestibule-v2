@@ -113,6 +113,7 @@ const RegisterPage = () => {
             <h1 className="text-[36px] font-extrabold leading-tight tracking-[-.045em] text-[#102b3b] sm:text-[42px]">Crie sua conta.</h1>
             <p className="mt-3 text-[15px] leading-6 text-slate-500">{tenant?"Crie sua conta e solicite vínculo com "+tenant.name+".":"Dê o primeiro passo na sua preparação. Comece seus estudos no Vestibule."}</p>
           </div>
+          <p className="mt-2 text-xs text-slate-500">Já possui uma conta Vestibule com este e-mail? Use a mesma senha para cadastrar outro ambiente.</p>
           <form onSubmit={handleRegister} className="mt-6 grid gap-x-4 gap-y-4 sm:grid-cols-2">
             <div className="min-w-0">
               <label htmlFor="signup-name" className="block text-sm font-semibold text-slate-800">Nome completo</label>

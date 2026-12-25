@@ -8,7 +8,8 @@ module.exports = async function attemptIdentity(req, res, next) {
     const token = authorization.match(/^Bearer ([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/i)?.[1];
     const session = await getSession(token);
     if (!session || req.tenantCode&&!await require("../services/institutionHost").studentAllowedOnTenant(require("../db/prisma"),session.student,req.tenantCode)) return res.status(401).json({ error: "Sessão inválida ou expirada.", message: "Sessão inválida ou expirada." });
-    const schoolAccount=session.student.studentType==="INSTITUTIONAL"&&Boolean(session.student.institutionCode);
+    const schoolAccount=session.student.accountScope?session.student.accountScope.startsWith("SCHOOL:"):session.student.studentType==="INSTITUTIONAL"&&Boolean(session.student.institutionCode);
+    if(session.student.accountScope&&schoolAccount&&!req.tenantCode)return res.status(401).json({message:"Acesse o portal da sua instituição."});
     const route=String(req.originalUrl||req.url||"").split("?")[0];
     const schoolRoute=/^\/api\/(?:student\/(?:school|address|media|email-change)|school-student|auth\/(?:me|logout|change-password|institution))(?:\/|$)/.test(route);
     const mainRead=/^\/api\/auth\/(?:me|logout)$/.test(route)&&((req.method==="GET"&&route.endsWith("/me"))||req.method==="POST"&&route.endsWith("/logout"));

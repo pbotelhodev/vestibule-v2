@@ -185,9 +185,9 @@ async function createStudent(db,actor,input){
  const passwordHash=await bcrypt.hash(assertPassword(body.password),12);
  return transaction(db,async tx=>{
   const ctx=await live(tx,actor);assertManager(ctx);assertEnrollmentAllowed(ctx);
-  const duplicate=await tx.student.findFirst({where:{email:{equals:email,mode:"insensitive"}},select:{id:true}});
+  const duplicate=await tx.student.findFirst({where:{email:{equals:email,mode:"insensitive"},accountScope:"SCHOOL:"+ctx.institution.id},select:{id:true}});
   if(duplicate)throw fail("Não é possível cadastrar este e-mail. Se o aluno já tem uma conta, peça que solicite o vínculo pelo próprio perfil.",409);
-  const item=await tx.student.create({data:{name,nickname,email,phone,passwordHash,role:"STUDENT",status:"ACTIVE",authProvider:"LOCAL",studentType:"INSTITUTIONAL",institutionCode:ctx.institution.institutionCode,planActive:"FREE"},select:studentSelect});
+  const item=await tx.student.create({data:{name,nickname,email,phone,passwordHash,role:"STUDENT",status:"ACTIVE",accountScope:"SCHOOL:"+ctx.institution.id,authProvider:"LOCAL",studentType:"INSTITUTIONAL",institutionCode:ctx.institution.institutionCode,planActive:"FREE"},select:studentSelect});
   const membership=await tx.institutionMembershipRequest.create({data:{studentId:item.id,institutionId:ctx.institution.id,status:"APPROVED",reviewedAt:new Date(),reviewedBy:ctx.member.id,reason:"Cadastro inicial pela instituição."},select:{id:true,status:true}});
   await audit(tx,ctx,"CREATE_PORTAL_STUDENT","STUDENT",item.id,{membershipId:membership.id});
   return {item,membership};
@@ -213,7 +213,7 @@ async function reviewMembership(db,actor,id,input){
   if(!row)throw fail("Solicitação não encontrada nesta instituição ou já analisada.",404);
   if(body.decision==="APPROVED"){
    assertEnrollmentAllowed(ctx);
-   const updated=await tx.student.updateMany({where:{id:row.studentId,role:"STUDENT",status:"ACTIVE",deletedAt:null,studentType:"INDIVIDUAL",institutionCode:null,membershipApplications:{none:{status:"APPROVED"}}},data:{institutionCode:ctx.institution.institutionCode,studentType:"INSTITUTIONAL"}});
+   const updated=await tx.student.updateMany({where:{id:row.studentId,role:"STUDENT",status:"ACTIVE",deletedAt:null,studentType:"INDIVIDUAL",accountScope:"SCHOOL:"+ctx.institution.id,institutionCode:null,membershipApplications:{none:{status:"APPROVED"}}},data:{institutionCode:ctx.institution.institutionCode,studentType:"INSTITUTIONAL"}});
    if(updated.count!==1)throw fail("O aluno não está disponível para este vínculo. Peça que verifique sua conta com o suporte.",409);
   }
   const changed=await tx.institutionMembershipRequest.updateMany({where:{id,institutionId:ctx.institution.id,status:"PENDING"},data:{status:body.decision,reviewedAt:new Date(),reviewedBy:ctx.member.id,reason:body.decision==="REJECTED"?reason:null}});
@@ -244,16 +244,17 @@ async function studentDetail(db,actor,id,query={}){
  assertId(id);const p=pageQuery(query);
  return readTx(db,async tx=>{
   const ctx=await live(tx,actor);assertViewingStudents(ctx);const isManager=manager(ctx);
-  const row=await tx.student.findFirst({where:{id,...institutionStudentWhere(ctx),...(!isManager?{status:"ACTIVE"}:{})},select:studentSelect});
+  const row=await tx.student.findFirst({where:{id,...institutionStudentWhere(ctx),...(!isManager?{status:"ACTIVE"}:{})},select:{...studentSelect,...(isManager?{personalAddress:{select:{data:true}}}:{})}});
   if(!row)throw fail("Aluno não encontrado nesta instituição.",404);
+  const item={...visibleStudent(row,isManager),...(isManager?{address:row.personalAddress?.data??null}:{})};
   const hasReports=reportsEnabled(ctx),where={studentId:id,institutionId:ctx.institution.id,deletedAt:null,simulation:subjectScope(ctx)};
-  if(!hasReports)return {item:visibleStudent(row,isManager),reportsAvailable:false,attempts:paginate([],0,p)};
+  if(!hasReports)return {item,reportsAvailable:false,attempts:paginate([],0,p)};
   const [rows,total]=await Promise.all([
    tx.attempt.findMany({where,select:{id:true,startedAt:true,finishedAt:true,finishedReason:true,simulation:{select:{title:true,publicId:true,subject:true,_count:{select:{questions:true}}}},answers:{select:{alternative:{select:{isCorrect:true}}}}},orderBy:[{finishedAt:"desc"},{id:"desc"}],skip:p.skip,take:p.take}),
    tx.attempt.count({where}),
   ]);
   const attempts=rows.map(a=>{const questions=a.simulation._count.questions,correct=a.answers.filter(x=>x.alternative?.isCorrect===true).length;return {id:a.id,startedAt:a.startedAt,finishedAt:a.finishedAt,finishedReason:a.finishedReason,simulationTitle:a.simulation.title,simulationPublicId:a.simulation.publicId,subject:a.simulation.subject,correctAnswers:correct,totalQuestions:questions,percentage:questions?Number((correct/questions*100).toFixed(2)):0};});
-  return {item:visibleStudent(row,isManager),reportsAvailable:true,attempts:paginate(attempts,total,p)};
+  return {item,reportsAvailable:true,attempts:paginate(attempts,total,p)};
  });
 }
 function assertPlatformAdmin(staff){if(!staff?.studentId||staff.active!==true||staff.removedAt||!hasStaffRole(staff,"ADMIN"))throw fail("Acesso exclusivo do administrador da plataforma.",403);}

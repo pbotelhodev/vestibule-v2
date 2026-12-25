@@ -5,7 +5,7 @@ import Logo from "../../components/ui/Logo";
 import BrandMotionLines from "../../components/ui/BrandMotionLines";
 import Alert from "../../components/ui/Alert";
 import AccountAccessNotice from "../landing/AccountAccessNotice";
-import {loginStudent} from "../../services/authServices";
+import {loginStudent,selectStudentAccount} from "../../services/authServices";
 import {clearPersonalSpace} from "../../services/studentSpace";
 
 import {getInstitutionToken,institutionLogin,institutionError} from "./institutionAuth";
@@ -20,6 +20,7 @@ export default function InstitutionTenantLogin({mode}){
 
  const [email,setEmail]=useState(location.state?.email??""),[password,setPassword]=useState(""),[show,setShow]=useState(false),[busy,setBusy]=useState(false),[alert,setAlert]=useState(location.state?.alert??null),[access,setAccess]=useState(null);
  useEffect(()=>{document.title=(tenant?.name||"Instituição")+" | Entrar";if(!student&&getInstitutionToken())navigate("/instituicao",{replace:true});},[tenant?.name,student,navigate]);
+ useEffect(()=>{if(!student||!tenant)return;const match=window.location.hash.match(/^#conta:([a-f0-9]{64})$/);if(!match)return;window.history.replaceState(window.history.state,"",window.location.pathname+window.location.search);setBusy(true);selectStudentAccount(match[1]).then(()=>navigate("/aluno",{replace:true})).catch(error=>setAlert({type:"error",title:"Seleção expirada",message:institutionError(error)})).finally(()=>setBusy(false));},[student,tenant,navigate]);
  async function submit(e){
   e.preventDefault();if(busy||!tenant)return;setBusy(true);setAlert(null);setAccess(null);
   try{

@@ -63,7 +63,8 @@ model Student {
   id                String        @id @default(uuid())
   name              String
   nickname          String?
-  email             String        @unique
+  email             String
+  accountScope      String        @default("PERSONAL")
   passwordHash      String?
   role              UserRole      @default(STUDENT)
   status            UserStatus    @default(ACTIVE)
@@ -89,6 +90,7 @@ model Student {
   targetCourse      String?
   targetScore       Int?
   sessions          StudentSession[]
+  loginGrants       StudentLoginGrant[]
   emailChangeRequest EmailChangeRequest?
   institutionPasswordReset InstitutionPasswordReset?
   staffAccess       StaffAccess?
@@ -104,7 +106,19 @@ model Student {
   ownedSimulations Simulation[] @relation("InstitutionOwnedSimulations")
   institutionAttempts Attempt[] @relation("InstitutionAttempts")
   supportTickets SupportTicket[]
+  @@unique([email, accountScope])
   @@index([planExpiresAt])
+}
+
+model StudentLoginGrant {
+  tokenHash String @id
+  studentId String
+  tenantId String?
+  fingerprint String
+  expiresAt DateTime
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  @@index([expiresAt])
+  @@index([studentId])
 }
 
 model StudentSession {

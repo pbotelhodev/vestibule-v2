@@ -8,10 +8,10 @@ export const registerStudent = async (data) => {
 };
 export const loginStudent = async (data) => {
   const response = await api.post("/auth/login", data);
-  clearPersonalSpace();
-  setSessionToken(response.data.token);
+  if(response.data.token){clearPersonalSpace();setSessionToken(response.data.token);}
   return response.data;
 };
+export const selectStudentAccount=async grant=>{const response=await api.post("/auth/select-account",{grant});clearPersonalSpace();setSessionToken(response.data.token);return response.data;};
 export const getMe = async () => {
   const response = await api.get("/auth/me");
   return response.data.student;

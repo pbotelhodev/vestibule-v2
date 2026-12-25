@@ -28,7 +28,7 @@ async function sendMail({to,stage,token}){
  }catch{throw fail("Não foi possível enviar o e-mail de confirmação. Tente novamente mais tarde.",503);}
 }
 const targetWhere={role:"STUDENT",status:"ACTIVE",deletedAt:null,staffAccess:{is:null},passwordHash:{not:null},NOT:{email:{endsWith:"@staff.vestibule.invalid"}}};
-const select={id:true,email:true,passwordHash:true};
+const select={id:true,email:true,passwordHash:true,accountScope:true};
 const expiry=()=>new Date(Date.now()+30*60*1000);
 async function transaction(db,fn){
  try{return await db.$transaction(fn,{isolationLevel:"Serializable"});}
@@ -72,7 +72,7 @@ async function choose(db,{token,newEmail,password}={},mailer=sendMail){
    const {request,student}=await getPending(tx,token,"CURRENT");
    if(!(await bcrypt.compare(password,student.passwordHash)))throw fail("Senha atual incorreta.");
    if(email===student.email)throw fail("Informe um e-mail diferente do atual.");
-   if(await tx.student.findUnique({where:{email},select:{id:true}}))throw fail("Este e-mail não está disponível.",409);
+   if(await tx.student.findFirst({where:{email:{equals:email,mode:"insensitive"},accountScope:student.accountScope},select:{id:true}}))throw fail("Este e-mail não está disponível.",409);
    const changed=await tx.emailChangeRequest.updateMany({where:{id:request.id,tokenHash:hash(token),stage:"CURRENT",expiresAt:{gt:new Date()}},data:{newEmail:email,stage:"NEW",tokenHash:nextHash,expiresAt:expiry()}});
    if(changed.count!==1)throw invalid();
    return request;
@@ -85,7 +85,7 @@ async function confirm(db,{token}={}){
  return transaction(db,async tx=>{
    const {request,student}=await getPending(tx,token,"NEW");
    if(!request.newEmail)throw invalid();
-   if(await tx.student.findUnique({where:{email:request.newEmail},select:{id:true}}))throw fail("Este e-mail não está disponível. Solicite outra troca.",409);
+   if(await tx.student.findFirst({where:{email:{equals:request.newEmail,mode:"insensitive"},accountScope:student.accountScope},select:{id:true}}))throw fail("Este e-mail não está disponível. Solicite outra troca.",409);
    const locked=await tx.emailChangeRequest.updateMany({where:{id:request.id,tokenHash:hash(token),stage:"NEW",expiresAt:{gt:new Date()},completedAt:null},data:{stage:"COMPLETED",tokenHash:hash(issue()),completedAt:new Date()}});
    if(locked.count!==1)throw invalid();
    const updated=await tx.student.updateMany({where:{id:student.id,email:request.currentEmail,...targetWhere},data:{email:request.newEmail,emailVerifiedAt:new Date()}});
