@@ -7,13 +7,15 @@
 .pd-device-controls button:focus-visible,.pd-play-control:focus-visible{outline:2px solid #087e76;outline-offset:2px}
 .pd-play-control{background:#fff;min-width:38px;min-height:38px;border:1px solid #dce9e7;color:#087e76}
 .pd-frame{position:relative;margin:0 auto;width:100%;overflow:hidden;border-radius:12px;background:#f7faf9;box-shadow:0 0 0 1px #dce7e6,0 10px 35px -20px #17423e60;isolation:isolate}
-.pd-real-screen{display:block;width:100%;height:100%;object-fit:contain;animation:pd-screen-appear .24s ease-out}
-@keyframes pd-screen-appear{from{opacity:.75}to{opacity:1}}
-.pd-pointer{position:absolute;pointer-events:none;color:#073d3b;z-index:10;opacity:0;transition:left .65s cubic-bezier(.18,.77,.26,1),top .65s cubic-bezier(.18,.77,.26,1),opacity .18s;transform:translate(-3px,-3px);will-change:left,top}
-.pd-pointer-show{opacity:1}.pd-pointer svg{filter:drop-shadow(0 2px 2px #002b284f)}.pd-pointer-click svg{transform:scale(.84);transition:transform .13s}
-.pd-pointer b{position:absolute;left:-7px;top:-6px;width:25px;height:25px;border:2px solid #14b8a6;border-radius:50%;opacity:0}.pd-pointer-click b{animation:pd-click .42s ease-out both}
+.pd-camera{position:absolute;inset:0;transform-origin:0 0;transition:transform 1.45s cubic-bezier(.22,.61,.36,1);will-change:transform}
+.pd-real-screen{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .6s cubic-bezier(.22,.61,.36,1);pointer-events:none;z-index:0}
+.pd-screen-previous{opacity:1;z-index:1}
+.pd-screen-active{opacity:1;z-index:2}
+.pd-pointer{position:absolute;pointer-events:none;color:#073d3b;z-index:10;opacity:0;transition:left 1.2s cubic-bezier(.42,0,.3,1),top 1.2s cubic-bezier(.42,0,.3,1),opacity .3s;transform:translate(-3px,-3px);will-change:left,top}
+.pd-pointer-show{opacity:1}.pd-pointer svg{filter:drop-shadow(0 2px 2px #002b284f)}.pd-pointer-click svg{transform:scale(.84);transition:transform .18s}
+.pd-pointer b{position:absolute;left:-7px;top:-6px;width:25px;height:25px;border:2px solid #14b8a6;border-radius:50%;opacity:0}.pd-pointer-click b{animation:pd-click .5s ease-out both}
 @keyframes pd-click{from{opacity:.9;transform:scale(.6)}to{opacity:0;transform:scale(1.9)}}
-.pd-touch{transform:translate(-50%,-50%)}.pd-touch i{display:block;width:21px;height:21px;border:2px solid #fff;background:#087e7690;border-radius:50%;box-shadow:0 0 0 1px #087e7650}.pd-touch b{left:-2px;top:-2px}
+.pd-touch{transform:translate(-50%,-50%)}.pd-touch i{display:block;width:21px;height:21px;border:2px solid #fff;background:#087e7690;border-radius:50%;box-shadow:0 0 0 1px #087e7650}.pd-touch b{left:-2px;top:-2px}.pd-touch i{transition:transform .2s ease}.pd-touch.pd-pointer-click i{transform:scale(.78)}
 .pd-mode-tablet .pd-pointer svg{width:18px;height:18px}
 .pd-progress{display:flex;justify-content:center;gap:5px;margin-top:12px}.pd-progress span{width:15px;height:3px;border-radius:3px;background:#dce9e6;transition:width .3s,background .3s}.pd-progress .pd-progress-active{width:27px;background:#087e76}
 @media(max-width:390px){.pd-device-controls button{font-size:11px;padding:7px 6px;gap:4px}.pd-device-controls button svg{width:14px;height:14px}.pd-controls{gap:5px}}

@@ -3,8 +3,19 @@
     "dashboard": {
       "file": "desktop-dashboard.webp",
       "coordinate": [
-        17.01,
+        27.58,
         30.13
+      ]
+    },
+    "insights": {
+      "file": "desktop-insights.webp",
+      "coordinate": null
+    },
+    "priority": {
+      "file": "desktop-priority.webp",
+      "coordinate": [
+        19.58,
+        84.19
       ]
     },
     "catalog": {
@@ -25,26 +36,18 @@
       "file": "desktop-exam.webp",
       "coordinate": [
         64.25,
-        59.59
+        52.48
       ]
     },
     "selected": {
       "file": "desktop-selected.webp",
       "coordinate": [
         87.29,
-        96.16
+        89.04
       ]
     },
     "result": {
       "file": "desktop-result.webp",
-      "coordinate": null
-    },
-    "insights": {
-      "file": "desktop-insights.webp",
-      "coordinate": null
-    },
-    "priority": {
-      "file": "desktop-priority.webp",
       "coordinate": null
     }
   },
@@ -52,8 +55,19 @@
     "dashboard": {
       "file": "tablet-dashboard.webp",
       "coordinate": [
-        31.28,
+        53.29,
         26.48
+      ]
+    },
+    "insights": {
+      "file": "tablet-insights.webp",
+      "coordinate": null
+    },
+    "priority": {
+      "file": "tablet-priority.webp",
+      "coordinate": [
+        34.01,
+        50.12
       ]
     },
     "catalog": {
@@ -87,14 +101,6 @@
     "result": {
       "file": "tablet-result.webp",
       "coordinate": null
-    },
-    "insights": {
-      "file": "tablet-insights.webp",
-      "coordinate": null
-    },
-    "priority": {
-      "file": "tablet-priority.webp",
-      "coordinate": null
     }
   },
   "mobile": {
@@ -102,7 +108,18 @@
       "file": "mobile-dashboard.webp",
       "coordinate": [
         61.2,
-        38.93
+        44.34
+      ]
+    },
+    "insights": {
+      "file": "mobile-insights.webp",
+      "coordinate": null
+    },
+    "priority": {
+      "file": "mobile-priority.webp",
+      "coordinate": [
+        38.24,
+        50.13
       ]
     },
     "catalog": {
@@ -116,7 +133,7 @@
       "file": "mobile-instructions.webp",
       "coordinate": [
         60.37,
-        97.89
+        92.78
       ]
     },
     "exam": {
@@ -135,14 +152,6 @@
     },
     "result": {
       "file": "mobile-result.webp",
-      "coordinate": null
-    },
-    "insights": {
-      "file": "mobile-insights.webp",
-      "coordinate": null
-    },
-    "priority": {
-      "file": "mobile-priority.webp",
       "coordinate": null
     }
   }

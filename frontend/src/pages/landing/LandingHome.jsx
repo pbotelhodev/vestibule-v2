@@ -90,7 +90,7 @@ const LandingPage = () => {
     </div>
   </section>
 
-      <section id="como-funciona" className="border-b border-teal-100 bg-white py-12 sm:py-16">
+      <section id="como-funciona" className="scroll-mt-24 border-b border-teal-100 bg-white py-12 sm:py-16">
         <div className="mx-auto w-full max-w-7xl px-5 sm:px-8 xl:px-12 2xl:max-w-360">
           <div className="grid items-end gap-5 border-b border-teal-100 pb-8 lg:grid-cols-[1.1fr_1fr] lg:gap-16">
             <div><span className={markups.replace("w-[148px]","w-[185px]")}>Da prática à evolução</span><h2 className="mt-4 max-w-2xl text-3xl font-extrabold leading-tight tracking-tight text-[#102b3b] sm:text-4xl lg:text-5xl">Cada questão é um passo rumo à sua aprovação.</h2></div>
@@ -107,7 +107,7 @@ const LandingPage = () => {
         </div>
       </section>
 
-      <section id="solucoes" className="relative mx-auto flex w-full max-w-7xl flex-col justify-center px-5 py-12 sm:px-8 sm:py-16 xl:px-12 2xl:max-w-360"><div className={markups}>Soluções</div><div className="mt-4 flex flex-col items-start gap-3"><h2 className="max-w-2xl text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl lg:text-5xl">Para quem estuda.<br/>Para quem acompanha.</h2><p className="max-w-xl text-sm leading-6 text-slate-500 sm:text-base">Uma plataforma, dois caminhos para transformar a preparação em progresso.</p></div>
+      <section id="solucoes" className="scroll-mt-24 relative mx-auto flex w-full max-w-7xl flex-col justify-center px-5 py-12 sm:px-8 sm:py-16 xl:px-12 2xl:max-w-360"><div className={markups}>Soluções</div><div className="mt-4 flex flex-col items-start gap-3"><h2 className="max-w-2xl text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl lg:text-5xl">Para quem estuda.<br/>Para quem acompanha.</h2><p className="max-w-xl text-sm leading-6 text-slate-500 sm:text-base">Uma plataforma, dois caminhos para transformar a preparação em progresso.</p></div>
         <div className="mt-8 grid gap-4 lg:grid-cols-2 lg:gap-6">
           {solutions.map(s=>{const dark=s.key==="institution";return <article key={s.key} className={"relative flex flex-col overflow-hidden rounded-2xl border p-6 sm:p-8 "+(dark?"isolate border-[#073D3B] bg-[#073D3B] text-white":"border-slate-200 bg-white text-slate-950")}>
             {dark && <BrandMotionLines dark className="-z-10"/>}
@@ -119,7 +119,7 @@ const LandingPage = () => {
         </div>
       </section>
 
-      <section id="recursos" className="border-y border-slate-100 bg-slate-50/75 py-12 sm:py-16">
+      <section id="recursos" className="scroll-mt-24 border-y border-slate-100 bg-slate-50/75 py-12 sm:py-16">
         <div className="mx-auto w-full max-w-7xl px-5 sm:px-8 xl:px-12 2xl:max-w-360"><div className={markups}>Recursos</div><h2 className="mt-4 max-w-2xl text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl lg:text-5xl">Mais foco.<br/>Menos distrações.</h2><p className="mt-4 max-w-xl text-sm leading-6 text-slate-600 sm:text-base">Ferramentas para estudar, visualizar resultados e organizar o acompanhamento pedagógico em um só lugar.</p>
           <div className="mt-10 grid grid-cols-1 gap-0 overflow-hidden rounded-2xl border border-slate-200 bg-white sm:grid-cols-2 lg:grid-cols-3">
             {recursos.map((r,index)=><article key={r.title} className={"min-w-0 p-6 sm:p-8 "+(index!==recursos.length-1?"border-b border-slate-100":"")+" sm:border-r lg:border-r"}><div className="flex items-center justify-between gap-3"><r.Icon className="size-6 text-teal-800" strokeWidth={1.8}/><span className="text-xs font-semibold tracking-widest text-slate-400">{String(index+1).padStart(2,"0")}</span></div><h3 className="mt-5 text-lg font-bold tracking-tight">{r.title}</h3><p className="mt-2 max-w-xs text-sm leading-6 text-slate-500">{r.description}</p></article>)}
@@ -165,7 +165,7 @@ const LandingPage = () => {
         </section>
 
         {/* Perguntas frequentes */}
-        <section id="perguntas" className="relative mx-auto w-full max-w-7xl border-t border-dotted border-teal-100 px-5 py-12 sm:px-8 sm:py-16 xl:px-12 2xl:max-w-360"><div className="grid gap-10 lg:grid-cols-[.72fr_1.28fr] lg:gap-16">
+        <section id="perguntas" className="scroll-mt-24 relative mx-auto w-full max-w-7xl border-t border-dotted border-teal-100 px-5 py-12 sm:px-8 sm:py-16 xl:px-12 2xl:max-w-360"><div className="grid gap-10 lg:grid-cols-[.72fr_1.28fr] lg:gap-16">
         <div><div className={markups.replace("w-[148px]","w-[190px]")+" whitespace-nowrap"}>Perguntas frequentes</div><h2 className="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-5xl">Dúvidas antes de começar?</h2><p className="mt-4 max-w-sm text-sm leading-6 text-slate-600 sm:text-base">Entenda como o Vestibule funciona para alunos, escolas, cursinhos e equipes pedagógicas.</p></div>
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">{faqs.map((faq,index)=><details name="vestibule-faq" key={faq.question} className={"group p-5 sm:px-6 "+(index>0?"border-t border-slate-200":"")}><summary className="flex cursor-pointer list-none items-start justify-between gap-4 text-sm font-semibold text-slate-950 sm:text-base [&::-webkit-details-marker]:hidden"><span>{faq.question}</span><ChevronDown className="mt-0.5 size-5 shrink-0 text-teal-800 transition group-open:rotate-180"/></summary><p className="mt-3 pr-6 text-sm leading-6 text-slate-500">{faq.answer}</p></details>)}</div>
       </div></section>

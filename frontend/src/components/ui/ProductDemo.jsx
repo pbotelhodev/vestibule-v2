@@ -10,9 +10,9 @@ const devices=[
   { key:"mobile",label:"Celular",Icon:Smartphone,width:288,height:640,sourceWidth:864,sourceHeight:1920 },
 ];
 const captions={
-  dashboard:"Painel Premium do Vestibule com o progresso de Pedro.",
+  dashboard:"Painel Premium do Vestibule com o progresso de Lucas.",
   insights:"Desempenho por matéria, Matemática com 94% de aproveitamento e Geografia para revisar.",
-  priority:"Recomendações personalizadas de Pedro: revisar Geografia.",
+  priority:"Recomendações personalizadas de Lucas: revisar Geografia.",
   catalog:"Catálogo de simulados do Vestibule.",
   instructions:"Orientações para iniciar o simulado de Geografia.",
   exam:"Questão de cartografia, com alternativas.",
@@ -21,17 +21,18 @@ const captions={
 };
 // Each cursor target comes from the real button bounds at capture time.
 const stages=[
-  {frame:"dashboard",ms:2500},
-  {frame:"insights",ms:2200},
-  {frame:"priority",ms:1800},
-  {frame:"dashboard",ms:650},
-  {frame:"dashboard",ms:850,pointer:true},
-  {frame:"dashboard",ms:220,pointer:true,click:true},
-  {frame:"catalog",ms:1300},{frame:"catalog",ms:850,pointer:true},{frame:"catalog",ms:220,pointer:true,click:true},
-  {frame:"instructions",ms:1500},{frame:"instructions",ms:850,pointer:true},{frame:"instructions",ms:220,pointer:true,click:true},
-  {frame:"exam",ms:1600},{frame:"exam",ms:850,pointer:true},{frame:"exam",ms:220,pointer:true,click:true},
-  {frame:"selected",ms:1100},{frame:"selected",ms:850,pointer:true},{frame:"selected",ms:220,pointer:true,click:true},
-  {frame:"result",ms:3100},
+  {frame:"dashboard",ms:2300,zoom:1.035,focus:[55,40]},
+  {frame:"dashboard",ms:1450,pointer:true,zoom:1.09},
+  {frame:"dashboard",ms:520,pointer:true,click:true,zoom:1.09},
+  {frame:"insights",ms:2900,zoom:1.075,focus:[56,48]},
+  {frame:"priority",ms:1800,zoom:1.055,focus:[57,45]},
+  {frame:"priority",ms:1450,pointer:true,zoom:1.09},
+  {frame:"priority",ms:520,pointer:true,click:true,zoom:1.09},
+  {frame:"catalog",ms:1600},{frame:"catalog",ms:1450,pointer:true,zoom:1.11},{frame:"catalog",ms:520,pointer:true,click:true,zoom:1.11},
+  {frame:"instructions",ms:1500},{frame:"instructions",ms:1450,pointer:true,zoom:1.1},{frame:"instructions",ms:520,pointer:true,click:true,zoom:1.1},
+  {frame:"exam",ms:1800},{frame:"exam",ms:1450,pointer:true,zoom:1.12},{frame:"exam",ms:520,pointer:true,click:true,zoom:1.12},
+  {frame:"selected",ms:1300},{frame:"selected",ms:1450,pointer:true,zoom:1.1},{frame:"selected",ms:520,pointer:true,click:true,zoom:1.1},
+  {frame:"result",ms:3400,zoom:1.055,focus:[55,30]},
 ];
 const detectDevice=()=>typeof window==="undefined"||window.innerWidth>=1024?"desktop":window.innerWidth>=640?"tablet":"mobile";
 const reducedMotion=()=>typeof window!=="undefined"&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -58,13 +59,28 @@ export default function ProductDemo(){
   function selectMode(key){setSelection(key);setStep(0);}
   const group=picture==="dashboard"||picture==="insights"||picture==="priority"?"dashboard":picture==="catalog"?"catalog":picture==="result"?"result":"exam";
   const showPointer=Boolean(stage.pointer&&coords);
+  // Retain the last pointer position while it is hidden, so the next arrival
+  // travels from the previous position instead of appearing at its destination.
+  const lastTarget=stages.slice(0,step+1).reverse().find(item=>item.pointer&&manifest[mode]?.[item.frame]?.coordinate);
+  const pointerCoords=lastTarget?manifest[mode][lastTarget.frame].coordinate:[48,42];
+  const previousPicture=stages.slice(0,step).reverse().find(item=>item.frame!==picture)?.frame ?? (step===0?"result":picture);
+  const zoomMotion=mode==="mobile"?.7:mode==="tablet"?.85:1;
+  const zoom=1+((stage.zoom??1)-1)*zoomMotion;
+  const focus=stage.focus??coords??[50,50];
+  const motionStyle={transform:`translate3d(${-(zoom-1)*focus[0]}%, ${-(zoom-1)*focus[1]}%, 0) scale(${zoom})`};
+
   return <figure className="product-demo">
     <div className="pd-controls"><div className="pd-device-controls" role="group" aria-label="Dispositivo da demonstração">{devices.map(({key,label,Icon})=><button type="button" key={key} aria-pressed={mode===key} onClick={()=>selectMode(key)}>{createElement(Icon,{size:16})}{label}</button>)}</div><button type="button" className="pd-play-control" onClick={()=>setPaused(old=>!old)} aria-label={paused?"Reproduzir demonstração":"Pausar demonstração"} title={paused?"Reproduzir":"Pausar"}>{paused?<Play size={17}/>:<Pause size={17}/>}</button></div>
     <div ref={frameRef} className={"pd-frame pd-mode-"+mode} data-demo-frame={picture} style={{maxWidth:device.width,aspectRatio:`${device.width}/${device.height}`}}>
-      <img className="pd-real-screen" key={mode+"-"+picture} src={urlFor(mode,picture)} alt={captions[picture]} width={device.sourceWidth} height={device.sourceHeight} decoding="async" draggable="false"/>
-      <div aria-hidden="true" className={"pd-pointer"+(showPointer?" pd-pointer-show":"")+(stage.click?" pd-pointer-click":"")+(mode==="mobile"?" pd-touch":"")} style={{left:(coords?.[0]??50)+"%",top:(coords?.[1]??50)+"%"}}>{mode==="mobile"?<i/>:<MousePointer2 size={23} fill="#073d3b" stroke="#fff" strokeWidth={1.6}/>}<b key={step}/></div>
+      <div className="pd-camera" key={mode} style={motionStyle}>
+        {Object.keys(captions).filter(frame=>visible||frame===picture||frame===previousPicture).map(frame=><img
+          key={frame} className={"pd-real-screen"+(frame===picture?" pd-screen-active":frame===previousPicture?" pd-screen-previous":"")}
+          src={urlFor(mode,frame)} alt={frame===picture?captions[frame]:""} aria-hidden={frame!==picture}
+          width={device.sourceWidth} height={device.sourceHeight} decoding="async" draggable="false"/>)}
+        <div aria-hidden="true" className={"pd-pointer"+(showPointer?" pd-pointer-show":"")+(stage.click?" pd-pointer-click":"")+(mode==="mobile"?" pd-touch":"")} style={{left:pointerCoords[0]+"%",top:pointerCoords[1]+"%"}}>{mode==="mobile"?<i/>:<MousePointer2 size={23} fill="#073d3b" stroke="#fff" strokeWidth={1.6}/>}<b key={step}/></div>
+      </div>
     </div>
     <div className="pd-progress" aria-hidden="true">{["dashboard","catalog","exam","result"].map(item=><span key={item} className={group===item?"pd-progress-active":""}/>)}</div>
-    <figcaption className="sr-only">Capturas da interface real com dados fictícios de Pedro, em uma demonstração em loop. Não cria tentativas nem envia dados à plataforma.</figcaption>
+    <figcaption className="sr-only">Capturas da interface real com dados fictícios de Lucas, em uma demonstração em loop. Não cria tentativas nem envia dados à plataforma.</figcaption>
   </figure>;
 }

@@ -1,5 +1,3 @@
-/* eslint-disable react-hooks/set-state-in-effect */
-
 /* Tools */
 import { useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
@@ -50,6 +48,21 @@ const Header = () => {
 
   const closeMenu = () => setMenuOpen(false);
 
+  const handleNavClick = (event, path) => {
+    if (!path.startsWith("#")) { closeMenu(); return; }
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    closeMenu();
+    // Wait for the mobile menu to unlock document scrolling before positioning.
+    navigate({ pathname: "/", hash: path }, { preventScrollReset: true });
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      document.getElementById(path.slice(1))?.scrollIntoView({
+        block: "start",
+        behavior: "instant",
+      });
+    }));
+  };
+
   const handlePortalClick = () => {
     closeMenu();
 
@@ -90,6 +103,7 @@ const Header = () => {
             <a
               key={item.path}
               href={item.path}
+              onClick={(event) => handleNavClick(event, item.path)}
               className="
                 group relative overflow-hidden whitespace-nowrap rounded-xl px-2.5 py-2
                 text-sm font-bold text-slate-500 transition-all duration-300
@@ -184,7 +198,7 @@ const Header = () => {
                 <a
                   key={item.path}
                   href={item.path}
-                  onClick={closeMenu}
+                  onClick={(event) => handleNavClick(event, item.path)}
                   className="
                     group relative overflow-hidden rounded-2xl px-4 py-3
                     text-sm font-bold text-[#102b3b] transition-all duration-300
