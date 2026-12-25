@@ -4,8 +4,9 @@ import { ArrowLeft, ArrowRight, Check, CheckCircle2, CreditCard, LockKeyhole, Qr
 import Logo from "../../components/ui/Logo";
 import { usePageTitle } from "../../components/hooks/usePageTitle";
 import { userPlansData } from "../../services/userPlans";
-import { checkoutPath, checkoutAuthPath, checkoutAccountGaps, isCheckoutPhoneValid, subscriptionMode } from "../../services/checkout";
-import { getMe, updateMe } from "../../services/authServices";
+import { checkoutPath, checkoutAccountGaps, isCheckoutPhoneValid, subscriptionMode } from "../../services/checkout";
+import { getMe, updateMe, logoutStudent } from "../../services/authServices";
+import CheckoutAccount from "./CheckoutAccount";
 import { getSessionToken } from "../../services/authSession";
 import { formatPhone, digitsOnly } from "../../services/formatters";
 import { individualBilling, money, premiumUpgradeQuote } from "../../services/pricing";
@@ -84,6 +85,9 @@ export default function Checkout() {
   const [student, setStudent] = useState(null);
   const [status, setStatus] = useState(() => getSessionToken() ? "loading" : "guest");
   const [retry, setRetry] = useState(0);
+  const accountSection=useRef(null);
+  const focusAccount=()=>{accountSection.current?.scrollIntoView({behavior:"smooth",block:"start"});accountSection.current?.querySelector("input,button")?.focus({preventScroll:true});};
+  const switchAccount=async()=>{setStatus("loading");try{await logoutStudent();}catch{/* local session cleared by logoutStudent */}finally{setRetry(n=>n+1);}};
   const [paymentNotice, setPaymentNotice] = useState(false);
   const [couponInput,setCouponInput] = useState(readPendingCoupon);
   const [requestedCoupon,setRequestedCoupon] = useState(readPendingCoupon);
@@ -123,11 +127,11 @@ export default function Checkout() {
     let active = true;
     const onExpired = () => { if(active) {setStudent(null);setStatus("guest");setContactPhone("");setContactName("");setEditingPhone(false);setPaymentNotice(false);} };
     window.addEventListener("vestibule:session-expired", onExpired);
-    const verifyExpiry = () => { if (!getSessionToken()) { onExpired(); return; } getMe().then(account => { if(active) setStudent(account); }).catch(error=>{ if(active && error.response?.status === 401) onExpired(); }); };
+    const verifyExpiry = () => { if (!getSessionToken()) { onExpired(); return; } getMe().then(account => { if(active && account.accountScope==="PERSONAL" && account.role==="STUDENT") setStudent(account); }).catch(error=>{ if(active && error.response?.status === 401) onExpired(); }); };
     window.addEventListener("focus", verifyExpiry);
     if (getSessionToken()) {
       setStatus("loading");
-      getMe().then(account => { if(active) {setStudent(account);setContactPhone(formatPhone(account.phone));setContactName(account.name || "");setStatus("ready");} }).catch(error => {
+      getMe().then(account => { if(active) {if(account.accountScope!=="PERSONAL"||account.role!=="STUDENT"){setStudent(null);setStatus("restricted");return;}setStudent(account);setContactPhone(formatPhone(account.phone));setContactName(account.name || "");setStatus("ready");} }).catch(error => {
         if(active) setStatus(error.response?.status === 401 ? "guest" : "error");
       });
     } else onExpired();
@@ -186,12 +190,12 @@ export default function Checkout() {
           </div>
           <Link to="/planos?view=user" className={"text-sm font-semibold hover:underline "+theme.accent}>Alterar plano <ArrowRight className="ml-1 inline size-4"/></Link>
         </div>
-        <div className="grid items-stretch gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,.9fr)] lg:gap-12">
-          <section className={card+" flex flex-col justify-start border-t border-slate-200 pt-6 lg:pt-7"}>
+        <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,.9fr)] lg:gap-12">
+          <section ref={accountSection} className={card+" flex scroll-mt-4 flex-col justify-start border-t border-slate-200 pt-6 lg:pt-7"}>
             <h2 className="text-xl font-bold tracking-tight text-[#102b3b]">Sua conta</h2>
             {status === "loading" ? <div aria-label="Carregando conta" className="mt-4 space-y-3 motion-safe:animate-pulse"><div className="h-4 w-3/5 rounded bg-slate-100"/><div className="h-4 w-4/5 rounded bg-slate-100"/></div> :
               status === "error" ? <div className="mt-4 rounded-xl border border-amber-100 bg-amber-50 p-4 text-sm text-amber-900">Não foi possível verificar sua conta. <button onClick={()=>setRetry(n=>n+1)} type="button" className="font-semibold underline">Tentar novamente</button></div> :
-              status === "ready" ? <div className="mt-4 rounded-xl border border-slate-200 bg-[#f7fbfa] p-4">
+              status === "restricted" ? <div className="mt-4 rounded-xl border border-amber-100 bg-amber-50 p-4 text-sm text-amber-900">Esta assinatura precisa de uma conta individual. <button type="button" onClick={switchAccount} className="font-bold underline">Trocar conta</button></div> : status === "ready" ? <div className="mt-4 rounded-xl border border-slate-200 bg-[#f7fbfa] p-4">
                 <div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="break-words font-semibold text-blue-950">{student.name}</p><p className="mt-1 break-all text-sm text-slate-600">{student.email}</p>{student.phone && <p className="mt-1 text-sm text-slate-600">{formatPhone(student.phone)}</p>}</div>{accountComplete && <CheckCircle2 className={"size-5 shrink-0 "+theme.accent} aria-label="Dados completos"/>}</div>
                 <p className="mt-3 text-xs font-medium text-slate-500">Plano atual: <span className="capitalize text-slate-900">{student.planActive}</span></p>
                 {missing.includes("email") && <p role="alert" className="mt-3 text-sm text-amber-800">Confira seu e-mail cadastrado antes de continuar.</p>}
@@ -209,14 +213,9 @@ export default function Checkout() {
                 ) : (
                   <button type="button" onClick={()=>{setEditingPhone(true);setContactSaved(false);setPaymentNotice(false);}} className={"mt-3 text-xs font-bold hover:underline "+theme.accent}>Editar telefone</button>
                 )}
+                <button type="button" onClick={switchAccount} className="mt-3 block text-xs font-bold text-slate-500 hover:underline">Usar outra conta</button>
                 {contactSaved && <p role="status" className="mt-2 text-xs font-semibold text-emerald-700">Dados atualizados.</p>}
-              </div> : <div className="mt-4">
-                <p className="text-sm leading-6 text-slate-600">Entre ou crie sua conta para vincular a assinatura ao seu perfil e preservar seu histórico.</p>
-                <div className="mt-4 grid gap-2 sm:grid-cols-2">
-                  <Link to={checkoutAuthPath("login", path)} state={{from:path}} className={"flex min-h-11 items-center justify-center rounded-xl px-4 text-sm font-bold text-white "+theme.button}>Entrar</Link>
-                  <Link to={checkoutAuthPath("signup", path)} state={{from:path}} className={"flex min-h-11 items-center justify-center rounded-xl border px-4 text-sm font-bold hover:bg-slate-50 "+theme.border+" "+theme.accent}>Criar minha conta</Link>
-                </div>
-              </div>}
+              </div> : <CheckoutAccount onAuthenticated={()=>setRetry(n=>n+1)}/>}
             {activePlan === "pro" && <section className="mt-5 rounded-2xl border border-teal-100 bg-teal-50/50 p-4 sm:p-5">
               <p className="text-xs font-semibold text-teal-800">Seu Pro já está ativo</p>
               <h3 className="mt-1 text-lg font-bold tracking-tight text-blue-950">Continue evoluindo, sem perder seu investimento.</h3>
@@ -270,7 +269,7 @@ export default function Checkout() {
               <p className="mt-4 flex items-start gap-2 text-xs leading-5 text-slate-500"><LockKeyhole className="mt-0.5 size-3.5 shrink-0"/> Os dados do cartão serão tratados exclusivamente pelo provedor de pagamentos.</p>
             </fieldset>
           </section>
-          <aside className="relative isolate flex min-w-0 flex-col overflow-hidden rounded-3xl bg-[#073D3B] p-6 text-white sm:p-8 lg:p-9">
+          <aside className="relative isolate flex min-w-0 flex-col overflow-hidden rounded-3xl lg:sticky lg:top-6 bg-[#073D3B] p-6 text-white sm:p-8 lg:p-9">
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
               <div className="absolute -right-[42%] -top-[25%] aspect-square w-[96%] rotate-[-20deg] rounded-[44%] border border-white/10 bg-[#115853]/65"/>
               <svg viewBox="0 0 400 200" fill="none" className="absolute right-0 top-0 h-44 w-72 opacity-30">
@@ -298,7 +297,7 @@ export default function Checkout() {
                   <button type="button" onClick={applyCoupon} disabled={couponRetained||!normalizePromoCode(couponInput)||couponPending} className="shrink-0 rounded-xl bg-white/15 px-4 text-sm font-semibold text-white hover:bg-white/25 disabled:opacity-50">Aplicar</button>
                 </div>
                 {(requestedCoupon||couponPending||couponRetained||couponCurrent?.error) && <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs"><p role="status" className={couponCurrent?.error?"text-rose-200":"text-[#9DEBDD]"}>{couponPending?"Conferindo cupom…":couponCurrent?.error|| (couponCurrent?.quote&&!pricing.couponCode?"Cupom não aplicado: confira o valor do plano.":pricing.couponCode?(couponRetained?"Desconto de 5% vinculado à sua conta.":billing==="monthly"?"5% de desconto nesta e nas próximas mensalidades.":"Cupom aplicado: 5% de desconto."):status==="guest"?"Entre na sua conta para validar o cupom.":"Cupom aguardando validação.")}</p>{requestedCoupon&&!couponRetained&&<button type="button" onClick={removeCoupon} className="font-semibold text-teal-50/90 underline">Remover</button>}{!requestedCoupon&&couponCurrent?.error&&<button type="button" onClick={()=>setCouponAttempt(n=>n+1)} className="font-semibold text-teal-50/90 underline">Tentar novamente</button>}</div>}
-                {requestedCoupon&&status==="guest"&&<Link to={checkoutAuthPath("login",path)} state={{from:path}} className="mt-2 inline-block text-xs font-semibold text-[#9DEBDD] underline">Entrar e validar cupom</Link>}
+                {requestedCoupon&&status==="guest"&&<button type="button" onClick={focusAccount} className="mt-2 inline-block text-xs font-semibold text-[#9DEBDD] underline">Entrar e validar cupom</button>}
               </div>
               {pricing.couponDiscount>0 && <div className="mt-3 flex items-center justify-between gap-3 text-sm font-semibold text-[#9DEBDD]"><span>Cupom {pricing.couponCode} (5%)</span><span>− {money(pricing.couponDiscount)}</span></div>}
               <div className="mt-4" aria-live="polite">
@@ -318,7 +317,7 @@ export default function Checkout() {
                 {upgradeQuote?.remainingCredit > 0 && <p className="mt-2 text-xs text-teal-50/85">Saldo excedente: {money(upgradeQuote.remainingCredit)}, a preservar como crédito.</p>}
                 <p className="mt-2 text-xs text-teal-50/75">{upgradeQuote?.confirmed ? "Crédito calculado sobre o valor e os dias do período pago." : upgradeQuote ? "Simulação pela tarifa padrão ("+upgradeQuote.reference+"). O valor definitivo depende do histórico de pagamento confirmado." : "O valor pago pelo período restante será descontado do novo plano após confirmar o histórico financeiro."}</p>
               </div>}
-              {status === "guest" ? <Link to={checkoutAuthPath("login", path)} state={{from:path}} className={summaryAction}>Entrar para continuar <ArrowRight className="size-4"/></Link> :
+              {status === "guest" ? <button type="button" onClick={focusAccount} className={summaryAction}>Entrar para continuar <ArrowRight className="size-4"/></button> :
 
               <button type="button" disabled={!accountComplete || savingContact || couponPending || Boolean(couponCurrent?.error)} onClick={()=>setPaymentNotice(true)} className={summaryAction}>{status === "ready" && !accountComplete ? "Complete seus dados" : actionLabel}<ArrowRight className="size-4"/></button>}
 
