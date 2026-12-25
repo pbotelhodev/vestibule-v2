@@ -11,10 +11,10 @@ export const PUBLIC_PAGES = {
   },
   "/enterprise": {
     label: "Instituições",
-    title: "Vestibule para instituições | Simulados e gestão pedagógica",
-    description: "Plataforma de simulados digitais para escolas e cursinhos, com ferramentas para equipes pedagógicas, desempenho por matéria e acompanhamento dos estudantes.",
-    heading: "Simulados digitais para escolas e cursinhos",
-    sections: [["Avaliações", "Crie simulados personalizados e acompanhe resultados das turmas."],["Acompanhamento pedagógico", "Consulte dados de aprendizagem por matéria e estudante para orientar ações pedagógicas."],["Proposta institucional", "Conheça os recursos e solicite uma proposta de acordo com as necessidades da instituição."]]
+    title: "Simulados e gestão pedagógica para instituições | Vestibule",
+    description: "Avaliações digitais, desempenho por matéria, portal institucional personalizado e recursos modulares para escolas e cursinhos. Consulte a proposta por aluno ativo.",
+    heading: "Avaliações digitais e acompanhamento pedagógico para escolas e cursinhos",
+    sections: [["Avaliações próprias e catálogo Vestibule", "Crie avaliações da instituição e contrate o catálogo conforme os recursos necessários."],["Acompanhamento pedagógico", "Organize perfis de gestão, professores e estudantes, consulte resultados e acompanhe dificuldades por matéria."],["Portal da sua instituição", "Personalize a identidade visual e acesse um ambiente institucional em subdomínio próprio."],["Proposta institucional", "Conheça a contratação modular por aluno ativo e solicite uma proposta."]]
   },
   "/planos": {
     label: "Planos",

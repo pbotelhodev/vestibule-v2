@@ -1,572 +1,105 @@
-/* Imports Tools */
 import {
-  ArrowRight,
-  BarChart3,
-  CheckCircle2,
-  ClipboardList,
-  GraduationCap,
-  LineChart,
-  Sparkles,
-  UsersRound,
-  X,
+  ArrowDown, ArrowRight, ArrowUpRight, BarChart3, BookOpenCheck, Building2,
+  Check, ChevronDown, ClipboardList, GraduationCap, LockKeyhole,
+  Monitor, Palette, Play, UsersRound, X,
 } from "lucide-react";
 import { Link } from "react-router-dom";
-import { useEffect, useRef, useState } from "react";
-
-/* Imports Components */
+import { createElement, useEffect, useRef, useState } from "react";
 import Logo from "../../components/ui/Logo";
 import Demo from "../../components/ui/demo";
 import BrandMotionLines from "../../components/ui/BrandMotionLines";
-
-const EnterprisePage = () => {
-  const [demoActive, setDemoActive] = useState(false);
-  const demoTrigger = useRef(null);
-  const demoClose = useRef(null);
-
-  useEffect(() => {
-    if (!demoActive) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    demoClose.current?.focus();
-    const handleKey = (event) => {
-      if (event.key === "Escape") setDemoActive(false);
-      if (event.key === "Tab") {
-        event.preventDefault();
-        demoClose.current?.focus();
-      }
-    };
-    document.addEventListener("keydown", handleKey);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      document.removeEventListener("keydown", handleKey);
-      demoTrigger.current?.focus();
-    };
-  }, [demoActive]);
-
-  const proposalPath = "/planos?view=enterprise#proposta-institucional";
-  const contactHref = "mailto:pbotelhodev@gmail.com?subject=Proposta%20institucional%20Vestibule";
-
-  return (
-    <main className="relative isolate min-h-dvh overflow-x-hidden bg-white text-slate-900">
-      {/* Editorial background, retaining the institutional hero and mockup. */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-0 h-[min(100dvh,850px)] overflow-hidden bg-linear-to-b from-[#f7faf9] to-white">
-        <BrandMotionLines />
-        <div className="absolute inset-0 bg-[linear-gradient(rgba(7,61,59,0.025)_1px,transparent_1px),linear-gradient(90deg,rgba(7,61,59,0.025)_1px,transparent_1px)] bg-size-[40px_40px]"/>
-      </div>
-
-      {/* Header */}
-      <header className="relative z-20 border-b border-slate-100 bg-white/85 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-6xl h-18 items-center justify-between gap-3 px-4 sm:px-6 xl:px-8 2xl:max-w-360">
-          <Link to="/" className="min-w-0 shrink [&_img]:h-11 sm:[&_img]:h-15">
-            <Logo variant="teal" />
-          </Link>
-
-          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-            <Link
-              to="/instituicao/login"
-              className="inline-flex min-h-10 items-center justify-center whitespace-nowrap rounded-xl bg-teal-700 px-3 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-teal-600 sm:px-5 sm:py-2.5"
-            >
-              Entrar
-            </Link>
-
-            <Link to={proposalPath}
-              className="inline-flex min-h-10 items-center justify-center whitespace-nowrap rounded-xl border border-teal-200 bg-white px-2.5 py-2 text-xs font-bold text-teal-800 transition hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-teal-600 sm:px-4 sm:text-sm"
-            >
-              Solicitar proposta
-            </Link>
-          </div>
-        </div>
-      </header>
-
-      {/* Hero */}
-      <section className="relative z-10 mx-auto grid max-w-6xl items-center gap-10 px-4 py-12 text-center sm:px-6 sm:py-16 xl:min-h-[calc(100dvh-72px)] xl:grid-cols-[1fr_0.9fr] xl:gap-10 xl:px-8 xl:py-8 xl:text-left 2xl:max-w-360 2xl:min-h-[calc(100dvh-72px)] 2xl:gap-16 2xl:py-12">
-        {/* Content */}
-        <div className="mx-auto max-w-3xl xl:mx-0 xl:max-w-none">
-
-          <h1 className="mx-auto max-w-3xl text-4xl leading-[1.05] font-bold tracking-[-.045em] text-[#102b3b] sm:text-5xl xl:mx-0 xl:text-5xl 2xl:text-6xl">
-            Simulados inteligentes para acompanhar alunos com <span className="text-[#087E76]">mais clareza.</span>
-          </h1>
-
-          <p className="mx-auto mt-4 max-w-2xl text-base leading-7 text-slate-600 sm:text-lg sm:leading-8 xl:mx-0 xl:text-sm xl:leading-6 2xl:mt-5 2xl:text-lg 2xl:leading-8">
-            O Vestibule conecta a preparação dos alunos ao trabalho pedagógico:
-            simulados digitais, desempenho por matéria e evolução individual,
-            em uma experiência simples para escolas, cursinhos e instituições.
-          </p>
-
-          <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row xl:mt-6 xl:justify-start 2xl:mt-8">
-            <button
-              type="button"
-              ref={demoTrigger}
-              onClick={() => {
-                setDemoActive(true);
-              }}
-              className=" cursor-pointer group inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-3 text-sm font-bold text-white shadow-sm shadow-teal-950/10 transition hover:-translate-y-0.5 hover:bg-teal-600 hover:shadow-xl hover:shadow-teal-950/15 xl:py-2.5 2xl:py-3"
-            >
-              Ver demonstração
-              <ArrowRight className="size-4 transition group-hover:translate-x-0.5" />
-            </button>
-
-            <Link
-              to="/planos"
-              state={{ view: "enterprise" }}
-              className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-bold text-slate-600 shadow-sm transition hover:-translate-y-0.5 hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700 hover:shadow-md xl:py-2.5 2xl:py-3"
-            >
-              Ver planos institucionais
-            </Link>
-          </div>
-
-          <div className="mx-auto mt-6 grid max-w-xl gap-3 sm:grid-cols-3 xl:mx-0 2xl:mt-8 2xl:max-w-2xl">
-            <div className="rounded-3xl border border-slate-200 bg-white/85 p-3 shadow-sm shadow-teal-950/5 backdrop-blur-xl 2xl:p-4">
-              <p className="text-xl font-bold text-blue-950 2xl:text-2xl">
-                Simulados
-              </p>
-
-              <p className="mt-1 text-xs leading-5 text-slate-600">
-                preparação online
-              </p>
-            </div>
-
-            <div className="rounded-3xl border border-slate-200 bg-white/85 p-3 shadow-sm shadow-teal-950/5 backdrop-blur-xl 2xl:p-4">
-              <p className="text-xl font-bold text-teal-700 2xl:text-2xl">
-                Turmas
-              </p>
-
-              <p className="mt-1 text-xs leading-5 text-slate-600">
-                organização pedagógica
-              </p>
-            </div>
-
-            <div className="rounded-3xl border border-slate-200 bg-white/85 p-3 shadow-sm shadow-teal-950/5 backdrop-blur-xl 2xl:p-4">
-              <p className="text-xl font-bold text-teal-700 2xl:text-2xl">
-                Resultados
-              </p>
-
-              <p className="mt-1 text-xs leading-5 text-slate-600">
-                evolução por matéria
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Mockup */}
-        <div className="mx-auto w-full max-w-2xl rounded-4xl border border-slate-200 bg-white/90 p-4 text-left shadow-2xl shadow-teal-950/10 backdrop-blur-xl sm:p-5 xl:max-w-xl xl:p-4 2xl:max-w-none 2xl:p-5">
-          <div className="relative isolate overflow-hidden rounded-3xl bg-[#073D3B] p-4 text-white shadow-xl shadow-teal-950/10 2xl:p-5">
-            <BrandMotionLines dark className="-z-10"/>
-            <div className="flex items-center justify-between gap-4">
-              <p className="text-xs font-bold text-white/70">
-                Visão institucional
-              </p>
-
-              <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-white">
-                Demonstração
-              </span>
-            </div>
-
-            <h3 className="mt-3 text-3xl font-bold tracking-tight 2xl:mt-4 2xl:text-4xl">
-              1.248 alunos
-            </h3>
-
-            <p className="mt-1 text-sm text-white/70">
-              exemplo de acompanhamento em simulados
-            </p>
-          </div>
-
-          <div className="mt-4 grid gap-3 sm:grid-cols-2 2xl:gap-4">
-            <div className="rounded-3xl border border-slate-200 bg-white p-4 2xl:p-5">
-              <p className="text-xs font-bold text-slate-600">Turmas ativas</p>
-
-              <h4 className="mt-2 text-2xl font-bold text-blue-950 2xl:text-3xl">
-                32
-              </h4>
-            </div>
-
-            <div className="rounded-3xl border border-slate-200 bg-white p-4 2xl:p-5">
-              <p className="text-xs font-bold text-slate-600">Acerto médio</p>
-
-              <h4 className="mt-2 text-2xl font-bold text-teal-700 2xl:text-3xl">
-                74%
-              </h4>
-            </div>
-          </div>
-
-          <div className="mt-3 rounded-3xl border border-slate-200 bg-white p-4 2xl:mt-4 2xl:p-5">
-            <div className="flex items-center justify-between gap-4">
-              <p className="text-xs font-bold uppercase tracking-[0.2em] text-teal-700">
-                Evolução geral
-              </p>
-
-              <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-600">
-                +12%
-              </span>
-            </div>
-
-            <div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-100">
-              <div className="h-full w-[78%] rounded-full bg-linear-to-r from-teal-700 via-teal-500 to-amber-400" />
-            </div>
-          </div>
-
-          <div className="mt-3 rounded-3xl border border-teal-100 bg-teal-50/70 p-4 2xl:mt-4">
-            <div className="flex items-start gap-3">
-              <div className="flex size-6 shrink-0 items-center text-teal-700">
-                <Sparkles className="size-5" />
-              </div>
-
-              <div>
-                <p className="text-sm font-bold text-blue-950">
-                  Dados prontos para decisão
-                </p>
-
-                <p className="mt-1 text-xs leading-5 text-slate-600">
-                  Coordenação, professores e alunos olhando para a mesma
-                  evolução, com menos ruído.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Benefícios */}
-      <section
-        id="beneficios"
-        className="relative z-10 mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-14 xl:px-8 xl:py-14 2xl:max-w-360 2xl:py-20"
-      >
-        <div className="max-w-2xl">
-
-          <h2 className="text-3xl font-bold tracking-tight text-blue-950 sm:text-4xl xl:text-4xl 2xl:text-5xl">
-            Benefícios para sua instituição
-          </h2>
-
-          <p className="mt-4 text-sm leading-6 text-slate-600 sm:text-base sm:leading-7 xl:max-w-xl">
-            Proposta de uma plataforma para transformar simulados em dados úteis para a
-            coordenação, professores e alunos.
-          </p>
-        </div>
-
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:mt-8 xl:grid-cols-4 2xl:mt-10">
-          <article className="rounded-3xl border border-slate-200 bg-white/90 p-5 shadow-sm shadow-teal-950/5 backdrop-blur-xl transition hover:-translate-y-1 hover:border-teal-200 hover:shadow-xl hover:shadow-teal-950/10 xl:p-5 2xl:p-6">
-            <div className="flex size-8 items-center text-teal-700">
-              <UsersRound className="size-5" />
-            </div>
-
-            <h3 className="mt-4 text-base font-bold text-blue-950 2xl:mt-5 2xl:text-lg">
-              Gestão de turmas
-            </h3>
-
-            <p className="mt-2 text-sm leading-6 text-slate-600">
-              Organize alunos, professores e turmas em uma estrutura simples
-              para acompanhar a rotina da instituição.
-            </p>
-          </article>
-
-          <article className="rounded-3xl border border-slate-200 bg-white/90 p-5 shadow-sm shadow-teal-950/5 backdrop-blur-xl transition hover:-translate-y-1 hover:border-teal-200 hover:shadow-xl hover:shadow-teal-950/10 xl:p-5 2xl:p-6">
-            <div className="flex size-8 items-center text-teal-700">
-              <ClipboardList className="size-5" />
-            </div>
-
-            <h3 className="mt-4 text-base font-bold text-blue-950 2xl:mt-5 2xl:text-lg">
-              Simulados personalizados
-            </h3>
-
-            <p className="mt-2 text-sm leading-6 text-slate-600">
-              Aplique simulados para turmas específicas e acompanhe
-              participação, desempenho e evolução.
-            </p>
-          </article>
-
-          <article className="rounded-3xl border border-slate-200 bg-white/90 p-5 shadow-sm shadow-teal-950/5 backdrop-blur-xl transition hover:-translate-y-1 hover:border-teal-200 hover:shadow-xl hover:shadow-teal-950/10 xl:p-5 2xl:p-6">
-            <div className="flex size-8 items-center text-teal-700">
-              <BarChart3 className="size-5" />
-            </div>
-
-            <h3 className="mt-4 text-base font-bold text-blue-950 2xl:mt-5 2xl:text-lg">
-              Relatórios claros
-            </h3>
-
-            <p className="mt-2 text-sm leading-6 text-slate-600">
-              Visualize resultados por aluno, turma, matéria e período com dados
-              prontos para decisões pedagógicas.
-            </p>
-          </article>
-
-          <article className="rounded-3xl border border-slate-200 bg-white/90 p-5 shadow-sm shadow-teal-950/5 backdrop-blur-xl transition hover:-translate-y-1 hover:border-teal-200 hover:shadow-xl hover:shadow-teal-950/10 xl:p-5 2xl:p-6">
-            <div className="flex size-8 items-center text-teal-700">
-              <LineChart className="size-5" />
-            </div>
-
-            <h3 className="mt-4 text-base font-bold text-blue-950 2xl:mt-5 2xl:text-lg">
-              Acompanhamento institucional
-            </h3>
-
-            <p className="mt-2 text-sm leading-6 text-slate-600">
-              Tenha uma visão geral da evolução dos alunos e identifique
-              dificuldades antes que elas virem lacunas maiores.
-            </p>
-          </article>
-        </div>
-      </section>
-
-      {/* Como funciona */}
-      <section className="relative z-10 mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-14 xl:px-8 xl:py-14 2xl:max-w-360 2xl:py-20">
-        <div className="grid gap-8 xl:grid-cols-[0.9fr_1.1fr] xl:items-center 2xl:gap-10">
-          <div>
-
-            <h2 className="text-3xl font-bold tracking-tight text-blue-950 sm:text-4xl xl:text-4xl 2xl:text-5xl">
-              Da aplicação do simulado ao acompanhamento pedagógico.
-            </h2>
-
-            <p className="mt-4 max-w-xl text-sm leading-6 text-slate-600 sm:text-base sm:leading-7">
-              A ideia é deixar a operação mais leve: a instituição organiza as
-              turmas, aplica simulados e acompanha os resultados com clareza.
-            </p>
-
-            <Link to={proposalPath}
-              className="mt-7 inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-3 text-sm font-bold text-white shadow-sm shadow-teal-950/10 transition hover:-translate-y-0.5 hover:bg-teal-600 hover:shadow-xl hover:shadow-teal-950/15 xl:py-2.5 2xl:py-3"
-            >
-              Conversar sobre implantação <ArrowRight className="size-4" /></Link>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-3 xl:gap-4 2xl:gap-5">
-            <article className="rounded-3xl border border-slate-200 bg-white/90 p-5 shadow-sm shadow-teal-950/5 backdrop-blur-xl xl:p-5 2xl:p-6">
-              <div className="flex size-8 items-center text-teal-700">
-                <GraduationCap className="size-5" />
-              </div>
-
-              <p className="mt-4 text-xs font-bold uppercase tracking-[0.2em] text-slate-400">
-                Etapa 01
-              </p>
-
-              <h3 className="mt-2 text-base font-bold text-blue-950 2xl:text-lg">
-                Organize turmas
-              </h3>
-
-              <p className="mt-2 text-sm leading-6 text-slate-600">
-                Estruture alunos, professores e grupos de estudo de forma
-                simples.
-              </p>
-            </article>
-
-            <article className="rounded-3xl border border-slate-200 bg-white/90 p-5 shadow-sm shadow-teal-950/5 backdrop-blur-xl xl:p-5 2xl:p-6">
-              <div className="flex size-8 items-center text-teal-700">
-                <ClipboardList className="size-5" />
-              </div>
-
-              <p className="mt-4 text-xs font-bold uppercase tracking-[0.2em] text-slate-400">
-                Etapa 02
-              </p>
-
-              <h3 className="mt-2 text-base font-bold text-blue-950 2xl:text-lg">
-                Aplique simulados
-              </h3>
-
-              <p className="mt-2 text-sm leading-6 text-slate-600">
-                Direcione provas por turma, objetivo ou período de preparação.
-              </p>
-            </article>
-
-            <article className="rounded-3xl border border-slate-200 bg-white/90 p-5 shadow-sm shadow-teal-950/5 backdrop-blur-xl xl:p-5 2xl:p-6">
-              <div className="flex size-8 items-center text-teal-700">
-                <BarChart3 className="size-5" />
-              </div>
-
-              <p className="mt-4 text-xs font-bold uppercase tracking-[0.2em] text-slate-400">
-                Etapa 03
-              </p>
-
-              <h3 className="mt-2 text-base font-bold text-blue-950 2xl:text-lg">
-                Acompanhe dados
-              </h3>
-
-              <p className="mt-2 text-sm leading-6 text-slate-600">
-                Veja evolução por aluno, turma, matéria e dificuldade.
-              </p>
-            </article>
-          </div>
-        </div>
-      </section>
-
-      {/* Destaque */}
-      <section className="relative z-10 mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-14 xl:px-8 xl:py-14 2xl:max-w-360 2xl:py-20">
-        <div className="overflow-hidden rounded-4xl border border-slate-200 bg-white/90 shadow-2xl shadow-teal-950/10 backdrop-blur-xl">
-          <div className="grid xl:grid-cols-[0.9fr_1.1fr]">
-            <div className="relative isolate overflow-hidden bg-linear-to-br from-teal-800 via-teal-700 to-cyan-700 p-6 text-white sm:p-8 xl:p-8 2xl:p-10">
-              {/* Detalhes visuais */}
-              <div className="absolute inset-0 -z-10 bg-[linear-gradient(rgba(255,255,255,0.08)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.08)_1px,transparent_1px)] bg-size-[34px_34px] opacity-35" />
-              <div className="absolute -top-24 -right-24 -z-10 size-72 rounded-full bg-white/12 blur-2xl" />
-              <div className="absolute -bottom-28 -left-24 -z-10 size-72 rounded-full bg-teal-400/35 blur-3xl" />
-              <div className="absolute top-10 right-10 -z-10 size-28 rounded-full border border-white/15" />
-              <div className="absolute bottom-12 right-20 -z-10 size-2 rounded-full bg-amber-300/80" />
-              <div className="absolute top-28 left-12 -z-10 size-1.5 rounded-full bg-white/70" />
-
-              <h2 className="text-3xl font-bold tracking-tight sm:text-4xl xl:text-4xl">
-                Menos achismo. Mais clareza sobre onde agir.
-              </h2>
-
-              <p className="mt-4 text-sm leading-6 text-white/75 sm:text-base sm:leading-7">
-                A instituição consegue identificar padrões de dificuldade,
-                acompanhar evolução e orientar professores com base em dados.
-              </p>
-            </div>
-
-            <div className="grid gap-4 bg-white p-6 sm:p-8 xl:grid-cols-2 xl:p-8 2xl:p-10">
-              <div className="rounded-3xl border border-slate-200 bg-slate-50 p-5">
-                <CheckCircle2 className="size-5 text-teal-700" />
-
-                <h3 className="mt-4 text-base font-bold text-blue-950">
-                  Visão por turma
-                </h3>
-
-                <p className="mt-2 text-sm leading-6 text-slate-600">
-                  Entenda quais turmas precisam de reforço em cada área do
-                  conhecimento.
-                </p>
-              </div>
-
-              <div className="rounded-3xl border border-slate-200 bg-slate-50 p-5">
-                <CheckCircle2 className="size-5 text-teal-700" />
-
-                <h3 className="mt-4 text-base font-bold text-blue-950">
-                  Visão por aluno
-                </h3>
-
-                <p className="mt-2 text-sm leading-6 text-slate-600">
-                  Acompanhe evolução individual e ajude o aluno a estudar com
-                  mais direção.
-                </p>
-              </div>
-
-              <div className="rounded-3xl border border-slate-200 bg-slate-50 p-5">
-                <CheckCircle2 className="size-5 text-teal-700" />
-
-                <h3 className="mt-4 text-base font-bold text-blue-950">
-                  Visão por matéria
-                </h3>
-
-                <p className="mt-2 text-sm leading-6 text-slate-600">
-                  Veja quais conteúdos concentram mais erros e merecem atenção.
-                </p>
-              </div>
-
-              <div className="rounded-3xl border border-slate-200 bg-slate-50 p-5">
-                <CheckCircle2 className="size-5 text-teal-700" />
-
-                <h3 className="mt-4 text-base font-bold text-blue-950">
-                  Relatórios objetivos
-                </h3>
-
-                <p className="mt-2 text-sm leading-6 text-slate-600">
-                  Dados organizados para coordenação, professores e
-                  responsáveis.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* CTA */}
-      <section
-        id="contato"
-        className="relative z-10 mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-14 xl:px-8 xl:py-14 2xl:max-w-360 2xl:py-20"
-      >
-        <div className="relative isolate overflow-hidden rounded-4xl bg-[#073D3B] p-6 text-white shadow-2xl shadow-teal-950/15 sm:p-8 xl:p-8 2xl:p-14">
-          <BrandMotionLines dark className="-z-10"/>
-          <div className="grid gap-8 xl:grid-cols-[1fr_auto] xl:items-center">
-            <div>
-
-              <h2 className="max-w-3xl text-3xl font-bold tracking-tight sm:text-4xl xl:text-4xl 2xl:text-5xl">
-                Leve o Vestibule para sua escola, cursinho ou instituição.
-              </h2>
-
-              <p className="mt-4 max-w-2xl text-sm leading-6 text-white/75 sm:text-base sm:leading-7">
-                Fale com nossa equipe para entender o melhor formato para sua
-                operação, quantidade de alunos e necessidade pedagógica.
-              </p>
-            </div>
-
-            <Link to={proposalPath}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#9DEBDD] px-5 py-3 text-sm font-bold text-[#073D3B] shadow-sm transition hover:-translate-y-0.5 hover:bg-[#BCF5EB] hover:shadow-xl xl:py-2.5 2xl:py-3"
-            >
-              Solicitar proposta
-              <ArrowRight className="size-4" />
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      <footer className="relative z-20 border-t border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 py-6 text-center sm:px-6 md:flex-row md:text-left xl:px-8 2xl:max-w-360">
-          <p className="text-sm text-slate-600">
-            © {new Date().getFullYear()} Vestibule. Todos os direitos
-            reservados.
-          </p>
-
-          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm font-medium text-slate-600">
-            <Link to="/" className="transition hover:text-teal-700">Página inicial</Link>
-
-            <a href={contactHref} className="transition hover:text-teal-700">
-              Contato
-            </a>
-
-            <Link to="/#perguntas" className="transition hover:text-teal-700">Dúvidas frequentes</Link>
-          </div>
-
-          <p className="text-sm text-slate-600">
-            Desenvolvido por{" "}
-            <a
-              href="https://smarttex.com.br"
-              target="_blank"
-              rel="noreferrer"
-              className="font-bold text-teal-700 transition hover:text-teal-600"
-            >
-              Smarttex
-            </a>
-          </p>
-        </div>
-      </footer>
-      {demoActive && (
-        <div role="dialog" aria-modal="true" aria-label="Demonstração institucional" className="fixed inset-0 z-9999 h-dvh overflow-hidden bg-slate-950/75 px-3 py-3 backdrop-blur-md sm:px-4 sm:py-4 xl:px-5 xl:py-5">
-          {/* Overlay */}
-          <button
-            type="button"
-            aria-label="Fechar demonstração" tabIndex={-1}
-            onClick={() => setDemoActive(false)}
-            className="absolute inset-0 cursor-default"
-          />
-
-          {/* Conteúdo */}
-          <div className="relative z-10 mx-auto flex h-full w-full max-w-6xl flex-col">
-            {/* Header do modal */}
-            <div className="mb-2 flex shrink-0 items-center justify-between gap-3 rounded-3xl border border-white/10 bg-white/10 px-3 py-2 text-white shadow-2xl backdrop-blur-xl sm:rounded-full sm:px-4 xl:mb-3 xl:px-5">
-              <div className="min-w-0">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/45 sm:text-xs">
-                  Demonstração
-                </p>
-
-                <h2 className="truncate text-sm font-semibold sm:text-base">
-                  Prévia institucional · dados demonstrativos
-                </h2>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setDemoActive(false)}
-                className=" cursor-pointer grid size-9 shrink-0 place-items-center rounded-full border border-white/10 bg-white/10 text-white transition hover:-translate-y-0.5 hover:bg-white/20 2xl:size-10"
-                aria-label="Fechar modal" ref={demoClose}
-              >
-                <X className="size-4 2xl:size-5" />
-              </button>
-            </div>
-
-            {/* Palco do monitor */}
-            <div className="flex min-h-0 flex-1 items-start justify-center overflow-y-auto [scrollbar-color:#0f766e_transparent]">
-              <Demo />
-            </div>
-          </div>
-        </div>
-      )}
-    </main>
-  );
-};
-
-export default EnterprisePage;
+import { usePageTitle } from "../../components/hooks/usePageTitle";
+import { enterpriseBase, money } from "../../services/pricing";
+
+const proposalPath="/planos?view=enterprise#proposta-institucional";
+const primary="inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#087E76] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#076961] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700";
+const outline="inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-bold text-[#073D3B] transition hover:border-teal-300 hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700";
+const shell="mx-auto w-full max-w-[1320px] px-5 sm:px-8 lg:px-12";
+const headline="text-[clamp(2rem,4.2vw,3.25rem)] font-bold leading-[1.1] tracking-[-.045em] text-[#102b3b]";
+const sections=[
+  {id:"plataforma",label:"Plataforma"},
+  {id:"avaliacoes",label:"Avaliações"},
+  {id:"implantacao",label:"Implantação"},
+  {id:"precos",label:"Valores"},
+];
+const profiles=[
+  {id:"gestao",label:"Direção e coordenação",title:"Uma visão que ajuda a decidir.",text:"A gestão acompanha a evolução do trabalho pedagógico em um ambiente organizado, com dados por aluno e avaliação e recortes por período.",items:["Indicadores e desempenho institucional","Gestão de estudantes e equipe pedagógica","Identificação de conteúdos que precisam de atenção"],menu:["Visão geral","Desempenho","Estudantes","Equipe"],focus:"Desempenho por matéria"},
+  {id:"docencia",label:"Professores",title:"Menos dispersão, mais direção para ensinar.",text:"Planeje avaliações digitais, reúna questões e acompanhe como os estudantes responderam. Use esses resultados para preparar a próxima aula.",items:["Criação de simulados e banco de questões","Tempo de prova configurável","Resultados, assuntos e acompanhamento das entregas"],menu:["Visão geral","Avaliações","Banco de questões","Resultados"],focus:"Avaliações e aprendizagem"},
+  {id:"estudo",label:"Estudantes",title:"Um lugar para praticar e acompanhar o próprio progresso.",text:"O aluno acessa o ambiente da escola, realiza as avaliações disponíveis e consulta o próprio histórico. A preparação fica organizada no mesmo lugar.",items:["Simulados disponíveis no ambiente escolar","Histórico, resultados e correção","Ranking exclusivo da instituição, quando aplicável"],menu:["Início","Simulados","Desempenho","Ranking"],focus:"Seu próximo simulado"}
+];
+const faq=[
+ ["O que está incluso na base institucional?","Cadastro de alunos, professores e turmas, acompanhamento básico, ambiente exclusivo e implantação guiada. Os módulos adicionais são selecionados conforme a necessidade."],
+ ["Podemos criar avaliações próprias e utilizar as do Vestibule?","Sim. A proposta permite selecionar ambos os recursos, ou somente o que a instituição precisa. O catálogo e os demais módulos dependem da contratação."],
+ ["A escola terá um endereço próprio?","O portal institucional utiliza um subdomínio, com identidade visual personalizada e acessos separados de acordo com a instituição."],
+ ["Como o preço é calculado?","O preço base é por aluno ativo por mês. Módulos adicionais compõem o valor da proposta; as opções mensal e anual estão na página de planos institucionais."],
+ ["Como os alunos e professores acessam?","Cada pessoa possui um perfil no ambiente institucional; as permissões dependem de seu papel. A gestão organiza o acesso dos usuários e seus vínculos."],
+ ["Como funciona a aprovação das avaliações?","Avaliações oficiais do Vestibule seguem o fluxo de revisão e aprovação da equipe; as avaliações próprias são administradas pelo ambiente institucional, conforme as permissões e regras disponíveis."],
+ ["Preciso instalar um programa?","A plataforma funciona no navegador, em computadores, tablets e celulares compatíveis. Não é necessária uma instalação dedicada para o uso web."],
+ ["Como recebo uma proposta?","Informe os dados da instituição, a quantidade de alunos e os módulos desejados na página de proposta. A equipe comercial analisa a solicitação e entra em contato."],
+];
+
+function ProposalButton({children="Solicitar proposta",className=primary}){
+ return <Link to={proposalPath} state={{view:"enterprise"}} className={className}>{children}<ArrowRight className="size-4 shrink-0"/></Link>;
+}
+
+function PortalPreview({profile=profiles[0],compact=false}){
+ const Icon=profile.id==="docencia"?ClipboardList:profile.id==="estudo"?GraduationCap:BarChart3;
+ return <figure className="min-w-0">
+  <div className="overflow-hidden rounded-[22px] border border-slate-200 bg-white text-slate-900 shadow-2xl shadow-[#073D3B]/12">
+   <div className="flex items-center gap-2 border-b border-slate-200 bg-[#f8faf9] px-3 py-2.5 sm:px-4"><div aria-hidden="true" className="flex gap-1"><span className="size-1.5 rounded-full bg-slate-300"/><span className="size-1.5 rounded-full bg-slate-300"/><span className="size-1.5 rounded-full bg-slate-300"/></div><div className="mx-auto flex min-w-0 items-center gap-1.5 rounded-md bg-white px-3 py-1 text-[10px] font-medium text-slate-500"><LockKeyhole className="size-3 shrink-0 text-teal-700"/><span className="truncate">suaescola.vestibule.com.br</span></div><Monitor className="size-3.5 shrink-0 text-slate-400"/></div>
+   <div className={"grid min-w-0 "+(compact?"grid-cols-[54px_minmax(0,1fr)] sm:grid-cols-[112px_minmax(0,1fr)]":"grid-cols-[56px_minmax(0,1fr)] sm:grid-cols-[145px_minmax(0,1fr)]")}>
+    <aside aria-label="Menu ilustrativo" className="border-r border-slate-100 p-2 sm:p-3"><div className="mb-5 flex items-center gap-2"><span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#087E76] text-white"><Building2 className="size-4"/></span><span className="hidden min-w-0 text-[11px] font-bold leading-4 sm:block">Sua instituição</span></div><div className="space-y-2">{profile.menu.map((m,i)=><div key={m} className={"flex items-center gap-2 rounded-lg px-2 py-2 "+(i===0?"bg-teal-50 text-teal-800":"text-slate-500")}><span className={"size-2 shrink-0 rounded-full border "+(i===0?"border-teal-700 bg-teal-600":"border-slate-400")}/><span className="hidden text-[10px] font-semibold sm:inline">{m}</span></div>)}</div></aside>
+    <div className="min-w-0 bg-[#f5f8f7] p-3 sm:p-5"><div className="flex items-center justify-between gap-3"><div><p className="text-[10px] font-medium text-teal-700">Ambiente pedagógico</p><h3 className="mt-1 text-base font-bold tracking-tight sm:text-xl">{profile.focus}</h3></div><span className="grid size-8 shrink-0 place-items-center rounded-full bg-teal-100 text-teal-800">{createElement(Icon,{className:"size-4"})}</span></div>
+     {profile.id==="gestao"?<><div className="mt-4 grid grid-cols-2 gap-2"><div className="rounded-lg border border-slate-200 bg-white p-2.5 sm:p-3"><span className="text-[10px] text-slate-500">Estudantes</span><div className="mt-1 text-xs font-bold sm:text-sm">Acompanhamento</div><div aria-hidden="true" className="mt-3 h-1.5 w-3/4 rounded bg-teal-100"/></div><div className="rounded-lg border border-slate-200 bg-white p-2.5 sm:p-3"><span className="text-[10px] text-slate-500">Avaliações</span><div className="mt-1 text-xs font-bold sm:text-sm">Resultados</div><div aria-hidden="true" className="mt-3 h-1.5 w-2/3 rounded bg-teal-100"/></div></div><div className="mt-2 rounded-lg border border-slate-200 bg-white p-3 sm:mt-3"><div className="flex items-center justify-between"><p className="text-xs font-bold">Mapa de aprendizagem</p><span className="text-[9px] text-slate-500">Ilustrativo</span></div><div className="mt-3 space-y-3" aria-hidden="true">{[["Matemática","w-4/5"],["Linguagens","w-3/5"],["Ciências","w-2/5"]].map(([m,w])=><div key={m} className="grid grid-cols-[72px_minmax(0,1fr)] items-center gap-2"><span className="truncate text-[10px] text-slate-600">{m}</span><div className="h-2 rounded-full bg-slate-100"><div className={"h-full rounded-full bg-[#18A39A] "+w}/></div></div>)}</div></div></>:profile.id==="docencia"?<div className="mt-4 rounded-xl border border-slate-200 bg-white p-3 sm:p-4"><h4 className="text-xs font-bold">Fluxo de avaliação</h4><div className="mt-3 space-y-2">{["Montar questões","Configurar o tempo","Disponibilizar avaliação","Consultar resultados"].map((m,i)=><div key={m} className="flex items-center gap-2 rounded-md bg-[#f3f8f7] p-2 text-[11px]"><span className="grid size-5 shrink-0 place-items-center rounded-full bg-teal-100 text-[10px] font-bold text-teal-800">{i+1}</span>{m}</div>)}</div></div>:<div className="mt-4 rounded-xl border border-slate-200 bg-white p-3 sm:p-4"><p className="text-[10px] font-semibold text-teal-700">Meu ambiente escolar</p><h4 className="mt-2 text-sm font-bold">Preparação em andamento</h4><div className="mt-3 grid gap-2">{["Realizar simulados","Consultar histórico","Acompanhar desempenho"].map(m=><div key={m} className="flex items-center justify-between gap-2 rounded-md border border-slate-100 p-2 text-[11px] font-semibold">{m}<ArrowRight className="size-3 text-teal-700"/></div>)}</div></div>}
+     <p className="mt-3 text-[9px] leading-4 text-slate-500">Prévia ilustrativa do ambiente, sem dados de alunos.</p>
+    </div>
+   </div>
+  </div>
+  <figcaption className="mt-3 text-center text-xs leading-5 text-slate-500">Identidade visual e recursos variam conforme a instituição e os módulos contratados.</figcaption>
+ </figure>;
+}
+
+function DemoDialog({onClose}){
+ const ref=useRef(null);
+ useEffect(()=>{const node=ref.current;node.showModal();return()=>{if(node.open)node.close();};},[]);
+ return <dialog ref={ref} onCancel={e=>{e.preventDefault();onClose();}} aria-labelledby="demo-title" className="m-auto max-h-[94dvh] w-[calc(100%-1.5rem)] max-w-6xl overflow-y-auto rounded-2xl border border-white/20 bg-[#073D3B] p-3 text-white shadow-2xl backdrop:bg-slate-950/75 sm:p-5"><header className="flex items-start justify-between gap-4 border-b border-white/15 pb-4"><div><h2 id="demo-title" className="text-lg font-bold">Demonstração institucional</h2><p className="mt-1 text-xs text-teal-50/80">Exemplo ilustrativo com dados fictícios; nenhum resultado de cliente.</p></div><button type="button" onClick={onClose} aria-label="Fechar demonstração" className="grid size-10 cursor-pointer place-items-center rounded-lg border border-white/20 hover:bg-white/10"><X className="size-5"/></button></header><div className="mt-3 min-w-0"><Demo/></div><div className="mt-3 flex flex-wrap justify-end gap-2 border-t border-white/15 pt-4"><button type="button" onClick={onClose} className="cursor-pointer rounded-xl px-4 py-3 text-sm font-semibold text-teal-100 hover:bg-white/10">Voltar</button><ProposalButton className={primary+" !bg-white !text-teal-950 hover:!bg-teal-50"}/></div></dialog>;
+}
+
+export default function EnterprisePage(){
+ usePageTitle("Simulados e gestão pedagógica para instituições");
+ const [demoActive,setDemoActive]=useState(false),[role,setRole]=useState("gestao"),[quantity,setQuantity]=useState("100");
+ const current=profiles.find(p=>p.id===role)||profiles[0];
+ const qtd=/^[1-9]\d{0,5}$/.test(quantity)&&Number(quantity)<=100000?Number(quantity):0;
+ const demoTrigger=useRef(null);
+ function closeDemo(){setDemoActive(false);demoTrigger.current?.focus();}
+ return <div className="min-h-dvh bg-white text-[#102b3b]">
+  <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur-lg">
+   <div className={shell+" flex min-h-[72px] flex-wrap items-center justify-between gap-3 py-2"}>
+    <Link to="/" aria-label="Página inicial" className="min-w-0 shrink [&_img]:h-11 sm:[&_img]:h-14"><Logo variant="teal"/></Link>
+    <nav aria-label="Navegação institucional" className="hidden items-center gap-6 text-sm font-semibold text-slate-600 lg:flex">{sections.map(s=><a key={s.id} href={"#"+s.id} className="hover:text-teal-800">{s.label}</a>)}</nav>
+    <div className="flex shrink-0 items-center gap-2"><Link to="/instituicao/login" className="inline-flex min-h-10 items-center justify-center rounded-xl border border-slate-200 px-3 text-xs font-bold text-teal-800 hover:bg-teal-50 sm:px-4 sm:text-sm">Entrar</Link><ProposalButton className={primary+" !min-h-10 !px-3 !py-2 !text-xs sm:!px-4 sm:!text-sm"}/></div>
+   </div>
+  </header>
+  <main>
+   <section className="relative isolate overflow-hidden border-b border-teal-100 bg-[#f1f8f6]"><BrandMotionLines className="-z-10"/><div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_80%_45%,rgba(13,148,136,.12),transparent_55%)]"/><div className={shell+" grid items-center gap-10 py-12 sm:py-16 lg:grid-cols-[1fr_.96fr] lg:gap-12 lg:py-24"}>
+    <div className="min-w-0"><p className="mb-3 inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[.13em] text-[#087E76]"><span className="size-2 rounded-full bg-[#087E76]"/>Vestibule para instituições</p><h1 className="max-w-xl text-[clamp(2.55rem,5.4vw,4.4rem)] font-bold leading-[1.03] tracking-[-.06em] text-[#102b3b]">Seu próximo passo na educação começa com <span className="text-[#087E76]">dados melhores.</span></h1><p className="mt-5 max-w-xl text-base leading-8 text-slate-600 sm:text-lg">O Vestibule conecta avaliação digital, acompanhamento pedagógico e gestão de estudantes em um ambiente com a identidade da sua escola ou cursinho.</p><div className="mt-7 flex flex-col gap-3 sm:flex-row"><ProposalButton/><button ref={demoTrigger} type="button" onClick={()=>setDemoActive(true)} className={outline}><Play className="size-4 fill-current"/> Ver demonstração</button></div><div className="mt-7 flex flex-wrap gap-x-4 gap-y-2 text-xs font-semibold text-slate-600"><span className="flex items-center gap-1.5"><Check className="size-4 text-teal-700"/>Portal exclusivo</span><span className="flex items-center gap-1.5"><Check className="size-4 text-teal-700"/>Recursos modulares</span><span className="flex items-center gap-1.5"><Check className="size-4 text-teal-700"/>A partir de {money(enterpriseBase)}/aluno</span></div></div>
+    <PortalPreview compact/>
+   </div></section>
+   <section aria-label="Principais usos" className="border-b border-slate-200 bg-white"><div className={shell+" grid gap-y-5 py-7 sm:grid-cols-3 sm:divide-x sm:divide-slate-200"}>{[[Building2,"Escolas","Acompanhamento da aprendizagem"],[GraduationCap,"Cursinhos","Preparação para provas e vestibulares"],[UsersRound,"Equipes pedagógicas","Dados para orientar o ensino"]].map(([Icon,label,desc],i)=><div key={label} className={"flex items-center gap-4 "+(i?"sm:pl-6 lg:pl-10":"")}><span className="grid size-10 shrink-0 place-items-center rounded-lg bg-teal-50 text-teal-800">{/* Explicit createElement supports the existing lint configuration. */}{createElement(Icon,{className:"size-5"})}</span><div><p className="font-bold">{label}</p><p className="mt-1 text-xs leading-5 text-slate-500">{desc}</p></div></div>)}</div></section>
+   <section id="plataforma" className="scroll-mt-24"><div className={shell+" py-14 lg:py-20"}><div className="grid items-end gap-6 lg:grid-cols-[1fr_.9fr]"><h2 className={headline}>Uma plataforma. Três perspectivas sobre a aprendizagem.</h2><p className="text-base leading-8 text-slate-600">Diretores, professores e estudantes têm necessidades diferentes. Cada perfil encontra as ferramentas relevantes ao seu papel, dentro do mesmo ambiente institucional.</p></div>
+    <div className="mt-8 grid grid-cols-1 gap-1 rounded-xl border border-slate-200 bg-[#f5f8f7] p-1 sm:grid-cols-3" role="group" aria-label="Explorar perfis da plataforma">{profiles.map(p=><button key={p.id} type="button" onClick={()=>setRole(p.id)} aria-pressed={role===p.id} className={"min-h-12 cursor-pointer rounded-lg px-4 py-3 text-sm font-bold transition "+(role===p.id?"bg-white text-teal-800 shadow-sm ring-1 ring-slate-200":"text-slate-600 hover:bg-white/70")}>{p.label}</button>)}</div>
+    <div className="mt-7 grid items-center gap-8 rounded-[28px] border border-slate-200 bg-white p-5 sm:p-8 lg:grid-cols-[.82fr_1.18fr] lg:p-10"><div className="min-w-0"><p className="text-xs font-bold uppercase tracking-widest text-teal-700">{current.label}</p><h3 className="mt-3 text-2xl font-bold leading-tight tracking-[-.035em] sm:text-3xl">{current.title}</h3><p className="mt-4 text-sm leading-7 text-slate-600">{current.text}</p><ul className="mt-6 space-y-3 text-sm font-semibold text-slate-700">{current.items.map(item=><li className="flex gap-2" key={item}><Check className="mt-0.5 size-4 shrink-0 text-teal-700"/>{item}</li>)}</ul><ProposalButton className={outline+" mt-7"}/></div><PortalPreview profile={current}/></div>
+   </div></section>
+   <section id="avaliacoes" className="scroll-mt-24 border-y border-teal-100 bg-[#f4f8f7]"><div className={shell+" grid items-center gap-10 py-14 lg:grid-cols-2 lg:gap-16 lg:py-20"}><div><h2 className={headline}>As avaliações da sua escola, com a flexibilidade que ela precisa.</h2><p className="mt-5 text-base leading-8 text-slate-600">Não é preciso abrir mão das avaliações que sua equipe já prepara. O Vestibule oferece espaço para criar conteúdos próprios e contratar o catálogo de simulados da plataforma, conforme a estratégia de ensino.</p><div className="mt-7 divide-y divide-teal-100 border-y border-teal-100"><div className="py-5"><h3 className="flex items-center gap-2 text-lg font-bold"><ClipboardList className="size-5 text-teal-700"/>Avaliações próprias</h3><p className="mt-2 text-sm leading-7 text-slate-600">Monte questões, organize recursos de apoio, configure a duração da prova e acompanhe os resultados das avaliações digitais.</p></div><div className="py-5"><h3 className="flex items-center gap-2 text-lg font-bold"><BookOpenCheck className="size-5 text-teal-700"/>Catálogo Vestibule</h3><p className="mt-2 text-sm leading-7 text-slate-600">Amplie as possibilidades de preparação com avaliações disponibilizadas pela equipe Vestibule, quando esse módulo estiver contratado.</p></div><div className="py-5"><h3 className="flex items-center gap-2 text-lg font-bold"><Check className="size-5 text-teal-700"/>Controle pedagógico</h3><p className="mt-2 text-sm leading-7 text-slate-600">O conteúdo oficial passa por revisão e aprovação; o conteúdo institucional respeita os acessos e fluxos próprios da escola.</p></div></div></div>
+    <div className="relative isolate overflow-hidden rounded-[28px] border border-teal-900 bg-[#073D3B] p-6 text-white shadow-xl sm:p-10"><BrandMotionLines dark className="-z-10"/><p className="text-xs font-bold uppercase tracking-widest text-[#9DEBDD]">Da avaliação à ação</p><h3 className="mt-5 text-3xl font-bold tracking-tight">O ciclo pedagógico fica mais claro.</h3><div className="mt-8 space-y-4">{[["01","Planejar","Escolha as questões e a configuração da avaliação."],["02","Aplicar","Disponibilize a atividade aos estudantes autorizados."],["03","Analisar","Observe resultados, erros e oportunidades de reforço."],["04","Agir","Oriente a próxima etapa de estudo com informações relevantes."]].map(([n,t,d])=><div key={n} className="flex gap-4 border-t border-white/15 pt-4"><span className="mt-0.5 text-2xl font-bold text-[#9DEBDD]">{n}</span><div><h4 className="font-bold">{t}</h4><p className="mt-1 text-sm leading-6 text-teal-50/75">{d}</p></div></div>)}</div><ProposalButton className={primary+" mt-8 !bg-white !text-teal-950 hover:!bg-teal-50"}>Conhecer módulos</ProposalButton></div>
+   </div></section>
+   <section className={shell+" py-14 lg:py-20"}><div className="grid items-center gap-8 lg:grid-cols-[1.06fr_.94fr] lg:gap-16"><div className="relative overflow-hidden rounded-[26px] border border-slate-200 bg-[#eaf5f1] p-6 sm:p-10"><div aria-hidden="true" className="absolute -bottom-20 -right-20 size-72 rounded-full border border-teal-300/50"/><div className="relative mx-auto max-w-[410px] rounded-2xl border border-white bg-white p-6 shadow-2xl shadow-teal-900/10 sm:p-8"><div className="flex justify-between text-xs text-slate-500"><span className="flex items-center gap-1"><LockKeyhole className="size-3"/> Portal da instituição</span><Monitor className="size-4"/></div><div className="mt-5 flex flex-col items-center rounded-xl border border-slate-200 bg-[#f9fbfa] px-5 py-7"><span className="grid size-16 place-items-center rounded-2xl bg-[#087E76] text-white"><Building2 className="size-8"/></span><p className="mt-3 text-lg font-bold">Sua escola</p><p className="mt-1 text-xs text-slate-500">suaescola.vestibule.com.br</p><div className="mt-5 w-full rounded-lg border border-slate-200 bg-white p-3 text-center text-xs font-semibold text-slate-600">Acessos institucionais</div><div aria-hidden="true" className="mt-4 flex gap-2">{["bg-teal-600","bg-blue-600","bg-violet-600","bg-amber-500","bg-rose-600"].map(c=><span key={c} className={"size-5 rounded-full "+c}/>)}</div></div><p className="mt-4 text-center text-[10px] text-slate-500">Exemplo de personalização visual</p></div></div><div><Palette className="size-8 text-teal-700"/><h2 className={headline+" mt-4"}>A tecnologia é nossa. A identidade é da sua instituição.</h2><p className="mt-5 text-base leading-8 text-slate-600">Um endereço próprio, sua marca e suas cores fazem o ambiente de preparação parecer parte da sua escola, não uma plataforma desconectada da rotina pedagógica.</p><ul className="mt-6 space-y-4 text-sm font-semibold text-slate-700">{["Subdomínio individual da instituição","Personalização de logotipo e cores","Perfis de alunos, professores e gestão","Históricos e permissões separados por ambiente"].map(v=><li key={v} className="flex gap-3"><Check className="size-5 shrink-0 text-teal-700"/>{v}</li>)}</ul></div></div></section>
+   <section id="implantacao" className="scroll-mt-24 border-t border-slate-200 bg-white"><div className={shell+" py-14 lg:py-20"}><div className="max-w-2xl"><h2 className={headline}>Começar pode ser simples.</h2><p className="mt-4 text-base leading-8 text-slate-600">Da definição do escopo à organização do portal, a implantação guiada ajuda sua equipe a estruturar o ambiente conforme a realidade da instituição.</p></div><ol className="mt-9 grid gap-6 border-t border-slate-200 pt-8 md:grid-cols-3">{[["01","Defina o escopo","Informe a quantidade estimada de estudantes e escolha os recursos necessários."],["02","Configure seu ambiente","Organize a identidade visual, os perfis de acesso e os conteúdos."],["03","Comece a acompanhar","Disponibilize avaliações e use os resultados para orientar os próximos estudos."]].map(([n,t,d])=><li key={n} className="min-w-0 border-l-2 border-teal-100 pl-5"><span className="text-3xl font-bold tracking-tight text-teal-700/50">{n}</span><h3 className="mt-3 text-xl font-bold">{t}</h3><p className="mt-2 text-sm leading-7 text-slate-600">{d}</p></li>)}</ol></div></section>
+   <section id="precos" className="scroll-mt-24 bg-[#073D3B] text-white"><div className={shell+" grid items-center gap-9 py-14 lg:grid-cols-[1fr_.9fr] lg:gap-16 lg:py-20"}><div><h2 className={headline+" !text-white"}>Investimento proporcional à sua instituição.</h2><p className="mt-5 text-base leading-8 text-teal-50/80">A solução parte de um valor por aluno ativo, com módulos selecionados conforme a necessidade. Sua escola pode solicitar uma proposta mensal ou anual.</p><p className="mt-6 text-sm font-semibold text-[#9DEBDD]">Base institucional a partir de</p><div className="mt-2 flex items-baseline gap-2"><strong className="text-[clamp(3rem,7vw,5rem)] font-bold leading-none tracking-tight">{money(enterpriseBase)}</strong><span className="text-sm text-teal-50/80">/ aluno ativo / mês</span></div><p className="mt-4 max-w-xl text-xs leading-6 text-teal-50/75">Inclui cadastro de alunos, professores e turmas, acompanhamento básico, ambiente exclusivo e implantação guiada. Módulos adicionais são cobrados conforme a proposta.</p><ProposalButton className={primary+" mt-7 !bg-white !text-teal-950 hover:!bg-teal-50"}/></div><div className="rounded-2xl border border-white/15 bg-white p-6 text-slate-900 shadow-2xl sm:p-8"><h3 className="text-xl font-bold">Estime o valor da base.</h3><p className="mt-2 text-sm leading-6 text-slate-500">Uma referência para iniciar a conversa com sua equipe.</p><label htmlFor="enterprise-quantity" className="mt-6 block text-sm font-bold">Quantidade estimada de alunos ativos</label><input id="enterprise-quantity" type="number" min={1} max={100000} step={1} inputMode="numeric" value={quantity} onChange={e=>setQuantity(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-slate-300 px-4 text-lg font-bold outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"/><div className="mt-5 rounded-xl bg-[#f3f8f6] p-5"><span className="text-xs font-semibold text-teal-800">Estimativa mensal, somente base</span><p className="mt-2 text-3xl font-bold tracking-tight text-[#073D3B]" aria-live="polite">{qtd?money(qtd*enterpriseBase):"Informe a quantidade"}</p></div><p className="mt-4 text-xs leading-6 text-slate-500">Valores ilustrativos, sem cobrança automática ou compromisso. Consulte os módulos e opções de contratação para receber o valor final.</p><ProposalButton className={primary+" mt-5 w-full"}>Montar minha proposta</ProposalButton></div></div></section>
+   <section className={shell+" grid gap-8 py-14 lg:grid-cols-[.72fr_1.28fr] lg:gap-14 lg:py-20"}><div><h2 className={headline}>Antes de decidir, tire suas dúvidas.</h2><p className="mt-4 leading-7 text-slate-600">Conheça as condições, os recursos e a experiência da instituição. Para questões específicas, fale com nossa equipe.</p><Link to="/contato" className={outline+" mt-6"}>Falar com a equipe <ArrowUpRight className="size-4"/></Link></div><div className="divide-y divide-slate-200 border-y border-slate-200">{faq.map(([q,a])=><details key={q} name="enterprise-faq" className="group py-5"><summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-bold sm:text-base [&::-webkit-details-marker]:hidden">{q}<ChevronDown className="size-5 shrink-0 text-teal-700 transition group-open:rotate-180"/></summary><p className="mt-3 text-sm leading-7 text-slate-600">{a}</p></details>)}</div></section>
+   <section id="contato" className={shell+" scroll-mt-24 pb-14 lg:pb-20"}><div className="relative isolate overflow-hidden rounded-[28px] border border-teal-100 bg-[#eaf5f1] px-6 py-10 sm:px-10 lg:flex lg:items-center lg:justify-between lg:gap-10 lg:py-12"><BrandMotionLines className="-z-10"/><div className="max-w-2xl"><h2 className="text-3xl font-bold leading-tight tracking-[-.04em] sm:text-4xl">Vamos conversar sobre a sua escola?</h2><p className="mt-4 text-sm leading-7 text-slate-600 sm:text-base">Conte para nós o que sua equipe precisa. Monte uma proposta com os módulos e a quantidade de alunos que fazem sentido para sua operação.</p></div><ProposalButton className={primary+" mt-6 lg:mt-0 lg:shrink-0"}/></div></section>
+  </main>
+  <footer className="border-t border-slate-200"><div className={shell+" flex flex-wrap items-center justify-between gap-4 py-6 text-xs text-slate-500 sm:text-sm"}><p>© {new Date().getFullYear()} Vestibule</p><nav aria-label="Rodapé" className="flex flex-wrap gap-4 font-semibold"><Link to="/">Página inicial</Link><Link to="/ajuda">Ajuda</Link><Link to="/contato">Contato</Link><Link to="/termos-e-privacidade">Termos e privacidade</Link><a href="#plataforma" className="flex items-center gap-1">Conhecer plataforma <ArrowDown className="size-3"/></a></nav><span>Desenvolvido por <a href="https://smarttex.com.br" target="_blank" rel="noreferrer" className="font-semibold text-teal-800">Smarttex</a></span></div></footer>
+  {demoActive&&<DemoDialog onClose={closeDemo}/>}
+ </div>;
+}
