@@ -32,14 +32,33 @@ export function premiumUpgradeQuote(student, total, billing) {
   };
 }
 export const enterpriseBase = 7;
-export const enterpriseDefaultModules = Object.freeze(["simulados", "provas"]);
+export const enterpriseMinimumStudents = 20;
+export const enterpriseEvaluationModules = Object.freeze(["simulados","provas"]);
+export const enterpriseDefaultModules = Object.freeze(["simulados"]);
+export const enterpriseSecondEvaluationPrice = 3;
+export const hasEnterpriseEvaluation = selected => enterpriseEvaluationModules.some(id => selected.includes(id));
+export const hasBothEnterpriseEvaluations = selected => enterpriseEvaluationModules.every(id => selected.includes(id));
 export const enterpriseServices = [
   { id: "simulados", label: "Simulados do Vestibule", price: 0 },
-  { id: "provas", label: "Provas e simulados próprios", price: 0 },
+  { id: "provas", label: "Avaliações próprias", price: 0 },
   { id: "relatorios", label: "Relatórios avançados", price: 2 },
   { id: "questoes", label: "Banco de questões", price: 1 },
   { id: "redacao", label: "Redação com IA", price: 4 },
 ];
 export const enterpriseRate = selected =>
-  enterpriseBase + enterpriseServices.filter(module => selected.includes(module.id)).reduce((total, module) => total + module.price, 0);
+  enterpriseBase + (hasBothEnterpriseEvaluations(selected) ? enterpriseSecondEvaluationPrice : 0) + enterpriseServices.filter(module => selected.includes(module.id)).reduce((total, module) => total + module.price, 0);
+export function enterpriseProposalPath(quantity, selected) {
+  const params = new URLSearchParams({view:"enterprise"});
+  if(Number.isInteger(quantity)&&quantity>=enterpriseMinimumStudents&&quantity<=100000)params.set("alunos",String(quantity));
+  const available=enterpriseServices.filter(service=>selected.includes(service.id)).map(service=>service.id);
+  if(hasEnterpriseEvaluation(available))params.set("modulos",available.join(","));
+  return "/planos?"+params.toString()+"#proposta-institucional";
+}
+export function enterpriseProposalSelection(search) {
+  const params=new URLSearchParams(search);
+  const count=params.get("alunos")||"";
+  const ids=(params.get("modulos")||"").split(",");
+  const selected=enterpriseServices.filter(service=>ids.includes(service.id)).map(service=>service.id);
+  return {quantity:/^[1-9]\d{0,5}$/.test(count)&&Number(count)>=enterpriseMinimumStudents&&Number(count)<=100000?count:"",selected:hasEnterpriseEvaluation(selected)?selected:[...enterpriseDefaultModules]};
+}
 export const annualEnterpriseRate = monthlyRate => Math.round(monthlyRate * 90) / 100;

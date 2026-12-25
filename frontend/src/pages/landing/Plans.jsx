@@ -7,7 +7,7 @@ import { referralFromSearch } from "../../services/referral";
 import api from "../../services/api";
 import { formatCnpj, formatPhone, digitsOnly } from "../../services/formatters";
 
-import { enterpriseBase, enterpriseDefaultModules, enterpriseServices as serviceOptions, enterpriseRate, annualEnterpriseRate, money } from "../../services/pricing";
+import { enterpriseBase, enterpriseMinimumStudents, enterpriseEvaluationModules, enterpriseSecondEvaluationPrice, hasEnterpriseEvaluation, hasBothEnterpriseEvaluations, enterpriseProposalSelection, enterpriseServices as serviceOptions, enterpriseRate, annualEnterpriseRate, money } from "../../services/pricing";
 
 const fieldClass = "mt-2 min-h-12 w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-900 outline-none transition placeholder:font-normal placeholder:text-slate-400 hover:border-slate-400 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15";
 
@@ -53,7 +53,7 @@ export default function PlansPage() {
           </div>
         </div>
       </section>
-      {view === "enterprise" ? <EnterprisePlans/> : <UserPlans referral={referral}/>}
+      {view === "enterprise" ? <EnterprisePlans initial={enterpriseProposalSelection(params)}/> : <UserPlans referral={referral}/>}
       <footer className="border-t border-slate-200 bg-white px-4 py-6 text-center text-xs text-slate-500">Vestibule • Preparação com clareza e direção.<span className="mt-2 block">Desenvolvido com tecnologia de ponta por <a className="font-semibold text-teal-800 hover:underline" href="https://smarttex.com.br" target="_blank" rel="noopener noreferrer">Smarttex</a></span></footer>
     </main>
   );
@@ -66,9 +66,9 @@ function UserPlans({referral}) {
 
   </section>;
 }
-function EnterprisePlans() {
-  const [data, setData] = useState({ instituicao:"", cnpj:"", cidade:"", alunos:"", nome:"", cargo:"", email:"", whatsapp:"" });
-  const [selected, setSelected] = useState(() => [...enterpriseDefaultModules]);
+function EnterprisePlans({initial}) {
+  const [data, setData] = useState({ instituicao:"", cnpj:"", cidade:"", alunos:initial.quantity, nome:"", cargo:"", email:"", whatsapp:"" });
+  const [selected, setSelected] = useState(() => initial.selected);
   const [billingCycle, setBillingCycle] = useState("monthly");
   const [summary, setSummary] = useState("");
   const [receipt, setReceipt] = useState(null);
@@ -77,8 +77,10 @@ function EnterprisePlans() {
   const [busy, setBusy] = useState(false);
   const dialogRef = useRef(null);
   const price = enterpriseRate(selected);
+  const bothEvaluations = hasBothEnterpriseEvaluations(selected);
   const annualRate = annualEnterpriseRate(price);
-  const quantity = Math.max(0, Math.floor(Number(data.alunos) || 0));
+  const parsedQuantity=Number(data.alunos);
+  const quantity=Number.isInteger(parsedQuantity)&&parsedQuantity>=enterpriseMinimumStudents&&parsedQuantity<=100000?parsedQuantity:0;
   const clearReceipt = () => { setSummary(""); setReceipt(null); setCopyStatus(""); setError(""); };
   const change = (key, value) => {
     if (busy) return;
@@ -88,7 +90,7 @@ function EnterprisePlans() {
   };
   const toggle = id => {
     if (busy) return;
-    setSelected(prev => prev.includes(id) ? prev.filter(v => v !== id) : [...prev, id]);
+    setSelected(prev => {const next=prev.includes(id)?prev.filter(v=>v!==id):[...prev,id];return hasEnterpriseEvaluation(next)?next:prev;});
     clearReceipt();
   };
   const chooseCycle = cycle => {
@@ -109,7 +111,8 @@ function EnterprisePlans() {
     const nationalPhone = whatsapp.startsWith("55") && whatsapp.length >= 12 ? whatsapp.slice(2) : whatsapp;
     if (cnpj && cnpj.length !== 14) { setError("Informe o CNPJ completo, com 14 dígitos."); return; }
     if (!/^[1-9]\d[2-9]\d{7,8}$/.test(nationalPhone) || (data.whatsapp.startsWith("+") && !whatsapp.startsWith("55"))) { setError("Informe um WhatsApp brasileiro válido com DDD."); return; }
-    if (!Number.isSafeInteger(Number(data.alunos)) || quantity < 1 || quantity > 100000) { setError("Informe uma quantidade válida de alunos."); return; }
+    if (!Number.isSafeInteger(Number(data.alunos)) || quantity < enterpriseMinimumStudents || quantity > 100000) { setError("Informe de 20 a 100.000 alunos para solicitar uma proposta."); return; }
+    if(!hasEnterpriseEvaluation(selected)){setError("Selecione ao menos uma modalidade de avaliação.");return;}
     const payload = {
       institutionName: data.instituicao.trim(),
       cnpj: cnpj || undefined,
@@ -141,7 +144,7 @@ function EnterprisePlans() {
         "E-mail: " + payload.email,
         "WhatsApp: " + formatPhone(nationalPhone),
         "",
-        "Base: cadastro de alunos, professores e turmas, acompanhamento básico, ambiente exclusivo, implantação guiada e os dois tipos de avaliação sem custo adicional.",
+        "Base: cadastro de alunos, professores e turmas, acompanhamento básico, ambiente exclusivo, implantação guiada e uma modalidade de avaliação incluída.",
         "Recursos selecionados: " + (selectedLabels.join(", ") || "Nenhum"),
         "Modalidade: " + (billingCycle === "annual" ? "Anual" : "Mensal"),
         "Mensal: " + money(quotePrice.pricePerStudent) + " por aluno/mês · " + money(quotePrice.monthlyTotal) + "/mês",
@@ -168,7 +171,7 @@ function EnterprisePlans() {
   return <section id="proposta-institucional" className="mx-auto max-w-7xl scroll-mt-20 px-4 py-10 sm:px-8 sm:py-14">
     <div className="mb-6">
       <h2 className="text-2xl font-bold tracking-tight text-[#102b3b]">Configure sua solução institucional</h2>
-      <p className="mt-1 text-sm text-slate-500">Comece com {money(enterpriseBase)} por aluno ativo/mês, incluindo simulados do Vestibule e avaliações próprias. Acrescente recursos conforme a necessidade.</p>
+      <p className="mt-1 text-sm text-slate-500">Comece com {money(enterpriseBase)} por aluno ativo/mês, incluindo uma modalidade de avaliação à escolha. Mínimo de 20 alunos. Acrescente recursos conforme a necessidade.</p>
     </div>
     <form onSubmit={quote} className="space-y-6">
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_24rem] xl:grid-cols-[minmax(0,1fr)_25rem]">
@@ -179,7 +182,7 @@ function EnterprisePlans() {
               {field("instituicao","Nome da instituição","Ex.: Colégio Alfa","text",true,{autoComplete:"organization",maxLength:150})}
               {field("cnpj","CNPJ","00.000.000/0001-00","text",false,{inputMode:"numeric",maxLength:18})}
               {field("cidade","Cidade","Montes Claros","text",false,{autoComplete:"address-level2",maxLength:100})}
-              {field("alunos","Número de alunos","Ex.: 450","number",true,{min:1,max:100000,step:1,inputMode:"numeric"})}
+              {field("alunos","Número de alunos","Ex.: 450","number",true,{min:enterpriseMinimumStudents,max:100000,step:1,inputMode:"numeric"})}
             </div>
           </article>
           <article className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-7">
@@ -192,14 +195,14 @@ function EnterprisePlans() {
             </div>
           </article>
           <article className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-7">
-            <h3 className="text-lg font-bold text-[#102b3b]">Recursos desejados</h3>
+            <h3 className="text-lg font-bold text-[#102b3b]">Recursos desejados</h3><p className="mt-2 text-xs leading-5 text-slate-600">Escolha ao menos uma modalidade de avaliação. Uma está incluída nos R$ 7; as duas juntas acrescentam R$ 3 por aluno/mês.</p>
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
               {serviceOptions.map(option => <label key={option.id} className={"flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-4 transition "+(selected.includes(option.id)?"border-teal-300 bg-teal-50":"border-slate-200 bg-white hover:border-teal-200")}>
-                <span className="flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" checked={selected.includes(option.id)} disabled={busy} onChange={()=>toggle(option.id)} className="size-4 shrink-0 accent-teal-700"/>{option.label}</span>
-                <span className="shrink-0 text-xs font-bold text-teal-800">{option.price === 0 ? "Incluso" : "+" + money(option.price)}</span>
+                <span className="flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" checked={selected.includes(option.id)} disabled={busy||(enterpriseEvaluationModules.includes(option.id)&&selected.includes(option.id)&&!bothEvaluations)} onChange={()=>toggle(option.id)} className="size-4 shrink-0 accent-teal-700"/>{option.label}</span>
+                <span className="shrink-0 text-xs font-bold text-teal-800">{option.price === 0 ? (selected.includes(option.id) ? (bothEvaluations ? "Selecionado" : "Incluso") : "+ R$ 3 na dupla") : "+" + money(option.price)}</span>
               </label>)}
             </div>
-            <p className="mt-4 text-xs leading-5 text-slate-500">A base inclui gestão de turmas, ambiente exclusivo e implantação guiada. Os dois tipos de avaliação podem ser selecionados sem alterar o valor.</p>
+            <p className="mt-4 text-xs leading-5 text-slate-500">A base inclui gestão de turmas, ambiente exclusivo e implantação guiada. Uma modalidade de avaliação está inclusa; selecionar ambas acrescenta R$ 3 por aluno/mês.</p>
           </article>
         </div>
         <aside className="min-w-0 rounded-2xl bg-[#073D3B] p-6 text-white lg:sticky lg:top-24 sm:p-7">
@@ -207,13 +210,14 @@ function EnterprisePlans() {
           <p className="mt-2 text-sm text-teal-50/75">Valores por aluno ativo, sem compromisso.</p>
           <dl className="mt-6 space-y-3 text-sm">
             <div className="flex justify-between gap-2"><dt className="text-teal-50/75">Base institucional</dt><dd>{money(enterpriseBase)}</dd></div>
-            {serviceOptions.filter(o=>selected.includes(o.id)).map(o=><div className="flex justify-between gap-2" key={o.id}><dt className="text-teal-50/75">{o.label}</dt><dd className="shrink-0">{o.price === 0 ? "Incluso" : money(o.price)}</dd></div>)}
+            {serviceOptions.filter(o=>selected.includes(o.id)).map(o=><div className="flex justify-between gap-2" key={o.id}><dt className="text-teal-50/75">{o.label}</dt><dd className="shrink-0">{o.price === 0 ? (bothEvaluations ? "Selecionado" : "Incluso") : money(o.price)}</dd></div>)}
+            {bothEvaluations&&<div className="flex justify-between gap-2"><dt className="text-teal-50/75">Duas modalidades de avaliação</dt><dd>+{money(enterpriseSecondEvaluationPrice)}</dd></div>}
             <div className="flex justify-between gap-2"><dt className="text-teal-50/75">Professores e implantação</dt><dd>Inclusos</dd></div>
           </dl>
           <div className="my-5 h-px bg-white/15"/>
           <fieldset className="space-y-3">
             <legend className="mb-2 text-xs font-semibold text-teal-50/75">Modalidade de contratação</legend>
-            {[{id:"monthly",label:"Mensal",rate:price,total:price*quantity,period:"/ mês",suffix:"/ aluno/mês"},{id:"annual",label:"Anual • 10% de desconto",rate:annualRate,total:annualRate*quantity*12,period:"/ ano",suffix:"/ aluno/mês"}].map(option=>
+            {[{id:"monthly",label:"Mensal",rate:price,total:price*quantity,period:"/ mês",suffix:"/ aluno/mês"},{id:"annual",label:"Anual • com desconto",rate:annualRate,total:annualRate*quantity*12,period:"/ ano",suffix:"/ aluno/mês"}].map(option=>
               <label key={option.id} className={"block cursor-pointer rounded-xl border p-4 transition "+(billingCycle===option.id?"border-teal-200 bg-[#115853] ring-1 ring-teal-300/20":"border-white/10 bg-white/10 hover:bg-white/15")}>
                 <span className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-200">{option.label}<input type="radio" name="billingCycle" value={option.id} checked={billingCycle===option.id} onChange={()=>chooseCycle(option.id)} disabled={busy} className="size-4 accent-teal-400" /></span>
                 <span className="mt-2 block text-3xl font-semibold tracking-[-.035em]">{money(option.rate)} <span className="text-xs font-medium text-teal-50/75">{option.suffix}</span></span>

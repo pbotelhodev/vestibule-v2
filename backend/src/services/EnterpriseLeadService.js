@@ -1,5 +1,6 @@
 const MODULE_PRICES = Object.freeze({simulados:0,provas:0,relatorios:200,questoes:100,redacao:400});
 const BASE_PRICE = 700;
+const SECOND_EVALUATION_PRICE = 300;
 const ANNUAL_DISCOUNT = 10;
 const invalid = message => Object.assign(new Error(message),{status:400});
 
@@ -38,7 +39,7 @@ function normalizeLead(body) {
   const city = optionalText(body.city,"a cidade");
   const count = body.studentCount;
   const studentCount = typeof count === "string" && /^\d+$/.test(count.trim()) ? Number(count.trim()) : count;
-  if (!Number.isInteger(studentCount) || studentCount <= 0 || studentCount > 100000) throw invalid("Informe uma quantidade inteira de alunos entre 1 e 100.000.");
+  if (!Number.isInteger(studentCount) || studentCount < 20 || studentCount > 100000) throw invalid("Informe uma quantidade inteira de alunos entre 20 e 100.000.");
   const representativeName = cleanText(body.representativeName,"o nome do responsável");
   const role = optionalText(body.role,"o cargo");
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
@@ -48,9 +49,10 @@ function normalizeLead(body) {
   const unique = new Set(body.moduleIds);
   if (unique.size !== body.moduleIds.length) throw invalid("Não repita módulos na seleção.");
   const moduleIds = Object.keys(MODULE_PRICES).filter(id=>unique.has(id));
+  if(!unique.has("simulados")&&!unique.has("provas"))throw invalid("Selecione pelo menos uma modalidade de avaliação.");
   const billingCycle = body.billingCycle;
   if (!["monthly","annual"].includes(billingCycle)) throw invalid("Escolha a modalidade mensal ou anual.");
-  const modulePricePerStudentCents = moduleIds.reduce((sum,id)=>sum+MODULE_PRICES[id],0);
+  const modulePricePerStudentCents = moduleIds.reduce((sum,id)=>sum+MODULE_PRICES[id],0)+(unique.has("simulados")&&unique.has("provas")?SECOND_EVALUATION_PRICE:0);
   const pricePerStudentCents = BASE_PRICE+modulePricePerStudentCents;
   const monthlyTotalCents=pricePerStudentCents*studentCount;
   const annualDiscountPercent=billingCycle==="annual"?ANNUAL_DISCOUNT:0;

@@ -23,7 +23,7 @@ test("lead normalizes inputs and prices annual quote in integer cents", () => {
 });
 
 test("base only monthly quote allows omitted optional fields",()=>{
-  const lead=normalizeLead({...fixture,billingCycle:"monthly",moduleIds:[],city:"",role:"",cnpj:"  "});
+  const lead=normalizeLead({...fixture,billingCycle:"monthly",moduleIds:["provas"],city:"",role:"",cnpj:"  "});
   assert.equal(lead.monthlyTotalCents,70000);
   assert.equal(lead.totalCents,70000);
   assert.equal(lead.annualDiscountPercent,0);
@@ -34,16 +34,16 @@ test("base only monthly quote allows omitted optional fields",()=>{
 
 test("all five module prices are authoritative and integer safe for maximum",()=>{
   const lead=normalizeLead({...fixture,studentCount:100000,moduleIds:["simulados","provas","relatorios","questoes","redacao"]});
-  assert.equal(lead.pricePerStudentCents,1400);
-  assert.equal(lead.totalCents,1512000000);
+  assert.equal(lead.pricePerStudentCents,1700);
+  assert.equal(lead.totalCents,1836000000);
 });
 
 test("invalid contact, quantities, cycles, unknown or repeated modules are rejected before persistence",async()=>{
   for(const patch of [
     {whatsapp:""}, {whatsapp:"+1 212 555 0000"}, {whatsapp:"foo 38 99999 0000"},
-    {cnpj:"123"}, {studentCount:0}, {studentCount:1.2}, {studentCount:100001}, {studentCount:"1e2"},
+    {cnpj:"123"}, {studentCount:0}, {studentCount:19}, {studentCount:1.2}, {studentCount:100001}, {studentCount:"1e2"},
     {email:"nope"}, {billingCycle:"weekly"}, {moduleIds:["unknown"]}, {moduleIds:["provas","provas"]},
-    {moduleIds:"provas"}, {institutionName:" "}, {representativeName:" "},
+    {moduleIds:"provas"},{moduleIds:[]},{moduleIds:["redacao"]}, {institutionName:" "}, {representativeName:" "},
   ]){
     await assert.rejects(()=>createLead({enterpriseLead:{create:()=>{throw Error("Unexpected DB write");}}},{...fixture,...patch}),{status:400});
   }
@@ -100,15 +100,18 @@ test("registered lead route sends no-store and 201, invalid request cannot creat
   }finally {delete require.cache[path];}
 });
 
-test("both base assessment modules are selectable without surcharge",()=>{
-  for(const moduleIds of [[],["simulados"],["provas"],["simulados","provas"]]){
+test("one assessment modality is required and included; both add three reais",()=>{
+  for(const moduleIds of [["simulados"],["provas"]]){
     const result=normalizeLead({...fixture,moduleIds,billingCycle:"monthly"});
     assert.deepEqual(result.moduleIds,moduleIds);
     assert.equal(result.modulePricePerStudentCents,0);
     assert.equal(result.pricePerStudentCents,700);
   }
+  const both=normalizeLead({...fixture,moduleIds:["simulados","provas"],billingCycle:"monthly"});
+  assert.equal(both.pricePerStudentCents,1000);
+  assert.equal(both.modulePricePerStudentCents,300);
   const result=normalizeLead({...fixture,moduleIds:["simulados","provas","relatorios","questoes","redacao"],billingCycle:"annual"});
-  assert.equal(result.pricePerStudentCents,1400);
-  assert.equal(result.monthlyTotalCents,140000);
-  assert.equal(result.totalCents,1512000);
+  assert.equal(result.pricePerStudentCents,1700);
+  assert.equal(result.monthlyTotalCents,170000);
+  assert.equal(result.totalCents,1836000);
 });
