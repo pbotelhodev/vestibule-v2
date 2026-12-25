@@ -1,0 +1,170 @@
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const provider=require("../src/services/AsaasClient");
+const svc=require("../src/services/AsaasOrderService");
+const wh=require("../src/services/AsaasWebhookService");
+const env={ASAAS_ENV:"sandbox",ASAAS_API_KEY:"$aact_hmlg_fixture",ASAAS_WEBHOOK_TOKEN:"fixture-webhook-token-long-enough",ASAAS_WEBHOOK_READY:"true",ASAAS_SANDBOX_TEST_ACCOUNT_IDS:"student",ASAAS_PIX_AUTOMATIC_ENABLED:"true"};
+const user={id:"student",accountScope:"PERSONAL",role:"STUDENT",status:"ACTIVE",planActive:"FREE",planExpiresAt:null,planStartedAt:null,planPaidCents:null};
+const input={plan:"pro",billing:"annual",paymentMethod:"pix",idempotencyKey:"fixture-0000000000",cpfCnpj:"529.982.247-25",payerName:"Sandbox Test"};
+const now=new Date("2027-01-01T12:00:00.000Z");
+test("sandbox alone is allowed, webhook token checked constant time, no real account",()=>{
+ assert.equal(provider.config("student",env).enabled,true);
+ assert.equal(provider.config("other",env).enabled,false);
+ assert.equal(provider.config("student",{...env,ASAAS_WEBHOOK_READY:"false"}).enabled,false);
+ assert.equal(provider.config("student",{...env,ASAAS_ENV:"production"}).enabled,false);
+ assert.equal(provider.config("student",{...env,ASAAS_API_KEY:"$aact_prod_fixture"}).enabled,false);
+ assert.equal(provider.validWebhookToken(env.ASAAS_WEBHOOK_TOKEN,env),true);
+ assert.equal(provider.validWebhookToken("wrong",env),false);
+});
+test("provider endpoint fixed; no redirects or secrets echoed",async()=>{
+ const calls=[];const api=provider.client(env,async(url,req)=>{calls.push([url,req]);return {ok:true,json:async()=>({id:"fixture"})};});
+ await api.post("/payments",{value:10});
+ assert.equal(calls[0][0],"https://api-sandbox.asaas.com/v3/payments");
+ assert.equal(calls[0][1].redirect,"error");
+ await assert.rejects(()=>api.get("//api.asaas.com"),{status:400});
+});
+test("annual one-time and monthly consent; card PAN not accepted",()=>{
+ assert.equal(svc.normalize(input).cpfCnpj,"52998224725");
+ assert.throws(()=>svc.normalize({...input,cardNumber:"4111111111111111"}),{status:400});
+ assert.throws(()=>svc.normalize({...input,billing:"monthly",paymentMethod:"card"}),{status:400});
+ assert.doesNotThrow(()=>svc.normalize({...input,billing:"monthly",paymentMethod:"card",consentRecurring:true}));
+ assert.throws(()=>svc.normalize({...input,cpfCnpj:"11111111111"}),{status:400});
+});
+function fixture(){
+ let order=null;let student={...user};const payments=new Map(),events=new Map(),invoices=new Map(),calls=[];
+ const db={
+  $transaction:fn=>fn(db),
+  student:{findUnique:async()=>({...student}),update:async q=>{student={...student,...q.data};calls.push("student.update");return student;},updateMany:async q=>{const term=q.where;const equal=(x,y)=>x instanceof Date||y instanceof Date?+new Date(x)===+new Date(y):x===y;if(!["planActive","planStartedAt","planExpiresAt","planPaidCents"].every(k=>equal(student[k],term[k])))return {count:0};student={...student,...q.data};return {count:1};}},
+  couponRedemption:{findFirst:async()=>null,updateMany:async()=>({count:0})},
+  asaasOrder:{
+   findUnique:async()=>order,
+   findFirst:async q=>q.where.accountId===student.id&&(q.where.id===undefined||q.where.id===order?.id)?order:null,
+   findMany:async()=>order?[order]:[],
+   create:async q=>{order={...q.data,status:"CREATING",createdAt:now};return {...order};},
+   update:async q=>{order={...order,...q.data};return {...order};},
+   updateMany:async q=>{if(order?.status!==q.where.status)return {count:0};order={...order,...q.data};return {count:1};},
+  },
+  asaasPayment:{findUnique:async q=>payments.get(q.where.id)||null,findFirst:async()=>null,create:async q=>{payments.set(q.data.id,q.data);return q.data;},upsert:async q=>{const p=payments.has(q.where.id)?{...payments.get(q.where.id),...q.update}:q.create;payments.set(q.where.id,p);return p;},update:async q=>{payments.set(q.where.id,{...payments.get(q.where.id),...q.data});}},
+  billingInvoice:{findUnique:async q=>invoices.get(q.where.paymentRef)||null,create:async q=>{invoices.set(q.data.paymentRef,q.data);return q.data;},update:async q=>{const row={...invoices.get(q.where.paymentRef),...q.data};invoices.set(q.where.paymentRef,row);return row;}},
+  asaasWebhookEvent:{findUnique:async q=>events.get(q.where.id)||null,create:async q=>{if(events.has(q.data.id))throw Object.assign(Error("duplicate"),{code:"P2002"});events.set(q.data.id,q.data);return q.data;},update:async q=>{const row={...events.get(q.where.id),...q.data};events.set(q.where.id,row);return row;},findMany:async q=>[...events.values()].filter(row=>row.event.startsWith(q.where.event.startsWith))}
+ };
+ return {db,payments,events,invoices,calls,get student(){return student;},get order(){return order;}};
+}
+const mockPix=()=>({calls:[],async post(path,body){this.calls.push([path,body]);if(path==="/customers")return {id:"cus_fixture"};if(path==="/payments")return {id:"pay_fixture"};throw Error("unexpected POST");},async get(path){this.calls.push([path]);if(path.endsWith("/pixQrCode"))return {payload:"fixture",encodedImage:"aGVsbG8=",expirationDate:"2027-01-01"};throw Error("unexpected GET");}});
+test("creation quote is server-owned, returns QR, no activation and idempotent replay",async()=>{
+ const f=fixture(),api=mockPix();
+ const order=await svc.createOrder(f.db,user,input,{env,api,now});
+ assert.equal(order.amountCents,24900);assert.equal(order.status,"OPEN");assert.equal(order.qr.payload,"fixture");
+ assert.equal(f.student.planActive,"FREE");assert.equal(f.invoices.size,0);
+ assert.equal(api.calls[0][1].notificationDisabled,true);assert.equal(api.calls[0][1].email,undefined);
+ assert.equal(api.calls[1][1].value,249);assert.equal(f.order.cpfCnpj,undefined);assert.equal(f.order.payerName,undefined);
+ await svc.createOrder(f.db,user,input,{env,api,now});assert.equal(api.calls.length,3);
+ await assert.rejects(()=>svc.createOrder(f.db,user,{...input,plan:"premium"},{env,api,now}),{status:409});
+});
+test("financial confirmation only through verified provider status, duplicate events/payment and refund",async()=>{
+ const f=fixture(),api=mockPix();const order=await svc.createOrder(f.db,user,input,{env,api,now});
+ let state="PENDING";const p={id:"pay_fixture",customer:"cus_fixture",billingType:"PIX",value:249,externalReference:order.id};
+ const verified={get:async()=>({...p,status:state})};
+ const payload={id:"evt_1",event:"PAYMENT_CONFIRMED",payment:{...p,status:"CONFIRMED"}};
+ await wh.webhook(f.db,payload,{env,api:verified,now});
+ assert.equal(f.student.planActive,"FREE");assert.equal(f.invoices.get("asaas-sandbox:pay_fixture").status,"PENDING");
+ state="RECEIVED";await wh.webhook(f.db,{...payload,id:"evt_2"},{env,api:verified,now});
+ assert.equal(f.student.planActive,"PRO");assert.equal(f.student.planExpiresAt.toISOString(),"2028-01-01T12:00:00.000Z");
+ assert.equal(f.invoices.get("asaas-sandbox:pay_fixture").status,"CONFIRMED");
+ await wh.webhook(f.db,{...payload,id:"evt_2"},{env,api:verified,now});
+ await wh.webhook(f.db,{...payload,id:"evt_3"},{env,api:verified,now});
+ assert.equal(f.calls.length,1);
+ state="REFUNDED";await wh.webhook(f.db,{...payload,id:"evt_4",event:"PAYMENT_REFUNDED"},{env,api:verified,now});
+ assert.equal(f.student.planActive,"FREE");assert.equal(f.invoices.get("asaas-sandbox:pay_fixture").status,"REFUNDED");
+});
+test("amount or customer mismatch not credited",async()=>{
+ const f=fixture();const result=await svc.createOrder(f.db,user,input,{env,api:mockPix(),now});
+ const data={id:"pay_fixture",customer:"cus_other",billingType:"PIX",value:249,status:"RECEIVED",externalReference:result.id};
+ assert.equal(wh.matchOrder(f.order,data),false);
+ assert.equal(wh.matchOrder(f.order,{...data,customer:"cus_fixture",value:1}),false);
+});
+test("card PAN never sent to our backend; annual payment detached, monthly recurrent",async()=>{
+ for(const billing of ["monthly","annual"]){
+  const f=fixture(),messages=[],api={post:async(path,body)=>{messages.push([path,body]);return path==="/customers"?{id:"cus_fixture"}:{id:"checkout_fixture",link:"https://sandbox.asaas.com/checkoutSession/show?id=checkout_fixture"};}};
+  const result=await svc.createOrder(f.db,user,{...input,billing,paymentMethod:"card",consentRecurring:true},{env,api,now});
+  assert.equal(result.hostedUrl,"https://sandbox.asaas.com/checkoutSession/show?id=checkout_fixture");
+  const payload=messages[1][1];assert.deepEqual(payload.chargeTypes,[billing==="monthly"?"RECURRENT":"DETACHED"]);assert.equal("creditCard" in payload,false);
+ }
+});
+
+test("Pix Automatic uses immediate originalValue and does not activate until financial confirmation",async()=>{
+ const f=fixture(),calls=[];
+ const api={post:async(path,body)=>{calls.push([path,body]);return path==="/customers"?{id:"cus_fixture"}:{id:"auth_fixture",status:"CREATED",payload:"qr-fixture",encodedImage:"aGVsbG8=",immediateQrCode:{expirationDate:"2027-01-01 13:00:00"}};},delete:async path=>{calls.push([path]);return {};}};
+ const request={...input,billing:"monthly",paymentMethod:"pix_automatic",consentRecurring:true};
+ await assert.rejects(()=>svc.createOrder(f.db,user,request,{env:{...env,ASAAS_PIX_AUTOMATIC_ENABLED:"false"},api,now}),{status:503});
+ assert.equal(calls.length,0);
+ const order=await svc.createOrder(f.db,user,request,{env,api,now});
+ assert.equal(order.qr.payload,"qr-fixture");
+ assert.equal(calls[1][1].immediateQrCode.originalValue,24.9);
+ assert.equal(calls[1][1].paymentCreationMode,"SUBSCRIPTION");
+ assert.equal(calls[1][1].retryPolicy,"NOT_ALLOWED");
+ assert.equal(f.student.planActive,"FREE");
+ const canceled=await svc.cancelOrder(f.db,user,order.id,{env,api});assert.equal(canceled.recurrenceStatus,"CANCELED");
+ assert.equal(calls.at(-1)[0],"/pix/automatic/authorizations/auth_fixture");
+});
+
+test("affiliate financial ledger uses original server-owned coupon and is recorded once",async()=>{
+ const f=fixture();const redemptions=new Map();
+ f.db.staffAccess={findFirst:async()=>({studentId:"seller",linkedStudentId:null}),findUnique:async()=>({studentId:"seller",linkedStudentId:null,commissionBps:1000})};
+ f.db.couponRedemption={
+   findUnique:async q=>redemptions.get(q.where.paymentRef)||null,
+   findFirst:async()=>null,
+   create:async q=>{const row={...q.data,createdAt:now};redemptions.set(q.data.paymentRef,row);return row;},
+   updateMany:async q=>{const prior=redemptions.get(q.where.paymentRef);if(prior)redemptions.set(prior.paymentRef,{...prior,...q.data});return{count:prior?1:0};},
+ };
+ const order=await svc.createOrder(f.db,user,{...input,code:"PROMO"},{env,api:mockPix(),now});
+ assert.equal(order.amountCents,23655);
+ const data={id:"pay_fixture",customer:"cus_fixture",billingType:"PIX",value:236.55,externalReference:order.id,status:"RECEIVED"};
+ const api={get:async()=>data};
+ await wh.webhook(f.db,{id:"evt_aff",event:"PAYMENT_RECEIVED",payment:{id:data.id}},{env,api,now});
+ await wh.webhook(f.db,{id:"evt_aff2",event:"PAYMENT_CONFIRMED",payment:{id:data.id}},{env,api,now});
+ assert.equal(redemptions.size,1);
+ assert.equal(redemptions.get("asaas-sandbox:pay_fixture").sellerId,"seller");
+ assert.equal(redemptions.get("asaas-sandbox:pay_fixture").commissionCents,2366);
+ assert.equal(f.invoices.size,1);
+ data.status="REFUNDED";await wh.webhook(f.db,{id:"evt_aff3",event:"PAYMENT_REFUNDED",payment:{id:data.id}},{env,api,now});
+ assert.equal(redemptions.get("asaas-sandbox:pay_fixture").status,"REFUNDED");
+});
+test("webhook route refuses missing authentication before database or API access",async()=>{
+ const router=require("../src/routes/AsaasRoute");
+ const hook=router.stack.find(l=>l.route?.path==="/webhook").route.stack.at(-1).handle;
+ let status;
+ await hook({get:()=>undefined},{status:n=>{status=n;return{json(){}};}},()=>assert.fail("unexpected next"));
+ assert.equal(status,401);
+});
+
+test("new checkout requires verified phone when SMS is configured, before provider writes",async()=>{
+ const f=fixture(),api=mockPix(),phoneVerification={smsReady:()=>true,owner:(kind,id)=>({kind,id}),status:async(tx,owner)=>{assert.equal(owner.id,user.id);return {verified:false};}};
+ await assert.rejects(()=>svc.createOrder(f.db,user,input,{env,api,now,phoneVerification}),{status:403});
+ assert.equal(api.calls.length,0);
+});
+
+test("webhook ACK queue durably stores only identifiers, removes PII, retries once and activates only through verified provider",async()=>{
+ const f=fixture(),order=await svc.createOrder(f.db,user,input,{env,api:mockPix(),now});
+ const payment={id:"pay_fixture",customer:"cus_fixture",billingType:"PIX",value:249,externalReference:order.id,status:"RECEIVED",email:"private@example.invalid",cpfCnpj:"secret"};
+ const event={id:"evt_05b708f961d739ea7eba7e4db318f621&368604920",event:"PAYMENT_RECEIVED",payment,unsafe:"secret"};
+ await wh.enqueueWebhook(f.db,event);await wh.enqueueWebhook(f.db,event);
+ assert.equal(f.events.size,1);assert.equal(f.student.planActive,"FREE");
+ assert(!f.events.get(event.id).event.includes("private@example.invalid"));assert(!f.events.get(event.id).event.includes("secret"));
+ await wh.drainWebhookQueue(f.db,{env,api:{get:async()=>payment},now});
+ assert.equal(f.events.get(event.id).event,"PAYMENT_RECEIVED");
+ assert.equal(f.student.planActive,"PRO");
+ await wh.drainWebhookQueue(f.db,{env,api:{get:async()=>payment},now});
+ assert.equal(f.calls.length,1);
+});
+
+test("authenticated reconciliation only trusts provider and same owned order, no invented webhook event",async()=>{
+ const f=fixture(),order=await svc.createOrder(f.db,user,input,{env,api:mockPix(),now});
+ const payment={id:"pay_fixture",customer:"cus_fixture",billingType:"PIX",value:249,externalReference:order.id,status:"RECEIVED"};
+ const result=await wh.reconcileOrder(f.db,user,order.id,{env,api:{get:async path=>{assert.equal(path,"/payments/pay_fixture");return payment;}},now});
+ assert.equal(result.status,"CONFIRMED");assert.equal(result.reconciled,true);
+ assert.equal(f.events.size,0);assert.equal(f.student.planActive,"PRO");
+ await wh.reconcileOrder(f.db,user,order.id,{env,api:{get:async()=>payment},now});
+ assert.equal(f.calls.length,1);
+ await assert.rejects(()=>wh.reconcileOrder(f.db,{...user,id:"other"},order.id,{env,api:{get:async()=>{throw Error("unauthorized");}},now}),{status:403});
+});

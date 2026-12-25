@@ -203,6 +203,7 @@ async function updateUser(db,actor,id,input,actorRole="ADMIN"){
     const staff=await tx.staffAccess.findUnique({where:{studentId:id},select:{studentId:true}});
     if(actorRole==="SALES"&&staff)throw fail("Conta vinculada a colaborador: somente a administração pode alterar.",403);
     const data={...profileFields(body),...entitlementFields(body,user)};
+    if(Object.hasOwn(data,"phone"))await require("./PhoneVerificationService").preventDirectChange(tx,"STUDENT",id,user.phone,data.phone);
     if(Object.hasOwn(data,"email")){
       if(data.email.endsWith("@staff.vestibule.invalid"))throw fail("Domínio reservado para acessos internos.");
       if(data.email!==user.email){data.emailVerifiedAt=null;}

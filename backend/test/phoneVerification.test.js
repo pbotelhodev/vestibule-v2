@@ -1,0 +1,60 @@
+const test=require("node:test"),assert=require("node:assert/strict");
+const svc=require("../src/services/PhoneVerificationService");
+const key="unit-test-only-unused-secret-at-least-32chars",now=new Date("2026-12-26T12:00:00Z");
+function fixture(){
+ const rows=[],ownership=new Map(),students=new Map([["old",{id:"old",phone:"38999990000",email:"old@example.invalid",emailVerifiedAt:now}],["new",{id:"new",phone:null,email:"new@example.invalid",emailVerifiedAt:now}]]);
+ const matches=(r,w)=>Object.entries(w).every(([k,v])=>k==="OR"?v.some(x=>matches(r,x)):v&&typeof v==="object"&&!(v instanceof Date)?("gte" in v?r[k]>=v.gte:"gt" in v?r[k]>v.gt:"lt" in v?r[k]<v.lt:"not" in v?r[k]!==v.not:true):r[k]===v);
+ const apply=(r,d)=>Object.entries(d).forEach(([k,v])=>{r[k]=v&&typeof v==="object"&&"increment" in v?r[k]+v.increment:v});
+ const challenges={
+  count:async({where})=>rows.filter(r=>matches(r,where)).length,
+  findFirst:async({where})=>rows.find(r=>matches(r,where)),
+  findUnique:async({where})=>rows.find(r=>matches(r,where)),
+  create:async({data})=>{const r={attempts:0,verifiedAt:null,proofHash:null,consumedAt:null,...data};rows.push(r);return r},
+  updateMany:async({where,data})=>{const m=rows.filter(r=>matches(r,where));m.forEach(r=>apply(r,data));return {count:m.length};},
+  update:async({where,data})=>{const r=rows.find(x=>matches(x,where));apply(r,data);return r}
+ };
+ const owners={
+  findUnique:async({where})=>where.phone?ownership.get(where.phone):[...ownership.values()].find(x=>matches(x,where.ownerKind_ownerId)),
+  deleteMany:async({where})=>{let count=0;for(const [k,v] of ownership){if(matches(v,where)){ownership.delete(k);count++}}return {count}},
+  upsert:async({where,create,update})=>{let r=ownership.get(where.phone);if(r)apply(r,update);else {r=create;ownership.set(where.phone,r)}return r},
+ };
+ const tx={phoneVerificationChallenge:challenges,verifiedPhoneOwnership:owners,student:{findFirst:async({where})=>students.get(where.id),update:async({where,data})=>{const r=students.get(where.id);apply(r,data);return r},updateMany:async({where,data})=>{const r=students.get(where.id);if(r&&matches(r,where)){apply(r,data);return {count:1}}return {count:0}}}};
+ return {...tx,$transaction:async fn=>fn(tx),rows,ownership,students};
+}
+test("number normalization and signup binding",()=>{
+ assert.equal(svc.normalizePhone("(38) 99999-0000"),"+5538999990000");
+ assert.equal(svc.normalizePhone("+1 415 555 0100"),"+14155550100");
+ assert.throws(()=>svc.normalizePhone("abc"),{status:400});
+ assert.notEqual(svc.signupBinding("a@example.invalid","PERSONAL").id,svc.signupBinding("a@example.invalid","SCHOOL:a").id);
+});
+test("OTP hashed, cooldown, 5 wrong guesses stored, expired/incorrect rejected",async()=>{
+ const db=fixture(),binding=svc.signupBinding("a@example.invalid","PERSONAL");let sms;
+ const r=await svc.start(db,binding,"38999990000",{key,now,send:async(phone,code)=>{sms={phone,code}}});
+ assert.equal(sms.phone,"+5538999990000");assert.equal(String(sms.code).length,6);assert.notEqual(db.rows[0].codeHash,sms.code);
+ await assert.rejects(()=>svc.start(db,binding,"38999990000",{key,now,send:async()=>{}}),{status:429});
+ const wrong=sms.code==="000000"?"111111":"000000";
+ for(let i=0;i<5;i++)await assert.rejects(()=>svc.verifyCode(db,binding,{challengeId:r.challengeId,code:wrong},{key,now}),{status:400});
+ assert.equal(db.rows[0].attempts,5);
+ await assert.rejects(()=>svc.verifyCode(db,binding,{challengeId:r.challengeId,code:sms.code},{key,now}),{status:400});
+});
+test("verified signup proof bound to identity, one use and not reusable",async()=>{
+ const db=fixture(),binding=svc.signupBinding("a@example.invalid","PERSONAL");let code;
+ const r=await svc.start(db,binding,"38999990000",{key,now,send:async(_,x)=>{code=x}});
+ const v=await svc.verifyCode(db,binding,{challengeId:r.challengeId,code},{key,now});
+ await assert.rejects(()=>svc.redeemProof(db,svc.signupBinding("b@example.invalid","PERSONAL"),v.proof,now),{status:400});
+ assert.equal(await svc.redeemProof(db,binding,v.proof,now),"+5538999990000");
+ await assert.rejects(()=>svc.redeemProof(db,binding,v.proof,now),{status:400});
+});
+test("recycled number revokes prior verification atomically, preserves account and notifies verified email",async()=>{
+ const db=fixture(),kind=svc.owner("STUDENT","new"),phone="+5538999990000";let code,notified;
+ db.ownership.set(phone,{phone,ownerKind:"STUDENT",ownerId:"old",verifiedAt:now});
+ const r=await svc.start(db,kind,phone,{key,now,send:async(_,x)=>{code=x}});
+ const verified=await svc.verifyCode(db,kind,{challengeId:r.challengeId,code},{key,now});
+ const result=await svc.confirmOwner(db,kind,verified.proof,{now,notify:async x=>{notified=x}});
+ assert.equal(result.verified,true);assert.equal(db.ownership.get(phone).ownerId,"new");
+ assert.equal(db.students.get("old").phone,null);assert.equal(db.students.get("old").email,"old@example.invalid");
+ assert.equal(notified,"old@example.invalid");
+ assert.equal((await svc.status(db,svc.owner("STUDENT","old"))).verified,false);
+ assert.equal((await svc.status(db,kind)).verified,true);
+ await assert.rejects(()=>svc.preventDirectChange(db,"STUDENT","old","38999990000","38988880000"),{status:409});
+});

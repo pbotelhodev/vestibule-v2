@@ -2,6 +2,9 @@ const router = require("express").Router();
 const { rateLimit } = require("express-rate-limit");
 const auth = require("../controllers/AuthController");
 const identity = require("../middlewares/attemptIdentity");
+const emailTokens=require("../services/StudentEmailTokenService");
+const mailLimit=rateLimit({windowMs:15*60*1000,limit:8,standardHeaders:"draft-7",legacyHeaders:false,message:{message:"Muitas solicitações. Aguarde alguns minutos."}});
+const emailHandle=(fn,status=200)=>async(req,res,next)=>{res.set("Cache-Control","no-store");try{return res.status(status).json(await fn(require("../db/prisma"),req));}catch(e){if(e.status||e.statusCode)return res.status(e.status||e.statusCode).json({message:e.message});next(e);}};
 const authLimit = rateLimit({
   windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false,
   message: { message: "Muitas tentativas. Tente novamente em alguns minutos." },
@@ -10,6 +13,10 @@ router.post("/register", authLimit, auth.register);
 router.post("/login", authLimit, auth.login);
 router.post("/select-account",authLimit,auth.selectAccount);
 router.post("/institution-password-reset/confirm",authLimit,async(req,res,next)=>{res.set("Cache-Control","no-store");try{res.json(await require("../services/InstitutionPasswordResetService").confirm(require("../db/prisma"),req.tenantCode,req.body));}catch(e){if(e.status)return res.status(e.status).json({message:e.message});next(e);}});
+router.post("/password-reset/request",mailLimit,emailHandle((db,r)=>emailTokens.requestReset(db,r.tenantCode,r.body),202));
+router.post("/password-reset/confirm",authLimit,emailHandle((db,r)=>emailTokens.confirmReset(db,r.tenantCode,r.body)));
+router.post("/email-verification/request",identity,mailLimit,emailHandle((db,r)=>emailTokens.requestVerification(db,r.user,r.tenantCode)));
+router.post("/email-verification/confirm",authLimit,emailHandle((db,r)=>emailTokens.confirmVerification(db,r.tenantCode,r.body)));
 router.post("/account-support", authLimit, auth.openAccessTicket);
 router.get("/me", identity, auth.me);
 router.get("/institution-accounts",identity,auth.institutionAccounts);

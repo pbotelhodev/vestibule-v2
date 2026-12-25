@@ -114,8 +114,11 @@ test("master avatar always follows institution logo, personal details are scoped
  const team=await people.listTeam(f.db,f.admin);assert.equal(team.items.find(item=>item.id===f.admin.id).avatarUrl,f.profile.logoUrl);assert.equal(team.items.find(item=>item.id===f.manager.id).avatarUrl,"/personal-avatar");
  assert.equal((await auth.contextFor(f.db,f.manager.id,"school-a")).permissions.canDelegateRoles,false);
  await assert.rejects(people.updateOwnProfile(f.db,f.admin,{name:"Do not rename"}),{status:403});
- await people.updateOwnProfile(f.db,f.admin,{phone:"(38) 99999-0000"});assert.equal(f.admin.phone,"38999990000");
- const edited=await people.updateOwnProfile(f.db,f.manager,{name:"Novo nome",phone:"(31) 98888-7777"});assert.equal(edited.item.name,"Novo nome");assert.equal(edited.item.phone,"31988887777");assert.equal(edited.item.role,"MANAGER");
+ const oldMasterPhone=f.admin.phone;
+ await assert.rejects(people.updateOwnProfile(f.db,f.admin,{phone:"(38) 99999-0000"}),{status:409});assert.equal(f.admin.phone,oldMasterPhone);
+ const oldManagerPhone=f.manager.phone;
+ await assert.rejects(people.updateOwnProfile(f.db,f.manager,{name:"Novo nome",phone:"(31) 98888-7777"}),{status:409});
+ const edited=await people.updateOwnProfile(f.db,f.manager,{name:"Novo nome"});assert.equal(edited.item.name,"Novo nome");assert.equal(edited.item.phone,oldManagerPhone);assert.equal(edited.item.role,"MANAGER");
  await assert.rejects(people.updateOwnProfile(f.db,f.manager,{role:"ADMIN"}),{status:400});
 });
 test("new student enrollment only creates new identity, allows enrollment above forecast and enforces role, teacher sees no private contact fields",async()=>{

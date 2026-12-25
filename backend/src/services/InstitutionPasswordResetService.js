@@ -69,6 +69,9 @@ async function confirm(db,tenantCode,body){
   const changed=await tx.student.updateMany({where:{id:student.id,...target,email:request.email,passwordHash:student.passwordHash},data:{passwordHash,emailVerifiedAt:new Date()}});
   if(changed.count!==1)throw invalid();
   await tx.studentSession.deleteMany({where:{studentId:student.id}});
+  await tx.studentLoginGrant.deleteMany({where:{studentId:student.id}});
+  await tx.emailChangeRequest.deleteMany({where:{studentId:student.id}});
+  await tx.studentEmailToken.updateMany({where:{studentId:student.id,consumedAt:null},data:{expiresAt:new Date(0)}});
   await tx.staffAudit.create({data:{actorStudentId:student.id,action:"INSTITUTION_PASSWORD_RESET_CONFIRMED",targetType:"STUDENT",targetId:student.id,details:{requestId:request.id,institutionId:school.id}}});
   return {changed:true};
  });

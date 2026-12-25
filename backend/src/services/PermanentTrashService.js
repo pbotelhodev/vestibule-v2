@@ -14,10 +14,22 @@ async function checkFinance(tx,id,paidCents){
  const [invoices,coupons]=await Promise.all([tx.billingInvoice.count({where:{accountId:id}}),tx.couponRedemption.count({where:{buyerId:id}})]);
  if(invoices||coupons||Number(paidCents)>0)throw fail("Há histórico financeiro vinculado a esta conta. A exclusão definitiva foi bloqueada para preservar os registros financeiros.",409);
 }
+async function purgePhoneRecords(tx,kind,ids,signup=null){
+ const scoped=[...new Set(ids.filter(id=>typeof id==="string"&&id))];
+ if(!scoped.length)return;
+ await tx.verifiedPhoneOwnership.deleteMany({where:{ownerKind:kind,ownerId:{in:scoped}}});
+ await tx.phoneVerificationChallenge.deleteMany({where:{bindingKind:kind,bindingId:{in:scoped}}});
+ if(signup?.email&&signup?.accountScope){
+  // A signup proof is bound to email AND account scope, never to all accounts sharing an email.
+  const binding=require("./PhoneVerificationService").signupBinding(signup.email,signup.accountScope);
+  await tx.phoneVerificationChallenge.deleteMany({where:{bindingKind:binding.kind,bindingId:binding.id}});
+ }
+}
 async function purgeStudent(tx,actor,id,version){
- const target=await tx.student.findFirst({where:{id,role:"STUDENT",status:"DELETED",staffAccess:{is:null},NOT:{email:{endsWith:"@staff.vestibule.invalid"}}},select:{id:true,deletedAt:true,planPaidCents:true}});
+ const target=await tx.student.findFirst({where:{id,role:"STUDENT",status:"DELETED",staffAccess:{is:null},NOT:{email:{endsWith:"@staff.vestibule.invalid"}}},select:{id:true,deletedAt:true,planPaidCents:true,email:true,accountScope:true}});
  if(!target)throw fail("Aluno não encontrado na lixeira.",404);sameVersion(target.deletedAt,version);
  await checkFinance(tx,id,target.planPaidCents);
+ await purgePhoneRecords(tx,"STUDENT",[id],target);
  const [answers,attempts,tickets,memberships,requests,runs]=await (async()=>{
   const answers=await tx.attemptAnswer.deleteMany({where:{attempt:{is:{studentId:id}}}});
   const attempts=await tx.attempt.deleteMany({where:{studentId:id}});
@@ -47,6 +59,8 @@ async function purgeInstitution(tx,actor,id,version){
   const memberships=await tx.institutionMembershipRequest.deleteMany({where:{institutionId:id}});
   const requests=await tx.institutionRemovalRequest.deleteMany({where:{institutionId:id}});
   const changes=await tx.institutionChangeRequest.deleteMany({where:{institutionId:id}});
+  const teamIds=await tx.institutionTeamMember.findMany({where:{institutionId:id},select:{id:true}});
+  await purgePhoneRecords(tx,"INSTITUTION_MEMBER",teamIds.map(row=>row.id));
   const team=await tx.institutionTeamMember.deleteMany({where:{institutionId:id}});
   const simulations=await tx.institutionSimulation.deleteMany({where:{institutionId:id}});
   const classes=await tx.institutionClass.deleteMany({where:{institutionId:id}});
@@ -59,7 +73,7 @@ async function purgeInstitution(tx,actor,id,version){
  await audit(tx,actor,"institutions",id,{tickets:tickets.count,memberships:memberships.count,requests:requests.count,changes:changes.count,team:team.count,simulationLinks:simulations.count,profile:profile.count,archivedLeads:leads.count,classes:classes.count});
 }
 async function purgeCollaborator(tx,actor,id,version){
- const target=await tx.staffAccess.findUnique({where:{studentId:id},select:{studentId:true,role:true,roles:true,active:true,removedAt:true,student:{select:{id:true,email:true,name:true}}}});
+ const target=await tx.staffAccess.findUnique({where:{studentId:id},select:{studentId:true,role:true,roles:true,active:true,removedAt:true,student:{select:{id:true,email:true,name:true,accountScope:true}}}});
  if(!target||!target.removedAt)throw fail("Colaborador não encontrado na lixeira.",404);
  if(target.active||hasStaffRole(target,"ADMIN")||target.role==="ADMIN")throw fail("Acesso administrativo ou ativo protegido.",403);
  sameVersion(target.removedAt,version);
@@ -72,6 +86,7 @@ async function purgeCollaborator(tx,actor,id,version){
  await tx.studentRemovalRequest.updateMany({where:{requestedBy:id,status:"PENDING"},data:{status:"REJECTED",reviewedAt:now,reviewedBy:actor,reviewReason:reason}});
  await tx.institutionRemovalRequest.updateMany({where:{requestedBy:id,status:"PENDING"},data:{status:"REJECTED",reviewedAt:now,reviewedBy:actor,reviewReason:reason}});
  await tx.staffSession.deleteMany({where:{studentId:id}});
+ await purgePhoneRecords(tx,"STAFF",[id]);
  const deleted=await tx.staffAccess.deleteMany({where:{studentId:id,active:false,removedAt:version,role:{not:"ADMIN"}}});
  if(deleted.count!==1)throw fail("O colaborador foi alterado. Atualize a lixeira.",409);
  // A linked real student account is never deleted as a side effect.
@@ -86,6 +101,7 @@ async function purgeCollaborator(tx,actor,id,version){
   if(attempts||tickets||memberships||requests||finance||coupons)throw fail("A identidade interna possui registros de aluno ou financeiros. A exclusão foi bloqueada para protegê-los.",409);
   const result=await tx.student.deleteMany({where:{id,role:"STUDENT",email:{endsWith:"@staff.vestibule.invalid"},staffAccess:{is:null}}});
   backingRemoved=result.count===1;
+  if(backingRemoved)await purgePhoneRecords(tx,"STUDENT",[id],target.student);
  }
  await audit(tx,actor,"collaborators",id,{preservedResolvedTickets:history.count,backingRemoved});
 }

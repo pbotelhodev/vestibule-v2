@@ -1,7 +1,7 @@
 import {useState} from "react";
 import {Check, Eye, EyeOff, LoaderCircle, LockKeyhole, UserRound} from "lucide-react";
 import {staffApi as api} from "../../services/staffAuth";
-import {formatPhone} from "../../services/formatters";
+import PhoneVerificationCard from "../../components/ui/PhoneVerificationCard";
 import ProfileAddressCard from "../../components/ui/ProfileAddressCard";
 import ImageUpload from "../../components/ui/ImageUpload";
 import MediaImage from "../../components/ui/MediaImage";
@@ -22,7 +22,7 @@ function PasswordInput({id,labelText,value,onChange,autoComplete,required=false,
 }
 
 export default function StaffProfile({staff,onSaved}){
- const [tab,setTab]=useState("profile"),[displayName,setDisplayName]=useState(()=>initialName(staff)),[contactEmail,setContactEmail]=useState(staff.contactEmail||""),[contactPhone,setContactPhone]=useState(()=>formatPhone(staff.contactPhone||""));
+ const [tab,setTab]=useState("profile"),[displayName,setDisplayName]=useState(()=>initialName(staff)),[contactEmail,setContactEmail]=useState(staff.contactEmail||"");
  const [username,setUsername]=useState(staff.username||""),[currentPassword,setCurrentPassword]=useState(""),[newPassword,setNewPassword]=useState(""),[confirmPassword,setConfirmPassword]=useState("");
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const normalizedUsername=username.trim().toLowerCase(),securityChanged=normalizedUsername!==staff.username||!!newPassword,validUsername=/^[a-z0-9_.-]{3,64}$/.test(normalizedUsername),matches=newPassword===confirmPassword;
@@ -30,8 +30,8 @@ export default function StaffProfile({staff,onSaved}){
  const roles=Array.isArray(staff.roles)?staff.roles:[staff.role];
  function changeTab(next){if(busy)return;setTab(next);setError("");setNotice("");setCurrentPassword("");setNewPassword("");setConfirmPassword("");}
  async function saveProfile(e){e.preventDefault();if(busy)return;setBusy(true);setError("");setNotice("");try{
-  const {data}=await api.patch("/staff/me/profile",{displayName:displayName.trim(),contactEmail:contactEmail.trim(),contactPhone});
-  if(!data?.staff)throw new Error("Perfil não confirmado.");onSaved(data.staff);setNotice("Dados pessoais atualizados.");setDisplayName(initialName(data.staff));setContactEmail(data.staff.contactEmail||"");setContactPhone(formatPhone(data.staff.contactPhone||""));
+  const {data}=await api.patch("/staff/me/profile",{displayName:displayName.trim(),contactEmail:contactEmail.trim()});
+  if(!data?.staff)throw new Error("Perfil não confirmado.");onSaved(data.staff);setNotice("Dados pessoais atualizados.");setDisplayName(initialName(data.staff));setContactEmail(data.staff.contactEmail||"");
  }catch(e){setError(errorText(e));}finally{setBusy(false);}}
  async function saveSecurity(e){e.preventDefault();if(busy||!securityChanged)return;setError("");setNotice("");
   if(!matches){setError("As novas senhas não coincidem.");return;}
@@ -50,7 +50,7 @@ export default function StaffProfile({staff,onSaved}){
    {tab==="profile"?<form onSubmit={saveProfile}><div className="mb-4 rounded-xl border border-slate-200 bg-slate-50/60 p-3"><p className="mb-2 text-xs font-semibold text-slate-600">Foto de perfil</p><ImageUpload api={api} endpoint="/staff/media/avatar" context="staff" value={staff.avatarUrl||""} onChange={url=>onSaved({...staff,avatarUrl:url||null})} disabled={busy}/></div><div className="grid gap-4 sm:grid-cols-2">
     <label className={label+" sm:col-span-2"}>Nome de exibição<input required minLength={2} maxLength={100} value={displayName} onChange={e=>setDisplayName(e.target.value)} className={field+" mt-1.5"} placeholder="Seu nome"/></label>
     <label className={label}>E-mail de contato<input type="email" maxLength={254} value={contactEmail} onChange={e=>setContactEmail(e.target.value)} className={field+" mt-1.5"} placeholder="seu@email.com"/></label>
-    <label className={label}>Telefone<input type="tel" value={contactPhone} onChange={e=>setContactPhone(formatPhone(e.target.value))} className={field+" mt-1.5"} placeholder="(00) 00000-0000"/></label>
+    <PhoneVerificationCard api={api} endpoint="/staff/me/phone" phone={staff.contactPhone} onVerified={data=>onSaved({...staff,contactPhone:data.phone})}/>
    </div>{error&&<Notice>{error}</Notice>}{notice&&<Notice type="success">{notice}</Notice>}<footer className="mt-6 flex justify-end border-t border-slate-100 pt-4"><button type="submit" className={primary} disabled={busy}>{busy?<LoaderCircle className="size-4 animate-spin"/>:<Check className="size-4"/>}Salvar alterações</button></footer></form>:
    <form onSubmit={saveSecurity}><div className="grid gap-4 sm:grid-cols-2">
     <label className={label}>Nome de usuário<input autoComplete="username" required minLength={3} maxLength={64} className={field+" mt-1.5"} value={username} onChange={e=>setUsername(e.target.value)}/><span className="mt-1 block text-xs font-normal text-slate-500">Usado somente para o login da equipe.</span></label>

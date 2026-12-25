@@ -14,7 +14,7 @@ export const checkoutPath = (plan, billing, method, intent) => {
 export const shouldPreserveCheckout = from => {
   if (typeof from !== "string" || !/^\/checkout\/(pro|premium)(?:\?[a-zA-Z0-9_=&%-]+)?$/.test(from)) return false;
   const params = new URLSearchParams(from.split("?")[1]);
-  const valid = {billing:/^(monthly|annual)$/,method:/^(pix|card)$/,intent:/^subscribe$/,cupom:/^[A-Z0-9_-]{1,64}$/i};
+  const valid = {billing:/^(monthly|annual)$/,method:/^(pix|card)$/,intent:/^subscribe$/,cupom:/^[A-Z0-9_-]{1,64}$/i,order:/^[a-f0-9]{32}$/};
   const keys = new Set();
   for(const [key,value] of params) {
     if(!Object.hasOwn(valid,key)||keys.has(key)||!valid[key].test(value))return false;

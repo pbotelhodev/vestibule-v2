@@ -138,6 +138,7 @@ async function updateTeamMember(db,actor,id,input){
   const nextRole=nextFields.role??old.role;
   if(old.isMaster||id===ctx.member.id||!mayManageRole(ctx,old.role)||!mayManageRole(ctx,nextRole))throw fail("Esta função não pode ser alterada pelo seu acesso.",403);
   const changes={...data,...nextFields};
+  if(Object.hasOwn(changes,"phone"))await require("./PhoneVerificationService").preventDirectChange(tx,"INSTITUTION_MEMBER",id,old.phone,changes.phone);
   if(Object.hasOwn(body,"subjects"))changes.subjects=subjectsValue(body.subjects,nextRole);
   else if(nextRole!=="TEACHER")changes.subjects=[];
   if(nextRole==="TEACHER"&&(changes.active??old.active)&&!(changes.subjects??old.subjects)?.length)throw fail("Vincule o professor ativo a pelo menos uma matéria.");
@@ -160,6 +161,7 @@ async function updateOwnProfile(db,actor,input){
  return transaction(db,async tx=>{
   const ctx=await live(tx,actor);
   if(ctx.member.isMaster===true&&Object.hasOwn(data,"name"))throw fail("O nome do master é institucional e não pode ser alterado neste perfil.",403);
+  if(Object.hasOwn(data,"phone"))await require("./PhoneVerificationService").preventDirectChange(tx,"INSTITUTION_MEMBER",ctx.member.id,ctx.member.phone,data.phone);
   const changed=await tx.institutionTeamMember.updateMany({where:{id:ctx.member.id,institutionId:ctx.institution.id,active:true,isMaster:ctx.member.isMaster===true},data});
   if(changed.count!==1)throw fail("Perfil indisponível.",409);
   const saved=await tx.institutionTeamMember.findFirst({where:{id:ctx.member.id,institutionId:ctx.institution.id},select:memberSelect});

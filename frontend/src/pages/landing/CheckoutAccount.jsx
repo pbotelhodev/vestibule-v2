@@ -3,6 +3,7 @@ import { ArrowRight, Eye, EyeOff, LockKeyhole } from "lucide-react";
 import { Link } from "react-router-dom";
 import { loginStudent, registerStudent, selectStudentAccount } from "../../services/authServices";
 import { LEGAL_VERSION } from "../../services/legalVersion";
+import {SignupPhoneField} from "../../components/ui/PhoneVerificationCard";
 import AccountAccessNotice from "./AccountAccessNotice";
 
 const field="mt-1.5 block min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100";
@@ -10,12 +11,13 @@ const action="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl 
 
 export default function CheckoutAccount({onAuthenticated}) {
   const [mode,setMode]=useState("login"),[data,setData]=useState({email:"",password:"",name:"",confirmePass:""});
+  const [phoneProof,setPhoneProof]=useState(null);
   const [visible,setVisible]=useState(false),[terms,setTerms]=useState(false);
   const [busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
   const [choices,setChoices]=useState(null),[access,setAccess]=useState(null);
   const guard=useRef(false),register=mode==="signup";
-  const change=(key,value)=>setData(previous=>({...previous,[key]:value}));
-  const reset=next=>{setMode(next);setData(previous=>({...previous,password:"",confirmePass:""}));setChoices(null);setAccess(null);setError("");setNotice("");setVisible(false);setTerms(false)};
+  const change=(key,value)=>{if(key==="email")setPhoneProof(null);setData(previous=>({...previous,[key]:value}));};
+  const reset=next=>{setPhoneProof(null);setMode(next);setData(previous=>({...previous,password:"",confirmePass:""}));setChoices(null);setAccess(null);setError("");setNotice("");setVisible(false);setTerms(false)};
   const report=(e,fallback)=>{
     const a=e.response?.data?.accountAccess;
     if(e.response?.status===403&&["PENDING","SUSPENDED"].includes(a?.status)&&typeof a.supportToken==="string")setAccess(a);
@@ -28,7 +30,7 @@ export default function CheckoutAccount({onAuthenticated}) {
     guard.current=true;setBusy(true);setError("");setNotice("");
     const email=data.email.trim(),password=data.password;let created=false;
     try{
-      if(register){await registerStudent({name:data.name,email,password,confirmePass:data.confirmePass,acceptedTerms:true,termsVersion:LEGAL_VERSION});created=true;setMode("login");}
+      if(register){await registerStudent({name:data.name,email,password,confirmePass:data.confirmePass,phoneProof,acceptedTerms:true,termsVersion:LEGAL_VERSION});created=true;setMode("login");}
       const result=await loginStudent({email,password});
       if(result.choices){
         const personal=result.choices.find(choice=>choice.type==="individual");
@@ -65,6 +67,7 @@ export default function CheckoutAccount({onAuthenticated}) {
           <label className="flex items-start gap-2"><input type="checkbox" required checked={terms} onChange={e=>setTerms(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-teal-700"/><span>Li e aceito os <a href="/termos-e-privacidade#termos" target="_blank" rel="noopener noreferrer" className="font-bold text-teal-800 underline">Termos de uso</a> e confirmo a leitura da <a href="/termos-e-privacidade#privacidade" target="_blank" rel="noopener noreferrer" className="font-bold text-teal-800 underline">Política de privacidade</a>.</span></label>
         </div>
       </>:<Link to="/credenciais/recuperar" target="_blank" rel="noopener noreferrer" className="self-center text-xs font-semibold text-teal-800 hover:underline sm:col-span-1">Esqueci minha senha</Link>}
+      {register&&<SignupPhoneField email={data.email} onProof={setPhoneProof} disabled={busy}/>}
       {notice&&<p role="status" className="rounded-lg bg-teal-50 px-3 py-2 text-sm text-teal-800 sm:col-span-2">{notice}</p>}
       {alert}
       <button type="submit" disabled={busy||(register&&!terms)} className={action+(register?" sm:col-span-2":"")}>{busy?"Aguarde...":register?"Criar conta e continuar":"Entrar e continuar"}<ArrowRight className="size-4"/></button>

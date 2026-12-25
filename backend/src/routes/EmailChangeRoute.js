@@ -8,6 +8,6 @@ const student=express.Router(),staff=express.Router(),publicRoute=express.Router
 const limit=rateLimit({windowMs:15*60*1000,limit:12,standardHeaders:"draft-7",legacyHeaders:false,message:{message:"Muitas solicitações. Aguarde alguns minutos."}});
 student.post("/",studentIdentity,limit,run((db,r)=>service.start(db,r.user.id,r.user)));
 staff.post("/users/:id/email-change",requireStaffRole("ADMIN","SALES"),limit,run((db,r)=>service.start(db,r.params.id,r.staff)));
-publicRoute.post("/choose",limit,run((db,r)=>service.choose(db,r.body)));
-publicRoute.post("/confirm",limit,run((db,r)=>service.confirm(db,r.body)));
+publicRoute.post("/choose",limit,run((db,r)=>service.choose(db,r.body,undefined,r.tenantCode)));
+publicRoute.post("/confirm",limit,run((db,r)=>service.confirm(db,r.body,r.tenantCode)));
 module.exports={student,staff,publicRoute};

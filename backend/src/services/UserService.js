@@ -159,15 +159,21 @@ const registerStudent = async (data = {}) => {
       typeof data.institutionCode === "string"
         ? data.institutionCode.trim()
         : "";
+    let displacedPhoneEmail=null;
     const student = await db.$transaction(async tx=>{
       const school=institutionCode?await schoolForCode(tx,institutionCode.toLowerCase()):null;
       if(institutionCode&&!school)throw error("Instituição indisponível.",404);
       const accountScope=school?scopes.schoolScope(school.id):scopes.PERSONAL;
       await scopes.assertSignupAllowed(tx,email,accountScope,password);
+      const phoneVerification=require("./PhoneVerificationService");
+      const wantsPhone=Boolean(data.phone||data.phoneProof||phoneVerification.smsReady());
+      const verifiedPhone=wantsPhone?await phoneVerification.redeemProof(tx,phoneVerification.signupBinding(email,accountScope),data.phoneProof):null;
       const row=await tx.student.create({data:{name,nickname,email,passwordHash,accountScope,...acceptedLegal},select:publicSelect});
       if(school)await requestInstitutionWithin(tx,row.id,school.institutionCode);
+      if(verifiedPhone){displacedPhoneEmail=await phoneVerification.claim(tx,phoneVerification.owner("STUDENT",row.id),verifiedPhone);return tx.student.findUnique({where:{id:row.id},select:publicSelect});}
       return row;
     },{isolationLevel:"Serializable"});
+    await require("./PhoneVerificationService").revokeNotification(displacedPhoneEmail);
     return serializeStudent(student);
   } catch (e) {
     if (["P2002","P2034"].includes(e.code))
@@ -293,11 +299,10 @@ const updateStudent = async (studentId, data = {}) => {
       throw error("A meta precisa estar entre 0 e 1000.");
     updates.targetScore = data.targetScore;
   }
-  const student = await db.student.update({
-    where: { id: studentId },
-    data: updates,
-    select: publicSelect,
-  });
+  const student = await db.$transaction(async tx=>{
+    if(Object.hasOwn(updates,"phone")){const current=await tx.student.findUnique({where:{id:studentId},select:{phone:true}});await require("./PhoneVerificationService").preventDirectChange(tx,"STUDENT",studentId,current?.phone,updates.phone);}
+    return tx.student.update({where:{id:studentId},data:updates,select:publicSelect});
+  },{isolationLevel:"Serializable"});
   return serializeStudent(student);
 };
 const changePassword = async (studentId, data = {}) => {
@@ -323,10 +328,14 @@ const changePassword = async (studentId, data = {}) => {
   )
     throw error("Senha atual incorreta.", 400);
   const passwordHash = await bcrypt.hash(newPassword, 12);
-  await db.$transaction([
-    db.student.update({ where: { id: studentId }, data: { passwordHash } }),
-    db.studentSession.deleteMany({ where: { studentId } }),
-  ]);
+  await db.$transaction(async tx=>{
+    const result=await tx.student.updateMany({where:{id:studentId,passwordHash:student.passwordHash,role:"STUDENT",status:"ACTIVE",deletedAt:null},data:{passwordHash}});
+    if(result.count!==1)throw error("Sua senha mudou. Entre novamente.",409);
+    await tx.studentSession.deleteMany({where:{studentId}});
+    await tx.studentLoginGrant.deleteMany({where:{studentId}});
+    await tx.emailChangeRequest.deleteMany({where:{studentId}});
+    await tx.studentEmailToken.updateMany({where:{studentId,consumedAt:null},data:{expiresAt:new Date(0)}});
+  },{isolationLevel:"Serializable"});
 };
 const joinInstitution = async () => {
   throw error("Crie uma conta independente no portal da sua instituição para solicitar o vínculo.",409);

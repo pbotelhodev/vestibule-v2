@@ -19,7 +19,8 @@ async function updateProfile(db,staff,input){
  if(Object.hasOwn(values,"contactEmail"))data.contactEmail=email(values.contactEmail);
  if(Object.hasOwn(values,"contactPhone"))data.contactPhone=phone(values.contactPhone);
  return run(db,async tx=>{
-  await currentStaff(tx,staff.studentId);
+  const current=await currentStaff(tx,staff.studentId);
+  if(Object.hasOwn(data,"contactPhone"))await require("./PhoneVerificationService").preventDirectChange(tx,"STAFF",staff.studentId,current.contactPhone,data.contactPhone);
   const next=await tx.staffAccess.update({where:{studentId:staff.studentId},data,select:staffSelect});
   await tx.staffAudit.create({data:{actorStudentId:staff.studentId,action:"UPDATE_OWN_STAFF_PROFILE",targetType:"STAFF",targetId:staff.studentId,details:{fields:Object.keys(data)}}});
   return next;

@@ -1,14 +1,16 @@
 import { createElement, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, CreditCard, LockKeyhole, QrCode, X, Sparkles, Rocket } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, CreditCard, LockKeyhole, QrCode, Sparkles, Rocket } from "lucide-react";
 import Logo from "../../components/ui/Logo";
 import { usePageTitle } from "../../components/hooks/usePageTitle";
 import { userPlansData } from "../../services/userPlans";
-import { checkoutPath, checkoutPresentation, checkoutAccountGaps, isCheckoutPhoneValid, subscriptionMode } from "../../services/checkout";
+import { checkoutPath, checkoutPresentation, checkoutAccountGaps, subscriptionMode } from "../../services/checkout";
 import { getMe, updateMe, logoutStudent } from "../../services/authServices";
 import CheckoutAccount from "./CheckoutAccount";
+import PhoneVerificationCard from "../../components/ui/PhoneVerificationCard";
+import AsaasPaymentModal from "./AsaasPaymentModal";
 import { getSessionToken } from "../../services/authSession";
-import { formatPhone, digitsOnly } from "../../services/formatters";
+import { formatPhone } from "../../services/formatters";
 import { individualBilling, money, premiumUpgradeQuote } from "../../services/pricing";
 import { getPlanExpiry } from "../../services/planExpiry";
 import { normalizePromoCode, requestCheckoutCoupon, applyCheckoutCoupon } from "../../services/checkoutCoupon";
@@ -28,57 +30,6 @@ const pendingCouponKey = "vestibule:pending-coupon";
 const readPendingCoupon = () => {try{return sessionStorage.getItem(pendingCouponKey)||""}catch{return ""}};
 const persistCoupon = code => {try{if(code)sessionStorage.setItem(pendingCouponKey,code);else sessionStorage.removeItem(pendingCouponKey)}catch{/* storage not available */}};
 const summaryAction = "mt-5 lg:mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#9DEBDD] px-4 text-sm font-bold text-[#073D3B] transition hover:bg-[#BCF5EB] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-200 disabled:opacity-50 disabled:hover:bg-[#9DEBDD]";
-function PaymentModal({ open, onClose, plan, method, pricing, mode, upgradeQuote }) {
-  const dialog = useRef(null);
-  useEffect(() => {
-    const element = dialog.current;
-    if (!element) return;
-    if (open && !element.open) element.showModal();
-    else if (!open && element.open) element.close();
-  }, [open]);
-  const pix = method === "pix";
-  const annualUpgrade = mode === "upgrade" && pricing.annual;
-  const originalPrice = pricing.total + (pricing.couponDiscount || 0);
-  const field = "mt-1.5 block w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm text-slate-500";
-  return (
-    <dialog ref={dialog} onClose={onClose} aria-labelledby="payment-modal-title" className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-auto rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/55">
-      <div className="flex items-start justify-between gap-3 bg-[#073D3B] p-5 text-white sm:p-6">
-        <div>
-          <p className="text-xs font-semibold text-[#9DEBDD]">Vestibule {plan} · {pricing.annual ? "Anual" : "Mensal"}</p>
-          <h2 id="payment-modal-title" className="mt-2 text-xl font-bold">{pix ? (pricing.annual?"Pagar com Pix":"Autorizar Pix automático") : "Pagar com cartão"}</h2>
-          <div className="mt-3">{annualUpgrade && upgradeQuote && upgradeQuote.totalDue < originalPrice && <p className="text-sm text-teal-100/75">Preço anual <del className="ml-1 decoration-2">{money(originalPrice)}</del></p>}<p className={"mt-1 text-3xl font-extrabold tracking-tight "+(annualUpgrade&&upgradeQuote?"text-[#9DEBDD]":"text-white")}>{annualUpgrade ? (upgradeQuote ? money(upgradeQuote.totalDue) : "Total a confirmar") : money(pricing.total)} {!annualUpgrade && <span className="text-sm font-normal text-teal-100/75">{pricing.annual ? "/ano" : "/mês"}</span>}</p>{annualUpgrade&&upgradeQuote&&!upgradeQuote.confirmed&&<p className="mt-1 text-xs font-medium text-teal-100/80">Estimativa de upgrade anual</p>}</div>
-        </div>
-        <button type="button" aria-label="Fechar pagamento" onClick={onClose} className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-white hover:bg-white/10"><X className="size-5"/></button>
-      </div>
-      <div className="space-y-4 p-5 sm:p-6">
-        {pricing.couponDiscount>0 && <p className="rounded-xl border border-teal-100 bg-teal-50 p-3 text-sm text-teal-900">Cupom {pricing.couponCode}: desconto de {money(pricing.couponDiscount)} incluído no valor.</p>}
-        {annualUpgrade && <p className="rounded-xl border border-teal-100 bg-teal-50 p-3 text-sm leading-6 text-teal-900">Valor do Premium antes do crédito: {money(pricing.total)}. {upgradeQuote ? "Crédito "+(upgradeQuote.confirmed ? "calculado pelo período pago" : "simulado com base em "+upgradeQuote.reference)+": "+money(upgradeQuote.credit)+". " : "Valor do crédito depende do histórico de pagamentos. "}Nenhuma cobrança será iniciada sem um valor final confirmado.</p>}
-        {mode === "downgrade" && <p className="rounded-xl border border-teal-100 bg-teal-50 p-3 text-sm leading-6 text-teal-900">A contratação do Pro só será registrada após a confirmação do pagamento. O novo período começará após o fim do Premium já pago, preservando os benefícios em vigor.</p>}
-        {mode === "renew" && <p className="rounded-xl border border-teal-100 bg-teal-50 p-3 text-sm leading-6 text-teal-900">A renovação acrescentará 12 meses ao fim do período vigente, sem substituir os dias já pagos.</p>}
-        {pix ? <>
-          <p className="text-sm leading-6 text-slate-600">{pricing.annual?"Abra o aplicativo do seu banco e leia o QR Code ou use o Pix Copia e Cola.":"Autorize a cobrança mensal no aplicativo do seu banco. Você poderá cancelar a autorização a qualquer momento."}</p>
-          <div className="mx-auto grid aspect-square w-40 place-items-center rounded-2xl border border-dashed border-teal-300 bg-teal-50/60 p-4 text-center">
-            <div><QrCode aria-hidden="true" className="mx-auto size-14 text-teal-700/50"/><p className="mt-3 text-xs font-semibold text-teal-800">QR Code indisponível</p></div>
-          </div>
-          <button type="button" disabled className="min-h-11 w-full cursor-not-allowed rounded-xl border border-slate-200 bg-slate-50 text-sm font-semibold text-slate-400">Copiar código Pix</button>
-        </> : <>
-          <p className="text-sm leading-6 text-slate-600">Informe os dados do cartão no ambiente seguro do provedor de pagamentos.</p>
-          <fieldset disabled aria-label="Dados do cartão indisponíveis" className="grid gap-3">
-            <label className="text-xs font-semibold text-slate-600">Número do cartão<input className={field} placeholder="0000 0000 0000 0000" autoComplete="off"/></label>
-            <label className="text-xs font-semibold text-slate-600">Nome impresso no cartão<input className={field} placeholder="Nome completo" autoComplete="off"/></label>
-            <div className="grid grid-cols-2 gap-3">
-              <label className="text-xs font-semibold text-slate-600">Validade<input className={field} placeholder="MM/AA" autoComplete="off"/></label>
-              <label className="text-xs font-semibold text-slate-600">Código de segurança<input className={field} placeholder="CVV" autoComplete="off"/></label>
-            </div>
-            <button type="button" disabled className="min-h-11 w-full cursor-not-allowed rounded-xl bg-teal-100 px-4 text-sm font-semibold text-teal-800/60">{annualUpgrade ? (upgradeQuote?.confirmed ? "Confirmar " + money(upgradeQuote.totalDue) : "Confirmar após calcular o crédito") : "Confirmar " + money(pricing.total)}</button>
-          </fieldset>
-        </>}
-        <p role="status" className="flex items-start gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-5 text-slate-600"><LockKeyhole className="mt-0.5 size-4 shrink-0 text-teal-700"/>Pagamento indisponível no momento. Nenhum dado de cartão foi coletado e nenhuma cobrança foi efetuada.</p>
-        <button type="button" onClick={onClose} className="min-h-10 w-full rounded-xl px-4 text-sm font-bold text-teal-800 hover:bg-teal-50">Voltar à assinatura</button>
-      </div>
-    </dialog>
-  );
-}
 export default function Checkout() {
   const { plan: rawPlan } = useParams();
   const plan = String(rawPlan || "").toLowerCase();
@@ -92,6 +43,8 @@ export default function Checkout() {
   const focusAccount=()=>{accountSection.current?.scrollIntoView({behavior:"smooth",block:"start"});accountSection.current?.querySelector("input,button")?.focus({preventScroll:true});};
   const switchAccount=async()=>{setStatus("loading");try{await logoutStudent();}catch{/* local session cleared by logoutStudent */}finally{setRetry(n=>n+1);}};
   const [paymentNotice, setPaymentNotice] = useState(false);
+  const returnOrderId=/^[a-f0-9]{32}$/.test(search.get("order")||"")?search.get("order"):null;
+  const closePayment=()=>{setPaymentNotice(false);if(returnOrderId){const next=new URLSearchParams(search);next.delete("order");setSearch(next,{replace:true});}};
   const [couponInput,setCouponInput] = useState(()=>referralFromSearch(search)||readPendingCoupon());
   const [requestedCoupon,setRequestedCoupon] = useState(()=>referralFromSearch(search)||readPendingCoupon());
   const [couponResult,setCouponResult] = useState(null);
@@ -115,14 +68,13 @@ export default function Checkout() {
   const upgradeQuote = annualUpgrade ? premiumUpgradeQuote(student, pricing.total, billing) : null;
   const path = checkoutPath(plan, billing, method);
   const changeSelection = (nextBilling, nextMethod) => {
-    const next=new URLSearchParams(search);next.set("billing",renewing?"annual":nextBilling);next.set("method",nextMethod);
+    const next=new URLSearchParams(search);next.set("billing",renewing?"annual":nextBilling);next.set("method",nextMethod);next.delete("order");
     if(requestedCoupon)next.set("cupom",requestedCoupon);else next.delete("cupom");
     setSearch(next,{replace:true});
     setPaymentNotice(false);
   };
-  const [contactPhone, setContactPhone] = useState("");
   const [contactName, setContactName] = useState("");
-  const [editingPhone, setEditingPhone] = useState(false);
+  const [phoneVerification,setPhoneVerification]=useState(null);
   const [savingContact, setSavingContact] = useState(false);
   const [contactError, setContactError] = useState("");
   const [contactSaved, setContactSaved] = useState(false);
@@ -131,13 +83,13 @@ export default function Checkout() {
 
   useEffect(() => {
     let active = true;
-    const onExpired = () => { if(active) {setStudent(null);setStatus("guest");setContactPhone("");setContactName("");setEditingPhone(false);setPaymentNotice(false);} };
+    const onExpired = () => { if(active) {setStudent(null);setStatus("guest");setContactName("");setPhoneVerification(null);setPaymentNotice(false);} };
     window.addEventListener("vestibule:session-expired", onExpired);
     const verifyExpiry = () => { if (!getSessionToken()) { onExpired(); return; } getMe().then(account => { if(active && account.accountScope==="PERSONAL" && account.role==="STUDENT") setStudent(account); }).catch(error=>{ if(active && error.response?.status === 401) onExpired(); }); };
     window.addEventListener("focus", verifyExpiry);
     if (getSessionToken()) {
       setStatus("loading");
-      getMe().then(account => { if(active) {if(account.accountScope!=="PERSONAL"||account.role!=="STUDENT"){setStudent(null);setStatus("restricted");return;}setStudent(account);setContactPhone(formatPhone(account.phone));setContactName(account.name || "");setStatus("ready");} }).catch(error => {
+      getMe().then(account => { if(active) {if(account.accountScope!=="PERSONAL"||account.role!=="STUDENT"){setStudent(null);setStatus("restricted");return;}setStudent(account);setContactName(account.name || "");setStatus("ready");} }).catch(error => {
         if(active) setStatus(error.response?.status === 401 ? "guest" : "error");
       });
     } else onExpired();
@@ -158,21 +110,21 @@ export default function Checkout() {
   if (!theme || !selectedPlan || !path) return <Navigate to={referralPlansPath(requestedCoupon)} replace />;
 
 
-  const missing = status === "ready" ? checkoutAccountGaps(student) : [];
-  const accountComplete = status === "ready" && missing.length === 0 && !editingPhone;
+  const missing = status === "ready" ? checkoutAccountGaps(student).filter(gap=>gap!=="phone") : [];
+  if(status==="ready"&&phoneVerification?.available&&!phoneVerification.verified)missing.push("phone");
+  const accountComplete = status === "ready" && phoneVerification!==null && missing.length === 0;
   const saveContact = async event => {
     event.preventDefault();
     if (savingContact || status !== "ready") return;
     setContactError(""); setContactSaved(false);
-    if (!isCheckoutPhoneValid(contactPhone)) { setContactError("Informe um telefone válido com DDD."); return; }
     if (missing.includes("name") && contactName.trim().length < 2) { setContactError("Informe seu nome."); return; }
     setSavingContact(true);
     try {
-      const fields = { phone: digitsOnly(contactPhone) };
+      const fields = {};
       if (missing.includes("name")) fields.name = contactName.trim();
       const updated = await updateMe(fields);
-      setStudent(updated); setContactPhone(formatPhone(updated.phone)); setContactName(updated.name);
-      setEditingPhone(false); setContactSaved(true); setPaymentNotice(false);
+      setStudent(updated);  setContactName(updated.name);
+       setContactSaved(true); setPaymentNotice(false);
     } catch(error) {
       setContactError(error.response?.data?.message || "Não foi possível salvar seus dados. Tente novamente.");
     } finally { setSavingContact(false); }
@@ -206,21 +158,9 @@ export default function Checkout() {
               status === "restricted" ? <div className="mt-4 rounded-xl border border-amber-100 bg-amber-50 p-4 text-sm text-amber-900">Esta assinatura precisa de uma conta individual. <button type="button" onClick={switchAccount} className="font-bold underline">Trocar conta</button></div> : status === "ready" ? <div className="mt-4 rounded-xl border border-slate-200 bg-[#f7fbfa] p-4 lg:mt-3 lg:p-3">
                 <div className="flex items-start justify-between gap-3"><div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-2"><div className="min-w-0"><p className="break-words font-semibold text-blue-950">{student.name}</p><p className="mt-1 break-all text-sm text-slate-600">{student.email}</p></div><div>{student.phone&&<p className="text-sm text-slate-600">{formatPhone(student.phone)}</p>}<p className="mt-1 text-xs font-medium text-slate-500">Plano atual: <span className="capitalize text-slate-900">{student.planActive}</span></p></div></div>{accountComplete&&<CheckCircle2 className={"size-5 shrink-0 "+theme.accent} aria-label="Dados completos"/>}</div>
                 {missing.includes("email") && <p role="alert" className="mt-3 text-sm text-amber-800">Confira seu e-mail cadastrado antes de continuar.</p>}
-                {(missing.includes("phone") || missing.includes("name") || editingPhone) ? (
-                  <form onSubmit={saveContact} className="mt-4 border-t border-slate-200 pt-4">
-                    <p className="text-sm font-semibold text-blue-950">{missing.length ? "Complete seus dados" : "Atualize seu telefone"}</p>
-                    {missing.includes("name") && <label className="mt-3 block text-xs font-semibold text-slate-600">Nome completo<input required value={contactName} minLength={2} maxLength={120} autoComplete="name" onChange={e=>setContactName(e.target.value)} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-blue-950 outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-100" /></label>}
-                    <label className="mt-3 block text-xs font-semibold text-slate-600">Telefone com DDD<input required type="tel" autoComplete="tel" inputMode="tel" placeholder="(00) 00000-0000" maxLength={24} value={contactPhone} onChange={e=>{setContactPhone(formatPhone(e.target.value));setContactError("");}} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-blue-950 outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-100" /></label>
-                    {contactError && <p role="alert" className="mt-2 text-xs text-rose-700">{contactError}</p>}
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      <button type="submit" disabled={savingContact} className={"min-h-10 rounded-lg px-4 text-sm font-semibold text-white disabled:opacity-60 "+theme.button}>{savingContact ? "Salvando..." : "Salvar dados"}</button>
-                      {editingPhone && !missing.length && <button type="button" onClick={()=>{setEditingPhone(false);setContactPhone(formatPhone(student.phone));setContactError("");}} className="rounded-lg border border-slate-200 px-3 text-sm font-semibold text-slate-600 hover:bg-white">Cancelar</button>}
-                    </div>
-                  </form>
-                ) : (
-                  <button type="button" onClick={()=>{setEditingPhone(true);setContactSaved(false);setPaymentNotice(false);}} className={"mt-3 text-xs font-bold hover:underline "+theme.accent}>Editar telefone</button>
-                )}
-                <button type="button" onClick={switchAccount} className="mt-3 ml-4 inline-block text-xs font-bold text-slate-500 hover:underline">Usar outra conta</button>
+                {missing.includes("name")&&<form onSubmit={saveContact} className="mt-4 border-t border-slate-200 pt-4"><label className="block text-xs font-semibold text-slate-600">Nome completo<input required value={contactName} minLength={2} maxLength={120} autoComplete="name" onChange={e=>setContactName(e.target.value)} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-blue-950 outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-100"/></label>{contactError&&<p role="alert" className="mt-2 text-xs text-rose-700">{contactError}</p>}<button type="submit" disabled={savingContact} className={"mt-3 min-h-10 rounded-lg px-4 text-sm font-semibold text-white disabled:opacity-60 "+theme.button}>{savingContact?"Salvando...":"Salvar nome"}</button></form>}
+                  <div className="mt-3"><PhoneVerificationCard key={student.id} phone={student.phone} onStatus={setPhoneVerification} onVerified={data=>{setStudent(current=>({...current,phone:data.phone}));setContactSaved(true);setPaymentNotice(false);}}/></div>
+                  <button type="button" onClick={switchAccount} className="mt-3 ml-4 inline-block text-xs font-bold text-slate-500 hover:underline">Usar outra conta</button>
                 {contactSaved && <p role="status" className="mt-2 text-xs font-semibold text-emerald-700">Dados atualizados.</p>}
               </div> : <CheckoutAccount onAuthenticated={()=>setRetry(n=>n+1)}/>}
             {activePlan === "pro" && <section className="mt-5 rounded-2xl border border-teal-100 bg-teal-50/50 p-4 sm:p-5">
@@ -338,7 +278,7 @@ export default function Checkout() {
           </aside>
         </div>
       </div>
-      <PaymentModal open={paymentNotice && accountComplete && !couponPending} onClose={()=>setPaymentNotice(false)} plan={selectedPlan.name} method={method} pricing={pricing} mode={mode} upgradeQuote={upgradeQuote}/>
+      <AsaasPaymentModal key={JSON.stringify([student?.id,plan,billing,method,requestedCoupon])} open={(paymentNotice && accountComplete && !couponPending)||Boolean(returnOrderId&&status==="ready")} onClose={closePayment} returnOrderId={returnOrderId} plan={selectedPlan.name} method={method} pricing={pricing} mode={mode} upgradeQuote={upgradeQuote} requestedCoupon={requestedCoupon}/>
     </main>
   );
 }

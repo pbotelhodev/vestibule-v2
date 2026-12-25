@@ -267,12 +267,13 @@ async function updateTeamMember(db,staff,id,memberId,input){
   guard(staff);idValue(memberId);const data=teamPatch(input,false);
   return writeTx(db,async tx=>{
     await institutionById(tx,id);
-    const old=await tx.institutionTeamMember.findFirst({where:{id:memberId,institutionId:id},select:{id:true,role:true,jobTitle:true,email:true,active:true,isMaster:true}});
+    const old=await tx.institutionTeamMember.findFirst({where:{id:memberId,institutionId:id},select:{id:true,role:true,jobTitle:true,email:true,phone:true,active:true,isMaster:true}});
     if(!old)throw fail("Contato institucional não encontrado.",404);
     if(old.isMaster){
       if(!hasStaffRole(staff,"ADMIN"))throw fail("Somente o administrador da Vestibule pode alterar o cadastro master.",403);
       if(data.role&&data.role!=="ADMIN"||data.active===false)throw fail("O master institucional não pode ser desativado ou mudar de função.",403);
     }else if(data.role==="ADMIN"&&old.role!=="ADMIN")throw fail("A função master é reservada ao cadastro da instituição.",403);
+    if(Object.hasOwn(data,"phone"))await require("./PhoneVerificationService").preventDirectChange(tx,"INSTITUTION_MEMBER",memberId,old.phone,data.phone);
     await duplicateTeamEmail(tx,id,data.email,memberId);
     const changedEmail=Object.hasOwn(data,"email")&&data.email!==old.email;
     const changedAccess=changedEmail||(Object.hasOwn(data,"role")&&data.role!==old.role)||(Object.hasOwn(data,"active")&&data.active!==old.active);

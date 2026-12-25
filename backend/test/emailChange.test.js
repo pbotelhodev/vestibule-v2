@@ -69,3 +69,22 @@ test("delivery failure does not change login or pretend delivery",async()=>{
  assert.equal(g.pending.tokenHash,hash(g.sent[0].token));
  assert.equal(g.student.email,"current@example.invalid");
 });
+
+test("school change-email proof stays in the school realm",async()=>{
+ const f=fixture();
+ Object.assign(f.student,{accountScope:"SCHOOL:school-id",role:"STUDENT",status:"ACTIVE",studentType:"INSTITUTIONAL",institutionCode:"schoolcode"});
+ const institution={id:"school-id",name:"School",institutionCode:"schoolcode",status:"ACTIVE",deletedAt:null};
+ const original=f.db.student.findFirst;
+ f.db.student.findFirst=async args=>args.where.id===institution.id?institution:original(args);
+ f.db.student.findMany=async()=>[institution];
+ f.db.institutionMembershipRequest={findFirst:async()=>({id:"membership"})};
+ await service.start(f.db,f.student.id,f.sales,f.mailer);
+ assert.equal(f.sent[0].code,"schoolcode");
+ const input={token:f.sent[0].token,newEmail:"new@example.invalid",password:"TestPassword123"};
+ await assert.rejects(service.choose(f.db,input,f.mailer,null),{status:400});
+ await service.choose(f.db,input,f.mailer,"schoolcode");
+ assert.equal(f.sent[1].code,"schoolcode");
+ await assert.rejects(service.confirm(f.db,{token:f.sent[1].token},null),{status:400});
+ await service.confirm(f.db,{token:f.sent[1].token},"schoolcode");
+ assert.equal(f.student.email,"new@example.invalid");
+});

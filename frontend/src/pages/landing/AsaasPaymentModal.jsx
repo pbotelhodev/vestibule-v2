@@ -1,0 +1,106 @@
+import { useEffect, useRef, useState } from "react";
+import { ArrowRight, CheckCircle2, Copy, CreditCard, ExternalLink, LockKeyhole, QrCode, RefreshCw, X } from "lucide-react";
+import { Link } from "react-router-dom";
+import api from "../../services/api";
+import { digitsOnly, formatCnpj } from "../../services/formatters";
+import { money } from "../../services/pricing";
+
+const action="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#087E76] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#076961] disabled:cursor-not-allowed disabled:opacity-50";
+const secondary="inline-flex min-h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-teal-800 hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-50";
+const field="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100";
+const providerPath="/checkout/asaas";
+const statusOf=order=>String(order?.status||"").toUpperCase();
+const confirmed=order=>["PAID","CONFIRMED","RECEIVED","COMPLETED"].includes(statusOf(order));
+const ended=order=>["CANCELED","CANCELLED","EXPIRED","REFUNDED","FAILED","DECLINED"].includes(statusOf(order));
+const pending=order=>Boolean(order?.id)&&!confirmed(order)&&!ended(order);
+const errorText=error=>error.response?.data?.message||"Não foi possível concluir esta operação. Confira o estado do pagamento e tente novamente.";
+const fmtTaxId=value=>{const d=digitsOnly(value).slice(0,14);return d.length>11?formatCnpj(d):d.replace(/^(\d{3})(\d)/,"$1.$2").replace(/^(\d{3}\.\d{3})(\d)/,"$1.$2").replace(/(\d{3})(\d{1,2})$/,(m,l,r)=>d.length>9?l+"-"+r:m);};
+const qrSource=image=>{const value=String(image||"").replace(/^data:image\/png;base64,/,"");return value.length<=300000&&/^[A-Za-z0-9+/=]+$/.test(value)?"data:image/png;base64,"+value:"";};
+function secureHostedUrl(value){
+ try{const url=new URL(value);return url.protocol==="https:"&&["sandbox.asaas.com","www.sandbox.asaas.com"].includes(url.hostname)&&!url.username&&!url.password?url.href:null;}catch{return null;}
+}
+function currentOrders(result){return Array.isArray(result)?result:Array.isArray(result?.items)?result.items:Array.isArray(result?.orders)?result.orders:[];}
+
+export default function AsaasPaymentModal({open,onClose,plan,method,pricing,mode,upgradeQuote,requestedCoupon,returnOrderId}){
+ const dialog=useRef(null),inflight=useRef(false),key=useRef(null);
+ const [config,setConfig]=useState(null),[ordersReady,setOrdersReady]=useState(false),[configError,setConfigError]=useState(""),[order,setOrder]=useState(null),[payerName,setPayerName]=useState(""),[taxId,setTaxId]=useState(""),[consent,setConsent]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(""),[copied,setCopied]=useState(false),[revision,setRevision]=useState(0);
+ const billing=pricing.annual?"annual":"monthly",paymentMethod=method==="card"?"card":billing==="monthly"?"pix_automatic":"pix",recurring=billing==="monthly",annualUpgrade=mode==="upgrade"&&pricing.annual;
+ const estimate=annualUpgrade?upgradeQuote?.totalDue:null;
+ const document=digitsOnly(taxId),matchedMethod=config?.enabled&&(paymentMethod==="card"?config.card:paymentMethod==="pix_automatic"?config.pixAutomatic:config.pix);
+ const createAllowed=ordersReady&&!configError&&matchedMethod&&payerName.trim().length>=2&&[11,14].includes(document.length)&&!/^([0-9])\1+$/.test(document)&&(!recurring||consent)&&(!annualUpgrade||upgradeQuote?.confirmed);
+ const orderAmount=Number.isSafeInteger(order?.amountCents)?order.amountCents/100:null;
+ const displayTotal=orderAmount??(annualUpgrade?estimate:pricing.total);
+ const hostedUrl=secureHostedUrl(order?.hostedUrl),qr=qrSource(order?.qr?.encodedImage),payload=typeof order?.qr?.payload==="string"?order.qr.payload:"";
+ const orderId=order?.id,orderPending=pending(order),effectiveMethod=order?.paymentMethod||paymentMethod,effectiveRecurring=(order?.billing||billing)==="monthly";
+ useEffect(()=>{const node=dialog.current;if(!node)return;if(open&&!node.open)node.showModal();else if(!open&&node.open)node.close();},[open]);
+ useEffect(()=>{
+  if(!open)return;let active=true;setOrdersReady(false);setConfigError("");
+  const matchesSelection=item=>item?.plan===plan.toLowerCase()&&item?.billing===billing&&item?.paymentMethod===paymentMethod;
+  api.get(providerPath+"/config").then(async({data})=>{
+   if(!active)return;setConfig(data);
+   if(returnOrderId){
+    try{const {data:returned}=await api.get(providerPath+"/orders/"+encodeURIComponent(returnOrderId));if(!active)return;if(returned?.id!==returnOrderId||returned?.plan!==plan.toLowerCase()||!["annual","monthly"].includes(returned.billing)||!["pix","pix_automatic","card"].includes(returned.paymentMethod)){setConfigError("Este pedido não corresponde ao plano ou à forma de pagamento selecionada. Volte à assinatura para conferir os dados.");return;}setOrder(returned);setOrdersReady(true);}catch(error){if(active)setConfigError(errorText(error));}
+    return;
+   }
+   if(data?.enabled){try{const {data:existing}=await api.get(providerPath+"/orders");if(!active)return;const found=currentOrders(existing).find(item=>pending(item)&&matchesSelection(item));if(found)setOrder(old=>old||found);setOrdersReady(true);}catch{if(active)setConfigError("Não foi possível conferir os pedidos anteriores. Tente novamente antes de criar uma cobrança.");}}
+   else setOrdersReady(true);
+  }).catch(()=>{if(active){setConfig(null);setConfigError("Não foi possível verificar a disponibilidade do pagamento.");}});
+  return()=>{active=false;};
+ },[open,revision,plan,billing,paymentMethod,returnOrderId]);
+ useEffect(()=>{
+  if(!open||!orderId||!orderPending)return;
+  let active=true,checking=false;
+  async function check(){if(checking)return;checking=true;try{const {data}=await api.get(providerPath+"/orders/"+encodeURIComponent(orderId));if(active&&data?.id===orderId)setOrder(data);}catch{/* Do not assume success or failure if the network is unavailable. */}finally{checking=false;}}
+  const timer=window.setInterval(check,5000);window.addEventListener("focus",check);return()=>{active=false;window.clearInterval(timer);window.removeEventListener("focus",check);};
+ },[open,orderId,orderPending]);
+ async function create(event){
+  event.preventDefault();if(inflight.current||!createAllowed||orderPending||confirmed(order))return;
+  inflight.current=true;setBusy(true);setError("");
+  if(!key.current)key.current=crypto.randomUUID();
+  try{
+   const {data}=await api.post(providerPath+"/orders",{plan:plan.toLowerCase(),billing,paymentMethod,code:pricing.couponCode||requestedCoupon||undefined,idempotencyKey:key.current,payerName:payerName.trim(),cpfCnpj:document,...(recurring?{consentRecurring:consent}:{})});
+   if(!data?.id)throw Error("Resposta de pagamento inválida.");
+   setOrder(data);setCopied(false);
+  }catch(error){setError(errorText(error));}
+  finally{inflight.current=false;setBusy(false);}
+ }
+ async function refresh(){if(!orderId||inflight.current)return;inflight.current=true;setBusy(true);setError("");try{const {data}=await api.get(providerPath+"/orders/"+encodeURIComponent(orderId));if(data?.id===orderId)setOrder(data);}catch(error){setError(errorText(error));}finally{inflight.current=false;setBusy(false);}}
+ async function reconcile(){if(!orderId||inflight.current)return;inflight.current=true;setBusy(true);setError("");try{const {data}=await api.post(providerPath+"/orders/"+encodeURIComponent(orderId)+"/reconcile");if(data?.id===orderId)setOrder(data);else setError("Não foi possível confirmar a resposta. Verifique novamente em instantes.");}catch(error){setError(errorText(error));}finally{inflight.current=false;setBusy(false);}}
+ async function cancel(){if(!orderId||busy||!window.confirm("Cancelar este pedido de pagamento?"))return;setBusy(true);setError("");try{const {data}=await api.post(providerPath+"/orders/"+encodeURIComponent(orderId)+"/cancel");if(data?.id===orderId)setOrder(data);else await refresh();}catch(error){setError(errorText(error));}finally{setBusy(false);}}
+ async function copy(){try{await navigator.clipboard.writeText(payload);setCopied(true);}catch{setError("Selecione o código Pix e copie manualmente.");}}
+ function newOrder(){setOrder(null);key.current=null;setError("");setCopied(false);}
+ return <dialog ref={dialog} onClose={onClose} aria-labelledby="payment-modal-title" className="m-auto max-h-[92dvh] w-[calc(100%-2rem)] max-w-md overflow-auto rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/55">
+  <header className="flex items-start justify-between gap-3 bg-[#073D3B] p-5 text-white">
+   <div className="min-w-0"><p className="text-xs font-semibold text-[#9DEBDD]">Vestibule {plan} · {(order?.billing||billing)==="annual"?"Anual":"Mensal"}</p><h2 id="payment-modal-title" className="mt-1.5 text-xl font-bold">{effectiveMethod==="card"?"Pagar com cartão":effectiveMethod==="pix_automatic"?"Autorizar Pix Automático":"Pagar com Pix"}</h2>
+    {annualUpgrade&&upgradeQuote&&upgradeQuote.totalDue<pricing.total+(pricing.couponDiscount||0)&&<p className="mt-2 text-sm text-teal-100/75">Preço anual <del className="ml-1">{money(pricing.total+(pricing.couponDiscount||0))}</del></p>}
+    <p className="mt-2 text-3xl font-extrabold tracking-tight">{displayTotal==null?"Total a confirmar":money(displayTotal)} {displayTotal!=null&&<span className="text-sm font-normal text-teal-100/75">{(order?.billing||billing)==="annual"?"/ano":"/mês"}</span>}</p>
+   </div><button type="button" aria-label="Fechar pagamento" onClick={onClose} className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-white hover:bg-white/10"><X size={21}/></button>
+  </header>
+  <div className="space-y-4 p-5">
+   {config?.enabled&&config.environment==="sandbox"&&<p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-semibold leading-5 text-amber-900">Ambiente de testes. Use apenas dados fictícios e meios de pagamento Sandbox. Nenhuma movimentação financeira real.</p>}
+   {pricing.couponDiscount>0&&<p className="text-sm font-semibold text-teal-800">Cupom {pricing.couponCode}: desconto de {money(pricing.couponDiscount)} incluído.</p>}
+   {annualUpgrade&&!upgradeQuote?.confirmed&&<p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">O crédito depende do pagamento anterior. Aguarde a confirmação do valor antes de criar a cobrança.</p>}
+   {mode==="renew"&&<p className="text-xs leading-5 text-slate-600">A renovação anual acrescenta 12 meses ao fim do período já pago.</p>}
+   {mode==="downgrade"&&<p className="text-xs leading-5 text-slate-600">O novo plano começa depois do fim do Premium já pago, conforme as condições confirmadas.</p>}
+   {configError?<><p role="alert" className="text-sm text-rose-700">{configError}</p><button className={secondary} type="button" onClick={()=>setRevision(n=>n+1)}>Tentar novamente</button></>:(!config||!ordersReady)?<p role="status" className="text-sm text-slate-600">Conferindo o ambiente de pagamento…</p>:!matchedMethod&&!order?<p role="status" className="flex gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm leading-6 text-slate-600"><LockKeyhole className="mt-0.5 size-4 shrink-0 text-teal-700"/>Esta forma de pagamento não está disponível para esta conta no momento. Nenhuma cobrança foi realizada.</p>:confirmed(order)?<div className="rounded-xl border border-teal-200 bg-teal-50 p-4 text-center"><CheckCircle2 className="mx-auto size-10 text-teal-700"/><h3 className="mt-3 text-lg font-bold text-teal-950">Pagamento confirmado!</h3><p className="mt-2 text-sm leading-6 text-teal-900">Confira os benefícios e a vigência atualizada no portal.</p><Link to="/portal" className={action+" mt-4"}>Acessar plataforma <ArrowRight size={16}/></Link></div>:ended(order)?<div className="rounded-xl border border-slate-200 bg-slate-50 p-4"><p className="font-bold">Pedido encerrado</p><p className="mt-2 text-sm leading-6 text-slate-600">Este pedido não confirma uma nova assinatura.</p><button type="button" className={secondary+" mt-3"} onClick={newOrder}>Gerar novo pedido</button></div>:orderPending?<div className="space-y-3">
+    <p role="status" className="rounded-xl border border-teal-100 bg-teal-50 p-3 text-sm font-semibold text-teal-800">{statusOf(order)==="REVIEW"?"Pedido em análise. Não crie outro até que a conciliação seja concluída.":"Aguardando confirmação do provedor."}</p>
+    {effectiveMethod==="card"?<><p className="text-sm leading-6 text-slate-600">Conclua o pagamento na página segura do Asaas. Os dados do cartão não passam pelo Vestibule.</p>{hostedUrl?<a href={hostedUrl} target="_blank" rel="noopener noreferrer" className={action}>Abrir pagamento seguro <ExternalLink size={16}/></a>:<p className="text-sm text-slate-600">O link seguro ainda não está disponível. Consulte o status do pedido.</p>}</>:<>
+     <p className="text-sm leading-6 text-slate-600">{effectiveRecurring?"Use o QR Code para autorizar a cobrança mensal.":"Leia o QR Code ou copie e cole o código Pix."}</p>
+     {qr?<img src={qr} alt="QR Code do pedido Pix" className="mx-auto aspect-square w-44 rounded-xl border border-slate-200 bg-white p-2"/>:<div className="grid mx-auto aspect-square w-36 place-items-center rounded-xl border border-dashed border-teal-200 bg-teal-50 text-teal-800"><QrCode size={42}/></div>}
+     {payload&&<><input aria-label="Código Pix Copia e Cola" readOnly value={payload} onFocus={e=>e.target.select()} className={field}/><button type="button" className={secondary} onClick={copy}><Copy size={16}/>{copied?"Código copiado":"Copiar código Pix"}</button></>}
+    </>}
+    <button type="button" className={secondary} disabled={busy} onClick={reconcile}><RefreshCw size={16}/>Consultar pagamento no Asaas</button>
+    <button type="button" className="w-full cursor-pointer text-xs font-semibold text-slate-500 hover:text-rose-700" disabled={busy} onClick={cancel}>Cancelar pedido</button>
+   </div>:<form onSubmit={create} className="space-y-3">
+    <p className="text-sm leading-6 text-slate-600">Identifique o responsável pelo pagamento. {paymentMethod==="card"?"Você preencherá os dados do cartão no ambiente seguro do Asaas.":"O código Pix será gerado pelo Asaas."}</p>
+    <label className="block text-xs font-semibold text-slate-700">Nome do pagador<input required autoComplete="off" value={payerName} onChange={e=>setPayerName(e.target.value)} minLength={2} maxLength={120} className={field}/></label>
+    <label className="block text-xs font-semibold text-slate-700">CPF ou CNPJ do pagador<input required autoComplete="off" inputMode="numeric" value={fmtTaxId(taxId)} onChange={e=>setTaxId(digitsOnly(e.target.value).slice(0,14))} maxLength={18} className={field} placeholder="Documento do pagador"/></label>
+    {recurring&&<label className="flex items-start gap-2 rounded-xl border border-teal-100 bg-teal-50 p-3 text-xs leading-5 text-teal-900"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)} required className="mt-0.5 size-4 shrink-0 accent-teal-700"/><span>Autorizo a cobrança mensal recorrente de {money(pricing.total)} pelo método selecionado. Poderei cancelar a renovação futura.</span></label>}
+    <button type="submit" className={action} disabled={!createAllowed||busy||!open}>{busy?"Preparando pagamento…":paymentMethod==="card"?"Continuar para pagamento seguro":recurring?"Gerar autorização Pix":"Gerar Pix"}{paymentMethod==="card"?<CreditCard size={16}/>:<QrCode size={16}/>}</button>
+   </form>}
+   {error&&<p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
+   <p className="flex items-start gap-2 text-xs leading-5 text-slate-500"><LockKeyhole className="mt-0.5 size-4 shrink-0 text-teal-700"/>O acesso será atualizado somente após confirmação financeira. A página de retorno não comprova o pagamento.</p>
+   <button type="button" onClick={onClose} className="min-h-10 w-full cursor-pointer rounded-xl px-4 text-sm font-bold text-teal-800 hover:bg-teal-50">Voltar à assinatura</button>
+  </div>
+ </dialog>;
+}

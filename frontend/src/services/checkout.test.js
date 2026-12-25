@@ -57,3 +57,10 @@ test("direct visitors and discovery links receive welcoming checkout copy, expli
   assert.equal(shouldPreserveCheckout(target+"&redirect=https%3A%2F%2Fbad.test"),false);
   assert.equal(shouldPreserveCheckout(target+"&intent=subscribe"),false);
 });
+
+test("Asaas callback returns to the same order through sign-in but validates its format",()=>{
+  const path="/checkout/premium?billing=annual&method=card&order=0123456789abcdef0123456789abcdef";
+  assert.equal(postAuthDestination(path),path);
+  assert.equal(shouldPreserveCheckout(path+"&order=0123456789abcdef0123456789abcdef"),false);
+  assert.equal(shouldPreserveCheckout("/checkout/pro?order=evil"),false);
+});

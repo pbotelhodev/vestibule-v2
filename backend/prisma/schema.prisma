@@ -95,6 +95,7 @@ model Student {
   sessions          StudentSession[]
   loginGrants       StudentLoginGrant[]
   emailChangeRequest EmailChangeRequest?
+  emailTokens StudentEmailToken[]
   institutionPasswordReset InstitutionPasswordReset?
   staffAccess       StaffAccess?
   linkedStaffAccess StaffAccess? @relation("StaffLinkedStudent")
@@ -934,4 +935,96 @@ model InstitutionExamRun {
   simulation Simulation @relation(fields:[simulationId], references:[id], onDelete:Cascade)
   @@id([simulationId,studentId])
   @@index([institutionId,studentId])
+}
+
+model AsaasOrder {
+  id String @id
+  accountId String
+  requestKey String
+  requestHash String
+  plan Plan
+  billing String
+  paymentMethod String
+  amountCents Int
+  listCents Int
+  creditCents Int @default(0)
+  sellerId String?
+  promoCode String?
+  recurring Boolean
+  status String @default("CREATING")
+  recurrenceStatus String?
+  customerId String? @unique
+  providerPaymentId String? @unique
+  providerCheckoutId String? @unique
+  providerSubscriptionId String? @unique
+  providerAuthorizationId String? @unique
+  hostedUrl String?
+  qrPayload String?
+  qrImage String?
+  qrExpiresAt String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  payments AsaasPayment[]
+  @@unique([accountId,requestKey])
+  @@index([accountId,createdAt])
+}
+
+model AsaasPayment {
+  id String @id
+  orderId String
+  order AsaasOrder @relation(fields:[orderId],references:[id],onDelete:Restrict)
+  amountCents Int
+  status String
+  paidAt DateTime?
+  termStart DateTime?
+  termEnd DateTime?
+  previousTerm Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([orderId,createdAt])
+}
+
+model AsaasWebhookEvent {
+  id String @id
+  event String
+  processedAt DateTime @default(now())
+}
+model StudentEmailToken {
+  id String @id @default(uuid())
+  studentId String
+  student Student @relation(fields:[studentId],references:[id],onDelete:Cascade)
+  purpose String
+  accountScope String
+  email String
+  fingerprint String
+  tokenHash String @unique
+  expiresAt DateTime
+  consumedAt DateTime?
+  updatedAt DateTime @updatedAt
+  @@unique([studentId,purpose])
+  @@index([expiresAt])
+}
+// OTP proof is independent of authentication; phone possession never grants login access.
+model PhoneVerificationChallenge {
+  id String @id @default(uuid())
+  bindingKind String
+  bindingId String
+  phone String
+  codeHash String
+  attempts Int @default(0)
+  expiresAt DateTime
+  verifiedAt DateTime?
+  proofHash String? @unique
+  consumedAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([phone, createdAt])
+  @@index([bindingKind, bindingId, createdAt])
+}
+
+model VerifiedPhoneOwnership {
+  phone String @id
+  ownerKind String
+  ownerId String
+  verifiedAt DateTime @default(now())
+  @@unique([ownerKind, ownerId])
 }

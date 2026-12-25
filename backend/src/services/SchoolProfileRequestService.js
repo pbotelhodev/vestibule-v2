@@ -43,7 +43,8 @@ function normalizeProfile(data){
  if(nickname===null||nickname.length>60||/[@\p{Cc}\p{Cf}]/u.test(nickname))throw fail("Informe um apelido válido.");
  const phone=data.phone==null?"":typeof data.phone==="string"?data.phone.replace(/\D/g,""):null;
  if(phone===null||phone&&(phone.length<10||phone.length>15))throw fail("Informe um telefone válido.");
- return {name,nickname:nickname||null,phone:phone||null};
+ if(phone)throw fail("Confirme seu telefone por SMS no perfil após concluir o cadastro.",409);
+ return {name,nickname:nickname||null};
 }
 async function completeSchoolProfile(db,actor,tenantCode,input){
  const data=normalizeProfile(input);

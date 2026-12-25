@@ -6,6 +6,7 @@ import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useEffect, useState } from "react";
 
 /* import componets */
+import {SignupPhoneField} from "../../components/ui/PhoneVerificationCard";
 import Logo from "../../components/ui/Logo";
 import Loading from "../../components/ui/Loading";
 import Alert from "../../components/ui/Alert";
@@ -33,6 +34,7 @@ const RegisterPage = () => {
   /* States */
   const [alertData, setAlertData] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [phoneProof,setPhoneProof]=useState(null);
   const [acceptedTerms,setAcceptedTerms] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmation, setShowConfirmation] = useState(false);
@@ -58,9 +60,9 @@ const RegisterPage = () => {
     setLoading(true);
     setAlertData(null);
     try {
-      const response = await registerStudent({...dataUser,acceptedTerms,termsVersion:LEGAL_VERSION,...(institutional?{institutionCode:institutionCode.trim()}:{})});
+      const response = await registerStudent({...dataUser,phoneProof,acceptedTerms,termsVersion:LEGAL_VERSION,...(institutional?{institutionCode:institutionCode.trim()}:{})});
       const firstName = response.student?.nickname || response.student?.name?.split(" ")[0] || "estudante";
-      navigate(checkoutAuthPath("login", checkoutReturn), { replace: true, state: { email: dataUser.email, from: checkoutReturn, alert: { type: "success", title: `Seja bem-vindo, ${firstName}!`, message: institutional?"Cadastro realizado! A solicitação de vínculo foi enviada à instituição. Entre com sua conta.":"Cadastro realizado. Entre com sua conta." } } });
+      navigate(checkoutAuthPath("login", checkoutReturn), { replace: true, state: { email: dataUser.email, from: checkoutReturn, alert: { type: "success", title: `Seja bem-vindo, ${firstName}!`, message: institutional?"Cadastro realizado! A solicitação de vínculo foi enviada à instituição. Entre com sua conta. Depois de entrar, confirme seu e-mail pelo perfil.":"Cadastro realizado. Entre com sua conta. Depois de entrar, confirme seu e-mail pelo perfil." } } });
     } catch (error) {
       setAlertData({ type: "error", title: "Não foi possível criar a conta", message: error.response?.data?.message ?? "Verifique a conexão e tente novamente." });
     } finally { setLoading(false); }
@@ -129,7 +131,7 @@ const RegisterPage = () => {
             </div>
             <div className="min-w-0 sm:col-span-2">
               <label htmlFor="signup-email" className="block text-sm font-semibold text-slate-800">E-mail</label>
-              <input id="signup-email" type="email" required autoComplete="email" value={dataUser.email} onChange={e=>setDataUser(prev=>({...prev,email:e.target.value}))} placeholder="Seu e-mail" className={inputClass}/>
+              <input id="signup-email" type="email" required autoComplete="email" value={dataUser.email} onChange={e=>{setPhoneProof(null);setDataUser(prev=>({...prev,email:e.target.value}));}} placeholder="Seu e-mail" className={inputClass}/>
             </div>
             <div className="min-w-0">
               <label htmlFor="signup-password" className="block text-sm font-semibold text-slate-800">Senha</label>
@@ -149,6 +151,7 @@ const RegisterPage = () => {
             <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 sm:col-span-2">
               <label className="flex cursor-pointer items-start gap-3 text-sm leading-6 text-slate-600" htmlFor="signup-legal"><input id="signup-legal" type="checkbox" required checked={acceptedTerms} onChange={e=>setAcceptedTerms(e.target.checked)} className="mt-1 size-4 shrink-0 accent-teal-700"/><span>Li e aceito os <a href={tenant?mainSiteUrl("/termos-e-privacidade#termos"):"/termos-e-privacidade#termos"} target="_blank" rel="noopener noreferrer" className="font-bold text-teal-800 underline underline-offset-2">Termos de uso</a> e confirmo a leitura da <a href={tenant?mainSiteUrl("/termos-e-privacidade#privacidade"):"/termos-e-privacidade#privacidade"} target="_blank" rel="noopener noreferrer" className="font-bold text-teal-800 underline underline-offset-2">Política de privacidade</a>.</span></label>
             </div>
+            <SignupPhoneField email={dataUser.email} institutionCode={institutionCode} onProof={setPhoneProof} disabled={loading}/>
             <button type="submit" disabled={loading||!acceptedTerms} className="mt-1 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--inst-primary,#087E76)] px-4 text-[15px] font-bold text-white transition hover:bg-[var(--inst-muted,#076961)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-wait disabled:opacity-70 sm:col-span-2">{loading?"Criando conta...":"Criar conta"}<ArrowRight className="size-4"/></button>
           </form>
           <div className="my-5 flex items-center gap-3 text-xs font-medium text-slate-400"><span className="h-px flex-1 bg-slate-200"/>ou<span className="h-px flex-1 bg-slate-200"/></div>

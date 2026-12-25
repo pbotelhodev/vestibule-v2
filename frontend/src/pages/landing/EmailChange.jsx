@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { MailCheck, ArrowRight, LoaderCircle, ShieldCheck } from "lucide-react";
 import Logo from "../../components/ui/Logo";
@@ -7,10 +7,13 @@ import { usePageTitle } from "../../components/hooks/usePageTitle";
 import api from "../../services/api";
 import { clearSessionToken } from "../../services/authSession";
 
+const parseLink=()=>{const match=location.hash.match(/^#(current|new):([a-f0-9]{64})$/);return match?{stage:match[1],token:match[2]}:null;};
 export default function EmailChange(){
  usePageTitle("Trocar e-mail");
- const [link]=useState(()=>{const match=location.hash.match(/^#(current|new):([a-f0-9]{64})$/);return match?{stage:match[1],token:match[2]}:null;});
+ const [link,setLink]=useState(parseLink);
+ useEffect(()=>{if(link)window.history.replaceState(window.history.state,"",window.location.pathname+window.location.search);},[link]);
  const [email,setEmail]=useState(""),[password,setPassword]=useState(""),[busy,setBusy]=useState(false),[done,setDone]=useState(false),[error,setError]=useState("");
+ useEffect(()=>{const changed=()=>{if(location.hash){setLink(parseLink());setDone(false);setError("");setPassword("");}};window.addEventListener("hashchange",changed);return()=>window.removeEventListener("hashchange",changed);},[]);
  async function submit(e){
   e.preventDefault();if(busy||!link)return;
   setBusy(true);setError("");
