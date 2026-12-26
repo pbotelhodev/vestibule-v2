@@ -71,3 +71,30 @@ test("Google OAuth signed intent binds existing institutional staff instead of s
  await assert.rejects(google.complete(f.db,{proof:result.proof,verifier:crypto.randomBytes(32).toString("base64url"),password},c),{status:401});
  assert.ok((await google.complete(f.db,{proof:result.proof,verifier,password},c)).institutionStaff.grant);
 });
+
+ test("automatic Google role detection prompts only when both profiles exist and preserves signed target",async()=>{
+ const f=await fixture(),c={clientId:"test.apps.googleusercontent.com",clientSecret:"test",redirect:"https://vestibule.com.br/login",secret:"a".repeat(64)};
+ const verifier=crypto.randomBytes(32).toString("base64url"),challenge=google.challenge(verifier);
+ const {privateKey,publicKey}=crypto.generateKeyPairSync("rsa",{modulusLength:2048});
+ const jwk={...publicKey.export({format:"jwk"}),kid:"automatic-key",use:"sig"};
+ async function exchange(){
+  const {state}=google.start({challenge,institutionAuto:true,schoolCode:"school-a"},c),claims=jwt.verify(state,c.secret);
+  const idToken=jwt.sign({email:identity.email,email_verified:true,sub:identity.sub,nonce:claims.nonce},privateKey,{algorithm:"RS256",keyid:jwk.kid,issuer:"https://accounts.google.com",audience:c.clientId,expiresIn:"5m"});
+  const fetcher=async url=>url.includes("/token")?{ok:true,json:async()=>({id_token:idToken})}:{ok:true,headers:new Headers(),json:async()=>({keys:[jwk]})};
+  return google.exchange(f.db,{code:"code",state,verifier},c,fetcher);
+ }
+ assert.throws(()=>google.start({challenge,institutionAuto:true},c),{status:400});
+ assert.throws(()=>google.start({challenge,institutionAuto:true,institutionStaff:true,schoolCode:"school-a"},c),{status:400});
+ const onlyStaff=await exchange();assert.equal(onlyStaff.flow,"institution-staff-link");
+ const findSchools=f.db.student.findMany;
+ const learner={id:"student",email:identity.email,role:"STUDENT",accountScope:"SCHOOL:school-a",institutionCode:"school-a",studentType:"INSTITUTIONAL",status:"ACTIVE",deletedAt:null};
+ f.db.student.findMany=async params=>params.where.role==="STUDENT"?[learner]:findSchools(params);
+ f.db.institutionMembershipRequest={findFirst:async()=>({id:"approved"})};
+ const both=await exchange();assert.equal(both.flow,"institution-role-choice");assert.deepEqual(both.roleChoices,["student","staff"]);
+ assert.equal(f.grants.size,0);
+ await assert.rejects(google.complete(f.db,{proof:both.proof,verifier,accountType:"admin"},c),{status:401});
+ const staff=await google.complete(f.db,{proof:both.proof,verifier,accountType:"staff"},c);
+ assert.equal(staff.flow,"institution-staff-link");
+ const result=await google.complete(f.db,{proof:staff.proof,verifier,password},c);
+ assert.equal(result.institutionStaff.schoolCode,"school-a");
+ });

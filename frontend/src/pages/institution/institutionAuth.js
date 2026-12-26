@@ -1,6 +1,7 @@
 import axios from "axios";
 import api from "../../services/api";
-import { getSessionExpiration } from "../../services/authSession";
+import { getSessionExpiration,setSessionToken } from "../../services/authSession";
+import {clearPersonalSpace} from "../../services/studentSpace";
 
 const key = "vestibule.institution-session";
 export const sessionExpiredEvent = "vestibule:institution-session-expired";
@@ -22,7 +23,7 @@ institutionApi.interceptors.request.use(config => {
   return config;
 });
 institutionApi.interceptors.response.use(response => response, error => {
-  if (error.response?.status === 401 && error.config?.url !== "/institution-auth/login") {
+  if (error.response?.status === 401 && !["/institution-auth/login","/institution-auth/access","/institution-auth/google/redeem"].includes(error.config?.url)) {
     clearInstitutionSession();
     window.dispatchEvent(new Event(sessionExpiredEvent));
   }
@@ -31,6 +32,13 @@ institutionApi.interceptors.response.use(response => response, error => {
 export async function institutionLogin(credentials) {
   const { data } = await institutionApi.post("/institution-auth/login", credentials);
   saveToken(data.token);
+  return data;
+}
+export async function institutionAccess(credentials) {
+  const {data}=await institutionApi.post("/institution-auth/access",credentials);
+  if(data.kind==="staff")saveToken(data.token);
+  else if(data.kind==="student"){clearPersonalSpace();setSessionToken(data.token);}
+  else if(!Array.isArray(data.choices))throw new Error("Resposta de acesso inválida.");
   return data;
 }
 export async function redeemInstitutionGoogle(grant) {

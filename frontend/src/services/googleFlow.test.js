@@ -30,5 +30,6 @@ test("school entry retains only a validated institution code and intended action
  assert.deepEqual(googleSchoolEntry(path.split("?")[1]),{code:"school-a",mode:"signup"});
  assert.deepEqual(googleSchoolEntry("?googleSchool=school-a"),{code:"school-a",mode:"login"});
  assert.deepEqual(googleSchoolEntry(googleSchoolPath("school-a","staff").split("?")[1]),{code:"school-a",mode:"staff"});
+ assert.deepEqual(googleSchoolEntry(googleSchoolPath("school-a","auto").split("?")[1]),{code:"school-a",mode:"auto"});
  assert.equal(googleSchoolEntry("?googleSchool=https%3A%2F%2Fother.example"),null);
 });

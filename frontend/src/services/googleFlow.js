@@ -25,7 +25,7 @@ export function googleFlowContext(initial,mode,returnTo){
 export function googleSchoolEntry(search){
  const p=new URLSearchParams(search);
  const code=p.get("googleSchool")||"";
- return /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(code)?{code,mode:p.get("googleMode")==="signup"?"signup":p.get("googleMode")==="staff"?"staff":"login"}:null;
+ return /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(code)?{code,mode:p.get("googleMode")==="signup"?"signup":p.get("googleMode")==="staff"?"staff":p.get("googleMode")==="auto"?"auto":"login"}:null;
 }
 export function googleSchoolPath(code,mode="login"){
  return "/login?"+new URLSearchParams({googleSchool:code,googleMode:mode}).toString();

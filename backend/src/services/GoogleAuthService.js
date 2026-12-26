@@ -70,9 +70,9 @@ function checkAccount(row){
 function googleIntent(input){
  const code=typeof input?.schoolCode==="string"?input.schoolCode.trim().toLowerCase():"";
  if(code&&!/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(code))throw fail("Instituição inválida.");
- const institutionStaff=input?.institutionStaff===true;
- if(institutionStaff&&(!code||input?.signup===true))throw fail("Acesso institucional inválido.");
- return {schoolCode:code||null,signup:input?.signup===true,personalOnly:!code&&input?.personalOnly===true,...(institutionStaff?{institutionStaff:true}:{})};
+ const institutionStaff=input?.institutionStaff===true,institutionAuto=input?.institutionAuto===true;
+ if((institutionStaff||institutionAuto)&&(!code||input?.signup===true)||institutionStaff&&institutionAuto)throw fail("Acesso institucional inválido.");
+ return {schoolCode:code||null,signup:input?.signup===true,personalOnly:!code&&input?.personalOnly===true,...(institutionStaff?{institutionStaff:true}:{}),...(institutionAuto?{institutionAuto:true}:{})};
 }
 async function targetScope(db,intent){
  if(intent.schoolCode){const school=await schoolForCode(db,intent.schoolCode);if(!school)throw fail("Instituição indisponível.",404);return {scope:scopes.schoolScope(school.id),school};}
@@ -162,20 +162,30 @@ async function exchange(db,input,c=config(),fetcher=fetch){
  const response=await fetcher("https://oauth2.googleapis.com/token",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({code:input.code,client_id:c.clientId,client_secret:c.clientSecret,redirect_uri:c.redirect,grant_type:"authorization_code",code_verifier:input.verifier}),signal:AbortSignal.timeout(12000)});
  if(!response.ok)throw fail("O Google não confirmou a autenticação. Tente novamente.",401);
  const data=await response.json(),identity=await verifyIdToken(data.id_token,c,state.nonce,fetcher);
+ if(intent.institutionAuto){
+  const roles=await require("./InstitutionUnifiedAuthService").googleRoles(db,intent.schoolCode,identity.email);
+  if(roles.student&&roles.staff)return {...proofResponse("institution-role-choice",identity,state.challenge,intent,c),roleChoices:["student","staff"]};
+  if(roles.staff)return oauthForIdentity(db,identity,state.challenge,{schoolCode:intent.schoolCode,institutionStaff:true},c,fetcher);
+  if(roles.hasStaff&&!roles.hasStudent)throw fail("Seu acesso institucional está indisponível. Procure a escola.",403);
+  return oauthForIdentity(db,identity,state.challenge,{schoolCode:intent.schoolCode},c,fetcher);
+ }
+ return oauthForIdentity(db,identity,state.challenge,intent,c,fetcher);
+}
+async function oauthForIdentity(db,identity,browserChallenge,intent,c,fetcher=fetch){
  if(intent.institutionStaff){
   const result=await require("./InstitutionGoogleAuthService").begin(db,identity,intent.schoolCode);
-  if(result.needsLink)return proofResponse("institution-staff-link",identity,state.challenge,intent,c,{memberId:result.memberId,fingerprint:result.fingerprint});
+  if(result.needsLink)return proofResponse("institution-staff-link",identity,browserChallenge,intent,c,{memberId:result.memberId,fingerprint:result.fingerprint});
   return result;
  }
  await targetScope(db,intent);
  const account=await find(db,identity);
- if(account.linked)return access(db,identity,account.linked,state.challenge,intent,c,fetcher);
+ if(account.linked)return access(db,identity,account.linked,browserChallenge,intent,c,fetcher);
  if(account.existing){
-  if(!account.existing.emailVerifiedAt)return proofResponse("link",identity,state.challenge,intent,c);
+  if(!account.existing.emailVerifiedAt)return proofResponse("link",identity,browserChallenge,intent,c);
   let owner;try{owner=await db.$transaction(tx=>linkIdentity(tx,identity,account.existing),{isolationLevel:"Serializable",timeout:30000});}catch(e){if(["P2002","P2034"].includes(e.code))throw fail("A conta mudou. Entre novamente.",409);throw e;}
-  return access(db,identity,owner,state.challenge,intent,c,fetcher);
+  return access(db,identity,owner,browserChallenge,intent,c,fetcher);
  }
- return proofResponse("signup",identity,state.challenge,intent,c);
+ return proofResponse("signup",identity,browserChallenge,intent,c);
 }
 async function complete(db,input,c=config()){
  if(!c)throw fail("O login com Google não está disponível.",503);
@@ -183,6 +193,12 @@ async function complete(db,input,c=config()){
  const p=read(input.proof,c,"proof");
  if(p.challenge!==challenge(input.verifier))throw fail("Solicitação inválida.",401);
  const identity=p.identity,intent=googleIntent(p.intent||{});
+ if(intent.institutionAuto){
+  if(p.flow!=="institution-role-choice"||!["student","staff"].includes(input.accountType))throw fail("Selecione um acesso válido.",401);
+  const roles=await require("./InstitutionUnifiedAuthService").googleRoles(db,intent.schoolCode,identity.email);
+  if(!roles[input.accountType])throw fail("O acesso foi alterado. Entre novamente.",403);
+  return oauthForIdentity(db,identity,p.challenge,{schoolCode:intent.schoolCode,...(input.accountType==="staff"?{institutionStaff:true}:{})},c);
+ }
  if(intent.institutionStaff){
   if(p.flow!=="institution-staff-link")throw fail("A autenticação Google expirou. Comece novamente.",401);
   return require("./InstitutionGoogleAuthService").complete(db,identity,intent.schoolCode,p,input.password);
