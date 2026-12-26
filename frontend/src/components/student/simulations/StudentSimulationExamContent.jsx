@@ -767,7 +767,7 @@ const StudentSimulationContent = ({ simulation, student, schoolMode=false, submi
                               simulationId={simulation?.publicId||simulation?.id}
                               src={question?.imageUrl}
                               alt={question?.imageAlt || "Imagem da questão"}
-                              className="max-h-60 max-w-full rounded-md object-contain"
+                              className={question?.imageCaption?.startsWith("Caderno oficial do ENEM")?"w-full max-w-[50rem] max-h-none rounded-md object-contain":"max-h-60 max-w-full rounded-md object-contain"}
                             />
 
                             {question?.imageCaption && (

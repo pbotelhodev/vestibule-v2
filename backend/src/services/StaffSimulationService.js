@@ -69,7 +69,7 @@ function normalizeSimulation(input,partial=false) {
     if(total!==null&&(!Number.isInteger(total)||total<60||total>86400||total%60!==0))throw bad("Tempo total deve ser de 1 a 1440 minutos inteiros.");
     data.totalTimeSeconds=total;
   }
-  if(own(input,"enemYear")){if(input.enemYear!==null&&!tri.years.includes(input.enemYear))throw bad("Edição ENEM indisponível.");data.enemYear=input.enemYear;}
+  if(own(input,"enemYear")){if(input.enemYear!==null&&!tri.isEnemYear(input.enemYear))throw bad("Edição ENEM indisponível.");data.enemYear=input.enemYear;}
   if(own(input,"published"))data.published=boolean(input.published,"Publicação");
   else if(!partial)data.published=false;
   if(own(input,"questions"))data.questions=normalizeQuestions(input.questions);

@@ -1,5 +1,6 @@
 const manifest=require("../data/enem/manifest.json");
 const years=manifest.years.map(x=>x.year);
+const isEnemYear=y=>Number.isInteger(y)&&y>=2000&&y<=2026;
 const data=new Map(years.map(y=>[y,require("../data/enem/"+y+".json")]));
 const areaLabels={LC:"Linguagens",CH:"Ciências Humanas",CN:"Ciências da Natureza",MT:"Matemática"};
 const err=message=>Object.assign(new Error(message),{statusCode:400});
@@ -28,7 +29,7 @@ function normalizeRef(ref,alternatives,label){
  return item.ref;
 }
 function validateTriExam(year,questions){
- if(year!=null&&!years.includes(year))throw err("Edição ENEM sem parâmetros oficiais disponíveis.");
+ if(year!=null&&!isEnemYear(year))throw err("Edição ENEM sem parâmetros oficiais disponíveis.");
  const seen=new Set(),proofs=new Map(),positions=new Set(),languages=new Set();
  for(const q of questions??[]){
   if(!q.enemItemRef)continue;
@@ -100,4 +101,4 @@ function summarizeTri(attempts,details=false){
  }
  return [...byArea.values()].map(list=>({latest:list[0],...(details?{history:list.slice().reverse()}: {})}));
 }
-module.exports={years,areaLabels,findItem,proofOptions,proofItems,normalizeRef,validateTriExam,eap,estimateTri,fromAttempt,summarizeTri};
+module.exports={years,isEnemYear,areaLabels,findItem,proofOptions,proofItems,normalizeRef,validateTriExam,eap,estimateTri,fromAttempt,summarizeTri};

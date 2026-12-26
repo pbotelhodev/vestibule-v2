@@ -426,7 +426,7 @@ function QuestionEditor({
               />
             </Field>
           </div>
-          {enemYear&&<EnemItemPicker key={enemYear+":"+question.key} year={enemYear} question={question} disabled={disabled} onChange={onChange}/>}
+          {enemYear>=2020&&enemYear<=2025&&<EnemItemPicker key={enemYear+":"+question.key} year={enemYear} question={question} disabled={disabled} onChange={onChange}/>}
           <Field label="Enunciado">
             <textarea
               rows={4}
@@ -1161,7 +1161,7 @@ const noticeBanner = notice && (
                     />
                   </Field>
                   <Field label="Origem da prova" hint="A TRI é calculada apenas nas questões ENEM vinculadas a parâmetros oficiais.">
-                    <Select value={form.enemYear?String(form.enemYear):"other"} disabled={locked||saving} options={{other:"Outro vestibular, concurso ou simulado próprio",2020:"ENEM 2020",2021:"ENEM 2021",2022:"ENEM 2022",2023:"ENEM 2023",2024:"ENEM 2024",2025:"ENEM 2025"}} onChange={v=>{setForm(old=>({...old,enemYear:v==="other"?null:Number(v),questions:old.questions.map(q=>({...q,enemItemRef:null,enemProofHint:""}))}));setChanged(true);}}/>
+                    <Select value={form.enemYear?String(form.enemYear):"other"} disabled={locked||saving} options={{other:"Outro vestibular, concurso ou simulado próprio",...Object.fromEntries(Array.from({length:27},(_,i)=>[i+2000,"ENEM "+(i+2000)]))}} onChange={v=>{setForm(old=>({...old,enemYear:v==="other"?null:Number(v),questions:old.questions.map(q=>({...q,enemItemRef:null,enemProofHint:""}))}));setChanged(true);}}/>
                   </Field>
                   <Field label="Matéria">
                     <Select

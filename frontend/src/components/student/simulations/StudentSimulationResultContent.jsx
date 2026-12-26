@@ -714,7 +714,7 @@ const StudentSimulationResultContent = ({
                   <p className="mt-4 whitespace-pre-wrap wrap-break-word text-sm font-medium leading-7 text-slate-700 2xl:mt-5 2xl:text-base">
                     {question.statement}
                   </p>
-                  {question.imageUrl&&<figure className="mt-2"><MediaImage src={question.imageUrl} alt={question.imageAlt||"Imagem da questão"} simulationId={simulation?.publicId||simulation?.id} className="max-h-60 max-w-full rounded-md object-contain"/>{question.imageCaption&&<figcaption className="mt-1 text-xs text-slate-500">{question.imageCaption}</figcaption>}</figure>}
+                  {question.imageUrl&&<figure className="mt-2"><MediaImage src={question.imageUrl} alt={question.imageAlt||"Imagem da questão"} simulationId={simulation?.publicId||simulation?.id} className={question?.imageCaption?.startsWith("Caderno oficial do ENEM")?"w-full max-w-[50rem] max-h-none rounded-md object-contain":"max-h-60 max-w-full rounded-md object-contain"}/>{question.imageCaption&&<figcaption className="mt-1 text-xs text-slate-500">{question.imageCaption}</figcaption>}</figure>}
                   {question.statementAfterImage&&<p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{question.statementAfterImage}</p>}
 
                   {/* Respostas */}
