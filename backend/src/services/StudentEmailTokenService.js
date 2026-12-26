@@ -4,6 +4,7 @@ const {PERSONAL,schoolScope}=require("./StudentAccountScopes");
 const {schoolForCode,studentAllowedOnTenant}=require("./institutionHost");
 const {normalizeEmail}=require("./EmailChangeService");
 const {mailConfig,accountLink,sendTransactional}=require("./TransactionalMailService");
+const {credentialEmailHtml}=require("./CredentialEmailTemplate");
 const fail=(message,status=400)=>Object.assign(new Error(message),{status,statusCode:status});
 const invalid=()=>fail("Link inválido, expirado ou já utilizado. Solicite um novo e-mail.");
 const hash=value=>createHash("sha256").update(value).digest("hex");
@@ -16,7 +17,7 @@ const ttl=purpose=>purpose==="RESET"?30*60*1000:24*60*60*1000;
 const accepted={accepted:true};
 async function sendMail({to,purpose,code,token}){
  const config=mailConfig(),reset=purpose==="RESET",link=accountLink(config,{code,fragment:"#" +(reset?"password-reset":"verify-email")+":"+token});
- await sendTransactional({to,subject:"Vestibule | "+(reset?"Redefinição de senha":"Confirme seu e-mail"),text:"Olá!\n\n"+(reset?"Recebemos uma solicitação para redefinir a senha da sua conta.":"Confirme que você possui acesso a este endereço de e-mail.")+"\n\n"+link+"\n\nO link é de uso único e expira em "+(reset?"30 minutos":"24 horas")+". Se não reconhece a solicitação, ignore esta mensagem. Nenhum dado será alterado sem sua confirmação."},config);
+ await sendTransactional({to,html:credentialEmailHtml({kind:purpose,link}),subject:"Vestibule | "+(reset?"Redefinição de senha":"Confirme seu e-mail"),text:"Olá!\n\n"+(reset?"Recebemos uma solicitação para redefinir a senha da sua conta.":"Confirme que você possui acesso a este endereço de e-mail.")+"\n\n"+link+"\n\nO link é de uso único e expira em "+(reset?"30 minutos":"24 horas")+". Se não reconhece a solicitação, ignore esta mensagem. Nenhum dado será alterado sem sua confirmação."},config);
 }
 async function scopeFor(db,tenantCode){
  if(!tenantCode)return {scope:PERSONAL,tenant:null};

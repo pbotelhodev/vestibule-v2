@@ -3,6 +3,7 @@ const bcrypt=require("bcrypt");
 const {hasStaffRole}=require("./staffRoles");
 const {PERSONAL,accountTenant}=require("./StudentAccountScopes");
 const {mailConfig,accountLink,sendTransactional}=require("./TransactionalMailService");
+const {credentialEmailHtml}=require("./CredentialEmailTemplate");
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
 const hash=token=>createHash("sha256").update(token).digest("hex");
 const issue=()=>randomBytes(32).toString("hex");
@@ -18,7 +19,7 @@ async function sendMail({to,stage,token,code}){
  const verb=stage==="CURRENT"?"Autorizar alteração de e-mail":"Confirmar novo e-mail";
  const link=accountLink(config,{code,fragment:"#"+stage.toLowerCase()+":"+token,path:"/credenciais/trocar-email"});
  const content="Olá!\n\nRecebemos uma solicitação de troca de e-mail da sua conta Vestibule. "+(stage==="CURRENT"?"Se foi você quem solicitou, acesse o link abaixo para indicar o novo endereço.":"Confirme que você tem acesso ao novo endereço pelo link abaixo.")+"\n\n"+link+"\n\nO link expira em 30 minutos e só pode ser usado uma vez. Se não reconhece este pedido, ignore esta mensagem.";
- await sendTransactional({to,subject:"Vestibule | "+verb,text:content},config);
+ await sendTransactional({to,html:credentialEmailHtml({kind:stage,link}),subject:"Vestibule | "+verb,text:content},config);
 }
 async function contextCode(db,student){
  if(student.accountScope===PERSONAL)return null;
