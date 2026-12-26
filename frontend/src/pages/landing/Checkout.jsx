@@ -183,9 +183,7 @@ export default function Checkout() {
                     <span className="grid size-9 shrink-0 place-items-center rounded-full bg-white text-teal-700 ring-1 ring-teal-100"><UserRound size={18} aria-hidden="true"/></span>
                     <h3 className="text-sm font-bold text-[#102b3b]">Dados pessoais</h3>
                   </div>
-                  <span className={"inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold "+(accountComplete?"bg-teal-100 text-teal-800":"bg-white text-slate-600 ring-1 ring-slate-200")}>
-                    {accountComplete?<><CheckCircle2 size={13} aria-hidden="true"/>Dados completos</>:"Dados pendentes"}
-                  </span>
+                  {!accountComplete&&<span className="text-xs font-medium text-slate-600">Dados pendentes</span>}
                 </div>
                 <div className="space-y-3 px-4 py-3">
                   <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
@@ -226,7 +224,7 @@ export default function Checkout() {
               </div>
             </section>}
             {renewing && <p className="mt-4 text-sm leading-6 text-teal-800">Seu próximo ano começa após o término do período contratado, sem perder os dias restantes.</p>}
-            {premiumToPro && <div className="mt-4 rounded-xl border border-teal-100 bg-teal-50 p-4 text-sm leading-6 text-teal-900"><p className="font-semibold">Você já tem o Premium.</p><p>Ao confirmar a compra do Pro, o Premium será substituído e você perderá o período restante e seus benefícios exclusivos. Não haverá crédito ou reembolso automático.</p>{expiry && <p className="mt-1 font-medium">Vigência atual até {expiry.date}.</p>}</div>}
+            {premiumToPro && <p className="mt-3 border-l-2 border-teal-300 pl-3 text-xs leading-5 text-slate-600"><strong className="text-teal-900">Premium ativo{expiry ? ` até ${expiry.date}` : ""}.</strong> Ao pagar o Pro, você encerra o Premium sem aproveitar o período restante, sem crédito ou estorno automático.</p>}
             <div className="my-5 border-t border-slate-200 lg:my-2.5"/>
             <fieldset className="min-w-0">
               <legend className="text-xl font-bold tracking-tight text-[#102b3b]">Periodicidade</legend>
