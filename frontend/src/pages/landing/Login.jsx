@@ -10,6 +10,7 @@ import InstitutionLoginMode from "../institution/InstitutionLoginMode";
 import {useInstitutionTenant} from "../institution/institutionTenantContext";
 import {institutionPageUrl} from "../../services/institutionHost";
 import AccountAccessNotice from "./AccountAccessNotice";
+import GoogleSignIn from "./GoogleSignIn";
 import { postAuthDestination, checkoutReturnFrom, checkoutAuthPath } from "../../services/checkout";
 
 const inputClass = "mt-2 block min-h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-[15px] font-medium text-slate-900 outline-none transition placeholder:font-normal placeholder:text-slate-400 hover:border-slate-400 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15";
@@ -108,11 +109,7 @@ export default function LoginPage() {
             </div>
             <button type="submit" disabled={loading} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--inst-primary,#087E76)] px-4 text-[15px] font-bold text-white transition hover:bg-[var(--inst-muted,#076961)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-wait disabled:opacity-70">{loading?"Entrando...":"Entrar"}<ArrowRight className="size-4"/></button>
           </form>
-          <div className="my-6 flex items-center gap-3 text-xs font-medium text-slate-400"><span className="h-px flex-1 bg-slate-200"/>ou<span className="h-px flex-1 bg-slate-200"/></div>
-          <button type="button" disabled title="Login com Google indisponível" className="flex min-h-12 w-full cursor-not-allowed items-center justify-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm font-semibold text-slate-500">
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#4285F4" d="M21.6 12.23c0-.71-.06-1.38-.19-2.03H12v3.84h5.38a4.6 4.6 0 0 1-2 3.02v2.49h3.23c1.89-1.74 2.99-4.3 2.99-7.32Z"/><path fill="#34A853" d="M12 22c2.7 0 4.96-.89 6.61-2.45l-3.23-2.49c-.89.6-2.04.96-3.38.96-2.61 0-4.82-1.76-5.61-4.13H3.06v2.56A9.99 9.99 0 0 0 12 22Z"/><path fill="#FBBC05" d="M6.39 13.89a6 6 0 0 1 0-3.78V7.55H3.06a10.01 10.01 0 0 0 0 8.9l3.33-2.56Z"/><path fill="#EA4335" d="M12 5.98c1.47 0 2.79.51 3.83 1.51l2.87-2.87A9.6 9.6 0 0 0 12 2a9.99 9.99 0 0 0-8.94 5.55l3.33 2.56C7.18 7.74 9.39 5.98 12 5.98Z"/></svg>
-            Entrar com Google
-          </button>
+          {!tenant&&<GoogleSignIn returnTo={checkoutReturn || location.state?.from}/>}
           <p className="mt-7 text-center text-sm text-slate-500">Ainda não tem conta?{" "}<Link to={checkoutAuthPath("signup", checkoutReturn)} state={{infosLogin:{email},from:checkoutReturn}} className="font-bold text-teal-800 hover:underline">Criar conta</Link></p>
           </>}
         </div>

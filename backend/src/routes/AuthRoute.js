@@ -9,6 +9,12 @@ const authLimit = rateLimit({
   windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false,
   message: { message: "Muitas tentativas. Tente novamente em alguns minutos." },
 });
+const google=require("../services/GoogleAuthService");
+const googleOnly=fn=>async(req,res,next)=>{res.set("Cache-Control","no-store");try{if(req.tenantCode)return res.status(403).json({message:"Use o portal individual Vestibule."});return res.json(await fn(require("../db/prisma"),req));}catch(e){if(e.status||e.statusCode)return res.status(e.status||e.statusCode).json({message:e.message,...(e.accountAccess?{accountAccess:e.accountAccess}:{})});next(e);}};
+router.get("/google/status",googleOnly(async()=>({available:Boolean(google.config())})));
+router.post("/google/start",authLimit,googleOnly((db,req)=>google.start(req.body)));
+router.post("/google/exchange",authLimit,googleOnly((db,req)=>google.exchange(db,req.body)));
+router.post("/google/complete",authLimit,googleOnly((db,req)=>google.complete(db,req.body)));
 router.post("/register", authLimit, auth.register);
 router.post("/login", authLimit, auth.login);
 router.post("/select-account",authLimit,auth.selectAccount);

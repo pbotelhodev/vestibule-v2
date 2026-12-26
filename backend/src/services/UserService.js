@@ -221,7 +221,7 @@ const createStudentSession=async student=>{
     // Lock against the same verified credential. A simultaneous reset, email change,
     // suspension or scope change must not leave a fresh session authenticated by old data.
     const verified=await tx.student.updateMany({
-      where:{id:student.id,email:student.email,passwordHash:student.passwordHash,accountScope:student.accountScope,role:"STUDENT",status:"ACTIVE",deletedAt:null},
+      where:{id:student.id,email:student.email,passwordHash:student.passwordHash,googleId:student.googleId??null,accountScope:student.accountScope,role:"STUDENT",status:"ACTIVE",deletedAt:null},
       data:{lastLoginAt:new Date()},
     });
     if(verified.count!==1)throw error("Sua sessão mudou. Entre novamente.",401);
@@ -358,6 +358,7 @@ module.exports = {
   getSession,
   logoutStudent,
   serializeStudent,
+  createStudentSession,
   updateStudent,
   changePassword,
 };

@@ -90,7 +90,7 @@ async function confirm(db,{token}={},tenantCode=null){
    if(await tx.student.findFirst({where:{email:{equals:request.newEmail,mode:"insensitive"},accountScope:student.accountScope},select:{id:true}}))throw fail("Este e-mail não está disponível. Solicite outra troca.",409);
    const locked=await tx.emailChangeRequest.updateMany({where:{id:request.id,tokenHash:hash(token),stage:"NEW",expiresAt:{gt:new Date()},completedAt:null},data:{stage:"COMPLETED",tokenHash:hash(issue()),completedAt:new Date()}});
    if(locked.count!==1)throw invalid();
-   const updated=await tx.student.updateMany({where:{id:student.id,email:request.currentEmail,...targetWhere},data:{email:request.newEmail,emailVerifiedAt:new Date()}});
+   const updated=await tx.student.updateMany({where:{id:student.id,email:request.currentEmail,...targetWhere},data:{email:request.newEmail,emailVerifiedAt:new Date(),googleId:null,authProvider:"LOCAL"}});
    if(updated.count!==1)throw invalid();
    await tx.studentSession.deleteMany({where:{studentId:student.id}});
    await audit(tx,student.id,"CONFIRM_EMAIL_CHANGE",student.id,{requestId:request.id,initiatedBy:request.initiatedBy});
