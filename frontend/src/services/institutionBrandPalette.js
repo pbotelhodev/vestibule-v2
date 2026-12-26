@@ -19,5 +19,6 @@ export const palettes = Object.freeze({
 });
 export function themeVariables(color) {
   const p = palettes[color === "rose" ? "fuchsia" : color] ?? palettes.teal;
-  return { "--inst-primary": p.primary, "--inst-dark": p.dark, "--inst-light": p.light, "--inst-border": p.border, "--inst-muted": p.muted, "--inst-accent": p.accent ?? p.primary, "--inst-accent-fg": p.accentFg ?? "#FFFFFF" };
+  const cardGradient=p.accent?"linear-gradient(90deg, "+p.border+", "+p.accent+")":"linear-gradient(90deg, "+p.dark+", "+p.primary+", "+p.muted+")";
+  return { "--inst-card-gradient":cardGradient, "--inst-primary": p.primary, "--inst-dark": p.dark, "--inst-light": p.light, "--inst-border": p.border, "--inst-muted": p.muted, "--inst-accent": p.accent ?? p.primary, "--inst-accent-fg": p.accentFg ?? "#FFFFFF" };
 }
