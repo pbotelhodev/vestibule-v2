@@ -13,6 +13,7 @@ const ref=paymentId=>"asaas-sandbox:"+paymentId;
 const periodSnapshot=student=>({planActive:student.planActive,planExpiresAt:student.planExpiresAt?.toISOString?.()??null,planStartedAt:student.planStartedAt?.toISOString?.()??null,planPaidCents:student.planPaidCents??null});
 function matchOrder(order,payment){
  if(!order||!id(payment.id)||!id(payment.customer)||cents(payment.value)!==order.amountCents)return false;
+ if((order.installmentCount??1)>1)return payment.aggregate===true&&payment.id===order.providerInstallmentId&&payment.installment===order.providerInstallmentId&&payment.customer===order.customerId&&payment.billingType==="CREDIT_CARD"&&payment.externalReference===order.id;
  if(payment.billingType!==(order.paymentMethod==="card"?"CREDIT_CARD":"PIX"))return false;
  if(order.paymentMethod==="card"){
   if(order.customerId&&payment.customer!==order.customerId)return false;
@@ -30,13 +31,27 @@ function matchOrder(order,payment){
 }
 async function locatePayment(tx,payment){
  const candidates=[];
- for(const [key,value] of [["providerPaymentId",payment.id],["providerSubscriptionId",payment.subscription],["providerCheckoutId",payment.checkoutSession],["id",payment.externalReference]])if(id(value))candidates.push({[key]:value});
+ for(const [key,value] of [["providerPaymentId",payment.id],["providerInstallmentId",payment.installment],["providerSubscriptionId",payment.subscription],["providerCheckoutId",payment.checkoutSession],["id",payment.externalReference]])if(id(value))candidates.push({[key]:value});
  if(!candidates.length)return null;
  let orders=await tx.asaasOrder.findMany({where:{OR:candidates},take:3});
  if(!orders.length&&id(payment.customer))orders=await tx.asaasOrder.findMany({where:{customerId:payment.customer,paymentMethod:"pix_automatic"},take:3});
  if(!orders.length)return null;
- if(orders.length!==1||!matchOrder(orders[0],payment))throw fail("Pagamento exige conciliação de referência, método ou valor.",409);
+ if(orders.length!==1)throw fail("Pagamento exige conciliação de referência, método ou valor.",409);
+ const order=orders[0];
+ if((order.installmentCount??1)>1){if(!order.providerInstallmentId||payment.installment!==order.providerInstallmentId||payment.customer!==order.customerId||payment.billingType!=="CREDIT_CARD")throw fail("Parcelamento ainda não conciliado.",409);}
+ else if(!matchOrder(order,payment))throw fail("Pagamento exige conciliação de referência, método ou valor.",409);
  return orders[0];
+}
+async function verifiedInstallment(order,api){
+ const group=id(order.providerInstallmentId),count=order.installmentCount;
+ if(!group||!Number.isInteger(count)||count<2||count>10)throw fail("Parcelamento ainda não conciliado.",409);
+ let list;
+ try{list=await api.get("/installments/"+group+"/payments?limit=100");}catch(e){if(e.providerStatus===404&&order.status==="CANCELED")return {id:group,customer:order.customerId,installment:group,externalReference:order.id,billingType:"CREDIT_CARD",value:order.amountCents/100,status:"CANCELED",aggregate:true};throw e;}
+ const payments=list?.data;
+ if(!Array.isArray(payments)||payments.length!==count||list.hasMore||new Set(payments.map(p=>p.id)).size!==count||payments.some(p=>!id(p.id)||p.installment!==group||p.customer!==order.customerId||p.billingType!=="CREDIT_CARD"||p.externalReference&&p.externalReference!==order.id||cents(p.value)==null||cents(p.value)<=0)||payments.reduce((sum,p)=>sum+cents(p.value),0)!==order.amountCents)throw fail("Parcelamento exige validação de valor e referências.",409);
+ const states=payments.map(p=>p.status);
+ const status=states.every(s=>confirmed.has(s))?"CONFIRMED":states.every(s=>s==="REFUNDED")?"REFUNDED":states.every(s=>["CANCELED","DELETED"].includes(s))?"CANCELED":states.some(s=>["REFUNDED","PARTIALLY_REFUNDED","REFUND_REQUESTED","REFUND_IN_PROGRESS","CHARGEBACK_REQUESTED","CHARGEBACK_DISPUTE"].includes(s))?"PARTIALLY_REFUNDED":"PENDING";
+ return {id:group,customer:order.customerId,installment:group,externalReference:order.id,billingType:"CREDIT_CARD",value:order.amountCents/100,status,aggregate:true};
 }
 async function applyPayment(tx,order,payment,now,env){
  if(!allowlisted(order.accountId,env))throw fail("Conta fora da homologação.",403);
@@ -173,7 +188,7 @@ async function webhook(db,event,{api=undefined,env=process.env,now=new Date(),qu
    if(prior&&(!queued||!prior.event.startsWith(QUEUE)))return {ok:true,duplicate:true};
    if(payment){
     const order=await locatePayment(tx,payment);
-    if(order)await applyPayment(tx,order,payment,now,env);
+    if(order)await applyPayment(tx,order,(order.installmentCount??1)>1?await verifiedInstallment(order,api):payment,now,env);
     else if(id(payment.externalReference)&&/^[a-f0-9]{32}$/.test(payment.externalReference))throw fail("Pedido ainda não conciliado.",503);
     // Events from unrelated sandbox integrations do not affect Vestibule.
    }else await updateRecurrence(tx,event);
@@ -187,7 +202,7 @@ const fields=(v,keys)=>Object.fromEntries(keys.filter(k=>typeof v?.[k]==="string
 function sanitizeEvent(event){
  if(!eventId(event?.id)||typeof event.event!=="string"||!/^[A-Z_]{1,160}$/.test(event.event))throw fail("Evento inválido.");
  const result={id:event.id,event:event.event};
- if(event.payment)result.payment=fields(event.payment,["id","customer","subscription","checkoutSession","externalReference","billingType","value","status"]);
+ if(event.payment)result.payment=fields(event.payment,["id","customer","subscription","checkoutSession","externalReference","billingType","value","status","installment","installmentNumber"]);
  if(event.subscription)result.subscription=fields(event.subscription,["id","externalReference","checkoutSession","customer","status"]);
  if(event.authorization)result.authorization=fields(event.authorization,["id","contractId","customerId","subscriptionId","status"]);
  if(event.checkout)result.checkout=fields(event.checkout,["id","status"]);
@@ -217,7 +232,7 @@ async function reconcileOrder(db,user,orderId,{env=process.env,api=undefined,now
  if(!order)throw fail("Pedido não encontrado.",404);
  api=api||client(env);
  let payments=[];
- if(id(order.providerPaymentId)){
+ if((order.installmentCount??1)>1){payments=[await verifiedInstallment(order,api)];}else if(id(order.providerPaymentId)){
   const payment=await api.get("/payments/"+order.providerPaymentId);
   if(payment.id!==order.providerPaymentId)throw fail("Referência financeira inválida.",409);
   payments=[payment];
@@ -242,4 +257,4 @@ async function reconcileOrder(db,user,orderId,{env=process.env,api=undefined,now
  const result=await require("./AsaasOrderService").lookupOrder(db,user,orderId,env);
  return {...result,reconciled:true};
 }
-module.exports={webhook,enqueueWebhook,drainWebhookQueue,sanitizeEvent,reconcileOrder,applyPayment,matchOrder,locatePayment};
+module.exports={webhook,enqueueWebhook,drainWebhookQueue,sanitizeEvent,reconcileOrder,applyPayment,matchOrder,locatePayment,verifiedInstallment};

@@ -955,6 +955,8 @@ model AsaasOrder {
   status String @default("CREATING")
   recurrenceStatus String?
   customerId String? @unique
+  installmentCount Int @default(1)
+  providerInstallmentId String? @unique
   providerPaymentId String? @unique
   providerCheckoutId String? @unique
   providerSubscriptionId String? @unique

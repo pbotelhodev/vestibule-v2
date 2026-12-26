@@ -29,8 +29,10 @@ function normalizeSandboxCard(card,method){
  return {number,expiryMonth,expiryYear,ccv};
 }
 function normalize(body){
- if(!body||typeof body!=="object"||Array.isArray(body)||Object.keys(body).some(k=>!["plan","billing","paymentMethod","code","idempotencyKey","cpfCnpj","payerName","consentRecurring","sandboxCard"].includes(k)))throw fail("Dados inválidos.");
+ if(!body||typeof body!=="object"||Array.isArray(body)||Object.keys(body).some(k=>!["plan","billing","paymentMethod","code","idempotencyKey","cpfCnpj","payerName","consentRecurring","sandboxCard","installmentCount"].includes(k)))throw fail("Dados inválidos.");
  const {plan,billing,paymentMethod,idempotencyKey}=body;
+ const installmentCount=body.installmentCount??1;
+ if(!Number.isInteger(installmentCount)||installmentCount<1||installmentCount>10||installmentCount>1&&(billing!=="annual"||paymentMethod!=="card"||!body.sandboxCard))throw fail("Parcelamento disponível apenas no cartão anual, de 1 a 10 vezes.");
  if(!Object.hasOwn(plans,plan)||!["monthly","annual"].includes(billing)||!(billing==="monthly"?["card","pix","pix_automatic"]:["card","pix"]).includes(paymentMethod)||!safeId(idempotencyKey)||idempotencyKey.length<16)throw fail("Plano, pagamento ou referência inválidos.");
  if(billing==="monthly"&&paymentMethod!=="pix"&&body.consentRecurring!==true)throw fail("Confirme sua autorização para os pagamentos mensais.");
  let cpfCnpj=null,payerName=null;
@@ -42,12 +44,12 @@ function normalize(body){
  const sandboxCard=body.sandboxCard==null?null:normalizeSandboxCard(body.sandboxCard,paymentMethod);
  if(sandboxCard&&cpfCnpj?.length!==11)throw fail("Informe um CPF válido.");
  const code=typeof body.code==="string"?body.code.trim().toUpperCase():null;
- return {plan,billing,paymentMethod,idempotencyKey,cpfCnpj,payerName,code,sandboxCard};
+ return {plan,billing,paymentMethod,idempotencyKey,cpfCnpj,payerName,code,sandboxCard,installmentCount};
 }
 function userAllowed(user,env){
  if(user?.accountScope!=="PERSONAL"||user.role!=="STUDENT"||user.status!=="ACTIVE"||!allowlisted(user.id,env))throw fail("Use uma conta de teste autorizada no sandbox.",403);
 }
-const orderPublic=row=>({id:row.id,status:row.status,plan:row.plan.toLowerCase(),billing:row.billing,paymentMethod:row.paymentMethod,amountCents:row.amountCents,recurring:row.recurring,recurrenceStatus:row.recurrenceStatus??null,hostedUrl:row.status==="OPEN"?row.hostedUrl??null:null,qr:row.status==="OPEN"&&row.qrPayload?{payload:row.qrPayload,encodedImage:row.qrImage??null,expirationDate:row.qrExpiresAt??null}:null,createdAt:row.createdAt});
+const orderPublic=row=>({id:row.id,status:row.status,plan:row.plan.toLowerCase(),billing:row.billing,paymentMethod:row.paymentMethod,amountCents:row.amountCents,installmentCount:row.installmentCount??1,recurring:row.recurring,recurrenceStatus:row.recurrenceStatus??null,hostedUrl:row.status==="OPEN"?row.hostedUrl??null:null,qr:row.status==="OPEN"&&row.qrPayload?{payload:row.qrPayload,encodedImage:row.qrImage??null,expirationDate:row.qrExpiresAt??null}:null,createdAt:row.createdAt});
 async function price(db,input,student,now){
  const quote=await checkoutQuote(db,input,student),attribution=await resolveCheckoutAttribution(db,input,student.id);
  const listCents=plans[input.plan]*(input.billing==="annual"?10:1);
@@ -85,7 +87,7 @@ async function createOrder(db,user,body,{env=process.env,api=undefined,now=new D
  if(!cfg.enabled||input.paymentMethod==="pix_automatic"&&!cfg.pixAutomatic)throw fail("Forma de pagamento indisponível no sandbox.",503);
  api=api||client(env);
  // Hash normalized non-PII order parameters; CPF/CNPJ never persists in our DB.
- const hash=createHash("sha256").update(JSON.stringify([input.plan,input.billing,input.paymentMethod,input.code])).digest("hex");
+ const hash=createHash("sha256").update(JSON.stringify([input.plan,input.billing,input.paymentMethod,input.code,...(input.installmentCount>1?[input.installmentCount]:[])])).digest("hex");
  let order;
  try{order=await db.$transaction(async tx=>{
   const previous=await tx.asaasOrder.findUnique({where:{accountId_requestKey:{accountId:user.id,requestKey:input.idempotencyKey}}});
@@ -97,7 +99,7 @@ async function createOrder(db,user,body,{env=process.env,api=undefined,now=new D
   if(input.plan==="pro"&&effectivePlan(student,now)==="premium")throw fail("Seu plano Premium ainda está vigente.",409);
   const cost=await price(tx,input,student,now);
   if(saveBillingCpf){if(!input.cpfCnpj||input.cpfCnpj.length!==11)throw fail("Apenas CPF pode ser salvo.");await billingDocs.saveOwn(tx,user,{cpf:input.cpfCnpj,consent:true},env);}
-  return tx.asaasOrder.create({data:{id:randomBytes(16).toString("hex"),accountId:user.id,requestKey:input.idempotencyKey,requestHash:hash,plan:input.plan.toUpperCase(),billing:input.billing,paymentMethod:input.paymentMethod,...cost,recurring:input.billing==="monthly"&&input.paymentMethod!=="pix",recurrenceStatus:input.billing==="monthly"&&input.paymentMethod!=="pix"?"PENDING":null}});
+  return tx.asaasOrder.create({data:{id:randomBytes(16).toString("hex"),accountId:user.id,requestKey:input.idempotencyKey,requestHash:hash,plan:input.plan.toUpperCase(),billing:input.billing,paymentMethod:input.paymentMethod,installmentCount:input.installmentCount,...cost,recurring:input.billing==="monthly"&&input.paymentMethod!=="pix",recurrenceStatus:input.billing==="monthly"&&input.paymentMethod!=="pix"?"PENDING":null}});
  },{isolationLevel:"Serializable"});}catch(e){if(["P2002","P2034"].includes(e.code))throw fail("Pedido em processamento. Consulte o status.",409);throw e;}
  if(order.existing)return orderPublic(order);
  let patch={status:"OPEN"};
@@ -122,10 +124,12 @@ async function createOrder(db,user,body,{env=process.env,api=undefined,now=new D
     await db.asaasOrder.update({where:{id:order.id},data:{providerSubscriptionId}});
     patch={...patch,providerSubscriptionId,recurrenceStatus:sub.status==="ACTIVE"?"ACTIVE":"PENDING"};
    }else{
-    const payment=await api.post("/payments",{...common,dueDate:currentDate(now)});
+    const {value:totalValue,...cardData}=common;
+    const payment=await api.post("/payments",{...cardData,...(input.installmentCount>1?{installmentCount:input.installmentCount,totalValue}:{value:totalValue}),dueDate:currentDate(now)});
     const providerPaymentId=providerId(payment.id);
-    await db.asaasOrder.update({where:{id:order.id},data:{providerPaymentId}});
-    patch={...patch,providerPaymentId};
+    const providerInstallmentId=input.installmentCount>1?providerId(payment.installment):null;
+    await db.asaasOrder.update({where:{id:order.id},data:{providerPaymentId,...(providerInstallmentId?{providerInstallmentId}:{})}});
+    patch={...patch,providerPaymentId,...(providerInstallmentId?{providerInstallmentId}:{})};
    }
   }else if(input.paymentMethod==="card"){
    const callbackUrl="https://vestibule.com.br/checkout/"+order.plan.toLowerCase()+"?billing="+order.billing+"&method=card&order="+encodeURIComponent(order.id);
@@ -176,6 +180,7 @@ async function cancelOrder(db,user,id,{env=process.env,api=undefined}={}){
  if(row.providerAuthorizationId&&row.recurring){const authorization=await api.delete("/pix/automatic/authorizations/"+providerId(row.providerAuthorizationId));await cancelPixSubscription(api,row,authorization?.subscriptionId||row.providerSubscriptionId);}
  else if(row.providerSubscriptionId&&row.recurring)await api.delete("/subscriptions/"+providerId(row.providerSubscriptionId));
  else if(row.providerCheckoutId&&["OPEN","REVIEW"].includes(row.status))await api.post("/checkouts/"+providerId(row.providerCheckoutId)+"/cancel",{});
+ else if(row.providerInstallmentId&&["OPEN","REVIEW"].includes(row.status))await api.delete("/installments/"+providerId(row.providerInstallmentId));
  else if(row.providerPaymentId&&["OPEN","REVIEW"].includes(row.status))await api.delete("/payments/"+providerId(row.providerPaymentId));
  else throw fail("Este pedido precisa ser conciliado antes do cancelamento. Fale com o suporte.",409);
  return orderPublic(await db.asaasOrder.update({where:{id},data:{...(row.status==="CONFIRMED"?{}:{status:"CANCELED"}),...(row.recurring?{recurrenceStatus:"CANCELED"}:{})}}));
