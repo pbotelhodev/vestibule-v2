@@ -114,7 +114,7 @@ export default function FreeAttemptOptions({ showAd = false, quota, student, onP
             <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-white text-violet-700 ring-1 ring-violet-100"><CirclePlay className="size-6"/></span>
             <div className="min-w-0">
               <h3 className="text-sm font-bold text-blue-950">Ver anúncio de 1 min</h3>
-              <p className="mt-1 text-xs leading-5 text-slate-600">Ganhe uma tentativa extra de simulado.</p>
+              <p className="mt-1 text-xs leading-5 text-slate-600">Ganhe uma tentativa extra de simulado.</p><p className="text-xs leading-5 text-slate-500">Os anúncios ajudam a manter os simulados gratuitos.</p>
             </div>
             <button type="button" disabled aria-label="Ver anúncio de um minuto" title="Anúncio indisponível" className="col-span-2 min-h-11 w-full cursor-not-allowed rounded-xl border border-violet-100 bg-white px-4 py-2 text-xs font-semibold text-slate-500 @md:col-span-1 @md:w-44">Indisponível</button>
           </div>
