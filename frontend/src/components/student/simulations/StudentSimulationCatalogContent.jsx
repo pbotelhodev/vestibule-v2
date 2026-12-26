@@ -9,7 +9,6 @@ import {
   ClipboardList,
   LockKeyhole,
   Search,
-  Sparkles,
   X,
 } from "lucide-react";
 
@@ -203,48 +202,25 @@ const StudentSimulationCatalogContent = ({ student, simulations = [], quota, cou
 
       {/* Upgrade */}
       {currentPlan !== "premium" && (
-        <section
-          className={["rounded-2xl border p-5 sm:p-6", theme.banner].join(" ")}
-        >
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex min-w-0 items-start gap-4">
-              <div
-                className={[
-                  "grid size-11 shrink-0 place-items-center rounded-xl border",
-                  theme.iconBox,
-                ].join(" ")}
-              >
-                <Sparkles className="size-5" />
-              </div>
-
-              <div className="min-w-0">
-                <h3 className="text-base font-bold text-blue-950">
-                  {currentPlan === "pro"
-                    ? "Conheça o Vestibule Premium"
-                    : "Amplie suas possibilidades"}
-                </h3>
-
-                <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-500">
-                  {currentPlan === "pro"
-                    ? "Descubra os recursos avançados do plano Premium."
-                    : "Conheça os planos Pro e Premium e descubra novas possibilidades para sua preparação."}
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => navigate("/planos")}
-              className={[
-                "inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-semibold transition-all duration-200",
-                theme.button,
-              ].join(" ")}
-            >
-              {currentPlan === "pro" ? "Conhecer Premium" : "Comparar planos"}
-
-              <ArrowRight className="size-4" />
-            </button>
+        <section className={"flex min-w-0 flex-col gap-4 rounded-2xl border bg-white px-5 py-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:px-6 "+(currentPlan==="pro"?"border-blue-100":"border-violet-100")}>
+          <div className={"min-w-0 border-l-2 pl-4 "+(currentPlan==="pro"?"border-blue-500":"border-violet-500")}>
+            <p className={"text-[11px] font-semibold uppercase tracking-wide "+theme.accent}>
+              {currentPlan==="pro"?"Vestibule Premium":"Vestibule Pro e Premium"}
+            </p>
+            <h3 className="mt-1 text-base font-bold text-blue-950">
+              {currentPlan==="pro"?"Redação com correção por IA":"Simulados ilimitados"}
+            </h3>
+            <p className="mt-1 text-sm leading-5 text-slate-500">
+              {currentPlan==="pro"?"Revisões exclusivas e acompanhamento mais completo.":"Estude sem limite mensal e acompanhe seu desempenho."}
+            </p>
           </div>
+          <button
+            type="button"
+            onClick={() => navigate("/planos")}
+            className="inline-flex min-h-11 w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold transition hover:bg-slate-50 hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 sm:w-auto"
+          >
+            <span className={"inline-flex items-center gap-2 "+theme.accent}>{currentPlan === "pro" ? "Conhecer Premium" : "Comparar planos"} <ArrowRight className="size-4" /></span>
+          </button>
         </section>
       )}
     </div>
