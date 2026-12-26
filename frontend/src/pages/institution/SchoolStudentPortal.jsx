@@ -24,7 +24,7 @@ import BrandMotionLines from "../../components/ui/BrandMotionLines";
 
 const base="/aluno",endpoint="/student/school";
 const panel="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6";
-const primary="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--inst-primary)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[var(--inst-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--inst-primary)] disabled:cursor-not-allowed disabled:opacity-50";
+const primary="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--inst-accent)] px-4 py-2 text-sm font-semibold text-[var(--inst-accent-fg)] transition hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--inst-primary)] disabled:cursor-not-allowed disabled:opacity-50";
 const secondary="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 transition hover:border-[var(--inst-border)] hover:bg-[var(--inst-light)]";
 const input="mt-1 block min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 outline-none focus:border-[var(--inst-primary)] focus:ring-2 focus:ring-[var(--inst-border)]";
 const errorText=e=>e.response?.data?.message||e.response?.data?.error||"Não foi possível concluir esta operação. Tente novamente.";

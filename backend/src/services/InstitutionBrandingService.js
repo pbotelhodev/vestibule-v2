@@ -1,6 +1,6 @@
-const COLORS=Object.freeze(["teal","blue","violet","rose","emerald","amber","indigo","cyan","navy","slate","red","orange","fuchsia","lime","sky","green"]);
+const COLORS=Object.freeze(["teal","blue","violet","emerald","amber","indigo","cyan","navy","slate","red","orange","fuchsia","lime","sky","green","yellow"]);
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
-const normalize=(profile)=>({color:COLORS.includes(profile?.brandColor)?profile.brandColor:"teal",logoUrl:profile?.logoUrl??null});
+const normalize=(profile)=>({color:profile?.brandColor==="rose"?"fuchsia":COLORS.includes(profile?.brandColor)?profile.brandColor:"teal",logoUrl:profile?.logoUrl??null});
 async function getBranding(db,institutionId){
  const school=await db.student.findFirst({where:{id:institutionId,role:"INSTITUTION",status:"ACTIVE",deletedAt:null},select:{id:true}});
  if(!school)throw fail("Instituição indisponível.",404);

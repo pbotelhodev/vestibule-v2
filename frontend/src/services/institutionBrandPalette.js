@@ -3,7 +3,6 @@ export const palettes = Object.freeze({
   teal: { label: "Turquesa", primary: "#087E76", dark: "#073D3B", light: "#E6F6F3", border: "#C4E7E0", muted: "#127068" },
   blue: { label: "Azul", primary: "#1D4ED8", dark: "#102B5B", light: "#EBF2FF", border: "#C9DBFE", muted: "#2548A3" },
   violet: { label: "Violeta", primary: "#6D28D9", dark: "#322064", light: "#F3EBFF", border: "#E1D1FB", muted: "#5F29A8" },
-  rose: { label: "Rosa", primary: "#BE185D", dark: "#631536", light: "#FCECF3", border: "#F5CADE", muted: "#A91A53" },
   emerald: { label: "Verde", primary: "#047857", dark: "#0B4636", light: "#E5F7EE", border: "#BCE7D3", muted: "#166C50" },
   amber: { label: "Âmbar", primary: "#A35B09", dark: "#5A3511", light: "#FFF4DD", border: "#F0D9AE", muted: "#884D0C" },
   indigo: { label: "Índigo", primary: "#4338CA", dark: "#292760", light: "#EEEDFF", border: "#D6D2FA", muted: "#433BA0" },
@@ -16,8 +15,9 @@ export const palettes = Object.freeze({
   lime: { label: "Lima", primary: "#4D7C0F", dark: "#365314", light: "#F7FEE7", border: "#D9F99D", muted: "#3F6212" },
   sky: { label: "Celeste", primary: "#0369A1", dark: "#0C4A6E", light: "#F0F9FF", border: "#BAE6FD", muted: "#075985" },
   green: { label: "Verde vivo", primary: "#15803D", dark: "#14532D", light: "#F0FDF4", border: "#BBF7D0", muted: "#166534" },
+  yellow: { label: "Amarelo vivo", primary: "#806400", dark: "#493900", light: "#FFF9D6", border: "#F2D35A", muted: "#725600", accent: "#FFD400", accentFg: "#332600" },
 });
 export function themeVariables(color) {
-  const p = palettes[color] ?? palettes.teal;
-  return { "--inst-primary": p.primary, "--inst-dark": p.dark, "--inst-light": p.light, "--inst-border": p.border, "--inst-muted": p.muted };
+  const p = palettes[color === "rose" ? "fuchsia" : color] ?? palettes.teal;
+  return { "--inst-primary": p.primary, "--inst-dark": p.dark, "--inst-light": p.light, "--inst-border": p.border, "--inst-muted": p.muted, "--inst-accent": p.accent ?? p.primary, "--inst-accent-fg": p.accentFg ?? "#FFFFFF" };
 }

@@ -57,15 +57,15 @@ export function EnterpriseBrandPreview(){
     <div className="relative mx-auto max-w-[430px] overflow-hidden rounded-2xl border border-white bg-white p-5 shadow-xl shadow-slate-900/10 sm:p-7">
       <div className="flex items-center justify-between gap-2 text-xs text-slate-500"><span className="flex items-center gap-1.5"><LockKeyhole className="size-3.5"/> Portal da instituição</span><Monitor className="size-4"/></div>
       <div className="mt-5 flex flex-col items-center rounded-xl border px-4 py-6 text-center transition-colors duration-300 sm:px-5 sm:py-7" style={{borderColor:selected.border,backgroundColor:selected.light}}>
-        <span className="grid size-16 place-items-center rounded-2xl text-white transition-colors duration-300" style={{backgroundColor:selected.primary}}><Building2 className="size-8" aria-hidden="true"/></span>
+        <span className="grid size-16 place-items-center rounded-2xl text-white transition-colors duration-300" style={{backgroundColor:selected.accent??selected.primary,color:selected.accentFg??"#FFFFFF"}}><Building2 className="size-8" aria-hidden="true"/></span>
         <p className="mt-3 text-lg font-bold transition-colors" style={{color:selected.dark}}>Sua escola</p>
         <p className="mt-1 max-w-full break-all text-xs text-slate-500">suaescola.vestibule.com.br</p>
-        <div className="mt-5 w-full rounded-lg p-3 text-center text-xs font-semibold text-white transition-colors duration-300" style={{backgroundColor:selected.primary}}>Acessos institucionais</div>
+        <div className="mt-5 w-full rounded-lg p-3 text-center text-xs font-semibold text-white transition-colors duration-300" style={{backgroundColor:selected.accent??selected.primary,color:selected.accentFg??"#FFFFFF"}}>Acessos institucionais</div>
       </div>
       <div className="mt-5">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1"><p className="text-xs font-bold text-slate-700">Experimente as cores</p><p aria-live="polite" className="text-xs font-semibold" style={{color:selected.muted}}>{selected.label}</p></div>
-        <div className="mt-3 grid grid-cols-4 gap-2 min-[480px]:grid-cols-8" aria-label="Cores de personalização" role="group">
-          {Object.entries(palettes).map(([key,p])=><button key={key} type="button" aria-label={p.label} aria-pressed={key===color} title={p.label} onClick={()=>setColor(key)} className="relative mx-auto grid size-7 cursor-pointer place-items-center rounded-full border-2 border-white outline-1 outline-offset-1 transition hover:scale-110 focus-visible:outline-2 motion-reduce:transition-none" style={{backgroundColor:p.primary,outlineColor:key===color?p.dark:"transparent"}}>{key===color&&<span aria-hidden="true" className="size-2 rounded-full bg-white"/>}</button>)}
+        <div className="mt-3 flex flex-wrap justify-center gap-2" aria-label="Cores de personalização" role="group">
+          {Object.entries(palettes).map(([key,p])=><button key={key} type="button" aria-label={p.label} aria-pressed={key===color} title={p.label} onClick={()=>setColor(key)} className="relative grid size-7 shrink-0 cursor-pointer place-items-center rounded-full border-2 border-white outline-1 outline-offset-1 transition hover:scale-110 focus-visible:outline-2 motion-reduce:transition-none" style={{backgroundColor:p.accent??p.primary,outlineColor:key===color?p.dark:"transparent"}}>{key===color&&<span aria-hidden="true" className="size-2 rounded-full" style={{backgroundColor:p.accentFg??"#FFFFFF"}}/>}</button>)}
         </div>
       </div>
       <p className="mt-4 text-center text-[10px] leading-4 text-slate-500">Prévia de personalização. Nenhuma alteração é salva.</p>

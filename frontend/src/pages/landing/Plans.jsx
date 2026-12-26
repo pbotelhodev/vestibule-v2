@@ -171,7 +171,7 @@ function EnterprisePlans({initial}) {
   return <section id="proposta-institucional" className="mx-auto max-w-7xl scroll-mt-20 px-4 py-10 sm:px-8 sm:py-14">
     <div className="mb-6">
       <h2 className="text-2xl font-bold tracking-tight text-[#102b3b]">Configure sua solução institucional</h2>
-      <p className="mt-1 text-sm text-slate-500">Comece com {money(enterpriseBase)} por aluno ativo/mês, incluindo uma modalidade de avaliação à escolha. Mínimo de 20 alunos. Acrescente recursos conforme a necessidade.</p>
+      <p className="mt-1 text-sm text-slate-500">Plano base a partir de {money(enterpriseBase)} por aluno ativo/mês, incluindo uma modalidade de avaliação à escolha. Mínimo de 20 alunos. Acrescente recursos conforme a necessidade.</p>
     </div>
     <form onSubmit={quote} className="space-y-6">
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_24rem] xl:grid-cols-[minmax(0,1fr)_25rem]">
@@ -195,7 +195,7 @@ function EnterprisePlans({initial}) {
             </div>
           </article>
           <article className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-7">
-            <h3 className="text-lg font-bold text-[#102b3b]">Recursos desejados</h3><p className="mt-2 text-xs leading-5 text-slate-600">Escolha ao menos uma modalidade de avaliação. Uma está incluída nos R$ 7; as duas juntas acrescentam R$ 3 por aluno/mês.</p>
+            <h3 className="text-lg font-bold text-[#102b3b]">Recursos desejados</h3><p className="mt-2 text-xs leading-5 text-slate-600">Escolha ao menos uma modalidade de avaliação. Uma está incluída no plano base (a partir de R$ 7); as duas juntas acrescentam R$ 3 por aluno/mês.</p>
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
               {serviceOptions.map(option => <label key={option.id} className={"flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-4 transition "+(selected.includes(option.id)?"border-teal-300 bg-teal-50":"border-slate-200 bg-white hover:border-teal-200")}>
                 <span className="flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" checked={selected.includes(option.id)} disabled={busy||(enterpriseEvaluationModules.includes(option.id)&&selected.includes(option.id)&&!bothEvaluations)} onChange={()=>toggle(option.id)} className="size-4 shrink-0 accent-teal-700"/><span>{option.label}{option.description&&<span className="mt-1 block text-xs font-normal leading-5 text-slate-500">{option.description}</span>}</span></span>

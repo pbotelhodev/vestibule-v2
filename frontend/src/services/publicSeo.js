@@ -14,7 +14,7 @@ export const PUBLIC_PAGES = {
     title: "Simulados e gestão pedagógica para instituições | Vestibule",
     description: "Avaliações digitais, desempenho por matéria, portal institucional personalizado e recursos modulares para escolas e cursinhos. Consulte a proposta por aluno ativo.",
     heading: "Avaliações digitais e acompanhamento pedagógico para escolas e cursinhos",
-    sections: [["Avaliações próprias e catálogo Vestibule", "Escolha avaliações próprias ou o catálogo de simulados Vestibule na base de R$ 7 por aluno ativo ao mês. A combinação e os recursos adicionais estão disponíveis na proposta."],["Acompanhamento pedagógico", "Organize perfis de gestão, professores e estudantes, consulte resultados e acompanhe dificuldades por matéria."],["Portal da sua instituição", "Personalize a identidade visual e acesse um ambiente institucional em subdomínio próprio."],["Proposta institucional", "Conheça a contratação modular por aluno ativo e solicite uma proposta."]]
+    sections: [["Avaliações próprias e catálogo Vestibule", "Escolha avaliações próprias ou o catálogo de simulados Vestibule no plano base a partir de R$ 7 por aluno ativo ao mês. A combinação e os recursos adicionais estão disponíveis na proposta."],["Acompanhamento pedagógico", "Organize perfis de gestão, professores e estudantes, consulte resultados e acompanhe dificuldades por matéria."],["Portal da sua instituição", "Personalize a identidade visual e acesse um ambiente institucional em subdomínio próprio."],["Proposta institucional", "Conheça a contratação modular por aluno ativo e solicite uma proposta."]]
   },
   "/planos": {
     label: "Planos",
