@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 /* import componets */
 import {SignupPhoneField} from "../../components/ui/PhoneVerificationCard";
 import Logo from "../../components/ui/Logo";
+import GoogleSignIn from "./GoogleSignIn";
 import Loading from "../../components/ui/Loading";
 import Alert from "../../components/ui/Alert";
 
@@ -154,11 +155,7 @@ const RegisterPage = () => {
             <SignupPhoneField email={dataUser.email} institutionCode={institutionCode} onProof={setPhoneProof} disabled={loading}/>
             <button type="submit" disabled={loading||!acceptedTerms} className="mt-1 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--inst-primary,#087E76)] px-4 text-[15px] font-bold text-white transition hover:bg-[var(--inst-muted,#076961)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-wait disabled:opacity-70 sm:col-span-2">{loading?"Criando conta...":"Criar conta"}<ArrowRight className="size-4"/></button>
           </form>
-          <div className="my-5 flex items-center gap-3 text-xs font-medium text-slate-400"><span className="h-px flex-1 bg-slate-200"/>ou<span className="h-px flex-1 bg-slate-200"/></div>
-          <button type="button" disabled title="Cadastro com Google indisponível" className="flex min-h-12 w-full cursor-not-allowed items-center justify-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm font-semibold text-slate-500">
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#4285F4" d="M21.6 12.23c0-.71-.06-1.38-.19-2.03H12v3.84h5.38a4.6 4.6 0 0 1-2 3.02v2.49h3.23c1.89-1.74 2.99-4.3 2.99-7.32Z"/><path fill="#34A853" d="M12 22c2.7 0 4.96-.89 6.61-2.45l-3.23-2.49c-.89.6-2.04.96-3.38.96-2.61 0-4.82-1.76-5.61-4.13H3.06v2.56A9.99 9.99 0 0 0 12 22Z"/><path fill="#FBBC05" d="M6.39 13.89a6 6 0 0 1 0-3.78V7.55H3.06a10.01 10.01 0 0 0 0 8.9l3.33-2.56Z"/><path fill="#EA4335" d="M12 5.98c1.47 0 2.79.51 3.83 1.51l2.87-2.87A9.6 9.6 0 0 0 12 2a9.99 9.99 0 0 0-8.94 5.55l3.33 2.56C7.18 7.74 9.39 5.98 12 5.98Z"/></svg>
-            Cadastrar com Google
-          </button>
+          {!tenant&&<GoogleSignIn mode="signup" returnTo={checkoutReturn || location.state?.from}/>}
           <p className="mt-6 text-center text-sm text-slate-500">Já tem uma conta?{" "}<Link to={checkoutAuthPath("login", checkoutReturn)} state={{ from: checkoutReturn }} className="font-bold text-teal-800 hover:underline">Entrar</Link></p>
         </div>
         <footer className="mx-auto w-full max-w-[520px] border-t border-slate-100 pt-4 text-center text-xs text-slate-400 sm:text-left">Vestibule · Sua jornada de estudos.</footer>
