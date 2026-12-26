@@ -4,7 +4,7 @@ const {normalizeLead,createLead}=require("../src/services/EnterpriseLeadService"
 const fixture={
   institutionName:"  Escola   Fictícia  ",cnpj:"12.345.678/0001-00",city:"  Montes Claros ",
   studentCount:"100",representativeName:"  Responsável de Teste ",role:"Direção",
-  email:" TESTE@EXAMPLE.INVALID ",whatsapp:"(38) 99999-0000",
+  email:" TESTE@EXAMPLE.INVALID ",institutionEmail:" DIRECAO@EXAMPLE.INVALID ",whatsapp:"(38) 99999-0000",
   moduleIds:["redacao","simulados"],billingCycle:"annual",
 };
 
@@ -13,6 +13,7 @@ test("lead normalizes inputs and prices annual quote in integer cents", () => {
   assert.equal(lead.institutionName,"Escola Fictícia");
   assert.equal(lead.cnpj,"12345678000100");
   assert.equal(lead.email,"teste@example.invalid");
+  assert.equal(lead.institutionEmail,"direcao@example.invalid");
   assert.equal(lead.whatsapp,"+5538999990000");
   assert.equal(lead.studentCount,100);
   assert.deepEqual(lead.moduleIds,["simulados","redacao"]);
@@ -42,7 +43,7 @@ test("invalid contact, quantities, cycles, unknown or repeated modules are rejec
   for(const patch of [
     {whatsapp:""}, {whatsapp:"+1 212 555 0000"}, {whatsapp:"foo 38 99999 0000"},
     {cnpj:"123"}, {studentCount:0}, {studentCount:19}, {studentCount:1.2}, {studentCount:100001}, {studentCount:"1e2"},
-    {email:"nope"}, {billingCycle:"weekly"}, {moduleIds:["unknown"]}, {moduleIds:["provas","provas"]},
+    {email:"nope"}, {institutionEmail:"nope"}, {institutionEmail:undefined}, {institutionEmail:"teste@example.invalid",role:"Supervisor(a)"}, {billingCycle:"weekly"}, {moduleIds:["unknown"]}, {moduleIds:["provas","provas"]},
     {moduleIds:"provas"},{moduleIds:[]},{moduleIds:["redacao"]}, {institutionName:" "}, {representativeName:" "},
   ]){
     await assert.rejects(()=>createLead({enterpriseLead:{create:()=>{throw Error("Unexpected DB write");}}},{...fixture,...patch}),{status:400});
@@ -67,7 +68,7 @@ test("valid lead is persisted only once and receipt exposes only own contact and
   }}},fixture);
   assert.equal(calls,1);
   assert.equal(result.receiptId,"fixture-receipt");
-  assert.deepEqual(result.contact,{representativeName:"Responsável de Teste",email:"teste@example.invalid",whatsapp:"+5538999990000"});
+  assert.deepEqual(result.contact,{representativeName:"Responsável de Teste",email:"teste@example.invalid",institutionEmail:"direcao@example.invalid",whatsapp:"+5538999990000"});
   assert.equal(result.pricing.total,9720);
   assert.equal(result.pricing.monthlyTotal,900);
   assert.deepEqual(Object.keys(result),["receiptId","contact","pricing"]);

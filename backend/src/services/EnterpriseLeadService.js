@@ -46,6 +46,10 @@ function normalizeLead(body) {
   if(Object.hasOwn(body,"address")&&!["Diretor(a)","Supervisor(a)","Coordenador(a)","Professor(a)","Secretaria","Outro"].includes(role))throw invalid("Selecione um cargo válido.");
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
   if (email.length > 254 || !/^[^\s@<>]+@[^\s@<>.]+(?:\.[^\s@<>.]+)+$/.test(email) || /[\x00-\x1f\x7f]/.test(email)) throw invalid("Informe um e-mail válido.");
+  const institutionEmail = typeof body.institutionEmail === "string" ? body.institutionEmail.trim().toLowerCase() : "";
+  if(institutionEmail.length>254||! /^[^\s@<>]+@[^\s@<>.]+(?:\.[^\s@<>.]+)+$/.test(institutionEmail)||/[\x00-\x1f\x7f]/.test(institutionEmail))throw invalid("Informe um e-mail institucional válido.");
+  const nonDirector=["Supervisor(a)","Coordenador(a)","Professor(a)","Secretaria","Outro"].includes(role);
+  if(nonDirector&&institutionEmail===email)throw invalid("Informe um e-mail institucional diferente do e-mail do representante.");
   const whatsapp = cleanWhatsapp(body.whatsapp);
   if (!Array.isArray(body.moduleIds) || body.moduleIds.length > Object.keys(MODULE_PRICES).length || body.moduleIds.some(id => typeof id !== "string" || !Object.hasOwn(MODULE_PRICES,id))) throw invalid("Selecione módulos válidos.");
   const unique = new Set(body.moduleIds);
@@ -60,7 +64,7 @@ function normalizeLead(body) {
   const monthlyTotalCents=pricePerStudentCents*studentCount;
   const annualDiscountPercent=billingCycle==="annual"?ANNUAL_DISCOUNT:0;
   const totalCents=billingCycle==="annual"?Math.round(monthlyTotalCents*12*(100-ANNUAL_DISCOUNT)/100):monthlyTotalCents;
-  return {institutionName,cnpj,city,...(address?{address}:{}),studentCount,representativeName,role,email,whatsapp,moduleIds,billingCycle,
+  return {institutionName,institutionEmail,cnpj,city,...(address?{address}:{}),studentCount,representativeName,role,email,whatsapp,moduleIds,billingCycle,
     basePerStudentCents:BASE_PRICE,modulePricePerStudentCents,pricePerStudentCents,monthlyTotalCents,annualDiscountPercent,totalCents};
 }
 
@@ -69,7 +73,7 @@ async function createLead(db, body) {
   const result = await db.enterpriseLead.create({data,select:{id:true}});
   return {
     receiptId:result.id,
-    contact:{representativeName:data.representativeName,email:data.email,whatsapp:data.whatsapp},
+    contact:{representativeName:data.representativeName,email:data.email,institutionEmail:data.institutionEmail,whatsapp:data.whatsapp},
     pricing:{billingCycle:data.billingCycle,studentCount:data.studentCount,moduleIds:data.moduleIds,
       basePerStudent:data.basePerStudentCents/100,modulePricePerStudent:data.modulePricePerStudentCents/100,
       pricePerStudent:data.pricePerStudentCents/100,monthlyTotal:data.monthlyTotalCents/100,

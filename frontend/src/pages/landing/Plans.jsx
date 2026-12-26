@@ -72,7 +72,7 @@ function UserPlans({referral}) {
   </section>;
 }
 function EnterprisePlans({initial}) {
-  const [data, setData] = useState({ instituicao:"", cnpj:"", zipCode:"", street:"", number:"", complement:"", neighborhood:"", city:"", state:"", alunos:initial.quantity, nome:"", cargo:"", email:"", whatsapp:"" });
+  const [data, setData] = useState({ instituicao:"", institutionEmail:"", cnpj:"", zipCode:"", street:"", number:"", complement:"", neighborhood:"", city:"", state:"", alunos:initial.quantity, nome:"", cargo:"", email:"", whatsapp:"" });
   const [selected, setSelected] = useState(() => initial.selected);
   const [billingCycle, setBillingCycle] = useState("monthly");
   const [summary, setSummary] = useState("");
@@ -135,9 +135,11 @@ function EnterprisePlans({initial}) {
     if (!Number.isSafeInteger(Number(data.alunos)) || quantity < enterpriseMinimumStudents || quantity > 100000) { setError("Informe de 20 a 100.000 alunos para solicitar uma proposta."); return; }
     if(!hasEnterpriseEvaluation(selected)){setError("Selecione ao menos uma modalidade de avaliação.");return;}
     if(!proposalRoles.includes(data.cargo)){setError("Selecione o cargo.");return;}
+    if(data.cargo!=="Diretor(a)"&&data.institutionEmail.trim().toLowerCase()===data.email.trim().toLowerCase()){setError("Informe um e-mail institucional diferente do e-mail do representante.");return;}
     if(data.zipCode&&digitsOnly(data.zipCode).length!==8){setError("Informe um CEP com 8 dígitos.");return;}
     const payload = {
       institutionName: data.instituicao.trim(),
+      institutionEmail: data.institutionEmail.trim(),
       cnpj: cnpj || undefined,
       city: data.city.trim(),
       address: Object.fromEntries(["zipCode",...addressKeys].map(key=>[key,data[key].trim()]).filter(([,value])=>value)),
@@ -160,12 +162,13 @@ function EnterprisePlans({initial}) {
         "Solicitação institucional - Vestibule",
         "Protocolo: " + result.receiptId,
         "Instituição: " + payload.institutionName,
+        "E-mail institucional: " + payload.institutionEmail,
         "CNPJ: " + (cnpj ? formatCnpj(cnpj) : "Não informado"),
         "Endereço: " + ([payload.address.street,payload.address.number,payload.address.complement,payload.address.neighborhood,payload.address.city,payload.address.state,payload.address.zipCode].filter(Boolean).join(", ") || "Não informado"),
         "Alunos: " + quantity.toLocaleString("pt-BR"),
         "Representante: " + payload.representativeName,
         "Cargo: " + (payload.role || "Não informado"),
-        "E-mail: " + payload.email,
+        "E-mail do representante: " + payload.email,
         "WhatsApp: " + formatPhone(nationalPhone),
         "",
         "Base: cadastro de alunos, professores e turmas, acompanhamento básico, ambiente exclusivo, implantação guiada e uma modalidade de avaliação incluída.",
@@ -205,6 +208,7 @@ function EnterprisePlans({initial}) {
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               {field("instituicao","Nome da instituição","Ex.: Colégio Alfa","text",true,{autoComplete:"organization",maxLength:150})}
               {field("cnpj","CNPJ","00.000.000/0001-00","text",false,{inputMode:"numeric",maxLength:18})}
+              <div className="sm:col-span-2">{field("institutionEmail","E-mail institucional","direcao@instituicao.com","email",true,{maxLength:254})}</div>
               {field("alunos","Número de alunos","Ex.: 450","number",true,{min:enterpriseMinimumStudents,max:100000,step:1,inputMode:"numeric"})}
               <label className="block min-w-0 text-sm font-semibold text-slate-700">CEP<input value={data.zipCode} onChange={e=>void lookupCep(e.target.value)} placeholder="00000-000" className={fieldClass} inputMode="numeric" maxLength={9} autoComplete="postal-code" disabled={busy}/>{cepState&&<span role="status" className="mt-1 block text-xs font-normal text-slate-500">{cepState}</span>}</label>
               <div className="sm:col-span-2 grid gap-4 sm:grid-cols-[minmax(0,1fr)_7rem]">
@@ -224,7 +228,7 @@ function EnterprisePlans({initial}) {
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
               {field("nome","Nome","Seu nome","text",true,{autoComplete:"name",maxLength:120})}
               <label className="block min-w-0 text-sm font-semibold text-slate-700">Cargo<select required value={data.cargo} onChange={e=>change("cargo",e.target.value)} className={fieldClass} autoComplete="organization-title" disabled={busy}><option value="" disabled>Selecione o cargo</option>{proposalRoles.map(role=><option key={role} value={role}>{role}</option>)}</select></label>
-              {field("email","E-mail","nome@instituicao.com","email",true,{autoComplete:"email",maxLength:254})}
+              {field("email","E-mail do representante","nome@instituicao.com","email",true,{autoComplete:"email",maxLength:254})}
               {field("whatsapp","WhatsApp","(00) 00000-0000","tel",true,{autoComplete:"tel",inputMode:"tel",maxLength:19})}
             </div>
           </article>

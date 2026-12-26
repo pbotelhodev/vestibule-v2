@@ -427,12 +427,12 @@ test("manual institutional contract stores the monthly negotiated price, cycle a
 });
 
 test("contacted commercial proposals convert exactly once and archive without deleting history",async()=>{
-  const lead={id:"lead-1",institutionName:"School Lead",status:"CONTACTED",email:"lead@example.invalid",city:"Montes Claros / MG",cnpj:null,representativeName:"Consultor",whatsapp:"+5538999990000",studentCount:50,moduleIds:["simulados","redacao"],billingCycle:"annual",pricePerStudentCents:1000,totalCents:540000,archivedAt:null,convertedInstitutionId:null};
+  const lead={id:"lead-1",institutionName:"School Lead",status:"CONTACTED",email:"lead@example.invalid",institutionEmail:"escola@example.invalid",city:"Montes Claros / MG",cnpj:null,representativeName:"Consultor",whatsapp:"+5538999990000",studentCount:50,moduleIds:["simulados","redacao"],billingCycle:"annual",pricePerStudentCents:1000,totalCents:540000,archivedAt:null,convertedInstitutionId:null};
   const steps=[];
   const db=dbTx({enterpriseLead:{findUnique:async()=>({...lead}),updateMany:async q=>{Object.assign(lead,q.data);return {count:1};}},student:{findFirst:async()=>null,create:async q=>({...q.data,id:"inst-1"})},institutionProfile:{create:async q=>{steps.push(q.data);return q.data;}},staffAudit:{create:async()=>{}}});
   const item=await service.convertLead(db,"admin",lead.id,{name:"School Negotiated",seatLimit:75,moduleIds:["simulados"]});
   assert.equal(item.name,"School Negotiated");
-  assert.deepEqual(item.institutionTeam,{create:{name:"Conta master",email:lead.email,role:"ADMIN",isMaster:true,active:true}});
+  assert.deepEqual(item.institutionTeam,{create:{name:"Conta master",email:lead.institutionEmail,role:"ADMIN",isMaster:true,active:true}});
   assert.equal(lead.status,"CLOSED");assert.equal(lead.convertedInstitutionId,"inst-1");
   assert.equal(steps[0].seatLimit,75);assert.equal(steps[0].pricePerStudentCents,900);assert.equal(steps[0].billingCycle,"annual");assert.deepEqual(steps[0].moduleIds,["simulados"]);
   await assert.rejects(service.convertLead(db,"admin",lead.id,{}),{status:409});
@@ -483,11 +483,11 @@ test("overview matches visible support queue and separates platform and institut
 });
 
 test("contacted supervisor proposal requires verified distinct master and creates separate inactive member",async()=>{
- const lead={id:"lead-supervisor",institutionName:"School Lead",status:"CONTACTED",email:"supervisor@example.invalid",role:"Supervisor(a)",city:"Montes Claros / MG",address:{zipCode:"39400001",city:"Montes Claros",state:"MG"},representativeName:"Supervisor Teste",whatsapp:"+5538999990000",studentCount:50,moduleIds:["simulados"],billingCycle:"monthly",pricePerStudentCents:700,totalCents:35000,archivedAt:null,convertedInstitutionId:null};
+ const lead={id:"lead-supervisor",institutionName:"School Lead",status:"CONTACTED",email:"supervisor@example.invalid",institutionEmail:"master@example.invalid",role:"Supervisor(a)",city:"Montes Claros / MG",address:{zipCode:"39400001",city:"Montes Claros",state:"MG"},representativeName:"Supervisor Teste",whatsapp:"+5538999990000",studentCount:50,moduleIds:["simulados"],billingCycle:"monthly",pricePerStudentCents:700,totalCents:35000,archivedAt:null,convertedInstitutionId:null};
  const members=[],updates=[];
  const db=dbTx({enterpriseLead:{findUnique:async()=>({...lead}),updateMany:async q=>{Object.assign(lead,q.data);return {count:1};}},student:{findFirst:async()=>null,create:async q=>({...q.data,id:"inst-supervisor"})},institutionProfile:{create:async q=>q.data,update:async q=>updates.push(q.data)},institutionTeamMember:{create:async q=>members.push(q.data)},staffAudit:{create:async()=>{}}});
  await assert.rejects(service.convertLead(db,"admin",lead.id,{email:lead.email}),{status:400});
- const item=await service.convertLead(db,"admin",lead.id,{email:"master@example.invalid"});
+ const item=await service.convertLead(db,"admin",lead.id,{});
  assert.equal(item.institutionTeam.create.email,"master@example.invalid");
  assert.deepEqual(members,[{institutionId:"inst-supervisor",name:lead.representativeName,email:lead.email,phone:lead.whatsapp,role:"MANAGER",jobTitle:"SUPERVISOR",isMaster:false,active:false}]);
  assert.deepEqual(updates,[{address:lead.address}]);

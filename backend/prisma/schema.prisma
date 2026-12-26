@@ -271,6 +271,7 @@ model EnterpriseLead {
   address                    Json?
   id                         String               @id @default(uuid())
   institutionName            String
+  institutionEmail           String?
   cnpj                       String?
   city                       String
   studentCount               Int

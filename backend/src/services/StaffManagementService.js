@@ -245,11 +245,11 @@ async function updateUser(db,actor,id,input,actorRole="ADMIN"){
     return item;
   });
 }
-const leadSelect={id:true,institutionName:true,city:true,cnpj:true,address:true,studentCount:true,representativeName:true,role:true,email:true,whatsapp:true,moduleIds:true,billingCycle:true,pricePerStudentCents:true,monthlyTotalCents:true,annualDiscountPercent:true,totalCents:true,status:true,archivedAt:true,convertedInstitutionId:true,convertedInstitution:{select:{status:true}},createdAt:true};
+const leadSelect={id:true,institutionName:true,city:true,cnpj:true,address:true,studentCount:true,representativeName:true,role:true,email:true,institutionEmail:true,whatsapp:true,moduleIds:true,billingCycle:true,pricePerStudentCents:true,monthlyTotalCents:true,annualDiscountPercent:true,totalCents:true,status:true,archivedAt:true,convertedInstitutionId:true,convertedInstitution:{select:{status:true}},createdAt:true};
 async function institutions(db,query){
   const p=pagination(query);
   if(query.leadArchive!=null&&!["active","archived"].includes(query.leadArchive))throw fail("Filtro de solicitações inválido.");
-  const [accounts,leads]=await Promise.all([list(db.student,{role:"INSTITUTION",status:{not:"DELETED"},deletedAt:null,...searchWhere(p.search,["name","email","institutionCode"])},userSelect,p),list(db.enterpriseLead,{...searchWhere(p.search,["institutionName","email","representativeName","city"]),archivedAt:query.leadArchive==="archived"?{not:null}:null},leadSelect,p)]);
+  const [accounts,leads]=await Promise.all([list(db.student,{role:"INSTITUTION",status:{not:"DELETED"},deletedAt:null,...searchWhere(p.search,["name","email","institutionCode"])},userSelect,p),list(db.enterpriseLead,{...searchWhere(p.search,["institutionName","email","institutionEmail","representativeName","city"]),archivedAt:query.leadArchive==="archived"?{not:null}:null},leadSelect,p)]);
   const pending=leads.items.length?await db.institutionChangeRequest.findMany({where:{resourceId:{in:leads.items.map(x=>x.id)},status:"PENDING",action:{in:["UPDATE_LEAD","CONVERT_LEAD","ARCHIVE_LEAD"]}},select:{resourceId:true,action:true}}):[];
   const byLead=new Map(pending.map(x=>[x.resourceId,x.action]));
   return {...accounts,leads:leads.items.map(x=>({...x,pendingAction:byLead.get(x.id)||null})),leadsTotal:leads.total};
@@ -344,12 +344,12 @@ async function convertLead(db,actor,id,input){
     // Annual public proposals already contain a discount; the negotiated monthly
     // equivalent must not be discounted twice when creating the actual contract.
     const netMonthly=lead.billingCycle==="annual"?Math.round(lead.totalCents/(12*lead.studentCount)):lead.pricePerStudentCents;
-    const data={name:lead.institutionName,email:lead.email,cnpj:lead.cnpj,city:lead.city,responsibleName:lead.representativeName,phone:lead.whatsapp,seatLimit:lead.studentCount,billingCycle:lead.billingCycle,pricePerStudentCents:netMonthly,moduleIds:lead.moduleIds,...body};
+    const data={name:lead.institutionName,email:lead.institutionEmail||lead.email,cnpj:lead.cnpj,city:lead.city,responsibleName:lead.representativeName,phone:lead.whatsapp,seatLimit:lead.studentCount,billingCycle:lead.billingCycle,pricePerStudentCents:netMonthly,moduleIds:lead.moduleIds,...body};
     if(data.pricePerStudentCents==null||data.seatLimit==null||!["monthly","annual"].includes(data.billingCycle))throw fail("Informe o valor mensal por aluno, a previsão de alunos e a modalidade contratada.");
     const role=String(lead.role||"").normalize("NFD").replace(/\p{Diacritic}/gu,"").toLowerCase();
     const delegated=role.startsWith("supervisor")?"SUPERVISOR":role.startsWith("coordenador")?"COORDINATOR":null;
     const namedNonDirector=delegated||["professor","secretaria","outro"].some(prefix=>role.startsWith(prefix));
-    if(namedNonDirector&&(!body.email||String(body.email).trim().toLowerCase()===lead.email.toLowerCase()))throw fail("Informe o e-mail confirmado da conta master, diferente do representante.",400);
+    if(namedNonDirector&&(!(body.email||lead.institutionEmail)||String(data.email).trim().toLowerCase()===lead.email.toLowerCase()))throw fail("Informe o e-mail confirmado da conta master, diferente do representante.",400);
     const institution=await createInstitution({$transaction:fn=>fn(tx)},actor,data);
     if(lead.address)await tx.institutionProfile.update({where:{institutionId:institution.id},data:{address:lead.address}});
     if(delegated)await tx.institutionTeamMember.create({data:{institutionId:institution.id,name:lead.representativeName,email:lead.email,phone:lead.whatsapp,role:"MANAGER",jobTitle:delegated,isMaster:false,active:false}});
