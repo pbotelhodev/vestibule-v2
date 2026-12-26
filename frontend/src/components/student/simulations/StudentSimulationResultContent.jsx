@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars */
 import StudentAttemptRemoval from "./StudentAttemptRemoval";
 import SimulationReference,{applicableReferences} from "../../ui/SimulationReference";
 import MediaImage from "../../ui/MediaImage";

@@ -69,7 +69,8 @@ export default function StaffLogin() {
             </div>
             <button type="submit" disabled={loading} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#087E76] px-4 text-[15px] font-bold text-white transition hover:bg-[#076961] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-wait disabled:opacity-70">{loading?"Entrando…":"Entrar na gestão"} <ArrowRight size={16}/></button>
           </form>
-          <p className="mt-7 text-center text-sm text-slate-500">É estudante? <Link to="/login" className="font-bold text-teal-800 hover:underline">Entrar na área do aluno</Link></p>
+          <p className="mt-6 text-center text-sm text-slate-500">Quer divulgar o Vestibule? <Link to="/divulgadores" className="font-bold text-teal-800 hover:underline">Participe do programa</Link></p>
+          <p className="mt-3 text-center text-sm text-slate-500">É estudante? <Link to="/login" className="font-bold text-teal-800 hover:underline">Entrar na área do aluno</Link></p>
         </div>
         <footer className="mx-auto w-full max-w-xl border-t border-slate-100 pt-4 text-center text-xs text-slate-400 sm:text-left">Vestibule • Acesso exclusivo de colaboradores.</footer>
       </section>

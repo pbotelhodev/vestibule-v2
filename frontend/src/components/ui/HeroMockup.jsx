@@ -8,7 +8,7 @@ const HeroMockup = () => {
   return (
     <div className="relative mx-auto w-full max-w-2xl">
       {/* Card flutuante mobile */}
-      <div className="pointer-events-none absolute -top-3 right-2 z-40 flex animate-[floatSoft_8s_ease-in-out_infinite] items-center gap-2 rounded-2xl border border-teal-100 bg-white px-3 py-2 shadow-xl shadow-teal-950/10 backdrop-blur-md sm:hidden md:-top-1">
+      <div className="pointer-events-none absolute -top-3 right-2 z-40 flex motion-safe:animate-[floatSoft_8s_ease-in-out_infinite] items-center gap-2 rounded-2xl border border-teal-100 bg-white px-3 py-2 shadow-xl shadow-teal-950/10 backdrop-blur-md sm:hidden md:-top-1">
         <div className="grid size-8 place-items-center rounded-xl bg-teal-50 text-teal-700">
           <BarChart3 className="size-4" />
         </div>
@@ -21,7 +21,7 @@ const HeroMockup = () => {
         </div>
       </div>
       {/* Card flutuante inferior mobile/tablet — Desafio do dia */}
-      <div className="pointer-events-none absolute -bottom-2 left-2 z-40 flex animate-[floatReverse_9s_ease-in-out_infinite] items-center gap-2 rounded-2xl border border-amber-100 bg-white/95 px-3 py-2 shadow-xl shadow-amber-950/10 backdrop-blur-md sm:-bottom-3 sm:left-4 xl:hidden md:hidden">
+      <div className="pointer-events-none absolute -bottom-2 left-2 z-40 flex motion-safe:animate-[floatReverse_9s_ease-in-out_infinite] items-center gap-2 rounded-2xl border border-amber-100 bg-white/95 px-3 py-2 shadow-xl shadow-amber-950/10 backdrop-blur-md sm:-bottom-3 sm:left-4 xl:hidden md:hidden">
         <div className="grid size-8 place-items-center rounded-xl bg-amber-50 text-amber-500">
           <Clock3 className="size-4" />
         </div>
@@ -45,7 +45,7 @@ const HeroMockup = () => {
       </div>
 
       {/* Card flutuante superior/entre centro e direita — Taxa de Acerto */}
-      <div className="pointer-events-none absolute -top-4 right-3 z-30 hidden w-48 animate-[floatSoft_8s_ease-in-out_infinite] rounded-3xl border border-slate-200 bg-white p-3 shadow-xl shadow-slate-950/10 sm:hidden md:block md:-top-4 lg:block lg:-top-4">
+      <div className="pointer-events-none absolute -top-4 right-3 z-30 hidden w-48 motion-safe:animate-[floatSoft_8s_ease-in-out_infinite] rounded-3xl border border-slate-200 bg-white p-3 shadow-xl shadow-slate-950/10 sm:hidden md:block md:-top-4 lg:block lg:-top-4">
         <p className="text-sm font-semibold text-slate-500">
           Taxa de Acerto Geral
         </p>
@@ -71,7 +71,7 @@ const HeroMockup = () => {
       </div>
 
       {/* Card flutuante inferior/direita — Evolução */}
-      <div className="pointer-events-none absolute right-2 -bottom-4 z-30 hidden w-40 animate-[floatReverse_9s_ease-in-out_infinite] rounded-3xl border border-slate-200 bg-white p-3 shadow-xl shadow-slate-950/10 sm:block md:-bottom-4">
+      <div className="pointer-events-none absolute right-2 -bottom-4 z-30 hidden w-40 motion-safe:animate-[floatReverse_9s_ease-in-out_infinite] rounded-3xl border border-slate-200 bg-white p-3 shadow-xl shadow-slate-950/10 sm:block md:-bottom-4">
         <div className="flex size-8 items-center justify-center rounded-xl bg-amber-50 text-amber-500">
           <BarChart3 className="size-5" />
         </div>
@@ -84,7 +84,7 @@ const HeroMockup = () => {
       </div>
 
       {/* Card flutuante inferior/esquerda — Revisão */}
-      <div className="pointer-events-none absolute -bottom-1 left-3 z-30 hidden animate-[floatSoft_10s_ease-in-out_infinite_reverse] rounded-3xl border border-slate-200 bg-white p-4 shadow-xl shadow-slate-950/10 md:flex md:items-center md:gap-3">
+      <div className="pointer-events-none absolute -bottom-1 left-3 z-30 hidden motion-safe:animate-[floatSoft_10s_ease-in-out_infinite_reverse] rounded-3xl border border-slate-200 bg-white p-4 shadow-xl shadow-slate-950/10 md:flex md:items-center md:gap-3">
         <div className="flex size-11 items-center justify-center rounded-2xl bg-teal-50 text-teal-700">
           <Sparkles className="size-5" />
         </div>

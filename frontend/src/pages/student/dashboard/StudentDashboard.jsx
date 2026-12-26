@@ -1,6 +1,7 @@
 /* eslint-disable react-hooks/exhaustive-deps */
 /* eslint-disable no-unused-vars */
 import BrandMotionLines from "../../../components/ui/BrandMotionLines";
+import { usePublicFeatures } from "../../../services/usePublicFeatures";
 import FreeAttemptOptions from "../../../components/student/dashboard/FreeAttemptOptions";
 import { useEffect, useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
@@ -230,7 +231,7 @@ function Quota({ quota, plan, theme, expiry }) {
               {remaining === 0
                 ? "Limite mensal pessoal atingido."
                 : "A cota é compartilhada por todos os simulados gratuitos."}{" "}
-              {quota?.resetsAt && "Renova em " + dateText(quota.resetsAt) + "."}{quota?.institutionSimulationSource&&quota.institutionSimulationSource!=="NONE"&&" Os simulados contratados pela escola não consomem esta cota."}
+              {quota?.resetsAt && "Renova em " + dateText(quota.resetsAt) + "."}{quota?.institutionSimulationSource&&quota.institutionSimulationSource!=="NONE"&&" Os simulados disponibilizados pela escola não consomem esta cota."}
             </p>
             {remaining === 0 && (
               <Link to="/student/dashboard#tentativas-extras" className="mt-3 inline-flex items-center gap-1 text-sm font-bold text-violet-700 hover:underline">
@@ -749,6 +750,7 @@ function Goal({ student, data, theme }) {
 }
 
 function PremiumEssayUpgrade() {
+  const {essayAiAvailable}=usePublicFeatures();
   return (
     <section className="relative isolate overflow-hidden rounded-2xl border border-teal-100 bg-linear-to-br from-white via-teal-50/70 to-teal-100/50 p-4 shadow-sm shadow-teal-950/5 sm:p-5">
       <BrandMotionLines className="-z-10 opacity-35" />
@@ -762,7 +764,7 @@ function PremiumEssayUpgrade() {
             Sua próxima redação começa aqui.
           </h2>
           <p className="mt-1 max-w-xl text-sm leading-6 text-slate-600">
-            Pratique a escrita, escolha temas e acompanhe a avaliação das competências do ENEM.
+            {essayAiAvailable?"Pratique a escrita, escolha temas e acompanhe a avaliação estimada das competências do ENEM.":"Pratique a escrita, escolha temas e salve suas redações. A correção por IA está indisponível no momento."}
           </p>
         </div>
         <Link
@@ -776,6 +778,7 @@ function PremiumEssayUpgrade() {
   );
 }
 function EssayCard({ theme }) {
+  const {essayAiAvailable}=usePublicFeatures();
   return (
     <section className="min-w-0 rounded-2xl border border-teal-100 bg-linear-to-br from-white to-teal-50 p-4 shadow-sm sm:p-5">
       <div className="flex items-start gap-3">
@@ -786,12 +789,12 @@ function EssayCard({ theme }) {
         <div>
           <h2 className="font-bold text-blue-950">Redação</h2>
           <p className="mt-1 text-xs font-semibold text-teal-800">
-            Prática e correção
+            {essayAiAvailable?"Prática e correção":"Prática por temas"}
           </p>
         </div>
       </div>
       <p className="mt-4 text-sm leading-6 text-slate-600">
-        Prepare sua escrita com foco nas competências avaliadas no ENEM.
+        {essayAiAvailable?"Prepare sua escrita com foco nas competências avaliadas no ENEM.":"Escreva e organize suas redações. A correção automática está indisponível no momento."}
       </p>
       <div className="mt-4">
         <Button to="/student/redação" theme={theme} secondary>

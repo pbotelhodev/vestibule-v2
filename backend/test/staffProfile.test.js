@@ -6,7 +6,9 @@ test("profile rejects inactive/removed or unauthorized roles and fields that alt
  for(const invalid of [{role:"ADMIN"},{studentId:"other"},{contactEmail:"bad"},{contactPhone:"1"},{displayName:"a"}])await assert.rejects(()=>updateProfile({},staff,invalid),{status:400});
 });
 test("personal data stays in StaffAccess, not the linked student",async()=>{
- let saved,audit;const db=dbTx({staffAccess:{findUnique:async()=>staff,update:async({where,data,select})=>{assert.equal(where.studentId,"admin");assert.equal(select.passwordHash,undefined);saved=data;return {...staff,...data};}},staffAudit:{create:async({data})=>{audit=data}}});
+ let saved,audit;const current={...staff,contactPhone:"38999999999"};const db=dbTx({staffAccess:{findUnique:async()=>current,update:async({where,data,select})=>{assert.equal(where.studentId,"admin");assert.equal(select.passwordHash,undefined);saved=data;return {...staff,...data};}},staffAudit:{create:async({data})=>{audit=data}}});
+ await assert.rejects(()=>updateProfile(db,staff,{contactPhone:"(38) 98888-8888"}),{status:409});
+ assert.equal(saved,undefined);
  const result=await updateProfile(db,staff,{displayName:"  Don Admin ",contactEmail:" ADMIN@EXAMPLE.INVALID ",contactPhone:"(38) 99999-9999"});
  assert.deepEqual(saved,{displayName:"Don Admin",contactEmail:"admin@example.invalid",contactPhone:"38999999999"});assert.equal(result.student.name,"Original");assert.equal(result.student.email,"student@example.invalid");assert.equal(audit.action,"UPDATE_OWN_STAFF_PROFILE");assert.deepEqual(audit.details,{fields:["displayName","contactEmail","contactPhone"]});
 });

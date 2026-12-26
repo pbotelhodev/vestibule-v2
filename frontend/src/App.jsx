@@ -20,7 +20,9 @@ import ForgetPass from "./pages/landing/ForgetPass";
 import InstitutionMemberEmailConfirm from "./pages/institution/InstitutionMemberEmailConfirm";
 import EmailChange from "./pages/landing/EmailChange";
 import Enterprise from "./pages/landing/Enterprise";
+import Advertise from "./pages/landing/Advertise";
 import Plans from "./pages/landing/Plans";
+import AffiliateProgram from "./pages/landing/AffiliateProgram";
 import Checkout from "./pages/landing/Checkout";
 import StaffPanel from "./pages/staff/StaffPanel";
 import StaffLogin from "./pages/staff/StaffLogin";
@@ -80,7 +82,9 @@ export default function App() {
       <Route path="/credenciais/recuperar" element={<ForgetPass />} />
       <Route path="/credenciais/trocar-email" element={<EmailChange />} />
       <Route path="/planos" element={<Plans />} />
+      <Route path="/divulgadores" element={<AffiliateProgram />} />
       <Route path="/checkout/:plan" element={<Checkout />} />
+      <Route path="/anunciar" element={<Advertise />} />
       <Route path="/enterprise" element={<Enterprise />} />
       <Route path="/portal" element={<Navigate to="/student/dashboard" replace />} />
       <Route path="/faq" element={<Navigate to="/#perguntas" replace />} />

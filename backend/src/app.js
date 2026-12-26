@@ -61,6 +61,9 @@ app.use("/api/staff/media",createMediaRouter("staff"));
 app.use("/api/institution/media",createMediaRouter("institution"));
 app.post("/api/institution/simulations",institutionIdentity,requireInstitutionRole("ADMIN","MANAGER","TEACHER"),express.json({limit:"6mb"}));
 app.patch("/api/institution/simulations/:id",institutionIdentity,requireInstitutionRole("ADMIN","MANAGER","TEACHER"),express.json({limit:"6mb"}));
+const advertisingRoutes=require("./routes/AdvertisingRoute");
+app.use("/api/advertising",advertisingRoutes.publicRoute);
+app.use("/api/student/advertising",advertisingRoutes.student);
 app.use(express.json());
 const {createProfileAddressRouter}=require("./routes/ProfileAddressRoute");
 app.use("/api/student/address",require("./middlewares/attemptIdentity"),createProfileAddressRouter("student"));
@@ -88,6 +91,7 @@ app.use("/api/email-change",require("./routes/EmailChangeRoute").publicRoute);
 app.use("/api/student/support",require("./routes/StudentSupportRoute"));
 app.use("/api/student/attempt-removals",require("./routes/AttemptRemovalRoute").student);
 app.use("/api/enterprise", require("./routes/EnterpriseRoute"));
+app.use("/api/public/affiliate-applications",require("./routes/AffiliateApplicationRoute").publicRoute);
 app.use("/api/public/contact",require("./routes/PublicContactRoute").publicRoute);
 app.use("/api/checkout", require("./routes/CheckoutQuoteRoute"));
 app.use("/api/checkout/asaas", require("./routes/AsaasRoute"));
@@ -108,6 +112,8 @@ app.use("/api/staff",
   require("./routes/StaffInstitutionRoute"),
   require("./routes/StaffInstitutionApprovalRoute"),
   require("./routes/StaffCommissionRoute"),
+  require("./routes/AffiliateApplicationRoute").staff,
+  advertisingRoutes.staff,
   require("./routes/StaffFinanceRoute"),
   require("./routes/StaffSimulationRoute"),
   require("./routes/EmailChangeRoute").staff,
@@ -146,6 +152,11 @@ app.use("/api/simulations", simulationRoutes);
 /* Rotas das tentativas */
 app.use("/api/simulations/:publicId/attempts", attemptRoutes);
 
+/* Capacidades públicas: apenas estados de disponibilidade, nunca credenciais. */
+app.get("/api/public/features", (req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.json({ essayAiAvailable: require("./services/EssayService").aiReady() });
+});
 /* Verificação da API */
 app.get("/api/health", (req, res) => {
   res.json({

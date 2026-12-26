@@ -47,14 +47,16 @@ test("existing school profile is preserved, regardless of its distinct password,
 });
 test("profile completion belongs to approved matching school account only; manual enrollments are not forced into the gate",async()=>{
  const f=fixture();await requestSchoolProfile(f.db,personal,{code:"colegio"});
- const learner=f.students[1],payload={name:"Aluno Escolar",nickname:"",phone:"(31) 99999-9999"};
+ const learner=f.students[1],payload={name:"Aluno Escolar",nickname:""};
  await assert.rejects(completeSchoolProfile(f.db,learner,"colegio",payload),{statusCode:403});
  await assert.rejects(completeSchoolProfile(f.db,personal,"colegio",payload),{statusCode:403});
  learner.institutionCode="colegio";learner.studentType="INSTITUTIONAL";f.memberships[0].status="APPROVED";
  await assert.rejects(completeSchoolProfile(f.db,learner,"wrong",payload),{statusCode:403});
  await assert.rejects(completeSchoolProfile(f.db,learner,"colegio",{...payload,planActive:"PREMIUM"}),{statusCode:400});
+ await assert.rejects(completeSchoolProfile(f.db,learner,"colegio",{...payload,phone:"(31) 99999-9999"}),{statusCode:409});
+ assert.equal(learner.schoolProfilePending,true);assert.equal(learner.phone,undefined);
  assert.deepEqual(await completeSchoolProfile(f.db,learner,"colegio",payload),{completed:true});
- assert.equal(learner.schoolProfilePending,false);assert.equal(learner.phone,"31999999999");assert.equal(learner.name,"Aluno Escolar");assert.equal(f.students[0].name,personal.name);
+ assert.equal(learner.schoolProfilePending,false);assert.equal(learner.phone,undefined);assert.equal(learner.name,"Aluno Escolar");assert.equal(f.students[0].name,personal.name);
  assert.equal(schoolProfileRouteAllowed({institutionCode:"colegio",schoolProfilePending:false},"GET","/api/student/school/catalog"),true);
 });
 test("pending learners have status-only routes and approved incomplete learners must complete their school profile",()=>{

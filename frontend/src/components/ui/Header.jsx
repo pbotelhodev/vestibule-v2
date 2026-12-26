@@ -46,6 +46,14 @@ const Header = () => {
     };
   }, [menuOpen]);
 
+  useEffect(() => {
+    const media=window.matchMedia("(min-width: 1280px)");
+    const resize=event=>{if(event.matches)setMenuOpen(false);};
+    const escape=event=>{if(event.key==="Escape")setMenuOpen(false);};
+    media.addEventListener("change",resize);
+    window.addEventListener("keydown",escape);
+    return()=>{media.removeEventListener("change",resize);window.removeEventListener("keydown",escape);};
+  },[]);
   const closeMenu = () => setMenuOpen(false);
 
   const handleNavClick = (event, path) => {
@@ -151,7 +159,7 @@ const Header = () => {
             type="button"
             onClick={handleCreateAccountClick}
             className="
-              group relative overflow-hidden whitespace-nowrap rounded-2xl bg-blue-950 px-4 py-2.5
+              group relative overflow-hidden whitespace-nowrap rounded-2xl bg-[#087E76] px-4 py-2.5
               text-sm font-bold text-white shadow-sm transition-all duration-300
               hover:-translate-y-0.5 hover:bg-linear-to-r hover:from-teal-800 hover:via-teal-700 hover:to-cyan-800
               hover:shadow-xl
@@ -179,6 +187,7 @@ const Header = () => {
           "
           aria-label={menuOpen ? "Fechar menu" : "Abrir menu"}
           aria-expanded={menuOpen}
+          aria-controls="landing-mobile-menu"
         >
           {menuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
         </button>
@@ -186,11 +195,11 @@ const Header = () => {
 
       {/* Menu mobile/tablet/lg */}
       {menuOpen && (
-        <div className="xl:hidden">
+        <div id="landing-mobile-menu" className="xl:hidden">
           <div
             className="
               border-t border-slate-100 bg-white px-5 py-4 shadow-sm sm:px-6 lg:px-8
-              max-lg:max-h-[calc(100dvh-64px)] max-lg:overflow-y-auto max-lg:overscroll-contain
+              max-h-[calc(100dvh-64px)] overflow-y-auto overscroll-contain
             "
           >
             <nav className="grid gap-2 lg:grid-cols-6 lg:gap-2">

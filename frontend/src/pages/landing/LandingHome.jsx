@@ -15,6 +15,7 @@ import IndividualPlanCards from "../../components/ui/IndividualPlanCards";
 import { enterpriseBase, money } from "../../services/pricing";
 import { faqs } from "../../services/faqs";
 import { Link } from "react-router-dom";
+import { usePublicFeatures } from "../../services/usePublicFeatures";
 
 const solutions = [
   {key:"student", Icon:GraduationCap, label:"Para estudantes", headline:"Sua preparação, com direção.", description:"Treine com simulados, acompanhe sua evolução e entenda exatamente onde melhorar.", items:[["Metas","Acompanhe seu progresso."],["Revisão","Identifique conteúdos que precisam de atenção."],["Simulados","Treine com foco e clareza."]], button:"Acessar como aluno",to:"/signup"},
@@ -24,6 +25,7 @@ const solutions = [
 const primaryBtn = "inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-teal-800";
 
 const LandingPage = () => {
+  const {essayAiAvailable,verified} = usePublicFeatures();
   const markups =
     "inline-flex h-7 w-[148px] shrink-0 items-center justify-center rounded-full bg-teal-100 px-3 text-center text-[10px] font-extrabold uppercase tracking-wide text-teal-800";
 
@@ -126,7 +128,7 @@ const LandingPage = () => {
           </div>
           <article className="relative isolate mt-6 overflow-hidden rounded-2xl border border-teal-100 bg-[#073D3B] p-6 text-white sm:p-8">
             <BrandMotionLines dark className="-z-10"/>
-            <div className="relative grid items-center gap-6 md:grid-cols-[1fr_auto]"><div className="max-w-2xl"><p className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-[#9DEBDD]"><FilePenLine className="size-5"/> Vestibule Premium</p><h3 className="mt-3 text-2xl font-extrabold tracking-tight sm:text-3xl">Redação com correção por IA.</h3><p className="mt-3 max-w-xl text-sm leading-7 text-teal-50/90 sm:text-base">Pratique temas, envie suas redações e acompanhe a análise por competência. A correção por inteligência artificial está sujeita à disponibilidade do recurso.</p></div><Link to="/checkout/premium" className="inline-flex min-h-12 w-fit items-center justify-center gap-2 rounded-xl bg-[#9DEBDD] px-5 py-3 text-sm font-bold text-[#073D3B] transition hover:bg-[#BCF5EB]">Conhecer o Premium <ArrowRight className="size-4"/></Link></div>
+            <div className="relative grid items-center gap-6 md:grid-cols-[1fr_auto]"><div className="max-w-2xl"><p className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-[#9DEBDD]"><FilePenLine className="size-5"/> Vestibule Premium</p><h3 className="mt-3 text-2xl font-extrabold tracking-tight sm:text-3xl">{essayAiAvailable?"Redação com correção por IA.":"Pratique sua redação."}</h3><p className="mt-3 max-w-xl text-sm leading-7 text-teal-50/90 sm:text-base">{essayAiAvailable?"Pratique temas, envie suas redações e acompanhe a análise estimada por competência.":"Escolha temas originais e escreva no seu ritmo, com seus rascunhos e textos organizados em um só lugar."}</p>{!essayAiAvailable&&<p className="mt-2 text-xs font-semibold text-teal-100">{verified?"A correção automática por IA está indisponível no momento.":"Não foi possível confirmar a disponibilidade da correção por IA."}</p>}</div><Link to="/checkout/premium" className="inline-flex min-h-12 w-fit items-center justify-center gap-2 rounded-xl bg-[#9DEBDD] px-5 py-3 text-sm font-bold text-[#073D3B] transition hover:bg-[#BCF5EB]">Conhecer o Premium <ArrowRight className="size-4"/></Link></div>
           </article>
         </div>
       </section>

@@ -46,9 +46,11 @@ import {
 import StaffSimulations from "./StaffSimulations";
 import AttemptManagement from "./AttemptManagement";
 import StaffFinance from "./StaffFinance";
+import StaffAdvertising from "./StaffAdvertising";
 import CommissionWallet, { CommissionRefundNotice } from "./CommissionWallet";
 import StaffProfile from "./StaffProfile";
 import StaffCollaborators from "./StaffCollaborators";
+import StaffAffiliateApplications from "./StaffAffiliateApplications";
 import PermanentDeleteButton from "./PermanentDeleteButton";
 import StudentUnlinkButton from "./StudentUnlinkButton";
 import SupportPage from "./SupportPage";
@@ -133,6 +135,12 @@ const groups = [
         roles: ["ADMIN", "SALES"],
       },
       {
+        id: "advertising",
+        label: "Publicidade",
+        Icon: Megaphone,
+        roles: ["ADMIN"],
+      },
+      {
         id: "simulations",
         label: "Simulados",
         Icon: ClipboardList,
@@ -154,6 +162,12 @@ const groups = [
         id: "commercial",
         label: "Comercial",
         Icon: UserRound,
+        roles: ["ADMIN"],
+      },
+      {
+        id: "affiliate-applications",
+        label: "Inscrições de divulgadores",
+        Icon: Megaphone,
         roles: ["ADMIN"],
       },
       {
@@ -588,6 +602,7 @@ function StatGrid({ items }) {
               (item.onClick
                 ? "cursor-pointer hover:border-teal-300 hover:shadow-md"
                 : "") +
+              (items.length === 14 && index >= 12 ? " xl:col-span-2" : "") +
               (items.length > 1 &&
               items.length % 2 === 1 &&
               index === items.length - 1
@@ -665,15 +680,18 @@ function Overview({ staff, onTab }) {
   const names = [
     ["users", "Usuários", Users, "users"],
     ["institutions", "Instituições", Building2, "institutions"],
-    ["leads", "Solicitações", UserRound, "institutions"],
-    ["simulations", "Simulados", ClipboardList, "simulations"],
-    ["published", "Publicados", BadgeCheck, "simulations"],
+    ["leads", "Solicitações comerciais", UserRound, "institution-leads"],
+    ["simulations", "Simulados Vestibule", ClipboardList, "simulations"],
+    ["published", "Simulados publicados", BadgeCheck, "simulations"],
+    ["institutionSimulations", "Simulados das instituições", ClipboardList, "institutions"],
     ["attempts", "Tentativas", Activity, "attempts"],
     ["collaborators", "Colaboradores", Users, "collaborators"],
     ["sales", "Comerciais", UserRound, "commercial"],
     ["affiliates", "Divulgadores", Megaphone, "affiliates"],
     ["content", "Conteúdo", BookOpenCheck, "content"],
-    ["openSupport", "Chamados em aberto", CircleHelp, "support"],
+    ["openSupport", all ? "Chamados ativos" : "Chamados disponíveis e meus", CircleHelp, "support"],
+    ["affiliateApplications", "Divulgadores aguardando aprovação", BadgeCheck, "affiliate-applications"],
+    ["advertiserApplications", "Anúncios aguardando aprovação", Megaphone, "advertising"],
   ];
   const actions = all
     ? [
@@ -882,7 +900,7 @@ function UserEditor({ user, staffRole, onClose, onSaved }) {
       const data = {
         name: clean(name),
         nickname: clean(nickname) || null,
-        phone: clean(phone) || null,
+        ...(create ? {phone: clean(phone) || null} : {}),
         ...(create || admin ? { email: clean(email) } : {}),
         ...(create&&status==="ACTIVE"&&clean(institutionCode)?{institutionCode:clean(institutionCode)}:{}),
         ...(admin ? { status, statusReason: status === "ACTIVE" ? null : clean(statusReason) || null, planActive: plan, planExpiresAt: iso } : {}),
@@ -943,11 +961,13 @@ function UserEditor({ user, staffRole, onClose, onSaved }) {
           <Label label="Telefone">
             <input
               type="tel"
+              disabled={!create}
               className={field}
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="(00) 00000-0000"
             />
+            {!create&&<span className="mt-1.5 block text-xs font-normal leading-relaxed text-slate-500">O estudante atualiza o telefone no próprio perfil após verificar por SMS.</span>}
           </Label>
           {create && (
             <Label label="Senha inicial">
@@ -1981,7 +2001,7 @@ export default function StaffPanel() {
   const onTab = (id) => {
     if(id==="profile"&&membership.length>0){setParams({view:"profile"});setMobileMenu(false);return;}
     if(id==="attempts"&&membership.includes("ADMIN")){setParams({view:"simulations",section:"attempts"});setMobileMenu(false);return;}
-    if(id==="institution-approvals"&&available.some(t=>t.id==="institutions")){setParams({view:"institutions",section:"approvals"});setMobileMenu(false);return;}
+    if(["institution-approvals","institution-leads"].includes(id)&&available.some(t=>t.id==="institutions")){setParams({view:"institutions",section:id==="institution-leads"?"leads":"approvals"});setMobileMenu(false);return;}
     if (available.some((t) => t.id === id)) {
       setParams({ view: id });
       setMobileMenu(false);
@@ -2042,6 +2062,8 @@ export default function StaffPanel() {
         </div>
       </main>
     );
+  const requestedInstitutionSection=params.get("view")==="institution-approvals"?"approvals":params.get("section");
+  const institutionSection=["leads","approvals"].includes(requestedInstitutionSection)?requestedInstitutionSection:"institutions";
   const simulationSection=membership.includes("ADMIN")&&(params.get("section")==="attempts"||params.get("view")==="attempts")?"attempts":"simulations";
   const simulationNavigation=membership.includes("ADMIN")?<nav aria-label="Seções de simulados" className="mb-5 flex w-fit max-w-full flex-wrap gap-1 rounded-xl bg-slate-100 p-1">{[["simulations","Simulados"],["attempts","Tentativas"]].map(([id,label])=><button key={id} type="button" aria-pressed={id===simulationSection} onClick={()=>setParams({view:"simulations",section:id})} className={"cursor-pointer rounded-lg px-4 py-2.5 text-sm font-semibold transition "+(id===simulationSection?"bg-white text-teal-800 shadow-sm":"text-slate-600 hover:text-teal-800")}>{label}</button>)}</nav>:null;
   const contents = {
@@ -2052,6 +2074,8 @@ export default function StaffPanel() {
       <>
         <div className={institutionId ? "hidden" : ""}>
           <Institutions
+            key={institutionSection}
+            initialSection={institutionSection}
             staffRole={effectiveRole}
             onOpen={(id) =>
               setParams({ view: "institutions", institution: id })
@@ -2077,6 +2101,7 @@ export default function StaffPanel() {
         onManage={() => onTab("collaborators")}
       />
     ),
+    "affiliate-applications": <StaffAffiliateApplications />,
     affiliates: (
       <StaffCollaborators
         key="AFFILIATE"
@@ -2091,6 +2116,7 @@ export default function StaffPanel() {
         onManage={() => onTab("collaborators")}
       />
     ),
+    advertising: <StaffAdvertising />,
     simulations:simulationSection==="attempts"?<Attempts navigation={simulationNavigation}/>:<StaffSimulations staff={staff} role={staff.role} navigation={simulationNavigation}/>,
     finance: <StaffFinance />,
     commissions: <Commissions isAdmin />,

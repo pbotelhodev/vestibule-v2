@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, Check, CheckCircle2, CreditCard, LockKeyhole, Qr
 import Logo from "../../components/ui/Logo";
 import { usePageTitle } from "../../components/hooks/usePageTitle";
 import { userPlansData } from "../../services/userPlans";
-import { checkoutPath, checkoutPresentation, checkoutAccountGaps, subscriptionMode } from "../../services/checkout";
+import { checkoutPath, checkoutPresentation, checkoutAccountGaps, subscriptionMode, sandboxPaymentAllowed } from "../../services/checkout";
 import { getMe, updateMe, logoutStudent } from "../../services/authServices";
 import CheckoutAccount from "./CheckoutAccount";
 import AsaasPaymentModal from "./AsaasPaymentModal";
@@ -14,6 +14,8 @@ import { getPlanExpiry } from "../../services/planExpiry";
 import { normalizePromoCode, requestCheckoutCoupon, applyCheckoutCoupon } from "../../services/checkoutCoupon";
 
 import { referralFromSearch, referralPlansPath, withReferral } from "../../services/referral";
+import { usePublicFeatures } from "../../services/usePublicFeatures";
+import api from "../../services/api";
 import "./CheckoutCelebration.css";
 
 const tealTheme = {
@@ -33,10 +35,15 @@ export default function Checkout() {
   const plan = String(rawPlan || "").toLowerCase();
   const theme = themes[plan];
   const selectedPlan = userPlansData.find(item => item.name.toLowerCase() === plan);
+  const {essayAiAvailable,loading:featuresLoading,verified:featuresVerified}=usePublicFeatures();
+  const aiAvailable=featuresVerified&&essayAiAvailable;
+  const visibleFeatures=selectedPlan?.features.map(feature=>feature==="Correção de redação com IA"&&!aiAvailable?"Prática de redação (correção por IA indisponível)":feature)??[];
   const [search, setSearch] = useSearchParams();
   const [student, setStudent] = useState(null);
   const [status, setStatus] = useState(() => getSessionToken() ? "loading" : "guest");
   const [retry, setRetry] = useState(0);
+  const [paymentCheck,setPaymentCheck]=useState(0);
+  const [paymentAvailability,setPaymentAvailability]=useState(null);
   const accountSection=useRef(null);
   const focusAccount=()=>{accountSection.current?.scrollIntoView({behavior:"smooth",block:"start"});accountSection.current?.querySelector("input,button")?.focus({preventScroll:true});};
   const switchAccount=async()=>{setStatus("loading");try{await logoutStudent();}catch{/* local session cleared by logoutStudent */}finally{setRetry(n=>n+1);}};
@@ -55,6 +62,10 @@ export default function Checkout() {
   const expiry = getPlanExpiry(student);
   const billing = renewing || search.get("billing") === "annual" ? "annual" : "monthly";
   const method = search.get("method") === "card" ? "card" : "pix";
+  const paymentKey=JSON.stringify([student?.id,retry,paymentCheck]);
+  const availability=status==="ready"&&paymentAvailability?.key===paymentKey?paymentAvailability:null;
+  const paymentConfig=availability?.data;
+  const paymentAllowed=sandboxPaymentAllowed(paymentConfig,method);
   const basePricing = individualBilling(plan, billing);
   const couponKey = JSON.stringify([student?.id,plan,billing,method,requestedCoupon,couponAttempt]);
   const couponCurrent = status==="ready" && couponResult?.key===couponKey ? couponResult : null;
@@ -94,6 +105,14 @@ export default function Checkout() {
     return () => { active = false; window.removeEventListener("vestibule:session-expired", onExpired); window.removeEventListener("focus", verifyExpiry); };
   }, [retry]);
   useEffect(() => { setPaymentNotice(false); }, [plan]);
+  useEffect(()=>{
+    if(status!=="ready"||!student?.id)return;
+    let active=true;
+    const refresh=()=>api.get("/checkout/asaas/config",{timeout:5000}).then(({data})=>{if(active)setPaymentAvailability({key:paymentKey,data});}).catch(()=>{if(active)setPaymentAvailability({key:paymentKey,error:true});});
+    refresh();
+    window.addEventListener("focus",refresh);
+    return ()=>{active=false;window.removeEventListener("focus",refresh);};
+  },[status,student?.id,paymentKey]);
   useEffect(()=>{const code=referralFromSearch(search);if(code)persistCoupon(code);},[search]);
 
   useEffect(()=>{
@@ -127,7 +146,7 @@ export default function Checkout() {
       setContactError(error.response?.data?.message || "Não foi possível salvar seus dados. Tente novamente.");
     } finally { setSavingContact(false); }
   };
-  const actionLabel = renewing ? "Renovar por mais um ano" : upgrading ? "Ver upgrade para Premium" : premiumToPro ? "Contratar Pro para o próximo período" : "Assinar " + selectedPlan.name;
+  const actionLabel = renewing ? "Renovar por mais um ano" : upgrading ? "Ver upgrade para Premium" : premiumToPro ? "Premium em vigência" : "Assinar " + selectedPlan.name;
   const Icon = selectedPlan.Icon;
 
   return (
@@ -151,6 +170,8 @@ export default function Checkout() {
             </div>
             <section ref={accountSection} className={card+" flex scroll-mt-4 flex-col justify-start border-t border-slate-200 pt-6 lg:pt-3"}>
             <h2 className="text-xl font-bold tracking-tight text-[#102b3b]">Sua conta</h2>
+            {status==="guest"&&<p role="status" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs leading-5 text-amber-900"><strong>Contratação ainda indisponível ao público.</strong> Você pode entrar ou criar sua conta gratuita enquanto os pagamentos são preparados.</p>}
+            {status==="ready"&&(!availability?<p role="status" className="mt-3 text-xs text-slate-600">Verificando disponibilidade do pagamento…</p>:availability.error?<p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs leading-5 text-amber-900">Não conseguimos confirmar a disponibilidade do pagamento. <button type="button" onClick={()=>setPaymentCheck(n=>n+1)} className="cursor-pointer font-bold underline">Tentar novamente</button></p>:!paymentAllowed?<p role="status" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs leading-5 text-amber-900"><strong>Pagamento indisponível para esta conta no momento.</strong> Você continua com acesso ao seu plano atual, sem nova cobrança.</p>:paymentConfig.environment==="sandbox"?<p role="status" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs leading-5 text-amber-900"><strong>Ambiente de simulação autorizado.</strong> Nenhuma cobrança real será realizada. Use somente cartões fictícios.</p>:null)}
             {status === "loading" ? <div aria-label="Carregando conta" className="mt-4 space-y-3 motion-safe:animate-pulse"><div className="h-4 w-3/5 rounded bg-slate-100"/><div className="h-4 w-4/5 rounded bg-slate-100"/></div> :
               status === "error" ? <div className="mt-4 rounded-xl border border-amber-100 bg-amber-50 p-4 text-sm text-amber-900">Não foi possível verificar sua conta. <button onClick={()=>setRetry(n=>n+1)} type="button" className="font-semibold underline">Tentar novamente</button></div> :
               status === "restricted" ? <div className="mt-4 rounded-xl border border-amber-100 bg-amber-50 p-4 text-sm text-amber-900">Esta assinatura precisa de uma conta individual. <button type="button" onClick={switchAccount} className="font-bold underline">Trocar conta</button></div> : status === "ready" ? <div className="mt-4 overflow-hidden rounded-2xl border border-teal-100 bg-white shadow-[0_4px_18px_-12px_rgba(7,61,59,.24)] lg:mt-3">
@@ -202,7 +223,7 @@ export default function Checkout() {
               </div>
             </section>}
             {renewing && <p className="mt-4 text-sm leading-6 text-teal-800">Seu próximo ano começa após o término do período contratado, sem perder os dias restantes.</p>}
-            {premiumToPro && <div className="mt-4 rounded-xl border border-teal-100 bg-teal-50 p-4 text-sm leading-6 text-teal-900"><p className="font-semibold">Seu Premium continua ativo até o fim do período já pago.</p><p>Ao contratar o Pro, o novo período começa após o término do Premium, sem perder os benefícios restantes.</p>{expiry && <p className="mt-1 font-medium">Vigência atual até {expiry.date}.</p>}</div>}
+            {premiumToPro && <div className="mt-4 rounded-xl border border-teal-100 bg-teal-50 p-4 text-sm leading-6 text-teal-900"><p className="font-semibold">Seu Premium continua ativo até o fim do período já pago.</p><p>Você poderá contratar o Pro quando o período vigente terminar, sem perder os benefícios atuais.</p>{expiry && <p className="mt-1 font-medium">Vigência atual até {expiry.date}.</p>}</div>}
             <div className="my-5 border-t border-slate-200 lg:my-2.5"/>
             <fieldset className="min-w-0">
               <legend className="text-xl font-bold tracking-tight text-[#102b3b]">Periodicidade</legend>
@@ -236,7 +257,7 @@ export default function Checkout() {
               </div>
               <p className="mt-4 flex items-start gap-2 text-xs leading-5 text-slate-500 lg:mt-2"><LockKeyhole className="mt-0.5 size-3.5 shrink-0"/> Pagamento protegido. Seu acesso será liberado após a confirmação.</p>
             </fieldset>
-            {plan==="pro"&&<div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-200 bg-teal-50/70 p-4"><div className="min-w-0 flex-1 text-left"><p className="text-sm font-bold text-[#073D3B]">Vá ainda mais longe com o Premium</p><p className="mt-1 text-xs leading-5 text-slate-600">Redação com IA quando disponível, revisão inteligente e liberdade para refazer simulados.</p></div><Link to={withReferral(checkoutPath("premium",billing,method),requestedCoupon)} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1 rounded-lg bg-[#087E76] px-3 text-xs font-bold text-white hover:bg-[#076961]">Ver Premium <ArrowRight className="size-3.5"/></Link></div>}
+            {plan==="pro"&&<div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-200 bg-teal-50/70 p-4"><div className="min-w-0 flex-1 text-left"><p className="text-sm font-bold text-[#073D3B]">Vá ainda mais longe com o Premium</p><p className="mt-1 text-xs leading-5 text-slate-600">{aiAvailable?"Correção de redação com IA, revisão inteligente e liberdade para refazer simulados.":"Revisão inteligente, liberdade para refazer simulados e prática de redação."}</p></div><Link to={withReferral(checkoutPath("premium",billing,method),requestedCoupon)} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1 rounded-lg bg-[#087E76] px-3 text-xs font-bold text-white hover:bg-[#076961]">Ver Premium <ArrowRight className="size-3.5"/></Link></div>}
             </section>
           </div>
           <aside className="relative isolate flex min-w-0 flex-col overflow-hidden rounded-3xl lg:sticky lg:top-5 bg-[#073D3B] p-5 text-white sm:p-6 lg:p-5 xl:p-6">
@@ -255,8 +276,9 @@ export default function Checkout() {
               <p className="mt-3 max-w-sm text-sm leading-6 text-teal-50/80 lg:mt-2 lg:leading-5">{selectedPlan.description}</p>
             </div>
             <ul className="my-4 grid gap-2.5 border-t border-white/15 pt-4 sm:grid-cols-2 lg:grid-cols-1 lg:my-3 lg:gap-2 lg:pt-3 text-sm leading-5 text-teal-50/90">
-              {selectedPlan.features.map(feature=><li key={feature} className="flex items-start gap-3"><Check className="mt-0.5 size-4 shrink-0 text-[#9DEBDD]" aria-hidden="true"/>{feature}</li>)}
+              {visibleFeatures.map(feature=><li key={feature} className="flex items-start gap-3"><Check className="mt-0.5 size-4 shrink-0 text-[#9DEBDD]" aria-hidden="true"/>{feature}</li>)}
             </ul>
+            {plan==="premium"&&!aiAvailable&&<p role="status" className="mb-4 rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-xs leading-5 text-teal-50">{featuresLoading?"Verificando se a correção de redação por IA está disponível.":"A correção automática de redações por IA não está disponível no momento. As atividades de prática estão incluídas; a contratação não garante a ativação futura da correção."}</p>}
             <div className="mt-auto border-t border-white/15 pt-4 lg:pt-3">
               <div className="flex items-baseline justify-between gap-3 text-sm text-teal-50/75"><span>Assinatura {pricing.annual ? "anual" : "mensal"}</span><span>{selectedPlan.price}/mês</span></div>
               {pricing.annual && <div className="mt-3 flex items-center justify-between gap-3 text-sm font-semibold text-[#9DEBDD]"><span>Desconto de 2 mensalidades</span><span>− {money(pricing.savings)}</span></div>}
@@ -287,14 +309,14 @@ export default function Checkout() {
               </div>
               {annualUpgrade && <div className="mt-4 rounded-xl border border-white/15 bg-white/10 p-3.5 text-sm leading-6 text-teal-50">
                 <div className="flex justify-between gap-3 font-semibold"><span>Saldo proporcional do Pro utilizado</span><span className="text-[#9DEBDD]">{upgradeQuote ? "− "+money(upgradeQuote.discount) : "A conferir"}</span></div>
-                {upgradeQuote?.remainingCredit > 0 && <p className="mt-2 text-xs text-teal-50/85">Saldo excedente: {money(upgradeQuote.remainingCredit)}, a preservar como crédito.</p>}
+                {upgradeQuote?.remainingCredit > 0 && <p className="mt-2 text-xs text-teal-50/85">Saldo excedente: {money(upgradeQuote.remainingCredit)}, a validar com o suporte antes da contratação.</p>}
                 <p className="mt-2 text-xs text-teal-50/75">{upgradeQuote?.confirmed ? (upgradeQuote.credit>0?"Crédito calculado sobre o valor e os dias do período pago.":"Não há saldo proporcional pago disponível para desconto.") : upgradeQuote ? "Simulação pela tarifa padrão ("+upgradeQuote.reference+"). O valor definitivo depende do histórico de pagamento confirmado." : "O valor pago pelo período restante será descontado do novo plano após confirmar o histórico financeiro."}</p>
               </div>}
-              {status === "guest" ? <button type="button" onClick={focusAccount} className={summaryAction}>Entrar para continuar <ArrowRight className="size-4"/></button> :
+              {status === "guest" ? <button type="button" onClick={focusAccount} className={summaryAction}>Entrar ou criar conta <ArrowRight className="size-4"/></button> :
 
-              <button type="button" disabled={!accountComplete || savingContact || couponPending || Boolean(couponCurrent?.error)} onClick={()=>setPaymentNotice(true)} className={summaryAction}>{status === "ready" && !accountComplete ? "Complete seus dados" : actionLabel}<ArrowRight className="size-4"/></button>}
+              <button type="button" disabled={!accountComplete || savingContact || couponPending || Boolean(couponCurrent?.error) || premiumToPro || !paymentAllowed} onClick={()=>setPaymentNotice(true)} className={summaryAction}>{status==="ready"&&!availability?"Verificando disponibilidade…":status==="ready"&&!paymentAllowed?"Pagamento indisponível":status==="ready"&&!accountComplete?"Complete seus dados":actionLabel}<ArrowRight className="size-4"/></button>}
 
-              <p className="mt-3 text-center text-xs leading-5 text-teal-50/70 lg:mt-2">{renewing ? "A extensão só será registrada após confirmar o pagamento e o período vigente." : premiumToPro ? "A nova assinatura depende da confirmação do pagamento e começa ao fim do Premium vigente." : "Seu plano só será ativado após a confirmação do pagamento."}</p>
+              <p className="mt-3 text-center text-xs leading-5 text-teal-50/70 lg:mt-2">{renewing ? "A extensão só será registrada após confirmar o pagamento e o período vigente." : premiumToPro ? "Nenhuma nova cobrança será realizada antes do fim do Premium vigente." : "Seu plano só será ativado após a confirmação do pagamento."}</p>
             </div>
           </aside>
         </div>

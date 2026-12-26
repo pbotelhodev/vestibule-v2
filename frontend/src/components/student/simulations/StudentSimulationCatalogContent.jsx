@@ -39,7 +39,7 @@ const StudentSimulationCatalogContent = ({ student, simulations = [], quota, cou
 
   return (
     <div className="mx-auto w-full max-w-450 space-y-5 pb-8 md:space-y-6">
-      {quota?.institutionSimulationSource&&<div role="status" className="rounded-xl border border-teal-100 bg-[#f4faf8] px-4 py-3 text-sm text-teal-900"><span className="font-semibold">Acervo contratado pela instituição: </span>{{PLATFORM:"Vestibule",OWN:"Simulados da instituição",BOTH:"Vestibule e instituição",NONE:"Nenhum módulo de simulados ativo"}[quota.institutionSimulationSource]}{hasInstitutional&&<span className="block text-xs mt-1">As avaliações cobertas pelo contrato não descontam suas tentativas pessoais.</span>}</div>}
+      {quota?.institutionSimulationSource&&<div role="status" className="rounded-xl border border-teal-100 bg-[#f4faf8] px-4 py-3 text-sm text-teal-900"><span className="font-semibold">Avaliações disponíveis: </span>{{PLATFORM:"Vestibule",OWN:"Simulados da instituição",BOTH:"Vestibule e instituição",NONE:"Nenhuma avaliação disponível no momento"}[quota.institutionSimulationSource]}{hasInstitutional&&<span className="block text-xs mt-1">As avaliações disponibilizadas pela sua escola não descontam suas tentativas pessoais.</span>}</div>}
       {/* Header */}
       <section className="student-editorial-header rounded-2xl border p-5 shadow-sm sm:p-6 xl:p-7 2xl:p-8">
         <BrandMotionLines dark className="-z-10"/>
@@ -58,39 +58,39 @@ const StudentSimulationCatalogContent = ({ student, simulations = [], quota, cou
             </p>
           </div>
 
-          <div className={`grid gap-2 sm:gap-3 xl:w-96 ${currentPlan === "premium" ? "grid-cols-2" : "grid-cols-3"}`}>
-            <div className="rounded-xl border border-white/20 bg-white p-3 sm:p-4">
+          <div className={`grid min-w-0 gap-1.5 sm:gap-3 xl:w-96 ${currentPlan === "premium" ? "grid-cols-2" : "grid-cols-3"}`}>
+            <div className="min-w-0 rounded-xl border border-white/20 bg-white p-2 sm:p-4">
               <ClipboardList className={["size-5", theme.icon].join(" ")} />
 
-              <strong className="mt-4 block text-2xl font-bold text-blue-950">
+              <strong className="mt-2 block text-xl font-bold text-blue-950 sm:mt-4 sm:text-2xl">
                 {counts.available}
               </strong>
 
-              <p className="mt-1 text-xs font-medium text-slate-500">
+              <p className="mt-1 wrap-break-word text-[10px] font-medium text-slate-500 min-[390px]:text-xs">
                 Disponíveis
               </p>
             </div>
 
-            <div className="rounded-xl border border-white/20 bg-white p-3 sm:p-4">
+            <div className="min-w-0 rounded-xl border border-white/20 bg-white p-2 sm:p-4">
               <CheckCircle2 className="size-5 text-emerald-600" />
 
-              <strong className="mt-4 block text-2xl font-bold text-blue-950">
+              <strong className="mt-2 block text-xl font-bold text-blue-950 sm:mt-4 sm:text-2xl">
                 {counts.done}
               </strong>
 
-              <p className="mt-1 text-xs font-medium text-slate-500">
+              <p className="mt-1 wrap-break-word text-[10px] font-medium text-slate-500 min-[390px]:text-xs">
                 Finalizados
               </p>
             </div>
 
-            {currentPlan !== "premium" && (<div className="rounded-xl border border-white/20 bg-white p-3 sm:p-4">
+            {currentPlan !== "premium" && (<div className="min-w-0 rounded-xl border border-white/20 bg-white p-2 sm:p-4">
               <LockKeyhole className="size-5 text-slate-400" />
 
-              <strong className="mt-4 block text-2xl font-bold text-blue-950">
+              <strong className="mt-2 block text-xl font-bold text-blue-950 sm:mt-4 sm:text-2xl">
                 {counts.locked}
               </strong>
 
-              <p className="mt-1 text-xs font-medium text-slate-500">
+              <p className="mt-1 wrap-break-word text-[10px] font-medium text-slate-500 min-[390px]:text-xs">
                 Bloqueados
               </p>
             </div>)}
@@ -103,7 +103,7 @@ const StudentSimulationCatalogContent = ({ student, simulations = [], quota, cou
         <section className="flex flex-col gap-3 rounded-xl border border-violet-100 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-sm font-bold text-blue-950">{quota.remaining === 0 ? "Limite pessoal mensal atingido" : "Suas tentativas pessoais deste mês"}</p>
-            <p className="mt-1 text-xs text-slate-500">{quota.remaining === 0 ? "Confira opções de tentativa extra ou aguarde a renovação. As avaliações institucionais permanecem disponíveis conforme o contrato." : "Use suas duas tentativas Free em simulados pessoais disponíveis no plano."}</p>
+            <p className="mt-1 text-xs text-slate-500">{quota.remaining === 0 ? "Confira opções de tentativa extra ou aguarde a renovação." : "Use suas duas tentativas Free em simulados pessoais disponíveis no plano."}</p>
           </div>
           <div className="w-full shrink-0 sm:w-56">
             <div className="flex justify-between gap-2 text-xs font-semibold text-violet-700"><span>{quota.used} de {quota.limit} utilizadas</span><span>{quota.remaining} restantes</span></div>
@@ -147,14 +147,14 @@ const StudentSimulationCatalogContent = ({ student, simulations = [], quota, cou
             )}
           </div>
 
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 lg:pb-0" role="group" aria-label="Filtrar simulados">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 pb-1 lg:justify-end lg:pb-0" role="group" aria-label="Filtrar simulados">
             {filters.map(filter => (
               <button
                 key={filter.id}
                 type="button"
                 aria-pressed={selectedFilter === filter.id}
                 onClick={() => setActiveFilter(filter.id)}
-                className={["inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-4 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-violet-500", selectedFilter === filter.id ? theme.filter : `border-slate-200 bg-white text-slate-500 ${theme.filterHover}`].join(" ")}
+                className={["inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-teal-600 sm:px-4", selectedFilter === filter.id ? theme.filter : `border-slate-200 bg-white text-slate-500 ${theme.filterHover}`].join(" ")}
               >
                 {filter.label}<span className="rounded-full bg-slate-100/80 px-1.5 py-0.5 text-[10px] tabular-nums text-slate-600">{counts[filter.id]}</span>
               </button>

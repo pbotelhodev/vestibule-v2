@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowRight, Check } from "lucide-react";
 import { userPlansData } from "../../services/userPlans";
 import { withReferral } from "../../services/referral";
+import { usePublicFeatures } from "../../services/usePublicFeatures";
 
 const variants = {
   Free: { accent: "text-[#7C3AED]", line: "bg-[#7C3AED]", border: "border-violet-200", button: "bg-violet-600 text-white hover:bg-violet-700" },
@@ -11,6 +12,7 @@ const variants = {
 };
 
 export default function IndividualPlanCards({ landing = false, referral = "" }) {
+  const {essayAiAvailable,verified} = usePublicFeatures();
   return (
     <div className="grid items-stretch gap-5 lg:grid-cols-3">
       {userPlansData.map(({ name, price, period, description, Icon, buttonLabel, buttonTo, features }) => {
@@ -37,6 +39,7 @@ export default function IndividualPlanCards({ landing = false, referral = "" }) 
               <p className={(landing ? "mb-3 " : "mb-4 ") + "text-xs font-bold uppercase tracking-wider text-slate-500"}>O que inclui</p>
               <ul className={(landing ? "space-y-2.5 " : "space-y-3.5 ") + "text-sm text-slate-700"}>
                 {features.map(feature => <li key={feature} className="flex items-start gap-3"><Check className={"mt-0.5 size-4 shrink-0 " + color.accent} aria-hidden="true" /><span>{feature}</span></li>)}
+                {premium && <li className="flex items-start gap-3">{essayAiAvailable?<Check aria-hidden="true" className={"mt-0.5 size-4 shrink-0 "+color.accent}/>:<span className="mt-1.5 size-2 shrink-0 rounded-full bg-slate-300" aria-hidden="true"/>}<span className={essayAiAvailable?"":"text-slate-500"}>{essayAiAvailable?"Correção de redação com IA":verified?"Correção por IA indisponível no momento":"Correção por IA: disponibilidade não confirmada"}</span></li>}
               </ul>
             </div>
             <div className={"mt-auto " + (landing ? "pt-6" : "pt-8")}>

@@ -27,11 +27,11 @@ test("annual one-time and monthly consent; card PAN not accepted",()=>{
  assert.equal(svc.normalize(input).cpfCnpj,"24971563792");
  assert.throws(()=>svc.normalize({...input,cardNumber:"4111111111111111"}),{status:400});
  assert.throws(()=>svc.normalize({...input,billing:"monthly",paymentMethod:"card"}),{status:400});
- assert.doesNotThrow(()=>svc.normalize({...input,billing:"monthly",paymentMethod:"card",consentRecurring:true,payerName:undefined,cpfCnpj:undefined}));
+ assert.throws(()=>svc.normalize({...input,billing:"monthly",paymentMethod:"card",consentRecurring:true,payerName:undefined,cpfCnpj:undefined}),{status:400});
  assert.throws(()=>svc.normalize({...input,cpfCnpj:"11111111111"}),{status:400});
 });
-function fixture(){
- let order=null;let student={...user};const payments=new Map(),events=new Map(),invoices=new Map(),calls=[];
+function fixture(initialStudent=user){
+ let order=null;let student={...initialStudent};const payments=new Map(),events=new Map(),invoices=new Map(),calls=[];
  const db={
   $transaction:fn=>fn(db),
   student:{findUnique:async()=>({...student}),update:async q=>{student={...student,...q.data};calls.push("student.update");return student;},updateMany:async q=>{const term=q.where;const equal=(x,y)=>x instanceof Date||y instanceof Date?+new Date(x)===+new Date(y):x===y;if(!["planActive","planStartedAt","planExpiresAt","planPaidCents"].every(k=>equal(student[k],term[k])))return {count:0};student={...student,...q.data};return {count:1};}},
@@ -83,13 +83,21 @@ test("amount or customer mismatch not credited",async()=>{
  assert.equal(wh.matchOrder(f.order,data),false);
  assert.equal(wh.matchOrder(f.order,{...data,customer:"cus_fixture",value:1}),false);
 });
-test("card PAN never sent to our backend; annual payment detached, monthly recurrent",async()=>{
+test("sandbox cards cannot bypass fictitious-card validation via hosted checkout",async()=>{
  for(const billing of ["monthly","annual"]){
-  const f=fixture(),messages=[],api={post:async(path,body)=>{messages.push([path,body]);return path==="/customers"?{id:"cus_fixture"}:{id:"checkout_fixture",link:"https://sandbox.asaas.com/checkoutSession/show?id=checkout_fixture"};}};
-  const result=await svc.createOrder(f.db,user,{...input,billing,paymentMethod:"card",consentRecurring:true},{env,api,now});
-  assert.equal(result.hostedUrl,"https://sandbox.asaas.com/checkoutSession/show?id=checkout_fixture");
-  const payload=messages[0][1];assert.equal(messages.length,1);assert.equal("customer" in payload,false);assert.equal("customerData" in payload,false);assert.deepEqual(payload.chargeTypes,[billing==="monthly"?"RECURRENT":"DETACHED"]);assert.equal("creditCard" in payload,false);
+  const f=fixture(),api={post:async()=>assert.fail("No remote request for missing sandbox card")};
+  await assert.rejects(()=>svc.createOrder(f.db,user,{...input,billing,paymentMethod:"card",consentRecurring:true},{env,api,now}),{status:400});
+  assert.equal(f.order,null);
  }
+ const previous=svc.orderPublic({id:"old",status:"OPEN",paymentMethod:"card",plan:"PRO",hostedUrl:"https://sandbox.asaas.com/checkoutSession/show?id=checkout_fixture"});
+ assert.equal(previous.hostedUrl,null);assert.equal(previous.legacyHosted,true);
+});
+test("price drift is blocked before saving or contacting provider",async()=>{
+ const f=fixture(),api={post:async()=>assert.fail("No remote request for stale amount")};
+ await assert.rejects(()=>svc.createOrder(f.db,user,{...input,expectedAmountCents:24899},{env,api,now}),{status:409});
+ assert.equal(f.order,null);
+ const valid=await svc.createOrder(f.db,user,{...input,expectedAmountCents:24900},{env,api:mockPix(),now});
+ assert.equal(valid.amountCents,24900);
 });
 
 test("Pix Automatic uses immediate originalValue and does not activate until financial confirmation",async()=>{
@@ -239,4 +247,38 @@ test("annual card installments: validate 1-10, reconcile the entire group once, 
  wrong=true;await assert.rejects(()=>wh.webhook(f.db,event(2),{env,api,now}),{status:409});wrong=false;
  state="CONFIRMED";await wh.webhook(f.db,event(2),{env,api,now});await wh.webhook(f.db,event(3),{env,api,now});assert.equal(f.student.planActive,"PRO");assert.equal(f.calls.length,1);assert.equal(f.invoices.size,1);assert.equal(f.invoices.get("asaas-sandbox:inst_fixture").amountCents,24900);assert.equal(f.invoices.get("asaas-sandbox:inst_fixture").gatewayNetCents,23700);assert.equal(f.invoices.get("asaas-sandbox:inst_fixture").gatewayReceivedCents,0);
  state="REFUNDED";await wh.webhook(f.db,{...event(4),event:"PAYMENT_REFUNDED"},{env,api,now});assert.equal(f.student.planActive,"FREE");assert.equal(f.invoices.get("asaas-sandbox:inst_fixture").status,"REFUNDED");
+});
+
+test("canceling a recurring subscription preserves a payment confirmed while cancellation is in flight",async()=>{
+ const f=fixture(),card={number:"4539656048392220",expiryMonth:"12",expiryYear:"2035",ccv:"123"};
+ const api={post:async path=>path==="/customers"?{id:"cus_fixture"}:{id:"sub_fixture",status:"ACTIVE"}};
+ const order=await svc.createOrder(f.db,user,{...input,billing:"monthly",paymentMethod:"card",sandboxCard:card,consentRecurring:true,expectedAmountCents:2490},{env,api,now});
+ const payment={id:"pay_fixture",customer:"cus_fixture",subscription:"sub_fixture",billingType:"CREDIT_CARD",value:24.9,externalReference:order.id,status:"CONFIRMED"};
+ const cancelApi={delete:async path=>{assert.equal(path,"/subscriptions/sub_fixture");await wh.webhook(f.db,{id:"evt_race",event:"PAYMENT_CONFIRMED",payment:{id:payment.id}},{env,api:{get:async()=>payment},now});return{deleted:true};}};
+ const canceled=await svc.cancelOrder(f.db,user,order.id,{env,api:cancelApi});
+ assert.equal(canceled.status,"CONFIRMED");assert.equal(canceled.recurrenceStatus,"CANCELED");
+ assert.equal(f.student.planActive,"PRO");assert.equal(f.invoices.get("asaas-sandbox:pay_fixture").status,"CONFIRMED");
+});
+
+test("recurring card settlement extends paid access exactly once per verified billing cycle",async()=>{
+ const f=fixture(),card={number:"4539656048392220",expiryMonth:"12",expiryYear:"2035",ccv:"123"};
+ const providerApi={post:async path=>path==="/customers"?{id:"cus_fixture"}:{id:"sub_fixture",status:"ACTIVE"}};
+ const order=await svc.createOrder(f.db,user,{...input,billing:"monthly",paymentMethod:"card",sandboxCard:card,consentRecurring:true},{env,api:providerApi,now});
+ const verify=paymentId=>({get:async()=>({id:paymentId,customer:"cus_fixture",subscription:"sub_fixture",billingType:"CREDIT_CARD",value:24.9,externalReference:order.id,status:"CONFIRMED"})});
+ const receive=(paymentId,eventId,when)=>wh.webhook(f.db,{id:eventId,event:"PAYMENT_CONFIRMED",payment:{id:paymentId}},{env,api:verify(paymentId),now:when});
+ await receive("pay_first","evt_first",now); assert.equal(f.student.planExpiresAt.toISOString(),"2027-02-01T12:00:00.000Z");
+ const second=new Date("2027-01-30T12:00:00.000Z");
+ await receive("pay_next","evt_next",second); await receive("pay_next","evt_next_repeat",second);
+ assert.equal(f.student.planExpiresAt.toISOString(),"2027-03-01T12:00:00.000Z");assert.equal(f.invoices.size,2);assert.equal(f.calls.length,2);
+});
+test("annual Premium upgrade validates remaining Pro credit before creating the charge",async()=>{
+ const pro={...user,planActive:"PRO",planStartedAt:now,planExpiresAt:new Date("2027-02-01T12:00:00.000Z"),planPaidCents:2490};
+ const f=fixture(pro), api=mockPix();
+ const order=await svc.createOrder(f.db,pro,{...input,plan:"premium",expectedAmountCents:42410},{env,api,now});
+ assert.equal(f.order.creditCents,2490);assert.equal(order.amountCents,42410);assert.equal(api.calls[1][1].value,424.1);
+ const payment={id:"pay_fixture",customer:"cus_fixture",billingType:"PIX",value:424.1,externalReference:order.id,status:"RECEIVED"};
+ await wh.webhook(f.db,{id:"evt_upgrade",event:"PAYMENT_RECEIVED",payment:{id:payment.id}},{env,api:{get:async()=>payment},now});
+ assert.equal(f.student.planActive,"PREMIUM");assert.equal(f.student.planExpiresAt.toISOString(),"2028-01-01T12:00:00.000Z");
+ const wrong=fixture(pro), disabledApi={post:async()=>assert.fail("stale or incorrect upgrade quote must never reach gateway")};
+ await assert.rejects(()=>svc.createOrder(wrong.db,pro,{...input,plan:"premium",expectedAmountCents:44900},{env,api:disabledApi,now}),{status:409});
 });

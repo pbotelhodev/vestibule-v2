@@ -11,6 +11,7 @@ function fixture(extra={},row=target){
 const value=(result,key)=>result.metrics.find(m=>m.key===key)?.value;
 test("mixed-role holder exposes only requested commercial area metrics, actor scoped",async()=>{
  const db=fixture({
+  institutionChangeRequest:{groupBy:async q=>{assert.deepEqual(q.where,{requestedBy:"actor"});assert.deepEqual(q.by,["status"]);return [{status:"PENDING",_count:{_all:2}},{status:"APPROVED",_count:{_all:1}}];}},
   supportTicket:{count:async({where})=>{assert.ok(where.createdBy==="actor"||where.updatedBy==="actor");if(where.updatedBy)assert.equal(where.status,"RESOLVED");return where.createdBy?3:2;}},
   staffAudit:{groupBy:async({where,by})=>{assert.equal(where.actorStudentId,"actor");assert.deepEqual(by,["targetId"]);assert.ok(["INSTITUTION","ENTERPRISE_LEAD"].includes(where.targetType));
    if(where.details)assert.deepEqual(where.details,{path:["after"],equals:"CONTACTED"});return [{targetId:"one"}];},
@@ -20,7 +21,7 @@ test("mixed-role holder exposes only requested commercial area metrics, actor sc
  const r=await getCollaboratorMetrics(db,admin,"actor","SALES");
  assert.deepEqual(r.collaborator,{studentId:"actor",name:"Multi Staff",username:"multi",roles:["SALES","AFFILIATE","CONTENT"],active:true});
  assert.equal(r.area,"SALES");assert.equal(r.period,"ALL_TIME");assert.equal(value(r,"ticketsCreated"),3);assert.equal(value(r,"ticketsResolved"),2);
- assert.equal(value(r,"leadsContacted"),1);assert.deepEqual(r.recent,[{id:"event",title:"Instituição cadastrada",description:"Test School",date}]);
+ assert.equal(value(r,"leadsContacted"),1);assert.equal(value(r,"leadsConverted"),1);assert.equal(value(r,"institutionRequestsPENDING"),2);assert.equal(value(r,"institutionRequestsAPPROVED"),1);assert.equal(value(r,"institutionRequestsREJECTED"),0);assert.deepEqual(r.recent,[{id:"event",title:"Instituição cadastrada",description:"Test School",date}]);
  assert.equal(r.coupon,undefined);assert.equal(JSON.stringify(r).includes("never"),false);
 });
 test("content metrics are historical distinct-target audit records filtered to exact actor and publication fields",async()=>{
@@ -28,7 +29,7 @@ test("content metrics are historical distinct-target audit records filtered to e
  const db=fixture({
   staffAudit:{groupBy:async({where,by})=>{assert.equal(where.actorStudentId,"actor");assert.equal(where.targetType,"Simulation");assert.deepEqual(by,["targetId"]);if(where.OR)publicationFilter=where.OR;return [{targetId:"one"},{targetId:"two"}];},
   count:async q=>{assert.deepEqual(q.where,{actorStudentId:"actor",targetType:"Simulation",action:{in:["SIMULATION_SUBMIT"]}});return 5;}, findMany:async q=>{assert.equal(q.where.actorStudentId,"actor");assert.equal(q.where.targetType,"Simulation");assert.ok(q.where.action.in.includes("SIMULATION_SUBMIT"));return [{id:"content",targetId:"sim",action:"SIMULATION_SUBMIT",createdAt:date}];}},
-  simulation:{count:async q=>{assert.equal(q.where.submittedBy,"actor");return {PENDING:2,APPROVED:1,REJECTED:1}[q.where.reviewStatus];},findMany:async q=>{assert.deepEqual(q.where,{id:{in:["sim"]}});return [{id:"sim",title:"Test Simulado"}];}}
+  simulation:{count:async q=>{assert.equal(q.where.submittedBy,"actor");assert.equal(q.where.deletedAt,null);assert.equal(q.where.ownerInstitutionId,null);return {PENDING:2,APPROVED:1,REJECTED:1}[q.where.reviewStatus];},findMany:async q=>{assert.deepEqual(q.where,{id:{in:["sim"]}});return [{id:"sim",title:"Test Simulado"}];}}
  });
  const r=await getCollaboratorMetrics(db,admin,"actor","CONTENT");
  assert.equal(r.metrics.length,7);assert.equal(value(r,"publications"),2);assert.equal(value(r,"submissions"),5);assert.equal(value(r,"submissionsPending"),2);assert.equal(value(r,"submissionsApproved"),1);assert.equal(value(r,"submissionsRejected"),1);assert.equal(r.recent[0].title,"Simulado enviado para aprovação");

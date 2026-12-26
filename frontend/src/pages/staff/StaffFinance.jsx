@@ -270,7 +270,7 @@ function MovementTable({ data, commission, onManage }) {
                   <td className={td + " whitespace-nowrap font-semibold tabular-nums text-[#17332f]"}>{money(row.amountCents)}{row.gatewayNetCents!=null?<><p className="mt-1 text-[11px] font-medium text-rose-700">Tarifa: {money(row.amountCents-row.gatewayNetCents)}</p><p className="mt-0.5 text-xs font-semibold text-teal-700">Líquido: {money(row.gatewayNetCents)}</p></>:row.status==="CONFIRMED"?<p className="mt-1 text-[11px] font-normal text-slate-500">Tarifa a confirmar</p>:null}</td>
                   <td className={td}><span className={"whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold " + (tones[status] || "bg-slate-100 text-slate-600")}>{states[status] || status}</span></td>
                   <td className={td + " whitespace-nowrap text-xs"}>{date(row.refundedAt || row.paidAt || row.dueAt || row.createdAt)}<p className="mt-1 text-xs text-slate-500">{row.refundedAt ? "Estorno" : row.paidAt ? "Pagamento" : row.dueAt ? "Vencimento" : "Criação"}</p></td>
-                  <td className={td}><button type="button" className={btn + " whitespace-nowrap !text-xs"} onClick={() => onManage(row, false)}>{row.status === "CONFIRMED" ? "Estorno / detalhes" : row.status === "PENDING" ? "Gerenciar" : "Detalhes"}</button></td>
+                  <td className={td}><button type="button" className={btn + " whitespace-nowrap !text-xs " + (row.status === "CONFIRMED" && row.paymentRef?.startsWith("asaas-sandbox:") ? "!border-rose-200 !text-rose-700 hover:!bg-rose-50" : "")} onClick={() => onManage(row, false)}>{row.status === "CONFIRMED" ? (row.paymentRef?.startsWith("asaas-sandbox:") ? "Reembolsar / detalhes" : "Estorno / detalhes") : row.status === "PENDING" ? "Gerenciar" : "Detalhes"}</button></td>
                 </>}
               </tr>
             );
@@ -400,7 +400,7 @@ export default function StaffFinance() {
         </>
       )}
       </>}
-      {movement && <FinanceMovement {...movement} onClose={() => setMovement(null)} onSaved={() => { setMovement(null); setPage(1); setNotice("Operação registrada e auditada. Os indicadores foram atualizados."); refresh(); }}/>}
+      {movement && <FinanceMovement {...movement} onClose={() => setMovement(null)} onSaved={(message) => { setMovement(null); setPage(1); setNotice(message || "Operação registrada e auditada. Os indicadores foram atualizados."); refresh(); }}/>}
 
     </>
   );

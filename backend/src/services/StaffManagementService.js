@@ -148,12 +148,22 @@ const actualStudentWhere={role:"STUDENT",status:{not:"DELETED"},deletedAt:null,A
 async function overview(db,staff){
   const roles=rolesOf(staff), role=operationRole(staff);
   if(!role||!roles.length)throw fail("Acesso não autorizado.",403);
+  // Use the same subject and available-queue scope as the staff support list.
+  // Commercial users must not infer how many tickets other colleagues handle.
+  const institutionWhere={role:"INSTITUTION",status:{not:"DELETED"},deletedAt:null};
+  const supportSubject={subject:{is:{OR:[actualStudentWhere,{role:"INSTITUTION"}]}}};
+  const platformSimulations={ownerInstitutionId:null,deletedAt:null};
   if(hasStaffRole(staff,"ADMIN")){
-    const [users,institutions,leads,simulations,attempts,collaborators,sales,affiliates,content,openSupport]=await Promise.all([
-      db.student.count({where:actualStudentWhere}),db.student.count({where:{role:"INSTITUTION",status:{not:"DELETED"},deletedAt:null}}),db.enterpriseLead.count({where:{archivedAt:null}}),db.simulation.count({where:{deletedAt:null}}),db.attempt.count({where:{deletedAt:null}}),
-      db.staffAccess.count({where:{removedAt:null}}),db.staffAccess.count({where:{roles:{has:"SALES"},removedAt:null}}),db.staffAccess.count({where:{roles:{has:"AFFILIATE"},removedAt:null}}),db.staffAccess.count({where:{roles:{has:"CONTENT"},removedAt:null}}),db.supportTicket.count({where:{status:{in:["OPEN","IN_PROGRESS"]}}})
+    const [users,institutions,leads,simulations,published,institutionSimulations,attempts,collaborators,sales,affiliates,content,openSupport,affiliateApplications,advertiserApplications]=await Promise.all([
+      db.student.count({where:actualStudentWhere}),db.student.count({where:institutionWhere}),db.enterpriseLead.count({where:{archivedAt:null}}),
+      db.simulation.count({where:platformSimulations}),db.simulation.count({where:{...platformSimulations,published:true,reviewStatus:"APPROVED"}}),
+      db.simulation.count({where:{deletedAt:null,ownerInstitutionId:{not:null},ownerInstitution:{is:institutionWhere}}}),
+      db.attempt.count({where:{deletedAt:null}}),
+      db.staffAccess.count({where:{removedAt:null}}),db.staffAccess.count({where:{roles:{has:"SALES"},removedAt:null}}),db.staffAccess.count({where:{roles:{has:"AFFILIATE"},removedAt:null}}),db.staffAccess.count({where:{roles:{has:"CONTENT"},removedAt:null}}),
+      db.supportTicket.count({where:{...supportSubject,status:{in:["OPEN","IN_PROGRESS"]}}}),
+      db.affiliateApplication.count({where:{status:"PENDING"}}),db.advertiserCampaign.count({where:{status:"PENDING"}})
     ]);
-    return {role,roles,totals:{users,institutions,leads,simulations,attempts,collaborators,sales,affiliates,content,openSupport}};
+    return {role,roles,totals:{users,institutions,leads,simulations,published,institutionSimulations,attempts,collaborators,sales,affiliates,content,openSupport,affiliateApplications,advertiserApplications}};
   }
   const result={role,roles};
   const totals={};
@@ -162,11 +172,17 @@ async function overview(db,staff){
     result.commissionBps=staff.commissionBps??0;
   }
   if(hasStaffRole(staff,"SALES")){
-    const [institutions,leads,users,openSupport]=await Promise.all([db.student.count({where:{role:"INSTITUTION",status:{not:"DELETED"},deletedAt:null}}),db.enterpriseLead.count({where:{archivedAt:null}}),db.student.count({where:actualStudentWhere}),db.supportTicket.count({where:{status:{in:["OPEN","IN_PROGRESS"]}}})]);
+    if(typeof staff.studentId!=="string"||!staff.studentId)throw fail("Identidade do responsável não informada.",403);
+    const available={status:"OPEN",assigneeId:null,OR:[{refundRequest:{is:null}},{refundRequest:{is:{status:"REQUESTED"}}}]};
+    const own={status:"IN_PROGRESS",assigneeId:staff.studentId};
+    const [institutions,leads,users,openSupport]=await Promise.all([
+      db.student.count({where:institutionWhere}),db.enterpriseLead.count({where:{archivedAt:null}}),db.student.count({where:actualStudentWhere}),
+      db.supportTicket.count({where:{...supportSubject,OR:[available,own]}})
+    ]);
     Object.assign(totals,{institutions,leads,users,openSupport});
   }
   if(hasStaffRole(staff,"CONTENT")){
-    const [simulations,published]=await Promise.all([db.simulation.count({where:{ownerInstitutionId:null,deletedAt:null}}),db.simulation.count({where:{ownerInstitutionId:null,published:true,deletedAt:null}})]);
+    const [simulations,published]=await Promise.all([db.simulation.count({where:platformSimulations}),db.simulation.count({where:{...platformSimulations,published:true,reviewStatus:"APPROVED"}})]);
     Object.assign(totals,{simulations,published});
   }
   if(Object.keys(totals).length)result.totals=totals;

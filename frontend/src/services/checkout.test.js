@@ -1,7 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { checkoutPath, checkoutPresentation, subscriptionMode, checkoutAuthPath, checkoutReturnFrom, postAuthDestination, shouldPreserveCheckout, checkoutAccountGaps, isCheckoutPhoneValid } from "./checkout.js";
+import { checkoutPath, checkoutPresentation, subscriptionMode, checkoutAuthPath, checkoutReturnFrom, postAuthDestination, shouldPreserveCheckout, checkoutAccountGaps, isCheckoutPhoneValid, sandboxPaymentAllowed } from "./checkout.js";
 
+test("checkout requires explicit sandbox authorization and method availability", () => {
+  const cfg={environment:"sandbox",enabled:true,pix:true,card:true,pixAutomatic:false};
+  assert.equal(sandboxPaymentAllowed(cfg,"pix"),true);
+  assert.equal(sandboxPaymentAllowed(cfg,"card"),true);
+  assert.equal(sandboxPaymentAllowed(cfg,"pix_automatic"),false);
+  assert.equal(sandboxPaymentAllowed({...cfg,pixAutomatic:true},"pix_automatic"),true);
+  for(const config of [null,{}, {...cfg,enabled:false},{...cfg,environment:"production"}])assert.equal(sandboxPaymentAllowed(config,"card"),false);
+  assert.equal(sandboxPaymentAllowed(cfg,"unknown"),false);
+});
 test("paid plans have distinct valid checkout routes", () => {
   assert.equal(checkoutPath("pro"), "/checkout/pro");
   assert.equal(checkoutPath("premium"), "/checkout/premium");

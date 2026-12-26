@@ -52,7 +52,7 @@ export const planos = [
       "Refazer simulados sem limite",
       "Análises avançadas",
       "Recomendações inteligentes",
-      "Correção de redação com IA",
+      "Prática de redação por temas",
     ],
     view: "premium",
     url: "/planos",

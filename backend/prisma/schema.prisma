@@ -1043,3 +1043,53 @@ model StudentBillingDocument {
   student     Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
   @@id([studentId, environment])
 }
+
+model AffiliateApplication {
+  id String @id @default(uuid())
+  name String
+  email String @unique
+  username String @unique
+  passwordHash String?
+  receiptHash String @unique
+  channels String
+  description String?
+  termsVersion String
+  termsAcceptedAt DateTime
+  status String @default("PENDING")
+  createdAt DateTime @default(now())
+  decidedAt DateTime?
+  decidedBy String?
+  decisionReason String?
+  approvedStaffId String?
+  commissionBps Int?
+  @@index([status,createdAt])
+}
+
+
+
+// Campaign submissions are reviewed manually; no student targeting or billing data.
+model AdvertiserCampaign {
+  id String @id @default(uuid())
+  company String
+  contactName String
+  email String
+  phone String
+  website String?
+  title String
+  description String
+  mediaType String
+  mediaBytes Int
+  status String @default("PENDING")
+  lookupHash String
+  consentAt DateTime
+  reviewNote String?
+  reviewedBy String?
+  reviewedAt DateTime?
+  startsAt DateTime?
+  expiresAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([status, expiresAt])
+  @@index([email, createdAt])
+  @@index([createdAt])
+}

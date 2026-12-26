@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {tenantFromHostname,tenantUrl,institutionPageUrl,mainSiteUrl,institutionShortName} from "./institutionHost.js";
+import {tenantFromHostname,tenantUrl,institutionPageUrl,mainSiteUrl,institutionShortName,publicAliasCanonicalUrl} from "./institutionHost.js";
 test("domain uses only the assigned canonical institutional code",()=>{
  assert.equal(tenantFromHostname("colegiofoco.vestibule.com.br"),"colegiofoco");
  assert.equal(tenantFromHostname("colegiofoco.localhost",true),"colegiofoco");
@@ -22,3 +22,9 @@ test("institution and personal portals use separate canonical origins",()=>{
 });
 
 test("institution brand uses last two names without altering the official name",()=>{assert.equal(institutionShortName("ESCOLA ESTADUAL ELPÍDIO FONSECA"),"ELPÍDIO FONSECA");assert.equal(institutionShortName("Doutor Bento Magalhães"),"Bento Magalhães");assert.equal(institutionShortName("Colégio Foco"),"Colégio Foco");});
+
+test("www alias preserves referral query and hash without redirecting institutions",()=>{
+ assert.equal(publicAliasCanonicalUrl("https://www.vestibule.com.br/planos?cupom=PEDRO5#preco"),"https://vestibule.com.br/planos?cupom=PEDRO5#preco");
+ assert.equal(publicAliasCanonicalUrl("http://www.vestibule.com.br/"),"https://vestibule.com.br/");
+ for(const url of ["https://vestibule.com.br/","https://colegiofoco.vestibule.com.br/login","https://www.vestibule.com.br.evil.test/","invalid"])assert.equal(publicAliasCanonicalUrl(url),null);
+});

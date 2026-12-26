@@ -74,6 +74,7 @@ async function reconcileInvoice(db,staff,id,input,now=new Date()){
   return serial(db,async tx=>{
     const row=await tx.billingInvoice.findUnique({where:{id}});
     if(!row)throw fail("Cobrança não encontrada.",404);
+    if(row.paymentRef?.startsWith("asaas-sandbox:"))throw fail("A cobrança do gateway deve ser conciliada pelo próprio gateway.",409);
     if(+row.updatedAt!==+expected)throw fail("Cobrança atualizada. Recarregue antes de registrar.",409);
     if(action==="refund"?row.status!=="CONFIRMED":row.status!=="PENDING")throw fail("Operação incompatível com a situação da cobrança.",409);
     if(action==="refund"&&(!row.paidAt||+operationAt<+row.paidAt))throw fail("Estorno não pode anteceder o pagamento.");
@@ -139,7 +140,7 @@ async function financeReport(db,staff,query={},now=new Date()){
   const gatewayAgg=where=>db.billingInvoice.aggregate({where:{...where,gatewayNetCents:{not:null}},_sum:{amountCents:true,gatewayNetCents:true,gatewayReceivedCents:true},_count:{_all:true}});
   const gatewaySummary=(known,total)=>({count:known._count._all,unknownCount:Math.max(0,total._count._all-known._count._all),grossCents:amount(known,"amountCents"),feeCents:amount(known,"amountCents")-amount(known,"gatewayNetCents"),netCents:amount(known,"gatewayNetCents"),creditedCents:amount(known,"gatewayReceivedCents"),toReceiveCents:Math.max(0,amount(known,"gatewayNetCents")-amount(known,"gatewayReceivedCents"))});
   const comm=where=>db.couponRedemption.aggregate({where,_sum:{commissionCents:true},_count:{_all:true}});
-  const selectInvoice={id:true,description:true,amountCents:true,gatewayNetCents:true,gatewayReceivedCents:true,status:true,paymentMethod:true,billing:true,dueAt:true,paidAt:true,refundedAt:true,createdAt:true,updatedAt:true,account:{select:{name:true,email:true,role:true}}};
+  const selectInvoice={id:true,paymentRef:true,description:true,amountCents:true,gatewayNetCents:true,gatewayReceivedCents:true,status:true,paymentMethod:true,billing:true,dueAt:true,paidAt:true,refundedAt:true,createdAt:true,updatedAt:true,account:{select:{name:true,email:true,role:true}}};
   const selectCommission={id:true,promoCode:true,paidCents:true,commissionCents:true,billing:true,paymentMethod:true,createdAt:true,settledAt:true,settlementRef:true,recoveredAt:true,recoveryRef:true,status:true,seller:{select:{username:true,student:{select:{name:true}}}},buyer:{select:{name:true}}};
   const table=isCommission?db.couponRedemption:db.billingInvoice;
   const [g,net,month,pend,late,ref,unpaid,paid,claw,returned,pro,premium,unknown,expired,institutions,items,total,gatewayHistory,gatewayMonth]=await db.$transaction([

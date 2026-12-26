@@ -68,11 +68,11 @@ test("manual subscription changes are audited and never manufacture paid credit"
 test("edit profile resets verification and student sessions after email change",async()=>{
   let saved,audit,revoked;
   const db=dbTx({student:{findFirst:async()=>student,update:async q=>{secureSelect(q);saved=q.data;return {...student,...q.data};}},staffAccess:{findUnique:async()=>null},studentSession:{deleteMany:async q=>{revoked=q.where;}},staffAudit:{create:async q=>{audit=q.data;}}});
-  const result=await service.updateUser(db,"actor","target",{name:"New Name",nickname:"New alias",email:"NEW@EXAMPLE.INVALID",phone:"(38) 99999-9999"});
+  const result=await service.updateUser(db,"actor","target",{name:"New Name",nickname:"New alias",email:"NEW@EXAMPLE.INVALID"});
   assert.equal(result.email,"new@example.invalid");
   assert.equal(saved.emailVerifiedAt,null);
   assert.deepEqual(revoked,{studentId:"target"});
-  assert.deepEqual(audit.details.fields,["name","nickname","email","phone"]);
+  assert.deepEqual(audit.details.fields,["name","nickname","email"]);
   assert.equal(audit.details.before.email,undefined);
   assert.equal(audit.details.after.phone,undefined);
 });
@@ -166,7 +166,7 @@ test("institution update atomically migrates all current student codes without t
  await assert.rejects(()=>service.updateInstitution(db,"actor","inst",{institutionCode:"another"}),{status:409});assert.equal(linked,null);
 });
 test("role overview exposes only its scoped figures; affiliate sees only own coupon",async()=>{
-  assert.deepEqual(await service.overview({student:{count:async()=>3},enterpriseLead:{count:async()=>5},supportTicket:{count:async()=>2}},{role:"SALES",promoCode:"TEST"}),{role:"SALES",roles:["SALES"],totals:{institutions:3,leads:5,users:3,openSupport:2}});
+  assert.deepEqual(await service.overview({student:{count:async()=>3},enterpriseLead:{count:async()=>5},supportTicket:{count:async()=>2}},{role:"SALES",studentId:"sales-owner",promoCode:"TEST"}),{role:"SALES",roles:["SALES"],totals:{institutions:3,leads:5,users:3,openSupport:2}});
   assert.deepEqual(await service.overview({}, {role:"AFFILIATE",promoCode:"TEST",commissionBps:1000}),{role:"AFFILIATE",roles:["AFFILIATE"],code:"TEST",commissionBps:1000});
   assert.throws(()=>service.sales({role:"SALES",promoCode:"TEST",active:true}),{status:403});
   assert.deepEqual(service.sales({role:"SALES",roles:["SALES","AFFILIATE"],promoCode:"TEST",active:true}),{code:"TEST",active:true,commissionBps:0});
@@ -198,10 +198,11 @@ test("commercial student edits are limited to contact/profile; no changes to lin
   for (const invalid of [{email:"other@example.invalid"},{password:"new-password"},{planActive:"PRO"},{status:"SUSPENDED"},{role:"ADMIN"},{planExpiresAt:null}]){
     await assert.rejects(()=>service.updateUser(db,"sales","target",invalid,"SALES"),e=>[400,403].includes(e.status));
   }
-  const item=await service.updateUser(db,"sales","target",{name:"New name",nickname:"Alias",phone:"38999999999"},"SALES");
+  await assert.rejects(()=>service.updateUser(db,"sales","target",{phone:"38999999999"},"SALES"),{status:409});
+  const item=await service.updateUser(db,"sales","target",{name:"New name",nickname:"Alias"},"SALES");
   assert.equal(item.name,"New name");
-  assert.equal(saved.phone,"38999999999");
-  assert.equal(Object.keys(saved).length,3);
+  assert.equal(saved.phone,undefined);
+  assert.equal(Object.keys(saved).length,2);
   assert.equal(lookups[0].role,"STUDENT");
   assert.ok(lookups[0].AND.some(where=>where.OR?.some(field=>field.staffAccess?.is===null)));
   const linked=dbTx({student:{findFirst:async()=>student},staffAccess:{findUnique:async()=>({studentId:"target"})}});
@@ -300,7 +301,7 @@ test("role set edits revoke staff session when secondary membership changes; exi
 });
 test("multi-role overview unions commercial and content metrics, and admin permission remains exclusive",async()=>{
   const db={student:{count:async()=>3},enterpriseLead:{count:async()=>2},supportTicket:{count:async()=>4},simulation:{count:async q=>q?.where?.published?7:8}};
-  const result=await service.overview(db,{role:"SALES",roles:["CONTENT","SALES","AFFILIATE"],promoCode:"ONE25",commissionBps:2500});
+  const result=await service.overview(db,{role:"SALES",studentId:"sales-owner",roles:["CONTENT","SALES","AFFILIATE"],promoCode:"ONE25",commissionBps:2500});
   assert.deepEqual(result.roles,["SALES","AFFILIATE","CONTENT"]);
   assert.deepEqual(result.totals,{users:3,institutions:3,leads:2,openSupport:4,simulations:8,published:7});
   assert.equal(result.code,"ONE25");
@@ -348,7 +349,7 @@ test("affiliate membership controls coupon changes while preserving other roles 
   assert.equal(revokes,1);
 });
 test("commercial-content overview and coupon endpoint do not expose any referral compensation",async()=>{
-  const staff={role:"SALES",roles:["SALES","CONTENT"],promoCode:"LEGACYCUPOM",commissionBps:2500,active:true};
+  const staff={role:"SALES",studentId:"sales-owner",roles:["SALES","CONTENT"],promoCode:"LEGACYCUPOM",commissionBps:2500,active:true};
   const result=await service.overview({student:{count:async()=>2},enterpriseLead:{count:async()=>3},supportTicket:{count:async()=>4},simulation:{count:async()=>5}},staff);
   assert.equal(result.code,undefined);
   assert.equal(result.commissionBps,undefined);
@@ -442,4 +443,41 @@ test("contacted commercial proposals convert exactly once and archive without de
   const archived=await service.archiveLead(db,"admin",lead.id);
   assert.ok(archived.archivedAt);assert.equal(archived.status,"CLOSED");
   await assert.rejects(service.convertLead(db,"admin",lead.id,{}),{status:409});
+});
+
+
+test("overview matches visible support queue and separates platform and institutional simulations",async()=>{
+  const supportQueries=[], simulationQueries=[];
+  const db={
+    student:{count:async()=>0}, enterpriseLead:{count:async()=>0}, attempt:{count:async()=>0},
+    staffAccess:{count:async()=>0},
+    affiliateApplication:{count:async q=>{assert.deepEqual(q.where,{status:"PENDING"});return 2;}},
+    advertiserCampaign:{count:async q=>{assert.deepEqual(q.where,{status:"PENDING"});return 3;}},
+    simulation:{count:async query=>{simulationQueries.push(query.where);return query.where.ownerInstitutionId===null?(query.where.published?2:3):7;}},
+    supportTicket:{count:async query=>{supportQueries.push(query.where);return 5;}}
+  };
+  const admin=await service.overview(db,{role:"ADMIN",active:true,studentId:"admin"});
+  assert.equal(admin.totals.simulations,3);
+  assert.equal(admin.totals.published,2);
+  assert.equal(admin.totals.institutionSimulations,7);
+  assert.equal(admin.totals.affiliateApplications,2);
+  assert.equal(admin.totals.advertiserApplications,3);
+  assert.deepEqual(simulationQueries[0],{ownerInstitutionId:null,deletedAt:null});
+  assert.deepEqual(simulationQueries[1],{ownerInstitutionId:null,deletedAt:null,published:true,reviewStatus:"APPROVED"});
+  assert.equal(simulationQueries[2].ownerInstitution.is.deletedAt,null);
+  assert.deepEqual(supportQueries[0].subject.is.OR,[service.actualStudentWhere,{role:"INSTITUTION"}]);
+  assert.deepEqual(supportQueries[0].status,{in:["OPEN","IN_PROGRESS"]});
+  const sales=await service.overview(db,{role:"SALES",studentId:"sales-owner",active:true});
+  assert.equal(sales.totals.openSupport,5);
+  assert.equal(sales.totals.institutionSimulations,undefined);
+  assert.equal(sales.totals.affiliateApplications,undefined);
+  assert.equal(sales.totals.advertiserApplications,undefined);
+  assert.deepEqual(supportQueries[1].subject,supportQueries[0].subject);
+  assert.deepEqual(supportQueries[1].OR,[
+    {status:"OPEN",assigneeId:null,OR:[{refundRequest:{is:null}},{refundRequest:{is:{status:"REQUESTED"}}}]},
+    {status:"IN_PROGRESS",assigneeId:"sales-owner"}
+  ]);
+  await assert.rejects(()=>service.overview(db,{role:"SALES",active:true}),{status:403});
+  const content=await service.overview(db,{role:"CONTENT",active:true,studentId:"content-owner"});
+  assert.deepEqual(content.totals,{simulations:3,published:2});
 });

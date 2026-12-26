@@ -1,0 +1,14 @@
+const {Router}=require("express");
+const {rateLimit}=require("express-rate-limit");
+const service=require("../services/AffiliateApplicationService");
+const {requireStaffRole}=require("../middlewares/staffIdentity");
+const db=()=>require("../db/prisma");
+const publicRoute=Router(),staff=Router();
+const antiSpam=rateLimit({windowMs:60*60*1000,limit:12,standardHeaders:"draft-7",legacyHeaders:false,message:{message:"Muitas solicitações. Tente mais tarde."}});
+const handle=fn=>async(req,res,next)=>{res.set("Cache-Control","no-store");try{await fn(req,res);}catch(error){if(error.status)return res.status(error.status).json({message:error.message});next(error);}};
+publicRoute.post("/",antiSpam,handle(async(req,res)=>res.status(201).json(await service.apply(db(),req.body))));
+publicRoute.post("/status",antiSpam,handle(async(req,res)=>res.json(await service.applicationStatus(db(),req.body?.receipt))));
+staff.get("/affiliate-applications",requireStaffRole("ADMIN"),handle(async(req,res)=>res.json(await service.listApplications(db(),req.query))));
+staff.post("/affiliate-applications/:id/approve",requireStaffRole("ADMIN"),handle(async(req,res)=>res.json(await service.approveApplication(db(),req.user.id,req.params.id,req.body))));
+staff.post("/affiliate-applications/:id/reject",requireStaffRole("ADMIN"),handle(async(req,res)=>res.json(await service.rejectApplication(db(),req.user.id,req.params.id,req.body))));
+module.exports={publicRoute,staff};

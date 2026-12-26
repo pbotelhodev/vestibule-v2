@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import process from "node:process";
 import path from "node:path";
 import assert from "node:assert/strict";
 import { publicPage, PUBLIC_PAGES, SITE_ORIGIN } from "../src/services/publicSeo.js";

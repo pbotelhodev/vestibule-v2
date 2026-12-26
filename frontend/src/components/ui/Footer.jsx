@@ -37,7 +37,9 @@ const footerColumns = [
     title: "Empresa",
     links: [
       { label: "Sobre", href: "/sobre" },
+      { label: "Seja um divulgador", href: "/divulgadores" },
       { label: "Contato", href: "/contato" },
+      { label: "Anuncie conosco", href: "/anunciar" },
       { label: "Ajuda", href: "/ajuda" },
       { label: "Dúvidas frequentes", href: "/#perguntas" },
       { label: "Termos e privacidade", href: "/termos-e-privacidade" },
@@ -75,8 +77,7 @@ const Footer = () => {
             <Logo variant="teal" />
 
             <p className="mt-5 max-w-sm text-sm leading-6 text-slate-500 2xl:max-w-md 2xl:text-base 2xl:leading-7">
-              Simulados online, desempenho em tempo real e trilhas de estudo
-              personalizadas para alunos, escolas e cursinhos.
+              Simulados online, acompanhamento de desempenho e ferramentas de estudo para alunos, escolas e cursinhos.
             </p>
 
             <div className="mt-6 flex items-center justify-center gap-3 lg:justify-start">
@@ -89,10 +90,8 @@ const Footer = () => {
           </div>
 
           {/* Colunas */}
-          <div className="relative min-w-0">
-            <div className="pointer-events-none absolute top-0 right-0 z-10 h-full w-14 bg-linear-to-l from-white to-transparent lg:hidden" />
-
-            <div className="flex gap-4 overflow-x-auto pb-4 pr-10 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:grid lg:grid-cols-4 lg:gap-6 lg:overflow-visible lg:pb-0 lg:pr-0 xl:gap-5 2xl:gap-8">
+          <div className="min-w-0">
+            <div className="grid grid-cols-2 items-start gap-x-3 gap-y-5 sm:gap-x-5 lg:grid-cols-4 lg:gap-6 xl:gap-5 2xl:gap-8">
               {footerColumns.map((column) => (
                 <FooterColumn
                   key={column.title}
@@ -129,7 +128,7 @@ const Footer = () => {
 
 const FooterColumn = ({ title, links }) => {
   return (
-    <div className="min-w-42 rounded-3xl border border-slate-100 bg-white p-5 shadow-sm lg:min-w-0 lg:border-none lg:p-0 lg:shadow-none">
+    <div className="min-w-0 rounded-2xl border border-slate-100 bg-white p-3 sm:p-5 shadow-sm lg:border-none lg:p-0 lg:shadow-none">
       <h3 className="text-sm font-extrabold tracking-tight text-slate-950">
         {title}
       </h3>
@@ -140,12 +139,12 @@ const FooterColumn = ({ title, links }) => {
             <Link
               to={link.href}
               className="
-                group inline-flex items-center gap-2 text-sm font-medium text-slate-500
+                group inline-flex min-w-0 max-w-full items-start wrap-break-word gap-1.5 text-xs font-medium leading-5 text-slate-500 sm:text-sm lg:items-start
                 transition-all duration-300 hover:translate-x-1 hover:text-teal-700
               "
             >
-              <span className="size-1.5 rounded-full bg-teal-300 opacity-0 transition-all duration-300 group-hover:opacity-100" />
-              {link.label}
+              <span aria-hidden="true" className="mt-1.5 hidden size-1.5 shrink-0 rounded-full bg-teal-300 opacity-0 transition-all duration-300 group-hover:opacity-100 lg:block" />
+              <span className="min-w-0 wrap-break-word">{link.label}</span>
             </Link>
           </li>
         ))}

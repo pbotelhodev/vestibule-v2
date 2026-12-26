@@ -1,4 +1,7 @@
 import { digitsOnly } from "./formatters.js";
+// Sandbox checkout is never a production payment path. Future live support must
+// explicitly implement and verify a separate gateway flow.
+export const sandboxPaymentAllowed = (config, method) => config?.environment === "sandbox" && config?.enabled === true && (method === "pix" ? config.pix === true : method === "card" ? config.card === true : method === "pix_automatic" ? config.pixAutomatic === true : false);
 export const checkoutPath = (plan, billing, method, intent) => {
   if (!["pro", "premium"].includes(plan)) return null;
   const base = "/checkout/" + plan;

@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from "react";
 import {createPortal} from "react-dom";
 import {X,LoaderCircle} from "lucide-react";
 const clamp=n=>Math.max(0,Math.min(100,n));
-export function cropGeometry(width,height,zoom,x,y){const side=Math.min(width,height)/zoom;return {side,left:(width-side)*x/100,top:(height-side)*y/100};}
+function cropGeometry(width,height,zoom,x,y){const side=Math.min(width,height)/zoom;return {side,left:(width-side)*x/100,top:(height-side)*y/100};}
 const button="inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50";
 export default function AvatarCropper({source,onCancel,onConfirm,busy=false}){
  const [dimensions,setDimensions]=useState(null),[zoom,setZoom]=useState(1),[x,setX]=useState(50),[y,setY]=useState(50),[error,setError]=useState("");

@@ -16,6 +16,17 @@ test("CPF is consented, encrypted, masked, scoped and removable",async()=>{
  await assert.rejects(()=>b.getForPayment(db,user,{...env,BILLING_CPF_KEY:Buffer.alloc(32,8).toString("base64")}),{status:409});
  assert.equal((await b.removeOwn(db,user,env)).saved,false);
 });
+test("early stacked Pro renewals require manual credit validation before charging an upgrade",async()=>{
+ const time=new Date("2027-01-20T12:00:00.000Z");
+ const student={id:"a",planActive:"PRO",planStartedAt:new Date("2027-01-15T12:00:00.000Z"),planExpiresAt:new Date("2028-02-01T12:00:00.000Z"),planPaidCents:24900};
+ const db={asaasPayment:{findFirst:async({where})=>{
+  assert.equal(where.order.accountId,"a");
+  return {previousTerm:{planActive:"PRO",planExpiresAt:"2027-02-01T12:00:00.000Z",planPaidCents:2490}};
+ }}};
+ assert.equal(await resolveUpgradeCredit(db,student,time),null);
+ const single={...student,planExpiresAt:new Date("2028-01-15T12:00:00.000Z")};
+ assert.ok(await resolveUpgradeCredit({asaasPayment:{findFirst:async()=>({previousTerm:{planActive:"FREE",planExpiresAt:null}})}},single,time)>0);
+});
 test("manual Pro has zero credit only without confirmed invoices",async()=>{
  const student={id:"a",planActive:"PRO",planExpiresAt:null,planStartedAt:null,planPaidCents:null};
  assert.equal(await resolveUpgradeCredit({billingInvoice:{count:async()=>0}},student),0);

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, CheckCircle2, Copy, CreditCard, ExternalLink, LockKeyhole, QrCode, RefreshCw, X } from "lucide-react";
+import { ArrowRight, CheckCircle2, Copy, CreditCard, LockKeyhole, QrCode, RefreshCw, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import api from "../../services/api";
 import { digitsOnly } from "../../services/formatters";
 import { money } from "../../services/pricing";
+import { sandboxPaymentAllowed } from "../../services/checkout";
 
 const action="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#087E76] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#076961] disabled:cursor-not-allowed disabled:opacity-50";
 const secondary="inline-flex min-h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-teal-800 hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-50";
@@ -16,9 +17,6 @@ const pending=order=>Boolean(order?.id)&&!confirmed(order)&&!ended(order);
 const errorText=error=>{const message=error.response?.data?.message;if(typeof message!=="string"||/asaas|sandbox|provedor/i.test(message))return "Não foi possível concluir o pagamento. Confira o status e tente novamente.";return message;};
 const fmtTaxId=value=>{const d=digitsOnly(value).slice(0,11);return d.replace(/^(\d{3})(\d)/,"$1.$2").replace(/^(\d{3}\.\d{3})(\d)/,"$1.$2").replace(/(\d{3})(\d{1,2})$/,(m,l,r)=>d.length>9?l+"-"+r:m);};
 const qrSource=image=>{const value=String(image||"").replace(/^data:image\/png;base64,/,"");return value.length<=300000&&/^[A-Za-z0-9+/=]+$/.test(value)?"data:image/png;base64,"+value:"";};
-function secureHostedUrl(value){
- try{const url=new URL(value);return url.protocol==="https:"&&["sandbox.asaas.com","www.sandbox.asaas.com"].includes(url.hostname)&&!url.username&&!url.password?url.href:null;}catch{return null;}
-}
 function currentOrders(result){return Array.isArray(result)?result:Array.isArray(result?.items)?result.items:Array.isArray(result?.orders)?result.orders:[];}
 
 function PaymentReceipt({order,actionClass}){
@@ -52,12 +50,12 @@ export default function AsaasPaymentModal({open,onClose,plan,method,pricing,mode
  const [savedDocument,setSavedDocument]=useState(null),[useSavedCpf,setUseSavedCpf]=useState(false),[saveBillingCpf,setSaveBillingCpf]=useState(false),[cardNumber,setCardNumber]=useState(""),[expiryMonth,setExpiryMonth]=useState(""),[expiryYear,setExpiryYear]=useState(""),[ccv,setCcv]=useState(""),[installmentCount,setInstallmentCount]=useState(1),[autoPix,setAutoPix]=useState(false),[config,setConfig]=useState(null),[ordersReady,setOrdersReady]=useState(false),[configError,setConfigError]=useState(""),[order,setOrder]=useState(null),[previousRecurrence,setPreviousRecurrence]=useState(null),[payerName,setPayerName]=useState(payerNameDefault),[taxId,setTaxId]=useState(""),[consent,setConsent]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(""),[copied,setCopied]=useState(false),[revision,setRevision]=useState(0);
  const billing=pricing.annual?"annual":"monthly",paymentMethod=method==="card"?"card":billing==="monthly"&&autoPix&&config?.pixAutomatic?"pix_automatic":"pix",recurring=billing==="monthly"&&paymentMethod!=="pix",annualUpgrade=mode==="upgrade"&&pricing.annual;
  const estimate=annualUpgrade?upgradeQuote?.totalDue:null;
- const document=digitsOnly(taxId),matchedMethod=config?.enabled&&(paymentMethod==="card"?config.card:paymentMethod==="pix_automatic"?config.pixAutomatic:config.pix);
+ const document=digitsOnly(taxId),matchedMethod=sandboxPaymentAllowed(config,paymentMethod);
  const validCard=["4539656048392220","5263837253278275","4444444444444444","5184019740373151","4916561358240741"].includes(digitsOnly(cardNumber))&&/^(0[1-9]|1[0-2])$/.test(expiryMonth)&&/^20\d{2}$/.test(expiryYear)&&/^\d{3}$/.test(ccv)&&(document.length===11&&!/^([0-9])\1+$/.test(document)||useSavedCpf&&savedDocument?.saved);
- const createAllowed=ordersReady&&!configError&&matchedMethod&&(!annualUpgrade||upgradeQuote?.confirmed);
+ const createAllowed=ordersReady&&!configError&&matchedMethod&&mode!=="downgrade"&&(!annualUpgrade||upgradeQuote?.confirmed&&upgradeQuote.totalDue>0);
  const orderAmount=Number.isSafeInteger(order?.amountCents)?order.amountCents/100:null;
  const displayTotal=orderAmount??(annualUpgrade?estimate:pricing.total);
- const hostedUrl=secureHostedUrl(order?.hostedUrl),qr=qrSource(order?.qr?.encodedImage),payload=typeof order?.qr?.payload==="string"?order.qr.payload:"";
+ const qr=qrSource(order?.qr?.encodedImage),payload=typeof order?.qr?.payload==="string"?order.qr.payload:"";
  const orderId=order?.id,orderPending=pending(order),effectiveMethod=order?.paymentMethod||paymentMethod,effectiveRecurring=order?.recurring??recurring;
  useEffect(()=>{if(!open)return;let active=true;api.get("/student/billing-document").then(({data})=>{if(active){setSavedDocument(data);setUseSavedCpf(Boolean(data?.saved));setSaveBillingCpf(false);}}).catch(()=>{if(active){setSavedDocument(null);setUseSavedCpf(false);}});return()=>{active=false;};},[open]);
  useEffect(()=>{const node=dialog.current;if(!node)return;if(open&&!node.open)node.showModal();else if(!open&&node.open)node.close();},[open]);
@@ -92,7 +90,7 @@ export default function AsaasPaymentModal({open,onClose,plan,method,pricing,mode
   if(!key.current)key.current=crypto.randomUUID();
   try{
    if(previousRecurrence){const {data:closed}=await api.post(providerPath+"/orders/"+encodeURIComponent(previousRecurrence.id)+"/cancel");if(closed?.id!==previousRecurrence.id||closed.recurrenceStatus!=="CANCELED")throw Error("Não foi possível encerrar a renovação anterior.");setPreviousRecurrence(null);}
-   const {data}=await api.post(providerPath+"/orders",{plan:plan.toLowerCase(),billing,paymentMethod,installmentCount:billing==="annual"&&paymentMethod==="card"?installmentCount:1,code:pricing.couponCode||requestedCoupon||undefined,idempotencyKey:key.current,payerName:payerName.trim(),...(useSavedCpf?{useSavedCpf:true}:{cpfCnpj:document,...(saveBillingCpf?{saveBillingCpf:true}:{})}),...(paymentMethod==="card"?{sandboxCard:{number:digitsOnly(cardNumber),expiryMonth,expiryYear,ccv}}:{}),...(recurring?{consentRecurring:consent}:{})});
+   const {data}=await api.post(providerPath+"/orders",{plan:plan.toLowerCase(),billing,paymentMethod,installmentCount:billing==="annual"&&paymentMethod==="card"?installmentCount:1,expectedAmountCents:Math.round(displayTotal*100),code:pricing.couponCode||requestedCoupon||undefined,idempotencyKey:key.current,payerName:payerName.trim(),...(useSavedCpf?{useSavedCpf:true}:{cpfCnpj:document,...(saveBillingCpf?{saveBillingCpf:true}:{})}),...(paymentMethod==="card"?{sandboxCard:{number:digitsOnly(cardNumber),expiryMonth,expiryYear,ccv}}:{}),...(recurring?{consentRecurring:consent}:{})});
    if(!data?.id)throw Error("Resposta de pagamento inválida.");
    setOrder(data);setCopied(false);
   }catch(error){setError(errorText(error));}
@@ -111,14 +109,15 @@ export default function AsaasPaymentModal({open,onClose,plan,method,pricing,mode
    </div><button type="button" aria-label="Fechar pagamento" onClick={onClose} className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-white hover:bg-white/10"><X size={21}/></button>
   </header>
   <div className="space-y-4 p-5">
-   {config?.enabled&&config.environment==="sandbox"&&<p className="text-xs text-slate-500">Simulação · sem cobrança real. Não use cartão real.</p>}
+   {config?.environment==="sandbox"&&(config.enabled||order)&&<p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900"><strong>Ambiente de simulação.</strong> Não há cobrança real. Utilize somente cartões fictícios autorizados.</p>}
    {pricing.couponDiscount>0&&<p className="text-sm font-semibold text-teal-800">Cupom {pricing.couponCode}: desconto de {money(pricing.couponDiscount)} incluído.</p>}
-   {annualUpgrade&&!upgradeQuote?.confirmed&&<p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">O crédito depende do pagamento anterior. Aguarde a confirmação do valor antes de criar a cobrança.</p>}
-   {mode==="renew"&&<p className="text-xs leading-5 text-slate-600">A renovação anual acrescenta 12 meses ao fim do período já pago.</p>}
-   {mode==="downgrade"&&<p className="text-xs leading-5 text-slate-600">O novo plano começa depois do fim do Premium já pago, conforme as condições confirmadas.</p>}
+   {annualUpgrade&&!upgradeQuote?.confirmed&&<p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">O crédito depende do histórico de pagamentos. Se o saldo não for validado, por exemplo após renovações antecipadas, procure o suporte antes de gerar uma cobrança.</p>}
+   {mode==="renew"&&billing==="annual"&&<p className="text-xs leading-5 text-slate-600">A renovação anual acrescenta 12 meses ao fim do período já pago.</p>}
+   {mode==="downgrade"&&<p className="rounded-xl border border-teal-100 bg-teal-50 p-3 text-xs leading-5 text-teal-900">Você pode contratar o Pro quando seu Premium terminar. Até lá, seu acesso já está garantido.</p>}
+   {annualUpgrade&&upgradeQuote?.confirmed&&upgradeQuote.totalDue===0&&<p className="rounded-xl border border-teal-100 bg-teal-50 p-3 text-xs leading-5 text-teal-900">Seu saldo cobre o upgrade. Entre em contato com o suporte para validá-lo, sem gerar outra cobrança.</p>}
    {configError?<><p role="alert" className="text-sm text-rose-700">{configError}</p><button className={secondary} type="button" onClick={()=>setRevision(n=>n+1)}>Tentar novamente</button></>:(!config||!ordersReady)?<p role="status" className="text-sm text-slate-600">Verificando pagamento…</p>:!matchedMethod&&!order?<p role="status" className="flex gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm leading-6 text-slate-600"><LockKeyhole className="mt-0.5 size-4 shrink-0 text-teal-700"/>Esta forma de pagamento não está disponível para esta conta no momento. Nenhuma cobrança foi realizada.</p>:confirmed(order)?<PaymentReceipt order={order} actionClass={action}/>:ended(order)?<div className="rounded-xl border border-slate-200 bg-slate-50 p-4"><p className="font-bold">Pedido encerrado</p><p className="mt-2 text-sm leading-6 text-slate-600">Este pedido não confirma uma nova assinatura.</p><button type="button" className={secondary+" mt-3"} onClick={newOrder}>Gerar novo pedido</button></div>:orderPending?<div className="space-y-3">
     <p role="status" className="rounded-xl border border-teal-100 bg-teal-50 p-3 text-sm font-semibold text-teal-800">{statusOf(order)==="REVIEW"?"Estamos verificando seu pagamento. Aguarde a confirmação.":"Aguardando confirmação do pagamento."}</p>
-    {effectiveMethod==="card"?<><p className="text-sm leading-6 text-slate-600">Estamos processando seu pagamento. Você pode acompanhar a confirmação nesta tela.</p>{hostedUrl?<a href={hostedUrl} target="_blank" rel="noopener noreferrer" className={action}>Abrir pagamento seguro <ExternalLink size={16}/></a>:<p className="text-sm text-slate-600">A confirmação chegará automaticamente.</p>}</>:<>
+    {effectiveMethod==="card"?<><p className="text-sm leading-6 text-slate-600">Estamos processando seu pagamento. Você pode acompanhar a confirmação nesta tela.</p>{order.legacyHosted?<p role="alert" className="rounded-xl bg-slate-50 p-3 text-sm leading-6 text-slate-700">Este pedido utiliza um fluxo de cartão anterior. Se ainda não pagou, cancele o pedido e gere outro. Se já pagou, atualize seu status antes de continuar.</p>:<p className="text-sm text-slate-600">A confirmação chegará automaticamente.</p>}</>:<>
      <p className="text-sm leading-6 text-slate-600">{effectiveMethod==="pix_automatic"&&effectiveRecurring?"Use o QR Code para autorizar a cobrança mensal.":"Leia o QR Code ou copie e cole o código Pix."}</p>
      {qr?<img src={qr} alt="QR Code do pedido Pix" className="mx-auto aspect-square w-44 rounded-xl border border-slate-200 bg-white p-2"/>:<div className="grid mx-auto aspect-square w-36 place-items-center rounded-xl border border-dashed border-teal-200 bg-teal-50 text-teal-800"><QrCode size={42}/></div>}
      {payload&&<><input aria-label="Código Pix Copia e Cola" readOnly value={payload} onFocus={e=>e.target.select()} className={field}/><button type="button" className={secondary} onClick={copy}><Copy size={16}/>{copied?"Código copiado":"Copiar código Pix"}</button></>}

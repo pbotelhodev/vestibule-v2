@@ -20,17 +20,19 @@ async function commercialMetrics(db,id){
   const institutionsUpdated=auditWhere(id,"INSTITUTION",["UPDATE_INSTITUTION","UPDATE_INSTITUTION_PROFILE"]);
   const leadUpdated=auditWhere(id,"ENTERPRISE_LEAD",["UPDATE_LEAD"]);
   const leadContacted={...leadUpdated,details:{path:["after"],equals:"CONTACTED"}};
+  const leadConverted=auditWhere(id,"ENTERPRISE_LEAD",["CONVERT_LEAD"]);
   const recentWhere={actorStudentId:id,OR:[
     {targetType:"SUPPORT_TICKET",action:{in:["CREATE_SUPPORT_TICKET","UPDATE_SUPPORT_TICKET"]}},
     {targetType:"INSTITUTION",action:{in:["CREATE_INSTITUTION","UPDATE_INSTITUTION","UPDATE_INSTITUTION_PROFILE","ASSIGN_INSTITUTION_SIMULATION","UNASSIGN_INSTITUTION_SIMULATION"]}},
     {targetType:"INSTITUTION_TEAM_MEMBER",action:{in:["CREATE_INSTITUTION_TEAM_MEMBER","UPDATE_INSTITUTION_TEAM_MEMBER"]}},
-    {targetType:"ENTERPRISE_LEAD",action:"UPDATE_LEAD"}
+    {targetType:"ENTERPRISE_LEAD",action:{in:["UPDATE_LEAD","CONVERT_LEAD","ARCHIVE_LEAD"]}}
   ]};
-  const [ticketsCreated,ticketsResolved,created,updated,contacted,leads,events]=await Promise.all([
+  const [ticketsCreated,ticketsResolved,created,updated,contacted,leads,converted,approvalGroups,events]=await Promise.all([
     db.supportTicket.count({where:{createdBy:id}}),
     db.supportTicket.count({where:{updatedBy:id,status:"RESOLVED"}}),
     distinctTargets(db,institutionsCreated),distinctTargets(db,institutionsUpdated),
-    distinctTargets(db,leadContacted),distinctTargets(db,leadUpdated),
+    distinctTargets(db,leadContacted),distinctTargets(db,leadUpdated),distinctTargets(db,leadConverted),
+    db.institutionChangeRequest.groupBy({by:["status"],where:{requestedBy:id},_count:{_all:true}}),
     db.staffAudit.findMany({where:recentWhere,select:selectRecent,orderBy:byRecent,take:recentLimit})
   ]);
   const instIds=[...new Set(events.filter(e=>e.targetType==="INSTITUTION").map(e=>e.targetId))];
@@ -46,7 +48,7 @@ async function commercialMetrics(db,id){
     UPDATE_INSTITUTION:"Instituição atualizada",UPDATE_INSTITUTION_PROFILE:"Perfil institucional atualizado",
     ASSIGN_INSTITUTION_SIMULATION:"Simulado associado à instituição",UNASSIGN_INSTITUTION_SIMULATION:"Associação de simulado removida",
     CREATE_INSTITUTION_TEAM_MEMBER:"Contato institucional cadastrado",UPDATE_INSTITUTION_TEAM_MEMBER:"Contato institucional atualizado",
-    UPDATE_LEAD:"Lead comercial atualizado"
+    UPDATE_LEAD:"Lead comercial atualizado",CONVERT_LEAD:"Solicitação comercial convertida",ARCHIVE_LEAD:"Solicitação comercial arquivada"
   };
   return {metrics:[
     metric("ticketsCreated","Chamados criados",ticketsCreated),
@@ -54,7 +56,9 @@ async function commercialMetrics(db,id){
     metric("institutionsCreated","Instituições cadastradas",created),
     metric("institutionsUpdated","Instituições distintas atualizadas",updated),
     metric("leadsContacted","Leads com contato registrado",contacted),
-    metric("leadsUpdated","Leads distintos atualizados",leads)
+    metric("leadsUpdated","Leads distintos atualizados",leads),
+    metric("leadsConverted","Solicitações comerciais convertidas",converted),
+    ...[["PENDING","Solicitações institucionais pendentes"],["APPROVED","Solicitações institucionais aprovadas"],["REJECTED","Solicitações institucionais rejeitadas"]].map(([status,label])=>metric("institutionRequests"+status,label,approvalGroups.find(group=>group.status===status)?._count._all??0))
   ],recent:events.map(row=>mapAudit(row,titles,descriptions))};
 }
 
@@ -74,9 +78,9 @@ async function contentMetrics(db,id){
   const [createdCount,updatedCount,publishedCount,submissions,pending,approved,rejected,events]=await Promise.all([
     distinctTargets(db,created),distinctTargets(db,updated),distinctTargets(db,published),
     db.staffAudit.count({where:auditWhere(id,"Simulation",["SIMULATION_SUBMIT"])}),
-    db.simulation.count({where:{submittedBy:id,reviewStatus:"PENDING"}}),
-    db.simulation.count({where:{submittedBy:id,reviewStatus:"APPROVED"}}),
-    db.simulation.count({where:{submittedBy:id,reviewStatus:"REJECTED"}}),
+    db.simulation.count({where:{submittedBy:id,reviewStatus:"PENDING",deletedAt:null,ownerInstitutionId:null}}),
+    db.simulation.count({where:{submittedBy:id,reviewStatus:"APPROVED",deletedAt:null,ownerInstitutionId:null}}),
+    db.simulation.count({where:{submittedBy:id,reviewStatus:"REJECTED",deletedAt:null,ownerInstitutionId:null}}),
     db.staffAudit.findMany({where:auditWhere(id,"Simulation",["SIMULATION_CREATE","SIMULATION_UPDATE","SIMULATION_SUBMIT"]),select:selectRecent,orderBy:byRecent,take:recentLimit})
   ]);
   const ids=[...new Set(events.map(e=>e.targetId))];

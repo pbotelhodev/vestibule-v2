@@ -66,7 +66,7 @@ export const userPlansData = [
       "Refazer simulados sem limite",
       "Relatórios avançados de evolução",
       "Recomendações inteligentes de estudo",
-      "Correção de redação com IA",
+      "Prática de redação por temas",
     ],
   },
 ];

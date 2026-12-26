@@ -21,3 +21,14 @@ export function mainSiteUrl(path="/",location=globalThis.location,dev=import.met
 }
 
 export function institutionShortName(name){return String(name??"").trim().split(/\s+/).slice(-2).join(" ");}
+
+/** Redirect the public alias before rendering; never redirect school tenants. */
+export function publicAliasCanonicalUrl(href){
+ try{
+  const url=new URL(href);
+  if(url.hostname!=="www.vestibule.com.br"||!["https:","http:"].includes(url.protocol))return null;
+  url.protocol="https:";url.hostname="vestibule.com.br";url.port="";
+  url.username="";url.password="";
+  return url.href;
+ }catch{return null;}
+}
