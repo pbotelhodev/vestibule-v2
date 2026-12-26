@@ -10,7 +10,6 @@ import { userPlansData } from "../../../services/userPlans";
 
 import { getPlanExpiry } from "../../../services/planExpiry";
 import StudentSupportPanel from "./StudentSupportPanel";
-import EmailChangeButton from "../../../components/ui/EmailChangeButton";
 import ProfileAddressCard from "../../../components/ui/ProfileAddressCard";
 import api from "../../../services/api";
 import InstitutionAccountsCard from "./InstitutionAccountsCard";
@@ -74,20 +73,20 @@ export default function StudentProfile(){
       </header>
       {message && <div role="status" className={`rounded-xl border p-3 text-sm font-medium ${message.success?"border-emerald-100 bg-emerald-50 text-emerald-700":"border-rose-100 bg-rose-50 text-rose-700"}`}>{message.text}</div>}
       <div className="grid items-stretch gap-3 xl:grid-cols-2">
-        <form className={cardClass+ " flex flex-col justify-between"} onSubmit={e=>save(e,{name:name.trim(),nickname:nickname.trim() || null})}>
+        <form className={cardClass+ " flex flex-col"} onSubmit={e=>save(e,{name:name.trim(),nickname:nickname.trim() || null})}>
           <div className="flex items-center gap-3"><UserRound className={`size-5 shrink-0 ${theme.color}`} aria-hidden="true"/><div><h2 className="text-lg font-bold text-blue-950">Dados pessoais</h2><p className="text-xs text-slate-500">Edite seus dados de identificação.</p></div></div>
-          <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/60 p-3"><p className="mb-2 text-xs font-semibold text-slate-600">Foto de perfil</p><ImageUpload api={api} endpoint="/student/media/avatar" value={student.avatarUrl||""} onChange={url=>setStudent(prev=>({...prev,avatarUrl:url||null}))} disabled={busy}/></div>
-          <div className="mt-4 grid flex-1 content-center gap-3 sm:grid-cols-2">
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-slate-100 pb-3"><p className="text-xs font-semibold text-slate-600">Foto de perfil</p><ImageUpload api={api} endpoint="/student/media/avatar" value={student.avatarUrl||""} onChange={url=>setStudent(prev=>({...prev,avatarUrl:url||null}))} disabled={busy}/></div>
+          <div className="mt-3 grid items-start gap-x-3 gap-y-3 sm:grid-cols-2">
             <label className="text-xs font-semibold text-slate-600">Nome completo<input className={inputClass} value={name} onChange={e=>setName(e.target.value)} required minLength={2} maxLength={120}/></label>
             <label className="text-xs font-semibold text-slate-600">Como quer ser chamado<input className={inputClass} value={nickname} onChange={e=>setNickname(e.target.value)} maxLength={60} autoComplete="nickname" placeholder="Ex.: Juninho"/><span className="mt-1 block font-normal text-slate-500">Seu apelido aparecerá no painel e no ranking.</span></label>
-            <PhoneVerificationCard phone={student.phone} onVerified={data=>setStudent(prev=>({...prev,phone:data.phone}))}/>
-            <div><label className="block text-xs font-semibold text-slate-600">E-mail<input className={inputClass+" bg-slate-50"} readOnly value={student.email} type="email"/></label><EmailVerificationCard student={student} setStudent={setStudent}/><EmailChangeButton api={api} endpoint="/student/email-change"/></div>
+            <PhoneVerificationCard phone={student.phone} variant="profile" onVerified={data=>setStudent(prev=>({...prev,phone:data.phone}))}/>
+            <EmailVerificationCard student={student} setStudent={setStudent} compact showChange inline/>
           </div>
           <button type="submit" disabled={busy} className={`mt-4 inline-flex w-fit items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60 ${theme.button}`}><Save className="size-4"/> Salvar dados</button>
         </form>
-        <article className={cardClass+" flex flex-col"}>
+        <article className={cardClass+" flex flex-col self-start"}>
           <h2 className="flex items-center gap-2 text-lg font-bold text-blue-950"><ShieldCheck className={`size-5 ${theme.color}`}/> Informações da conta</h2>
-          <dl className="mt-3 flex flex-1 flex-col justify-center divide-y divide-slate-100 text-sm">
+          <dl className="mt-3 divide-y divide-slate-100 text-sm">
             {[["Estado",student.status==="ACTIVE"?"Conta ativa":student.status],["Verificação de e-mail",student.emailVerifiedAt?"Verificado":"Não verificado"],["Tipo de estudante",student.studentType==="INDIVIDUAL"?"Individual":"Institucional"],["Cadastro",formatDate(student.createdAt)],["Último acesso",formatDate(student.lastLoginAt)]].map(([label,val])=><div key={label} className="flex items-center justify-between gap-3 py-2.5"><dt className="text-slate-500">{label}</dt><dd className="min-w-0 wrap-break-word text-right font-semibold text-blue-950">{val}</dd></div>)}
           </dl>
         </article>
