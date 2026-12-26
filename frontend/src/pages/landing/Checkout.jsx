@@ -234,7 +234,7 @@ export default function Checkout() {
                   </label>
                 ))}
               </div>
-              <p className="mt-4 flex items-start gap-2 text-xs leading-5 text-slate-500 lg:mt-2"><LockKeyhole className="mt-0.5 size-3.5 shrink-0"/> Os dados do cartão serão tratados exclusivamente pelo provedor de pagamentos.</p>
+              <p className="mt-4 flex items-start gap-2 text-xs leading-5 text-slate-500 lg:mt-2"><LockKeyhole className="mt-0.5 size-3.5 shrink-0"/> Pagamento protegido. Seu acesso será liberado após a confirmação.</p>
             </fieldset>
             {plan==="pro"&&<div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-200 bg-teal-50/70 p-4"><div className="min-w-0 flex-1 text-left"><p className="text-sm font-bold text-[#073D3B]">Vá ainda mais longe com o Premium</p><p className="mt-1 text-xs leading-5 text-slate-600">Redação com IA quando disponível, revisão inteligente e liberdade para refazer simulados.</p></div><Link to={withReferral(checkoutPath("premium",billing,method),requestedCoupon)} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1 rounded-lg bg-[#087E76] px-3 text-xs font-bold text-white hover:bg-[#076961]">Ver Premium <ArrowRight className="size-3.5"/></Link></div>}
             </section>
