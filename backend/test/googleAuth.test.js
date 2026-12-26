@@ -122,3 +122,15 @@ test("existing unverified profiles are linked only after the shared password is 
  assert.equal(owner.googleId,identity.sub);assert.ok(owner.emailVerifiedAt);assert.ok(school.emailVerifiedAt);
  assert.equal(linked.choices.length,2);assert.equal(rows.length,2);
 });
+
+test("school-only deactivation preserves the verified Google identity for other active profiles",async()=>{
+ const identity={sub:"google",email:"qa@gmail.com"};
+ const owner={id:"school",email:identity.email,role:"STUDENT",accountScope:"SCHOOL:a",status:"SUSPENDED",statusReason:"INSTITUTION",deletedAt:null,googleId:identity.sub,passwordHash:"shared"};
+ const personal={...owner,id:"personal",accountScope:"PERSONAL",status:"ACTIVE",statusReason:null,googleId:null,emailVerifiedAt:new Date()};
+ const db={student:{findUnique:async()=>owner}};
+ assert.equal((await google.find(db,identity)).linked.id,owner.id);
+ assert.deepEqual(google.trustedProfiles([owner,personal],owner,identity).map(row=>row.id),[personal.id]);
+ const protectedOwner={...owner,statusReason:"SECURITY",updatedAt:new Date()};
+ process.env.JWT_SECRET="institution-portal-test-secret-with-more-than-32-bytes";
+ await assert.rejects(google.find({student:{findUnique:async()=>protectedOwner}},identity),e=>e.statusCode===403);
+});

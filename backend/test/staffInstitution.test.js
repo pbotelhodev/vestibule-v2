@@ -97,14 +97,14 @@ test("assignment requires published catalog entry and unassignment never deletes
 });
 test("all dossier routes enforce staff role guard and reject other roles",async()=>{
  const router=require("../src/routes/StaffInstitutionRoute");
- assert.equal(router.stack.filter(l=>l.route).length,14);
+ assert.equal(router.stack.filter(l=>l.route).length,15);
  for(const layer of router.stack.filter(l=>l.route)){
    const gate=layer.route.stack[0].handle;
    for(const role of ["ADMIN","SALES","AFFILIATE","CONTENT",null]){
      for(const active of [true,false]){
        let passed=false,status;
        await gate({staff:role?{role,active}:null},{status(n){status=n;return this;},json(){return this;}},()=>{passed=true;});
-       const allowed=(layer.route.path.endsWith("/membership-requests/:requestId")||layer.route.path.endsWith("/unlink-institution"))?["ADMIN"]:["ADMIN","SALES"];
+       const allowed=(layer.route.path.endsWith("/membership-requests/:requestId")||layer.route.path.endsWith("/unlink-institution")||layer.route.path.endsWith("/students/:studentId/status"))?["ADMIN"]:["ADMIN","SALES"];
        assert.equal(passed,active&&allowed.includes(role),layer.route.path);
        if(!passed)assert.equal(status,403);
      }
@@ -135,4 +135,19 @@ test("master is protected from demotion, deactivation and commercial edits",asyn
  const other={...master,id:"manager",isMaster:false,role:"MANAGER"};
  const db2=dbFor({institutionTeamMember:{findFirst:async()=>other,update:async()=>{throw Error("promotion bypass");}}});
  await assert.rejects(svc.updateTeamMember(db2,admin,"school","manager",{role:"ADMIN"}),{status:403});
+});
+
+test("administrator changes only approved school's student ACTIVE/SUSPENDED state and revokes scoped sessions",async()=>{
+ let current="ACTIVE",saved,audited,sessionIds=[],grantIds=[],seen;
+ const tx={student:{findFirst:async({where})=>{if(where.role==="INSTITUTION")return institution;seen=where;return where.id==="learner"&&where.status===current?{id:"learner",status:current}:null;},findMany:async()=>[{id:"school"}],updateMany:async({where,data})=>{assert.deepEqual(where,seen);saved=data;current=data.status;return {count:1};}},studentSession:{deleteMany:async q=>sessionIds.push(q.where.studentId)},studentLoginGrant:{deleteMany:async q=>grantIds.push(q.where.studentId)},staffAudit:{create:async q=>{audited=q.data;}}};
+ const db={$transaction:async(fn,q)=>{assert.equal(q.isolationLevel,"Serializable");return fn(tx);}};
+ await assert.rejects(svc.setStudentStatus(db,sales,"school","learner",{status:"SUSPENDED"}),{status:403});
+ for(const status of ["DELETED","PENDING"])await assert.rejects(svc.setStudentStatus(db,admin,"school","learner",{status}),{status:400});
+ await assert.rejects(svc.setStudentStatus(db,admin,"school","unrelated",{status:"SUSPENDED"}),{status:404});
+ current="PENDING";await assert.rejects(svc.setStudentStatus(db,admin,"school","learner",{status:"ACTIVE"}),{status:404});
+ current="ACTIVE";assert.deepEqual(await svc.setStudentStatus(db,admin,"school","learner",{status:"SUSPENDED",reason:"REVIEW"}),{id:"learner",status:"SUSPENDED",statusReason:"REVIEW"});
+ assert.equal(seen.accountScope,"SCHOOL:school");assert.equal(seen.deletedAt,null);assert.deepEqual(seen.membershipApplications,{some:{institutionId:"school",status:"APPROVED"}});
+ assert.deepEqual(saved,{status:"SUSPENDED",statusReason:"REVIEW"});assert.equal(audited.details.institutionId,"school");
+ await svc.setStudentStatus(db,admin,"school","learner",{status:"ACTIVE"});assert.deepEqual(saved,{status:"ACTIVE",statusReason:null});
+ assert.deepEqual(sessionIds,["learner","learner"]);assert.deepEqual(grantIds,sessionIds);
 });

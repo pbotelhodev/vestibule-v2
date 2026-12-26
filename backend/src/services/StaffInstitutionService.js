@@ -122,6 +122,28 @@ async function listStudents(db,staff,id,query={}){
       planActive:effectivePlan(s).toUpperCase(),planExpiresAt:s.planExpiresAt,createdAt:s.createdAt,lastLoginAt:s.lastLoginAt,attemptCount:counts.get(s.id)||0})),total,p);
   });
 }
+async function setStudentStatus(db,staff,institutionId,studentId,input){
+  guard(staff);if(!hasStaffRole(staff,"ADMIN"))throw fail("Somente a administração pode alterar o status do aluno.",403);
+  const body=pickInput(input,["status","reason"]);
+  if(!["ACTIVE","SUSPENDED"].includes(body.status))throw fail("Status inválido.");
+  const reason=body.status==="SUSPENDED"?(body.reason||"INSTITUTION"):null;
+  if(body.status==="SUSPENDED"&&(!["INSTITUTION","REVIEW","SECURITY","TERMS","REQUEST"].includes(reason)||!require("./accountStatusReasons").reasonText("SUSPENDED",reason)))throw fail("Motivo inválido.");
+  if(body.status==="ACTIVE"&&body.reason!=null)throw fail("Não informe motivo ao reativar.");
+  return writeTx(db,async tx=>{
+    const institution=await institutionById(tx,institutionId);
+    if(!institution.institutionCode)throw fail("Instituição sem código válido.",409);
+    const scope=await studentsScope(tx,institution);
+    const where={...scope,id:idValue(studentId),staffAccess:{is:null},membershipApplications:{some:{institutionId:institution.id,status:"APPROVED"}},status:body.status==="ACTIVE"?"SUSPENDED":"ACTIVE"};
+    const current=await tx.student.findFirst({where,select:{id:true,status:true}});
+    if(!current)throw fail("Aluno não encontrado, vínculo não aprovado ou status incompatível.",404);
+    const updated=await tx.student.updateMany({where,data:{status:body.status,statusReason:reason}});
+    if(updated.count!==1)throw fail("A conta foi alterada. Atualize e tente novamente.",409);
+    await tx.studentSession.deleteMany({where:{studentId:current.id}});
+    await tx.studentLoginGrant.deleteMany({where:{studentId:current.id}});
+    await audit(tx,staff,"UPDATE_INSTITUTION_STUDENT_STATUS","STUDENT",current.id,{institutionId:institution.id,previousStatus:current.status,status:body.status,reason});
+    return {id:current.id,status:body.status,statusReason:reason};
+  });
+}
 const toSimulation=(row,assignments,counts)=>({owned:!!row.ownerInstitutionId,id:row.id,publicId:row.publicId,title:row.title,subject:row.subject,requiredPlan:row.requiredPlan,published:row.published,
   assigned:assignments.has(row.id),assignedAt:assignments.get(row.id)??null,attemptCount:counts.get(row.id)||0});
 async function listSimulations(db,staff,id,query={}){
@@ -308,4 +330,4 @@ async function unassignSimulation(db,staff,id,simulationId){
     return {unassigned:result.count>0};
   });
 }
-module.exports={getDetail,listStudents,listSimulations,listCatalog,listTeam,updateProfile,createTeamMember,updateTeamMember,assignSimulation,unassignSimulation,profilePatch,pageQuery,institutionAttemptStats};
+module.exports={getDetail,listStudents,setStudentStatus,listSimulations,listCatalog,listTeam,updateProfile,createTeamMember,updateTeamMember,assignSimulation,unassignSimulation,profilePatch,pageQuery,institutionAttemptStats};

@@ -15,7 +15,7 @@ function fixture(){
  const passwordHash=bcrypt.hashSync("TestPassword123",4);
  const members=[{id:"admin-a",institutionId:"school-a",name:"Admin Alpha",role:"ADMIN",email:"admin@example.invalid",active:true,subjects:[],passwordHash},{id:"manager-a",institutionId:"school-a",name:"Manager Alpha",role:"MANAGER",email:"manager@example.invalid",active:true,subjects:[],passwordHash},{id:"teacher-a",institutionId:"school-a",name:"Teacher Alpha",role:"TEACHER",email:"teacher@example.invalid",active:true,subjects:["MATEMATICA"],passwordHash},{id:"teacher-b",institutionId:"school-b",name:"Teacher Beta",role:"TEACHER",email:"teacher@example.invalid",active:true,subjects:["FISICA"],passwordHash}];
  const profile={institutionId:"school-a",planStatus:"ACTIVE",seatLimit:4,planStartsAt:new Date(Date.now()-86400000),planEndsAt:new Date(Date.now()+86400000),pricePerStudentCents:1700,billingCycle:"monthly",moduleIds:["simulados","simulados_proprios","relatorios"],brandColor:"teal",logoUrl:"/school-logo"};
- const students=[{id:"student-a",role:"STUDENT",name:"Student Alpha",email:"student-a@example.invalid",phone:"31999999999",status:"ACTIVE",deletedAt:null,studentType:"INSTITUTIONAL",accountScope:"SCHOOL:school-a",institutionCode:"alpha",planActive:"PREMIUM"},{id:"student-b",role:"STUDENT",name:"Student Beta",email:"student-b@example.invalid",status:"ACTIVE",deletedAt:null,studentType:"INSTITUTIONAL",accountScope:"SCHOOL:school-b",institutionCode:"beta"},{id:"applicant",role:"STUDENT",name:"Applicant",email:"applicant@example.invalid",status:"ACTIVE",deletedAt:null,studentType:"INDIVIDUAL",accountScope:"SCHOOL:school-a",institutionCode:null}];
+ const students=[{id:"student-a",role:"STUDENT",name:"Student Alpha",email:"student-a@example.invalid",phone:"31999999999",status:"ACTIVE",statusReason:null,deletedAt:null,studentType:"INSTITUTIONAL",accountScope:"SCHOOL:school-a",institutionCode:"alpha",planActive:"PREMIUM"},{id:"student-b",role:"STUDENT",name:"Student Beta",email:"student-b@example.invalid",status:"ACTIVE",deletedAt:null,studentType:"INSTITUTIONAL",accountScope:"SCHOOL:school-b",institutionCode:"beta"},{id:"applicant",role:"STUDENT",name:"Applicant",email:"applicant@example.invalid",status:"ACTIVE",deletedAt:null,studentType:"INDIVIDUAL",accountScope:"SCHOOL:school-a",institutionCode:null}];
  const memberships=[{id:"approved-a",institutionId:"school-a",studentId:"student-a",status:"APPROVED"},{id:"approved-b",institutionId:"school-b",studentId:"student-b",status:"APPROVED"},{id:"request-a",institutionId:"school-a",studentId:"applicant",status:"PENDING"},{id:"request-b",institutionId:"school-b",studentId:"applicant",status:"PENDING"}];
  let sessions=[],audits=[],calls=[],counter=0;
  const filterMembers=where=>members.filter(x=>Object.entries(where).every(([k,v])=>matches(x[k],v)));
@@ -39,6 +39,8 @@ function fixture(){
     create:async({data})=>{const row={id:"created-"+(++counter),deletedAt:null,...data};students.push(row);return Object.fromEntries(Object.entries(row).filter(([k])=>k!=="passwordHash"));},
     updateMany:async({where,data})=>{const rows=filterStudents(where);rows.forEach(row=>Object.assign(row,data));return {count:rows.length};}
   },
+  studentSession:{deleteMany:async({where})=>{calls.push(["studentSession.deleteMany",where]);return {count:1};}},
+  studentLoginGrant:{deleteMany:async({where})=>{calls.push(["studentLoginGrant.deleteMany",where]);return {count:1};}},
   institutionTeamMember:{
    findMany:async({where})=>filterMembers(where),findFirst:async({where})=>filterMembers(where)[0]||null,count:async({where})=>filterMembers(where).length,
    create:async({data})=>{const item={id:"member-"+(++counter),...data};members.push(item);return item;},
@@ -197,4 +199,28 @@ test("director is protected from supervisors and coordinators but master can man
  }
  const result=await people.updateTeamMember(f.db,f.admin,f.manager.id,{active:false});
  assert.equal(result.item.active,false);assert.equal(result.item.jobTitle,"DIRECTOR");
+});
+
+test("manager can deactivate and reactivate an approved school student without losing enrollment or personal data",async()=>{
+ const f=fixture(),school=f.students.find(s=>s.id==="student-a"),membership=f.memberships.find(m=>m.id==="approved-a");
+ const personal={...school,id:"personal-a",accountScope:"PERSONAL",studentType:"INDIVIDUAL",institutionCode:null,planActive:"PREMIUM"};
+ f.students.push(personal);
+ await assert.rejects(people.changeStudentStatus(f.db,f.teacher,school.id,{status:"SUSPENDED",expectedStatus:"ACTIVE"}),{status:403});
+ await assert.rejects(people.changeStudentStatus(f.db,f.manager,"student-b",{status:"SUSPENDED",expectedStatus:"ACTIVE"}),{status:404});
+ await assert.rejects(people.changeStudentStatus(f.db,f.manager,personal.id,{status:"SUSPENDED",expectedStatus:"ACTIVE"}),{status:404});
+ assert.equal((await people.overview(f.db,f.manager)).billing.billableStudents,1);
+ const result=await people.changeStudentStatus(f.db,f.manager,school.id,{status:"SUSPENDED",expectedStatus:"ACTIVE"});
+ assert.equal(result.status,"SUSPENDED");assert.equal(school.statusReason,"INSTITUTION");assert.equal(school.institutionCode,"alpha");assert.equal(membership.status,"APPROVED");
+ assert.equal(personal.status,"ACTIVE");assert.equal(personal.planActive,"PREMIUM");
+ assert.equal((await people.overview(f.db,f.manager)).billing.billableStudents,0);
+ assert.ok(f.calls.some(([method,where])=>method==="studentSession.deleteMany"&&where.studentId===school.id));
+ assert.ok(f.calls.some(([method,where])=>method==="studentLoginGrant.deleteMany"&&where.studentId===school.id));
+ assert.equal(f.audits.at(-1).action,"DEACTIVATE_PORTAL_STUDENT");
+ await assert.rejects(people.changeStudentStatus(f.db,f.manager,school.id,{status:"SUSPENDED",expectedStatus:"ACTIVE"}),{status:409});
+ const activated=await people.changeStudentStatus(f.db,f.manager,school.id,{status:"ACTIVE",expectedStatus:"SUSPENDED"});
+ assert.equal(activated.status,"ACTIVE");assert.equal(school.statusReason,null);assert.equal((await people.overview(f.db,f.manager)).billing.billableStudents,1);
+ school.status="SUSPENDED";school.statusReason="SECURITY";
+ await assert.rejects(people.changeStudentStatus(f.db,f.manager,school.id,{status:"ACTIVE",expectedStatus:"SUSPENDED"}),{status:403});
+ school.status="DELETED";school.deletedAt=new Date();
+ await assert.rejects(people.changeStudentStatus(f.db,f.manager,school.id,{status:"ACTIVE",expectedStatus:"SUSPENDED"}),{status:404});
 });

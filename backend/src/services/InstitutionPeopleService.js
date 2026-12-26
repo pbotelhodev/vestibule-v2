@@ -63,7 +63,7 @@ function boolValue(value){if(typeof value!=="boolean")throw fail("Situação inv
 function mayManageRole(ctx,role){
  assertManager(ctx);return ctx.member.role==="ADMIN"&&ctx.member.isMaster===true&&["TEACHER","MANAGER"].includes(role);
 }
-const institutionStudentWhere=ctx=>({role:"STUDENT",status:{not:"DELETED"},deletedAt:null,studentType:"INSTITUTIONAL",institutionCode:{equals:ctx.institution.institutionCode,mode:"insensitive"},membershipApplications:{some:{institutionId:ctx.institution.id,status:"APPROVED"}}});
+const institutionStudentWhere=ctx=>({role:"STUDENT",accountScope:"SCHOOL:"+ctx.institution.id,status:{not:"DELETED"},deletedAt:null,studentType:"INSTITUTIONAL",institutionCode:{equals:ctx.institution.institutionCode,mode:"insensitive"},membershipApplications:{some:{institutionId:ctx.institution.id,status:"APPROVED"}}});
 const {billableStudentWhere,billingProjection}=require("./institutionBilling");
 function visibleStudent(row,isManager){
  if(isManager)return row;
@@ -242,13 +242,33 @@ async function unlinkStudent(db,actor,id,input){
   return {unlinked:true,studentId:id};
  });
 }
+const mayChangeStudentStatus=row=>row.status==="ACTIVE"||row.status==="SUSPENDED"&&[null,undefined,"INSTITUTION"].includes(row.statusReason);
+async function changeStudentStatus(db,actor,id,input){
+ assertId(id);const body=pick(input,["status","expectedStatus"],{requireFields:true});
+ if(!["ACTIVE","SUSPENDED"].includes(body.status)||!["ACTIVE","SUSPENDED"].includes(body.expectedStatus)||body.status===body.expectedStatus)throw fail("Situação inválida.");
+ return transaction(db,async tx=>{
+  const ctx=await live(tx,actor);assertManager(ctx);
+  const where={id,...institutionStudentWhere(ctx)};
+  const row=await tx.student.findFirst({where,select:{id:true,status:true,statusReason:true,accountScope:true}});
+  if(!row)throw fail("Aluno não encontrado nesta instituição.",404);
+  if(!mayChangeStudentStatus(row))throw fail("Esta situação deve ser analisada pelo suporte Vestibule.",403);
+  if(row.status!==body.expectedStatus)throw fail("A situação do estudante mudou. Atualize e tente novamente.",409);
+  const statusReason=body.status==="SUSPENDED"?"INSTITUTION":null;
+  const result=await tx.student.updateMany({where:{...where,status:body.expectedStatus,statusReason:row.statusReason??null},data:{status:body.status,statusReason}});
+  if(result.count!==1)throw fail("A situação do estudante mudou. Atualize e tente novamente.",409);
+  await tx.studentSession.deleteMany({where:{studentId:id}});
+  await tx.studentLoginGrant.deleteMany({where:{studentId:id}});
+  await audit(tx,ctx,body.status==="ACTIVE"?"REACTIVATE_PORTAL_STUDENT":"DEACTIVATE_PORTAL_STUDENT","STUDENT",id,{previousStatus:row.status,status:body.status,statusReason});
+  return {id,status:body.status,canChangeStatus:true};
+ });
+}
 async function studentDetail(db,actor,id,query={}){
  assertId(id);const p=pageQuery(query);
  return readTx(db,async tx=>{
   const ctx=await live(tx,actor);assertViewingStudents(ctx);const isManager=manager(ctx);
-  const row=await tx.student.findFirst({where:{id,...institutionStudentWhere(ctx),...(!isManager?{status:"ACTIVE"}:{})},select:{...studentSelect,...(isManager?{personalAddress:{select:{data:true}}}:{})}});
+  const row=await tx.student.findFirst({where:{id,...institutionStudentWhere(ctx),...(!isManager?{status:"ACTIVE"}:{})},select:{...studentSelect,...(isManager?{statusReason:true,personalAddress:{select:{data:true}}}:{})}});
   if(!row)throw fail("Aluno não encontrado nesta instituição.",404);
-  const item={...visibleStudent(row,isManager),...(isManager?{address:row.personalAddress?.data??null}:{})};
+  const item={...visibleStudent(row,isManager),...(isManager?{address:row.personalAddress?.data??null,canChangeStatus:mayChangeStudentStatus(row)}:{})};
   const hasReports=reportsEnabled(ctx),where={studentId:id,institutionId:ctx.institution.id,deletedAt:null,simulation:subjectScope(ctx)};
   if(!hasReports)return {item,reportsAvailable:false,attempts:paginate([],0,p)};
   const [rows,total]=await Promise.all([
@@ -286,4 +306,4 @@ async function setPlatformMemberCredentials(db,staff,institutionId,id,input){
   return {item:publicMember(item)};
  });
 }
-module.exports={overview,listTeam,teamMemberDetail,updateOwnProfile,createTeamMember,updateTeamMember,listStudents,createStudent,listMemberships,reviewMembership,unlinkStudent,studentDetail,getPlatformMemberCredentials,setPlatformMemberCredentials,subjectsValue,institutionStudentWhere};
+module.exports={overview,listTeam,teamMemberDetail,updateOwnProfile,createTeamMember,updateTeamMember,listStudents,createStudent,listMemberships,reviewMembership,unlinkStudent,changeStudentStatus,studentDetail,getPlatformMemberCredentials,setPlatformMemberCredentials,subjectsValue,institutionStudentWhere};

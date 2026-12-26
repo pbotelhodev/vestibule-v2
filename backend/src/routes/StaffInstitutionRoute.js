@@ -28,6 +28,7 @@ router.post(base+"/students/:studentId/password-reset",staffOnly,schoolResetLimi
   if(!institution?.institutionCode) return res.status(404).json({message:"Instituição indisponível."});
   res.status(202).json(await require("../services/StudentEmailTokenService").requestStaffReset(client,req.staff,req.params.studentId,institution.institutionCode));
 }));
+router.patch(base+"/students/:studentId/status",requireStaffRole("ADMIN"),handle(async(req,res)=>res.json(await service.setStudentStatus(db(),req.staff,req.params.id,req.params.studentId,req.body))));
 router.get(base+"/simulations",staffOnly,handle(async(req,res)=>res.json(await service.listSimulations(db(),req.staff,req.params.id,req.query))));
 router.get(base+"/catalog",staffOnly,handle(async(req,res)=>res.json(await service.listCatalog(db(),req.staff,req.params.id,req.query))));
 router.get(base+"/team",staffOnly,handle(async(req,res)=>res.json(await service.listTeam(db(),req.staff,req.params.id,req.query))));

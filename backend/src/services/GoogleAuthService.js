@@ -81,7 +81,9 @@ async function find(db,identity){
  const linked=await db.student.findUnique({where:{googleId:identity.sub}});
  if(linked){
   if(linked.email.toLowerCase()!==identity.email||!learner(linked))throw fail("Não foi possível acessar essa conta Google. Use o atendimento.",403);
-  checkAccount(linked);
+  // School access is independently managed. The verified Google identity can still
+  // reach another proven active profile, but never the disabled school profile.
+  if(!(linked.accountScope.startsWith("SCHOOL:")&&linked.status==="SUSPENDED"&&linked.statusReason==="INSTITUTION"&&!linked.deletedAt))checkAccount(linked);
   return {linked};
  }
  const existing=await db.student.findFirst({where:{...emailWhere(identity.email),accountScope:PERSONAL,role:"STUDENT"}});
@@ -199,7 +201,7 @@ async function complete(db,input,c=config()){
    const verified=p.flow==="signup"&&(phone.smsReady()||input.phoneProof)?await phone.redeemProof(tx,phone.signupBinding(identity.email,scope),input.phoneProof):null;
    const passwordHash=account.linked?.passwordHash||await bcrypt.hash(random(),12);
    const moveToPersonal=scope===PERSONAL&&account.linked&&account.linked.accountScope!==PERSONAL;
-   if(moveToPersonal){const result=await tx.student.updateMany({where:{id:account.linked.id,googleId:identity.sub,email:identity.email,status:"ACTIVE",deletedAt:null},data:{googleId:null}});if(result.count!==1)throw fail("A conta mudou. Entre novamente.",409);}
+   if(moveToPersonal){const result=await tx.student.updateMany({where:{id:account.linked.id,googleId:identity.sub,email:identity.email,status:account.linked.status,statusReason:account.linked.statusReason??null,deletedAt:null},data:{googleId:null}});if(result.count!==1)throw fail("A conta mudou. Entre novamente.",409);}
    const created=await tx.student.create({data:{name,email:identity.email,emailVerifiedAt:new Date(),googleId:p.flow==="signup"||moveToPersonal?identity.sub:null,authProvider:"GOOGLE",passwordHash,accountScope:scope,...legal}});
    if(target.school)await requestInstitutionWithin(tx,created.id,target.school.institutionCode);
    if(verified){displaced=await phone.claim(tx,phone.owner("STUDENT",created.id),verified);}

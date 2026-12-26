@@ -3,7 +3,7 @@ const {activeInstitutionContract}=require("./institutionContract");
 // The proposal quantity (legacy seatLimit field) is informational, not a cap or a minimum charge.
 function billableStudentWhere(institution){
  if(!institution?.id||!institution.institutionCode)return {id:{in:[]}};
- return {role:"STUDENT",status:"ACTIVE",deletedAt:null,studentType:"INSTITUTIONAL",institutionCode:{equals:institution.institutionCode,mode:"insensitive"},membershipApplications:{some:{institutionId:institution.id,status:"APPROVED"}}};
+ return {role:"STUDENT",accountScope:"SCHOOL:"+institution.id,status:"ACTIVE",deletedAt:null,studentType:"INSTITUTIONAL",institutionCode:{equals:institution.institutionCode,mode:"insensitive"},membershipApplications:{some:{institutionId:institution.id,status:"APPROVED"}}};
 }
 function billingProjection(profile,billableStudents,now=new Date(),institutionActive=true){
  if(!Number.isSafeInteger(billableStudents)||billableStudents<0)throw new Error("Contagem de alunos inválida.");

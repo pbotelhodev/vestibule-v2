@@ -6,6 +6,7 @@ const reasons=Object.freeze({
     REVIEW:"Aguardando análise da equipe de suporte."
   }),
   SUSPENDED:Object.freeze({
+    INSTITUTION:"Seu acesso ao ambiente escolar está desativado. Procure a equipe da sua instituição para orientações.",
     SECURITY:"Acesso suspenso temporariamente para verificação de segurança.",
     TERMS:"Acesso suspenso para análise do cumprimento dos termos de uso.",
     PAYMENT:"Acesso suspenso por pendência financeira.",
