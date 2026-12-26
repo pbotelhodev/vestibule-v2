@@ -138,10 +138,11 @@ test("webhook route refuses missing authentication before database or API access
  assert.equal(status,401);
 });
 
-test("new checkout requires verified phone when SMS is configured, before provider writes",async()=>{
- const f=fixture(),api=mockPix(),phoneVerification={smsReady:()=>true,owner:(kind,id)=>({kind,id}),status:async(tx,owner)=>{assert.equal(owner.id,user.id);return {verified:false};}};
- await assert.rejects(()=>svc.createOrder(f.db,user,input,{env,api,now,phoneVerification}),{status:403});
- assert.equal(api.calls.length,0);
+test("checkout requires authenticated allowlisted account, not a separate phone verification",async()=>{
+ const f=fixture(),api=mockPix(),phoneVerification={smsReady:()=>{throw Error("checkout must not consult SMS");}};
+ const order=await svc.createOrder(f.db,user,input,{env,api,now,phoneVerification});
+ assert.equal(order.status,"OPEN");assert.equal(api.calls.length,3);
+ await assert.rejects(()=>svc.createOrder(f.db,{...user,id:"other"},input,{env,api,now}),{status:403});
 });
 
 test("webhook ACK queue durably stores only identifiers, removes PII, retries once and activates only through verified provider",async()=>{

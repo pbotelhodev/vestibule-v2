@@ -54,7 +54,7 @@ function hostedLink(response){
  if(url.protocol!=="https:"||!["sandbox.asaas.com","www.sandbox.asaas.com"].includes(url.hostname)||url.username||url.password)throw fail("Checkout retornou um endereço fora do sandbox.",502);
  return url.href;
 }
-async function createOrder(db,user,body,{env=process.env,api=undefined,now=new Date(),phoneVerification=require("./PhoneVerificationService")}={}){
+async function createOrder(db,user,body,{env=process.env,api=undefined,now=new Date()}={}){
  userAllowed(user,env);
  const cfg=config(user.id,env),input=normalize(body);
  if(!cfg.enabled||input.paymentMethod==="pix_automatic"&&!cfg.pixAutomatic)throw fail("Forma de pagamento indisponível no sandbox.",503);
@@ -68,7 +68,7 @@ async function createOrder(db,user,body,{env=process.env,api=undefined,now=new D
   const active=await tx.asaasOrder.findFirst({where:{accountId:user.id,OR:[{status:{in:["CREATING","OPEN","REVIEW"]}},{recurring:true,recurrenceStatus:{in:["PENDING","ACTIVE"]}}]},select:{id:true}});
   if(active)throw fail("Já existe um pedido ou recorrência. Consulte ou cancele antes de criar outro.",409);
   const student=await tx.student.findUnique({where:{id:user.id}});userAllowed(student,env);
-  if(phoneVerification.smsReady()&&!(await phoneVerification.status(tx,phoneVerification.owner("STUDENT",student.id))).verified)throw fail("Verifique o telefone da sua conta antes de contratar.",403);
+
   if(input.plan==="pro"&&effectivePlan(student,now)==="premium")throw fail("Seu plano Premium ainda está vigente.",409);
   const cost=await price(tx,input,student,now);
   return tx.asaasOrder.create({data:{id:randomBytes(16).toString("hex"),accountId:user.id,requestKey:input.idempotencyKey,requestHash:hash,plan:input.plan.toUpperCase(),billing:input.billing,paymentMethod:input.paymentMethod,...cost,recurring:input.billing==="monthly"&&input.paymentMethod!=="pix",recurrenceStatus:input.billing==="monthly"&&input.paymentMethod!=="pix"?"PENDING":null}});

@@ -7,7 +7,6 @@ import { userPlansData } from "../../services/userPlans";
 import { checkoutPath, checkoutPresentation, checkoutAccountGaps, subscriptionMode } from "../../services/checkout";
 import { getMe, updateMe, logoutStudent } from "../../services/authServices";
 import CheckoutAccount from "./CheckoutAccount";
-import PhoneVerificationCard from "../../components/ui/PhoneVerificationCard";
 import AsaasPaymentModal from "./AsaasPaymentModal";
 import { getSessionToken } from "../../services/authSession";
 import { individualBilling, money, premiumUpgradeQuote } from "../../services/pricing";
@@ -73,7 +72,7 @@ export default function Checkout() {
     setPaymentNotice(false);
   };
   const [contactName, setContactName] = useState("");
-  const [phoneVerification,setPhoneVerification]=useState(null);
+
   const [savingContact, setSavingContact] = useState(false);
   const [contactError, setContactError] = useState("");
   const [contactSaved, setContactSaved] = useState(false);
@@ -82,7 +81,7 @@ export default function Checkout() {
 
   useEffect(() => {
     let active = true;
-    const onExpired = () => { if(active) {setStudent(null);setStatus("guest");setContactName("");setPhoneVerification(null);setPaymentNotice(false);} };
+    const onExpired = () => { if(active) {setStudent(null);setStatus("guest");setContactName("");setPaymentNotice(false);} };
     window.addEventListener("vestibule:session-expired", onExpired);
     const verifyExpiry = () => { if (!getSessionToken()) { onExpired(); return; } getMe().then(account => { if(active && account.accountScope==="PERSONAL" && account.role==="STUDENT") setStudent(account); }).catch(error=>{ if(active && error.response?.status === 401) onExpired(); }); };
     window.addEventListener("focus", verifyExpiry);
@@ -110,8 +109,8 @@ export default function Checkout() {
 
 
   const missing = status === "ready" ? checkoutAccountGaps(student).filter(gap=>gap!=="phone") : [];
-  if(status==="ready"&&phoneVerification?.available&&!phoneVerification.verified)missing.push("phone");
-  const accountComplete = status === "ready" && phoneVerification!==null && missing.length === 0;
+
+  const accountComplete = status === "ready" && missing.length === 0;
   const saveContact = async event => {
     event.preventDefault();
     if (savingContact || status !== "ready") return;
@@ -161,7 +160,7 @@ export default function Checkout() {
                     <h3 className="text-sm font-bold text-[#102b3b]">Dados pessoais</h3>
                   </div>
                   <span className={"inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold "+(accountComplete?"bg-teal-100 text-teal-800":"bg-white text-slate-600 ring-1 ring-slate-200")}>
-                    {accountComplete?<><CheckCircle2 size={13} aria-hidden="true"/>Dados completos</>:phoneVerification===null?"Conferindo dados":"Dados pendentes"}
+                    {accountComplete?<><CheckCircle2 size={13} aria-hidden="true"/>Dados completos</>:"Dados pendentes"}
                   </span>
                 </div>
                 <div className="space-y-3 px-4 py-3">
@@ -177,7 +176,7 @@ export default function Checkout() {
                   </div>
                   {missing.includes("email") && <p role="alert" className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">Confira seu e-mail cadastrado antes de continuar.</p>}
                   {missing.includes("name")&&<form onSubmit={saveContact} className="space-y-2"><label className="block text-xs font-semibold text-slate-600">Nome completo<input required value={contactName} minLength={2} maxLength={120} autoComplete="name" onChange={e=>setContactName(e.target.value)} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-blue-950 outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-100"/></label>{contactError&&<p role="alert" className="text-xs text-rose-700">{contactError}</p>}<button type="submit" disabled={savingContact} className={"min-h-10 rounded-lg px-4 text-sm font-semibold text-white disabled:opacity-60 "+theme.button}>{savingContact?"Salvando...":"Salvar nome"}</button></form>}
-                  <PhoneVerificationCard key={student.id} variant="checkout" phone={student.phone} onStatus={setPhoneVerification} onVerified={data=>{setStudent(current=>({...current,phone:data.phone}));setContactSaved(true);setPaymentNotice(false);}}/>
+
                   {contactSaved && <p role="status" className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700"><CheckCircle2 size={14} aria-hidden="true"/>Dados atualizados.</p>}
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/60 px-4 py-2.5">
