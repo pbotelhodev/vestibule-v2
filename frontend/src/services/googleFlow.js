@@ -21,3 +21,12 @@ export function googleFlowContext(initial,mode,returnTo){
   destination:postAuthDestination(initial?.saved?.destination||returnTo),
  };
 }
+
+export function googleSchoolEntry(search){
+ const p=new URLSearchParams(search);
+ const code=p.get("googleSchool")||"";
+ return /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(code)?{code,mode:p.get("googleMode")==="signup"?"signup":"login"}:null;
+}
+export function googleSchoolPath(code,mode="login"){
+ return "/login?"+new URLSearchParams({googleSchool:code,googleMode:mode}).toString();
+}

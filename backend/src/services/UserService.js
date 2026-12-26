@@ -164,11 +164,11 @@ const registerStudent = async (data = {}) => {
       const school=institutionCode?await schoolForCode(tx,institutionCode.toLowerCase()):null;
       if(institutionCode&&!school)throw error("Instituição indisponível.",404);
       const accountScope=school?scopes.schoolScope(school.id):scopes.PERSONAL;
-      await scopes.assertSignupAllowed(tx,email,accountScope,password);
+      const existingIdentity=await scopes.assertSignupAllowed(tx,email,accountScope,password);
       const phoneVerification=require("./PhoneVerificationService");
       const wantsPhone=Boolean(data.phone||data.phoneProof||phoneVerification.smsReady());
       const verifiedPhone=wantsPhone?await phoneVerification.redeemProof(tx,phoneVerification.signupBinding(email,accountScope),data.phoneProof):null;
-      const row=await tx.student.create({data:{name,nickname,email,passwordHash,accountScope,...acceptedLegal},select:publicSelect});
+      const row=await tx.student.create({data:{name,nickname,email,passwordHash:existingIdentity?.passwordHash||passwordHash,emailVerifiedAt:existingIdentity?.emailVerifiedAt||null,accountScope,...acceptedLegal},select:publicSelect});
       if(school)await requestInstitutionWithin(tx,row.id,school.institutionCode);
       if(verifiedPhone){displacedPhoneEmail=await phoneVerification.claim(tx,phoneVerification.owner("STUDENT",row.id),verifiedPhone);return tx.student.findUnique({where:{id:row.id},select:publicSelect});}
       return row;

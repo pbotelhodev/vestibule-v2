@@ -166,7 +166,7 @@ test("institution update atomically migrates all current student codes without t
  await assert.rejects(()=>service.updateInstitution(db,"actor","inst",{institutionCode:"another"}),{status:409});assert.equal(linked,null);
 });
 test("role overview exposes only its scoped figures; affiliate sees only own coupon",async()=>{
-  assert.deepEqual(await service.overview({student:{count:async()=>3},enterpriseLead:{count:async()=>5},supportTicket:{count:async()=>2}},{role:"SALES",studentId:"sales-owner",promoCode:"TEST"}),{role:"SALES",roles:["SALES"],totals:{institutions:3,leads:5,users:3,openSupport:2}});
+  assert.deepEqual(await service.overview({$queryRaw:async()=>[{total:3}],student:{count:async()=>3},enterpriseLead:{count:async()=>5},supportTicket:{count:async()=>2}},{role:"SALES",studentId:"sales-owner",promoCode:"TEST"}),{role:"SALES",roles:["SALES"],totals:{institutions:3,leads:5,users:3,openSupport:2}});
   assert.deepEqual(await service.overview({}, {role:"AFFILIATE",promoCode:"TEST",commissionBps:1000}),{role:"AFFILIATE",roles:["AFFILIATE"],code:"TEST",commissionBps:1000});
   assert.throws(()=>service.sales({role:"SALES",promoCode:"TEST",active:true}),{status:403});
   assert.deepEqual(service.sales({role:"SALES",roles:["SALES","AFFILIATE"],promoCode:"TEST",active:true}),{code:"TEST",active:true,commissionBps:0});
@@ -300,7 +300,7 @@ test("role set edits revoke staff session when secondary membership changes; exi
   assert.equal(revokes,2);
 });
 test("multi-role overview unions commercial and content metrics, and admin permission remains exclusive",async()=>{
-  const db={student:{count:async()=>3},enterpriseLead:{count:async()=>2},supportTicket:{count:async()=>4},simulation:{count:async q=>q?.where?.published?7:8}};
+  const db={$queryRaw:async()=>[{total:3}],student:{count:async()=>3},enterpriseLead:{count:async()=>2},supportTicket:{count:async()=>4},simulation:{count:async q=>q?.where?.published?7:8}};
   const result=await service.overview(db,{role:"SALES",studentId:"sales-owner",roles:["CONTENT","SALES","AFFILIATE"],promoCode:"ONE25",commissionBps:2500});
   assert.deepEqual(result.roles,["SALES","AFFILIATE","CONTENT"]);
   assert.deepEqual(result.totals,{users:3,institutions:3,leads:2,openSupport:4,simulations:8,published:7});
@@ -350,7 +350,7 @@ test("affiliate membership controls coupon changes while preserving other roles 
 });
 test("commercial-content overview and coupon endpoint do not expose any referral compensation",async()=>{
   const staff={role:"SALES",studentId:"sales-owner",roles:["SALES","CONTENT"],promoCode:"LEGACYCUPOM",commissionBps:2500,active:true};
-  const result=await service.overview({student:{count:async()=>2},enterpriseLead:{count:async()=>3},supportTicket:{count:async()=>4},simulation:{count:async()=>5}},staff);
+  const result=await service.overview({$queryRaw:async()=>[{total:2}],student:{count:async()=>2},enterpriseLead:{count:async()=>3},supportTicket:{count:async()=>4},simulation:{count:async()=>5}},staff);
   assert.equal(result.code,undefined);
   assert.equal(result.commissionBps,undefined);
   assert.deepEqual(result.totals,{institutions:2,leads:3,users:2,openSupport:4,simulations:5,published:5});
@@ -449,7 +449,7 @@ test("contacted commercial proposals convert exactly once and archive without de
 test("overview matches visible support queue and separates platform and institutional simulations",async()=>{
   const supportQueries=[], simulationQueries=[];
   const db={
-    student:{count:async()=>0}, enterpriseLead:{count:async()=>0}, attempt:{count:async()=>0},
+    $queryRaw:async()=>[{total:0}],student:{count:async()=>0}, enterpriseLead:{count:async()=>0}, attempt:{count:async()=>0},
     staffAccess:{count:async()=>0},
     affiliateApplication:{count:async q=>{assert.deepEqual(q.where,{status:"PENDING"});return 2;}},
     advertiserCampaign:{count:async q=>{assert.deepEqual(q.where,{status:"PENDING"});return 3;}},
@@ -491,4 +491,12 @@ test("contacted supervisor proposal requires verified distinct master and create
  assert.equal(item.institutionTeam.create.email,"master@example.invalid");
  assert.deepEqual(members,[{institutionId:"inst-supervisor",name:lead.representativeName,email:lead.email,phone:lead.whatsapp,role:"MANAGER",jobTitle:"SUPERVISOR",isMaster:false,active:false}]);
  assert.deepEqual(updates,[{address:lead.address}]);
+});
+
+test("grouped user list counts one email as one identity while preserving independent editable profiles",async()=>{
+ const personal={id:"personal",email:"shared@example.invalid",name:"Student",accountScope:"PERSONAL",createdAt:new Date("2026-01-01")};
+ const school={...personal,id:"school",accountScope:"SCHOOL:abc",createdAt:new Date("2026-02-01")};
+ const db={$queryRaw:async(strings,...values)=>{assert.ok(strings.join("").includes('GROUP BY lower(s."email")'));assert.ok(values.includes("shared"));return [{total:1,emails:[personal.email]}];},student:{findMany:async q=>{assert.equal(q.select.passwordHash,undefined);assert.equal(q.select.googleId,undefined);assert.equal(q.select.accountScope,true);return [personal,school];}}};
+ const result=await service.users(db,{grouped:1,search:"shared",page:1,pageSize:30});
+ assert.equal(result.total,1);assert.equal(result.items.length,1);assert.equal(result.items[0].id,personal.id);assert.deepEqual(result.items[0].profiles.map(row=>row.id),["personal","school"]);
 });

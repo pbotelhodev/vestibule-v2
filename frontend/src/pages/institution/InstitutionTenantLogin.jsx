@@ -9,7 +9,8 @@ import {loginStudent,selectStudentAccount} from "../../services/authServices";
 import {clearPersonalSpace} from "../../services/studentSpace";
 
 import {getInstitutionToken,institutionLogin,institutionError} from "./institutionAuth";
-import {institutionShortName} from "../../services/institutionHost";
+import {googleSchoolPath} from "../../services/googleFlow";
+import {institutionShortName,mainSiteUrl} from "../../services/institutionHost";
 import {useInstitutionTenant} from "./institutionTenantContext";
 import InstitutionLoginMode from "./InstitutionLoginMode";
 
@@ -52,6 +53,7 @@ export default function InstitutionTenantLogin({mode}){
      <div><div className="flex min-h-5 flex-wrap items-center justify-between gap-2"><label htmlFor="tenant-login-password" className="text-sm font-semibold text-slate-800">Senha</label>{student?<Link to="/credenciais/recuperar" className="text-xs font-semibold text-[var(--inst-primary)] hover:underline sm:text-sm">Esqueci minha senha</Link>:<span className="text-xs text-slate-500 sm:text-sm">Use seu acesso da escola</span>}</div><div className="relative"><input id="tenant-login-password" className={input+" pr-12"} type={show?"text":"password"} autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)} placeholder="Sua senha"/><button type="button" onClick={()=>setShow(v=>!v)} aria-label={show?"Ocultar senha":"Mostrar senha"} aria-pressed={show} className="absolute inset-y-0 right-1 grid w-10 cursor-pointer place-items-center rounded-lg text-slate-500 hover:text-[var(--inst-primary)]">{show?<EyeOff size={20}/>:<Eye size={20}/>}</button></div></div>
      <button type="submit" disabled={busy} className="flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--inst-primary)] px-4 text-[15px] font-bold text-white transition hover:bg-[var(--inst-muted)] disabled:cursor-wait disabled:opacity-70">{busy?"Entrando…":student?"Entrar como aluno":"Entrar como colaborador"}<ArrowRight size={16}/></button>
     </form>}
+    {student&&!access&&<a href={mainSiteUrl(googleSchoolPath(tenant.code))} className="mt-4 flex min-h-12 w-full items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">Entrar com Google</a>}
     <div className="mt-4 flex min-h-[92px] sm:min-h-[64px] items-center rounded-xl border border-slate-100 bg-slate-50 px-4 py-3 text-sm leading-5 text-slate-600">{student?<p>Novo aluno? <Link to="/signup" className="font-semibold text-[var(--inst-primary)] hover:underline">Crie sua conta e solicite vínculo.</Link></p>:<p>Sem acesso? Procure o master ou administrador da sua instituição para obter suas credenciais.</p>}</div>
    </div>
    <footer className="mx-auto w-full max-w-[460px] border-t border-slate-100 pt-3 text-center text-xs text-slate-400 sm:text-left">Vestibule • Ambiente institucional seguro</footer>

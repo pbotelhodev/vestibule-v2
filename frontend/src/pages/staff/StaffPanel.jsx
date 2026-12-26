@@ -1051,7 +1051,8 @@ function UserEditor({ user, staffRole, onClose, onSaved }) {
   );
 }
 function UsersView({ staffRole }) {
-  const list = useList("/staff/users");
+  const list = useList("/staff/users",{grouped:"1"});
+  const [selectedIdentity,setSelectedIdentity]=useState(null);
   const [userView,setUserView]=useState("students");
   const [editor, setEditor] = useState(null),
     [message, setMessage] = useState("");
@@ -1091,48 +1092,30 @@ function UsersView({ staffRole }) {
         {message && <Notice kind="success">{message}</Notice>}
         <ListState list={list}>
           <Table
-            columns={["Usuário","Status","Plano","Instituição","Cadastro","Ações"]}
+            columns={["Usuário","Ambientes","Cadastro","Ações"]}
             items={list.data?.items}
             render={(u) => (
               <>
-                <td className={td}>
-                  <Person value={u} />
-                </td>
-                <td className={td}>
-                  <Badge value={u.status} />
-                </td>
-                <td className={td}>
-                  <Badge value={u.planActive} />
-                  <p className="mt-1 text-xs text-slate-500">
-                    {u.planExpiresAt
-                      ? fmtDate(u.planExpiresAt)
-                      : "Sem validade informada"}
-                  </p>
-                </td>
-                <td className={td}>{u.institutionCode?<code title="Código institucional" className="rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">{u.institutionCode}</code>:<span className="text-xs text-slate-500">Individual</span>}</td>
-                <td className={td + " whitespace-nowrap text-xs"}>
-                  {fmtDate(u.createdAt)}
-                </td>
-                <td className={td}>
-                  <button
-                    type="button"
-                    className={secondary}
-                    onClick={() => {
-                      setEditor(u);
-                      setMessage("");
-                    }}
-                  >
-                    <Pencil className="size-3.5" />
-                    Editar
-                  </button>
-                  <span className="ml-2 inline-flex"><StudentRemovalAction student={u} staffRole={staffRole} onChanged={msg=>{setMessage(msg);list.reload();}}/></span><span className="ml-2 inline-flex"><StudentUnlinkButton student={u} staffRole={staffRole} onUnlinked={msg=>{setMessage(msg);list.reload();}}/></span>
-                </td>
+                <td className={td}><Person value={u}/></td>
+                <td className={td}><span className="text-sm font-semibold text-slate-700">{u.profiles?.length||1} {(u.profiles?.length||1)===1?"perfil":"perfis"}</span><div className="mt-1 flex flex-wrap gap-1">{(u.profiles||[u]).map(profile=><span key={profile.id} className="rounded-md bg-slate-100 px-2 py-1 text-xs text-slate-600">{profile.accountScope==="PERSONAL"?"Individual":profile.institutionCode||"Instituição"}</span>)}</div></td>
+                <td className={td+" whitespace-nowrap text-xs"}>{fmtDate(u.createdAt)}</td>
+                <td className={td}><button type="button" className={secondary} onClick={()=>{setSelectedIdentity(u);setMessage("");}}><Pencil className="size-3.5"/> Gerenciar</button></td>
               </>
             )}
           />
           <Pager list={list} />
         </ListState>
       </section>
+      {selectedIdentity&&<FormModal title={selectedIdentity.name} subtitle={selectedIdentity.email} onClose={()=>setSelectedIdentity(null)}>
+        <div className="space-y-4">
+          <p className="text-sm text-slate-500">Uma identidade, com os dados e permissões de cada ambiente preservados.</p>
+          {(selectedIdentity.profiles||[selectedIdentity]).map(profile=><section key={profile.id} className="rounded-xl border border-slate-200 p-4">
+            <div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className="font-semibold text-slate-900">{profile.accountScope==="PERSONAL"?"Perfil individual":profile.institutionCode||"Perfil institucional"}</h3><p className="mt-1 text-xs text-slate-500">Cadastro: {fmtDate(profile.createdAt)}</p></div><div className="flex gap-2"><Badge value={profile.status}/><Badge value={profile.planActive}/></div></div>
+            {profile.planExpiresAt&&<p className="mt-2 text-xs text-slate-500">Validade: {fmtDate(profile.planExpiresAt)}</p>}
+            <div className="mt-3 flex flex-wrap gap-2"><button type="button" className={secondary} onClick={()=>{setSelectedIdentity(null);setEditor(profile);}}><Pencil className="size-3.5"/> Editar</button><StudentRemovalAction student={profile} staffRole={staffRole} onChanged={msg=>{setSelectedIdentity(null);setMessage(msg);list.reload();}}/><StudentUnlinkButton student={profile} staffRole={staffRole} onUnlinked={msg=>{setSelectedIdentity(null);setMessage(msg);list.reload();}}/></div>
+          </section>)}
+        </div>
+      </FormModal>}
       {editor && (
         <UserEditor
           key={editor.id || "new"}

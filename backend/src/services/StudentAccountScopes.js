@@ -19,11 +19,12 @@ async function matchingCredentials(rows,password){
  return validity.filter(Boolean);
 }
 async function assertSignupAllowed(tx,email,scope,password){
- const rows=await tx.student.findMany({where:{...emailWhere(email),role:"STUDENT",accountScope:{not:NON_STUDENT}},select:{id:true,accountScope:true,passwordHash:true,status:true}});
- if(rows.some(row=>row.accountScope===scope))throw fail("Já existe uma conta com este e-mail neste ambiente.",409);
+ const rows=await tx.student.findMany({where:{...emailWhere(email),role:"STUDENT",accountScope:{not:NON_STUDENT}},select:{id:true,accountScope:true,passwordHash:true,status:true,deletedAt:true,emailVerifiedAt:true}});
+ if(rows.some(row=>row.accountScope===scope))throw fail("Já existe uma conta com este e-mail neste ambiente. Entre com sua senha ou vincule seu Google.",409);
  const existing=rows.some(row=>row.accountScope===PERSONAL)?rows.filter(row=>row.accountScope===PERSONAL):rows;
- if(existing.length&&!((await matchingCredentials(existing.filter(r=>r.status==="ACTIVE"),password)).length))
-  throw fail("Não foi possível criar a conta. Se já usa este e-mail no Vestibule, utilize sua senha atual.",409);
+ const matches=existing.length?await matchingCredentials(existing.filter(r=>r.status==="ACTIVE"&&!r.deletedAt),password):[];
+ if(existing.length&&!matches.length)throw fail("Não foi possível criar a conta. Se já usa este e-mail no Vestibule, utilize sua senha atual.",409);
+ return matches[0]||null;
 }
 async function loginCandidates(db,email,tenantCode){
  const tenant=tenantCode?await schoolForCode(db,tenantCode):null;

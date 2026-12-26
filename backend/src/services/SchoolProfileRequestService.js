@@ -3,7 +3,7 @@ const {schoolForCode,studentAllowedOnTenant}=require("./institutionHost");
 const {requestInstitutionWithin}=require("./InstitutionMembershipService");
 const fail=(message,statusCode=400)=>Object.assign(new Error(message),{statusCode,status:statusCode});
 const normalizeCode=raw=>typeof raw==="string"?raw.trim().toLowerCase():"";
-const privateFields={id:true,name:true,email:true,passwordHash:true,role:true,status:true,accountScope:true,deletedAt:true};
+const privateFields={id:true,name:true,email:true,passwordHash:true,emailVerifiedAt:true,role:true,status:true,accountScope:true,deletedAt:true};
 function checkPersonal(student){
  if(!student||student.role!=="STUDENT"||student.status!=="ACTIVE"||student.accountScope!==PERSONAL||student.deletedAt||!student.passwordHash)
   throw fail("Entre na sua conta individual para solicitar um vínculo institucional.",403);
@@ -27,8 +27,9 @@ async function requestSchoolProfile(db,actor,input){
     return {created:false,item:{name:school.name,code:school.institutionCode,status}};
    }
    // Copy credential hash, name and identifier only. No personal plan, history, profile photo,
-   // address, phone, nickname, payment information, email verification or user-supplied privileges.
-   const row=await tx.student.create({data:{name:student.name,email:student.email.toLowerCase(),passwordHash:student.passwordHash,accountScope,schoolProfilePending:true,role:"STUDENT",status:"ACTIVE",studentType:"INDIVIDUAL",authProvider:"LOCAL",planActive:"FREE"},select:{id:true}});
+   // address, phone, nickname, payment information or user-supplied privileges.
+   // A proven email belongs to the shared identity and does not grant school membership.
+   const row=await tx.student.create({data:{name:student.name,email:student.email.toLowerCase(),passwordHash:student.passwordHash,...(student.emailVerifiedAt?{emailVerifiedAt:student.emailVerifiedAt}:{}),accountScope,schoolProfilePending:true,role:"STUDENT",status:"ACTIVE",studentType:"INDIVIDUAL",authProvider:"LOCAL",planActive:"FREE"},select:{id:true}});
    await requestInstitutionWithin(tx,row.id,school.institutionCode);
    return {created:true,item:{name:school.name,code:school.institutionCode,status:"PENDING"}};
   },{isolationLevel:"Serializable"});}
