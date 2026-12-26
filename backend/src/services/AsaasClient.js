@@ -17,7 +17,7 @@ function client(env=process.env,fetchImpl=fetch){
  async function request(method,path,body){
   if(!/^\/[a-zA-Z0-9/_?=&.%:-]+$/.test(path)||path.includes("..")||path.startsWith("//"))throw fail("Operação inválida.");
   let r;
-  try{r=await fetchImpl(API+path,{method,headers:{access_token:env.ASAAS_API_KEY,"User-Agent":"Vestibule/1.0","Content-Type":"application/json",Accept:"application/json"},...(body===undefined?{}:{body:JSON.stringify(body)}),redirect:"error",signal:AbortSignal.timeout(12000)});}
+  try{r=await fetchImpl(API+path,{method,headers:{access_token:env.ASAAS_API_KEY,"User-Agent":"Vestibule/1.0","Content-Type":"application/json",Accept:"application/json"},...(body===undefined?{}:{body:JSON.stringify(body)}),redirect:"error",signal:AbortSignal.timeout(method==="POST"&&body?.creditCard?65000:12000)});}
   catch{throw fail("Não foi possível confirmar a solicitação no Asaas. Consulte a situação antes de tentar outra vez.",502);}
   if(!r.ok){const e=fail("O Asaas não concluiu a operação no sandbox.",r.status>=500?502:422);e.providerStatus=r.status;throw e;}
   try{return await r.json();}catch{throw fail("Resposta inválida do Asaas.",502);}

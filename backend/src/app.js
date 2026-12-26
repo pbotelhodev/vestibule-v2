@@ -73,6 +73,7 @@ app.use("/api/institution",institutionIdentity,require("./routes/InstitutionPeop
 const phoneRoutes=require("./routes/PhoneVerificationRoute");
 app.use("/api/auth/phone/signup",phoneRoutes.signup);
 app.use("/api/student/phone",phoneRoutes.student);
+app.use("/api/student/billing-document",require("./routes/StudentBillingDocumentRoute"));
 app.use("/api/student/school/phone",phoneRoutes.student);
 app.use("/api/staff/me/phone",phoneRoutes.staff);
 app.use("/api/institution/phone",phoneRoutes.institution);

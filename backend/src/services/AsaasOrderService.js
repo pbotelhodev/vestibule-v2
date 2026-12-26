@@ -3,7 +3,9 @@ const {readFileSync}=require("node:fs");
 const {join}=require("node:path");
 const {client,config,allowlisted,fail}=require("./AsaasClient");
 const {checkoutQuote,resolveCheckoutAttribution}=require("./CheckoutQuoteService");
-const {planUpgradeCreditCents,effectivePlan}=require("./subscriptionPeriod");
+const {effectivePlan}=require("./subscriptionPeriod");
+const {resolveUpgradeCredit}=require("./UpgradeCreditService");
+const billingDocs=require("./StudentBillingDocumentService");
 const {writeVerifiedInvoice}=require("./StaffFinanceService");
 const {recordConfirmedRedemption}=require("./StaffCommissionService");
 const plans={pro:2490,premium:4490};
@@ -17,19 +19,30 @@ function validDocument(v){
  const first=check(digits.slice(0,-2),weights),second=check(digits.slice(0,-1),digits.length===11?[11,...weights]:[6,...weights]);
  return first===Number(digits.at(-2))&&second===Number(digits.at(-1))?digits:null;
 }
+// Only published fictitious Asaas cards are accepted; no real-card path.
+const testCards=new Set(["4539656048392220","5263837253278275","4444444444444444","5184019740373151","4916561358240741"]);
+function normalizeSandboxCard(card,method){
+ if(method!=="card"||!card||typeof card!=="object"||Array.isArray(card)||Object.keys(card).some(k=>!["number","expiryMonth","expiryYear","ccv"].includes(k)))throw fail("Cartão de teste inválido.");
+ const number=String(card.number||"").replace(/\D/g,""),expiryMonth=String(card.expiryMonth||""),expiryYear=String(card.expiryYear||""),ccv=String(card.ccv||"");
+ if(!testCards.has(number)||!/^(0[1-9]|1[0-2])$/.test(expiryMonth)||!/^20\d{2}$/.test(expiryYear)||!/^[0-9]{3}$/.test(ccv))throw fail("Use um cartão fictício listado para homologação.");
+ if(new Date(Number(expiryYear),Number(expiryMonth),1)<=new Date())throw fail("Informe uma validade futura.");
+ return {number,expiryMonth,expiryYear,ccv};
+}
 function normalize(body){
- if(!body||typeof body!=="object"||Array.isArray(body)||Object.keys(body).some(k=>!["plan","billing","paymentMethod","code","idempotencyKey","cpfCnpj","payerName","consentRecurring"].includes(k)))throw fail("Dados inválidos.");
+ if(!body||typeof body!=="object"||Array.isArray(body)||Object.keys(body).some(k=>!["plan","billing","paymentMethod","code","idempotencyKey","cpfCnpj","payerName","consentRecurring","sandboxCard"].includes(k)))throw fail("Dados inválidos.");
  const {plan,billing,paymentMethod,idempotencyKey}=body;
  if(!Object.hasOwn(plans,plan)||!["monthly","annual"].includes(billing)||!(billing==="monthly"?["card","pix","pix_automatic"]:["card","pix"]).includes(paymentMethod)||!safeId(idempotencyKey)||idempotencyKey.length<16)throw fail("Plano, pagamento ou referência inválidos.");
  if(billing==="monthly"&&paymentMethod!=="pix"&&body.consentRecurring!==true)throw fail("Confirme sua autorização para os pagamentos mensais.");
  let cpfCnpj=null,payerName=null;
- if(paymentMethod!=="card"){
+ if(paymentMethod!=="card"||body.sandboxCard!=null){
   if(typeof body.cpfCnpj!=="string"||!/^[\d.\/-\s]+$/.test(body.cpfCnpj))throw fail("Informe CPF ou CNPJ válido.");
   cpfCnpj=validDocument(body.cpfCnpj);payerName=typeof body.payerName==="string"?body.payerName.trim().replace(/\s+/g," "):"";
   if(!cpfCnpj||payerName.length<3||payerName.length>150||/[<>\p{Cc}]/u.test(payerName))throw fail("Informe o nome e CPF/CNPJ válidos do pagador.");
  }
+ const sandboxCard=body.sandboxCard==null?null:normalizeSandboxCard(body.sandboxCard,paymentMethod);
+ if(sandboxCard&&cpfCnpj!=="24971563792")throw fail("Use exclusivamente o CPF fictício de homologação no cartão de teste.");
  const code=typeof body.code==="string"?body.code.trim().toUpperCase():null;
- return {plan,billing,paymentMethod,idempotencyKey,cpfCnpj,payerName,code};
+ return {plan,billing,paymentMethod,idempotencyKey,cpfCnpj,payerName,code,sandboxCard};
 }
 function userAllowed(user,env){
  if(user?.accountScope!=="PERSONAL"||user.role!=="STUDENT"||user.status!=="ACTIVE"||!allowlisted(user.id,env))throw fail("Use uma conta de teste autorizada no sandbox.",403);
@@ -39,7 +52,10 @@ async function price(db,input,student,now){
  const quote=await checkoutQuote(db,input,student),attribution=await resolveCheckoutAttribution(db,input,student.id);
  const listCents=plans[input.plan]*(input.billing==="annual"?10:1);
  const discounted=quote?.discountedTotalCents??listCents;
- const creditCents=input.plan==="premium"&&input.billing==="annual"?Math.min(discounted,planUpgradeCreditCents(student,now)??0):0;
+ const annualUpgrade=input.plan==="premium"&&input.billing==="annual"&&effectivePlan(student,now)==="pro";
+ const confirmedCredit=annualUpgrade?await resolveUpgradeCredit(db,student,now):0;
+ if(annualUpgrade&&confirmedCredit===null)throw fail("O saldo do período Pro pago precisa ser validado antes da cobrança.",409);
+ const creditCents=Math.min(discounted,confirmedCredit??0);
  const amountCents=discounted-creditCents;
  // Zero payment must never activate an entitlement through a fake settlement.
  if(amountCents<=0)throw fail("Crédito integral: solicite a revisão do upgrade ao suporte.",409);
@@ -56,7 +72,14 @@ function hostedLink(response){
 }
 async function createOrder(db,user,body,{env=process.env,api=undefined,now=new Date()}={}){
  userAllowed(user,env);
- const cfg=config(user.id,env),input=normalize(body);
+ const cfg=config(user.id,env);
+ if(!cfg.enabled)throw fail("Pagamento indisponível no sandbox.",503);
+ if(!body||typeof body!=="object"||Array.isArray(body))throw fail("Dados inválidos.");
+ const {useSavedCpf=false,saveBillingCpf=false,...raw}=body;
+ if(typeof useSavedCpf!=="boolean"||typeof saveBillingCpf!=="boolean"||useSavedCpf&&saveBillingCpf)throw fail("Preferência de CPF inválida.");
+ if(useSavedCpf){if(raw.cpfCnpj)throw fail("Selecione somente um CPF.");raw.cpfCnpj=await billingDocs.getForPayment(db,user,env);}
+ const input=normalize(raw);
+ if(input.cpfCnpj&&input.cpfCnpj!=="24971563792")throw fail("Use o CPF fictício de homologação: 249.715.637-92.");
  if(!cfg.enabled||input.paymentMethod==="pix_automatic"&&!cfg.pixAutomatic)throw fail("Forma de pagamento indisponível no sandbox.",503);
  api=api||client(env);
  // Hash normalized non-PII order parameters; CPF/CNPJ never persists in our DB.
@@ -71,6 +94,7 @@ async function createOrder(db,user,body,{env=process.env,api=undefined,now=new D
 
   if(input.plan==="pro"&&effectivePlan(student,now)==="premium")throw fail("Seu plano Premium ainda está vigente.",409);
   const cost=await price(tx,input,student,now);
+  if(saveBillingCpf){if(!input.cpfCnpj||input.cpfCnpj.length!==11)throw fail("Apenas CPF pode ser salvo.");await billingDocs.saveOwn(tx,user,{cpf:input.cpfCnpj,consent:true},env);}
   return tx.asaasOrder.create({data:{id:randomBytes(16).toString("hex"),accountId:user.id,requestKey:input.idempotencyKey,requestHash:hash,plan:input.plan.toUpperCase(),billing:input.billing,paymentMethod:input.paymentMethod,...cost,recurring:input.billing==="monthly"&&input.paymentMethod!=="pix",recurrenceStatus:input.billing==="monthly"&&input.paymentMethod!=="pix"?"PENDING":null}});
  },{isolationLevel:"Serializable"});}catch(e){if(["P2002","P2034"].includes(e.code))throw fail("Pedido em processamento. Consulte o status.",409);throw e;}
  if(order.existing)return orderPublic(order);
@@ -79,13 +103,29 @@ async function createOrder(db,user,body,{env=process.env,api=undefined,now=new D
   // Hosted card identification and PAN/CVV are supplied exclusively to Asaas.
   // Direct Pix needs a dedicated customer with notifications disabled.
   let customerId=null;
-  if(input.paymentMethod!=="card"){
-   const customer=await api.post("/customers",{name:input.payerName,cpfCnpj:input.cpfCnpj,notificationDisabled:true,externalReference:order.id});
+  if(input.paymentMethod!=="card"||input.sandboxCard){
+   const customer=await api.post("/customers",{name:"Vestibule Sandbox QA",cpfCnpj:input.cpfCnpj,notificationDisabled:true,externalReference:order.id});
    customerId=providerId(customer.id);
    await db.asaasOrder.update({where:{id:order.id},data:{customerId}});
   }
   const value=order.amountCents/100,description="Vestibule "+order.plan;
-  if(input.paymentMethod==="card"){
+  if(input.paymentMethod==="card"&&input.sandboxCard){
+   // Official sandbox sample data only; never send real card or identity data.
+   const customerCard={holderName:"Vestibule Sandbox QA",...input.sandboxCard};
+   const holderInfo={name:"Vestibule Sandbox QA",email:"vestibule-qa@example.invalid",cpfCnpj:input.cpfCnpj,postalCode:"89223005",addressNumber:"277",phone:"4738010919",mobilePhone:"47998781877"};
+   const common={customer:customerId,billingType:"CREDIT_CARD",value,description,externalReference:order.id,creditCard:customerCard,creditCardHolderInfo:holderInfo,remoteIp:"203.0.113.10"};
+   if(order.recurring){
+    const sub=await api.post("/subscriptions",{...common,cycle:"MONTHLY",nextDueDate:currentDate(now)});
+    const providerSubscriptionId=providerId(sub.id);
+    await db.asaasOrder.update({where:{id:order.id},data:{providerSubscriptionId}});
+    patch={...patch,providerSubscriptionId,recurrenceStatus:sub.status==="ACTIVE"?"ACTIVE":"PENDING"};
+   }else{
+    const payment=await api.post("/payments",{...common,dueDate:currentDate(now)});
+    const providerPaymentId=providerId(payment.id);
+    await db.asaasOrder.update({where:{id:order.id},data:{providerPaymentId}});
+    patch={...patch,providerPaymentId};
+   }
+  }else if(input.paymentMethod==="card"){
    const callbackUrl="https://vestibule.com.br/checkout/"+order.plan.toLowerCase()+"?billing="+order.billing+"&method=card&order="+encodeURIComponent(order.id);
    const checkout=await api.post("/checkouts",{billingTypes:["CREDIT_CARD"],chargeTypes:[order.recurring?"RECURRENT":"DETACHED"],minutesToExpire:60,externalReference:order.id,callback:{successUrl:callbackUrl,cancelUrl:callbackUrl,expiredUrl:callbackUrl},items:[{name:description,description,quantity:1,value,imageBase64:readFileSync(join(__dirname,"../assets/asaas-checkout-icon.png")).toString("base64")}],...(order.recurring?{subscription:{cycle:"MONTHLY",nextDueDate:currentDate(now)}}:{})});
    const providerCheckoutId=providerId(checkout.id);await db.asaasOrder.update({where:{id:order.id},data:{providerCheckoutId}});
@@ -103,7 +143,7 @@ async function createOrder(db,user,body,{env=process.env,api=undefined,now=new D
    patch={...patch,providerAuthorizationId,...qrFields({...authorization.immediateQrCode,payload:authorization.payload??authorization.immediateQrCode?.payload,encodedImage:authorization.encodedImage??authorization.immediateQrCode?.encodedImage}),...(safeId(authorization.subscriptionId)?{providerSubscriptionId:authorization.subscriptionId}:{}),...(safeId(authorization.immediateQrCode?.paymentId)?{providerPaymentId:authorization.immediateQrCode.paymentId}:{})};
    await db.asaasOrder.update({where:{id:order.id},data:{providerAuthorizationId,...(patch.providerPaymentId?{providerPaymentId:patch.providerPaymentId}:{})}});
   }
-  if(!patch.hostedUrl&&!patch.qrPayload)throw fail("O Asaas não retornou um meio de pagamento utilizável.",502);
+  if(!patch.hostedUrl&&!patch.qrPayload&&!(input.sandboxCard&&(patch.providerPaymentId||patch.providerSubscriptionId)))throw fail("O Asaas não retornou um meio de pagamento utilizável.",502);
   await db.asaasOrder.updateMany({where:{id:order.id,status:"CREATING"},data:patch});
   return orderPublic(await db.asaasOrder.findUnique({where:{id:order.id}}));
  }catch(error){

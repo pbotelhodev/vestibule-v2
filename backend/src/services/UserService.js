@@ -8,7 +8,6 @@ const { issueSessionToken, verifySessionToken } = require("./sessionJwt");
 const { getQuota } = require("./attemptQuota");
 const {
   subscriptionPeriod,
-  planUpgradeCreditCents,
   subscriptionBilling,
 } = require("./subscriptionPeriod");
 const {
@@ -16,6 +15,7 @@ const {
   membershipState,
   cancelInstitutionRequest,
 } = require("./InstitutionMembershipService");
+const {resolveUpgradeCredit}=require("./UpgradeCreditService");
 const { blockedAccountError } = require("./AccountAccessSupportService");
 const { studentBranding } = require("./InstitutionBrandingService");
 
@@ -102,7 +102,7 @@ const serializeStudent = async (student) => {
     institutionBranding,
     ...period,
     planBilling,
-    planUpgradeCreditCents: planUpgradeCreditCents(student, now),
+    planUpgradeCreditCents: await resolveUpgradeCredit(db,student,now),
     planQuoteAsOf: now,
     credits: quota.remaining,
     quota,

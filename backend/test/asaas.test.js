@@ -5,7 +5,7 @@ const svc=require("../src/services/AsaasOrderService");
 const wh=require("../src/services/AsaasWebhookService");
 const env={ASAAS_ENV:"sandbox",ASAAS_API_KEY:"$aact_hmlg_fixture",ASAAS_WEBHOOK_TOKEN:"fixture-webhook-token-long-enough",ASAAS_WEBHOOK_READY:"true",ASAAS_SANDBOX_TEST_ACCOUNT_IDS:"student",ASAAS_PIX_AUTOMATIC_ENABLED:"true"};
 const user={id:"student",accountScope:"PERSONAL",role:"STUDENT",status:"ACTIVE",planActive:"FREE",planExpiresAt:null,planStartedAt:null,planPaidCents:null};
-const input={plan:"pro",billing:"annual",paymentMethod:"pix",idempotencyKey:"fixture-0000000000",cpfCnpj:"529.982.247-25",payerName:"Sandbox Test"};
+const input={plan:"pro",billing:"annual",paymentMethod:"pix",idempotencyKey:"fixture-0000000000",cpfCnpj:"249.715.637-92",payerName:"Sandbox Test"};
 const now=new Date("2027-01-01T12:00:00.000Z");
 test("sandbox alone is allowed, webhook token checked constant time, no real account",()=>{
  assert.equal(provider.config("student",env).enabled,true);
@@ -24,7 +24,7 @@ test("provider endpoint fixed; no redirects or secrets echoed",async()=>{
  await assert.rejects(()=>api.get("//api.asaas.com"),{status:400});
 });
 test("annual one-time and monthly consent; card PAN not accepted",()=>{
- assert.equal(svc.normalize(input).cpfCnpj,"52998224725");
+ assert.equal(svc.normalize(input).cpfCnpj,"24971563792");
  assert.throws(()=>svc.normalize({...input,cardNumber:"4111111111111111"}),{status:400});
  assert.throws(()=>svc.normalize({...input,billing:"monthly",paymentMethod:"card"}),{status:400});
  assert.doesNotThrow(()=>svc.normalize({...input,billing:"monthly",paymentMethod:"card",consentRecurring:true,payerName:undefined,cpfCnpj:undefined}));
@@ -211,4 +211,15 @@ test("unverified Pix cancellation cannot cancel a linked subscription",async()=>
  const f=fixture();const api={post:async path=>path==="/customers"?{id:"cus_fixture"}:{id:"auth_fixture",subscriptionId:"sub_fixture",payload:"qr",encodedImage:"aGVsbG8="},get:async()=>({id:"auth_fixture",status:"ACTIVE",customerId:"cus_fixture"}),delete:async()=>assert.fail("no unverified cancel")};
  await svc.createOrder(f.db,user,{...input,billing:"monthly",paymentMethod:"pix_automatic",consentRecurring:true},{env,api,now});
  await assert.rejects(()=>wh.webhook(f.db,{id:"evt_fake",event:"PIX_AUTOMATIC_RECURRING_AUTHORIZATION_CANCELLED",authorization:{id:"auth_fixture",customerId:"cus_fixture",status:"CANCELLED"}},{env,api,now}),{status:409});assert.equal(f.order.recurrenceStatus,"PENDING");
+});
+test("sandbox card is fictitious only; direct monthly and annual card do not use hosted checkout",async()=>{
+ const card={number:"4539656048392220",expiryMonth:"12",expiryYear:"2035",ccv:"123"};
+ assert.throws(()=>svc.normalize({...input,paymentMethod:"card",sandboxCard:{...card,number:"4111111111111111"}}),{status:400});
+ for(const billing of ["annual","monthly"]){
+  const f=fixture(),calls=[];
+  const api={post:async(path,body)=>{calls.push([path,body]);if(path==="/customers")return {id:"cus_fixture"};if(path==="/payments")return {id:"pay_fixture"};if(path==="/subscriptions")return {id:"sub_fixture",status:"ACTIVE"};throw Error("unexpected");}};
+  const order=await svc.createOrder(f.db,user,{...input,billing,paymentMethod:"card",sandboxCard:card,consentRecurring:true},{env,api,now});
+  assert.equal(order.hostedUrl,null);assert.equal(calls[1][0],billing==="monthly"?"/subscriptions":"/payments");assert.equal(calls[1][1].billingType,"CREDIT_CARD");
+  assert.ok(!JSON.stringify(f.order).includes(card.number));assert.equal(order.amountCents,billing==="monthly"?2490:24900);
+ }
 });

@@ -59,6 +59,7 @@ enum StudentType {
 }
 
 model Student {
+  billingDocuments StudentBillingDocument[]
   personalAddress StudentAddress?
   id                String        @id @default(uuid())
   name              String
@@ -1027,4 +1028,14 @@ model VerifiedPhoneOwnership {
   ownerId String
   verifiedAt DateTime @default(now())
   @@unique([ownerKind, ownerId])
+}
+model StudentBillingDocument {
+  studentId   String
+  environment String
+  ciphertext  String
+  last4       String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  student     Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  @@id([studentId, environment])
 }

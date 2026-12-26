@@ -17,7 +17,7 @@ function matchOrder(order,payment){
  if(order.paymentMethod==="card"){
   if(order.customerId&&payment.customer!==order.customerId)return false;
   if(payment.externalReference&&/^[a-f0-9]{32}$/.test(payment.externalReference)&&payment.externalReference!==order.id)return false;
-  return Boolean(order.providerCheckoutId&&payment.checkoutSession===order.providerCheckoutId||order.providerSubscriptionId&&payment.subscription===order.providerSubscriptionId);
+  return Boolean(order.providerCheckoutId&&payment.checkoutSession===order.providerCheckoutId||order.providerSubscriptionId&&payment.subscription===order.providerSubscriptionId||order.customerId&&!order.providerCheckoutId&&(order.providerPaymentId===payment.id||payment.externalReference===order.id));
  }
  if(!order.customerId||payment.customer!==order.customerId)return false;
  if(order.providerPaymentId===payment.id)return true;

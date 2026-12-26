@@ -288,7 +288,7 @@ export default function Checkout() {
               {annualUpgrade && <div className="mt-4 rounded-xl border border-white/15 bg-white/10 p-3.5 text-sm leading-6 text-teal-50">
                 <div className="flex justify-between gap-3 font-semibold"><span>Saldo proporcional do Pro utilizado</span><span className="text-[#9DEBDD]">{upgradeQuote ? "− "+money(upgradeQuote.discount) : "A conferir"}</span></div>
                 {upgradeQuote?.remainingCredit > 0 && <p className="mt-2 text-xs text-teal-50/85">Saldo excedente: {money(upgradeQuote.remainingCredit)}, a preservar como crédito.</p>}
-                <p className="mt-2 text-xs text-teal-50/75">{upgradeQuote?.confirmed ? "Crédito calculado sobre o valor e os dias do período pago." : upgradeQuote ? "Simulação pela tarifa padrão ("+upgradeQuote.reference+"). O valor definitivo depende do histórico de pagamento confirmado." : "O valor pago pelo período restante será descontado do novo plano após confirmar o histórico financeiro."}</p>
+                <p className="mt-2 text-xs text-teal-50/75">{upgradeQuote?.confirmed ? (upgradeQuote.credit>0?"Crédito calculado sobre o valor e os dias do período pago.":"Não há saldo proporcional pago disponível para desconto.") : upgradeQuote ? "Simulação pela tarifa padrão ("+upgradeQuote.reference+"). O valor definitivo depende do histórico de pagamento confirmado." : "O valor pago pelo período restante será descontado do novo plano após confirmar o histórico financeiro."}</p>
               </div>}
               {status === "guest" ? <button type="button" onClick={focusAccount} className={summaryAction}>Entrar para continuar <ArrowRight className="size-4"/></button> :
 
