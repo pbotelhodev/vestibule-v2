@@ -42,7 +42,10 @@ async function uploadMedia(db,actor,kind,dataUrl,store=defaultStore){
  const saved=await store.write(dataUrl,{kind,scope,ownerId:actor.id,tenantId});
  const url=saved.url;
  if(kind==="avatar"){
-  if(scope==="student")await db.student.update({where:{id:actor.id},data:{avatarUrl:url},select:{id:true}});
+  if(scope==="student"){
+   await db.student.update({where:{id:actor.id},data:{avatarUrl:url},select:{id:true}});
+   await require("./StudentAvatarSyncService").syncStudentAvatar(db,actor.id,{mode:"replace",expectedAvatarUrl:url,store}).catch(()=>{});
+  }
   else if(scope==="staff")await db.staffAccess.update({where:{studentId:actor.id},data:{avatarUrl:url},select:{studentId:true}});
   else {
    const result=await db.institutionTeamMember.updateMany({where:{id:actor.id,institutionId:tenantId,active:true},data:{avatarUrl:url}});
@@ -60,8 +63,12 @@ async function clearMedia(db,actor,kind){
   await db.institutionProfile.updateMany({where:{institutionId:actor.tenantId},data:{logoUrl:null}});
  }else if(kind==="avatar"){
   if(actor.scope==="institution"&&actor.member?.isMaster===true)throw fail("A foto do master é a logo da instituição. Edite em Identidade visual.");
-  // Empty string records an explicit opt-out from importing Google avatars. School accounts retain null.
-  if(actor.scope==="student")await db.student.update({where:{id:actor.id},data:{avatarUrl:actor.student?.accountScope===PERSONAL?"":null},select:{id:true}});
+  // Empty string records an explicit opt-out in scoped student profiles.
+  if(actor.scope==="student"){
+   const avatarUrl=actor.student?.accountScope===PERSONAL||actor.student?.accountScope?.startsWith("SCHOOL:")?"":null;
+   await db.student.update({where:{id:actor.id},data:{avatarUrl},select:{id:true}});
+   if(avatarUrl==="")await require("./StudentAvatarSyncService").syncStudentAvatar(db,actor.id,{mode:"replace",expectedAvatarUrl:avatarUrl}).catch(()=>{});
+  }
   else if(actor.scope==="staff")await db.staffAccess.update({where:{studentId:actor.id},data:{avatarUrl:null},select:{studentId:true}});
   else if(actor.scope==="institution")await db.institutionTeamMember.updateMany({where:{id:actor.id,institutionId:actor.tenantId},data:{avatarUrl:null}});
   else throw fail("Sem permissão.");

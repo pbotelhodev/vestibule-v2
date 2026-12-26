@@ -69,7 +69,8 @@ async function reviewMembershipRequest(db,staff,institutionId,id,input){
   if(!input||typeof input!=="object"||Array.isArray(input)||Object.keys(input).some(k=>!["decision","reason"].includes(k))||!["APPROVED","REJECTED"].includes(input.decision))throw fail("Decisão inválida.");
   const reason=typeof input.reason==="string"?input.reason.trim():null;
   if(reason&&reason.length>500)throw fail("Informe um motivo de até 500 caracteres.");
-  return transaction(db,async tx=>{
+  let approvedStudentId=null;
+  const result=await transaction(db,async tx=>{
     const school=await tx.student.findFirst({where:{id:institutionId,role:"INSTITUTION",status:"ACTIVE"},select:schoolSelect});
     if(!school||!school.institutionCode)throw fail("Instituição indisponível.",404);
     const row=await tx.institutionMembershipRequest.findFirst({where:{id,institutionId,status:"PENDING"},select:{id:true,studentId:true}});
@@ -78,12 +79,15 @@ async function reviewMembershipRequest(db,staff,institutionId,id,input){
       if(await tx.student.count({where:{role:"INSTITUTION",institutionCode:{equals:school.institutionCode,mode:"insensitive"}}})!==1)throw fail("Código institucional ambíguo.",409);
       const updated=await tx.student.updateMany({where:{id:row.studentId,role:"STUDENT",status:"ACTIVE",accountScope:"SCHOOL:"+school.id,institutionCode:null},data:{institutionCode:school.institutionCode,studentType:"INSTITUTIONAL"}});
       if(updated.count!==1)throw fail("O aluno não está disponível para vínculo.",409);
+      approvedStudentId=row.studentId;
     }
     const result=await tx.institutionMembershipRequest.updateMany({where:{id,institutionId,status:"PENDING"},data:{status:input.decision,reviewedAt:new Date(),reviewedBy:staff.studentId,reason:input.decision==="REJECTED"?reason:null}});
     if(result.count!==1)throw fail("Solicitação já analisada.",409);
     await tx.staffAudit.create({data:{actorStudentId:staff.studentId,action:input.decision==="APPROVED"?"APPROVE_MEMBERSHIP":"REJECT_MEMBERSHIP",targetType:"INSTITUTION_MEMBERSHIP",targetId:id,details:{institutionId,studentId:row.studentId}}});
     return {id,status:input.decision};
   });
+  if(approvedStudentId)await require("./SharedStudentProfileService").syncApprovedStudentProfile(db,approvedStudentId);
+  return result;
 }
 // Unlink is deliberately an admin-only action. It removes neither learning records nor payment state.
 async function unlinkStudent(db,staff,studentId,input){

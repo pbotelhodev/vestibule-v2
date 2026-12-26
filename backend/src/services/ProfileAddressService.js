@@ -21,6 +21,6 @@ function identity(scope,actor){
  if(scope==="institution"&&actor?.active===true&&["ADMIN","MANAGER","TEACHER"].includes(actor.role)&&actor.id&&actor.institutionId)return {model:"institutionMemberAddress",ownerId:actor.id};
  throw fail("Acesso não autorizado.",403);
 }
-async function getOwn(db,scope,actor){const {model,ownerId}=identity(scope,actor);const row=await db[model].findUnique({where:{ownerId},select:{data:true}});return {address:row?.data??null};}
-async function saveOwn(db,scope,actor,input){const {model,ownerId}=identity(scope,actor),address=normalizeAddress(input);if(!address){await db[model].deleteMany({where:{ownerId}});return {address:null};}const row=await db[model].upsert({where:{ownerId},create:{ownerId,data:address},update:{data:address},select:{data:true}});return {address:row.data};}
+async function getOwn(db,scope,actor){const {model,ownerId}=identity(scope,actor);const row=await db[model].findUnique({where:{ownerId},select:{data:true}});return {address:row?.data&&Object.keys(row.data).length?row.data:null};}
+async function saveOwn(db,scope,actor,input){const {model,ownerId}=identity(scope,actor),address=normalizeAddress(input);if(scope==="student")return db.$transaction(tx=>require("./SharedStudentProfileService").syncAddress(tx,ownerId,address),{isolationLevel:"Serializable"});if(!address){await db[model].deleteMany({where:{ownerId}});return {address:null};}const row=await db[model].upsert({where:{ownerId},create:{ownerId,data:address},update:{data:address},select:{data:true}});return {address:row.data};}
 module.exports={normalizeAddress,getOwn,saveOwn};

@@ -209,7 +209,8 @@ async function reviewMembership(db,actor,id,input){
  assertId(id);const body=pick(input,["decision","reason"],{requireFields:true});
  if(!["APPROVED","REJECTED"].includes(body.decision))throw fail("Decisão inválida.");
  const reason=body.reason==null||body.reason===""?null:textValue(body.reason,"o motivo",500);
- return transaction(db,async tx=>{
+ let approvedStudentId=null;
+ const result=await transaction(db,async tx=>{
   const ctx=await live(tx,actor);assertManager(ctx);
   const row=await tx.institutionMembershipRequest.findFirst({where:{id,institutionId:ctx.institution.id,status:"PENDING"},select:{id:true,studentId:true}});
   if(!row)throw fail("Solicitação não encontrada nesta instituição ou já analisada.",404);
@@ -217,12 +218,15 @@ async function reviewMembership(db,actor,id,input){
    assertEnrollmentAllowed(ctx);
    const updated=await tx.student.updateMany({where:{id:row.studentId,role:"STUDENT",status:"ACTIVE",deletedAt:null,studentType:"INDIVIDUAL",accountScope:"SCHOOL:"+ctx.institution.id,institutionCode:null,membershipApplications:{none:{status:"APPROVED"}}},data:{institutionCode:ctx.institution.institutionCode,studentType:"INSTITUTIONAL"}});
    if(updated.count!==1)throw fail("O aluno não está disponível para este vínculo. Peça que verifique sua conta com o suporte.",409);
+   approvedStudentId=row.studentId;
   }
   const changed=await tx.institutionMembershipRequest.updateMany({where:{id,institutionId:ctx.institution.id,status:"PENDING"},data:{status:body.decision,reviewedAt:new Date(),reviewedBy:ctx.member.id,reason:body.decision==="REJECTED"?reason:null}});
   if(changed.count!==1)throw fail("A solicitação já foi analisada.",409);
   await audit(tx,ctx,body.decision==="APPROVED"?"APPROVE_PORTAL_MEMBERSHIP":"REJECT_PORTAL_MEMBERSHIP","INSTITUTION_MEMBERSHIP",id,{studentId:row.studentId});
   return {id,status:body.decision};
  });
+ if(approvedStudentId)await require("./SharedStudentProfileService").syncApprovedStudentProfile(db,approvedStudentId);
+ return result;
 }
 async function unlinkStudent(db,actor,id,input){
  assertId(id);const body=pick(input,["confirmation"],{requireFields:true});
@@ -268,7 +272,7 @@ async function studentDetail(db,actor,id,query={}){
   const ctx=await live(tx,actor);assertViewingStudents(ctx);const isManager=manager(ctx);
   const row=await tx.student.findFirst({where:{id,...institutionStudentWhere(ctx),...(!isManager?{status:"ACTIVE"}:{})},select:{...studentSelect,...(isManager?{statusReason:true,personalAddress:{select:{data:true}}}:{})}});
   if(!row)throw fail("Aluno não encontrado nesta instituição.",404);
-  const item={...visibleStudent(row,isManager),...(isManager?{address:row.personalAddress?.data??null,canChangeStatus:mayChangeStudentStatus(row)}:{})};
+  const item={...visibleStudent(row,isManager),...(isManager?{address:row.personalAddress?.data&&Object.keys(row.personalAddress.data).length?row.personalAddress.data:null,canChangeStatus:mayChangeStudentStatus(row)}:{})};
   const hasReports=reportsEnabled(ctx),where={studentId:id,institutionId:ctx.institution.id,deletedAt:null,simulation:subjectScope(ctx)};
   if(!hasReports)return {item,reportsAvailable:false,attempts:paginate([],0,p)};
   const [rows,total]=await Promise.all([

@@ -166,7 +166,8 @@ const registerStudent = async (data = {}) => {
       const accountScope=school?scopes.schoolScope(school.id):scopes.PERSONAL;
       const existingIdentity=await scopes.assertSignupAllowed(tx,email,accountScope,password);
       const phoneVerification=require("./PhoneVerificationService");
-      const wantsPhone=Boolean(data.phone||data.phoneProof||phoneVerification.smsReady());
+      const existingVerifiedPhone=existingIdentity&&!data.phoneProof?await phoneVerification.verifiedStudentPhone(tx,existingIdentity.id):null;
+      const wantsPhone=Boolean(data.phoneProof||!existingVerifiedPhone&&(data.phone||phoneVerification.smsReady()));
       const verifiedPhone=wantsPhone?await phoneVerification.redeemProof(tx,phoneVerification.signupBinding(email,accountScope),data.phoneProof):null;
       const row=await tx.student.create({data:{name,nickname,email,passwordHash:existingIdentity?.passwordHash||passwordHash,emailVerifiedAt:existingIdentity?.emailVerifiedAt||null,accountScope,...acceptedLegal},select:publicSelect});
       if(school)await requestInstitutionWithin(tx,row.id,school.institutionCode);
@@ -232,9 +233,15 @@ const createStudentSession=async student=>{
     await tx.studentSession.create({
       data: { tokenHash: tokenHash(token), studentId: student.id, expiresAt },
     });
+    await require("./SharedStudentProfileService").reconcileProfile(tx,student.id);
     return tx.student.findUnique({where:{id:student.id},select:publicSelect});
   });
-  return { token, expiresAt, student: await serializeStudent(updated) };
+  // Media copies use a separate scoped file for each profile. A media storage
+  // error must not prevent authentication or return an unauthorized URL.
+  const copied=await require("./StudentAvatarSyncService").syncStudentAvatar(db,student.id).catch(()=>0);
+  const phoneSync=await require("./PhoneVerificationService").syncStudentPhone(db,student.id).catch(()=>null);
+  const current=copied||(phoneSync?.verified&&updated.phone!==phoneSync.phone)?await db.student.findUnique({where:{id:student.id},select:publicSelect}):updated;
+  return { token, expiresAt, student: await serializeStudent(current||updated) };
 };
 
 const getSession = async (token) => {
@@ -301,7 +308,9 @@ const updateStudent = async (studentId, data = {}) => {
   }
   const student = await db.$transaction(async tx=>{
     if(Object.hasOwn(updates,"phone")){const current=await tx.student.findUnique({where:{id:studentId},select:{phone:true}});await require("./PhoneVerificationService").preventDirectChange(tx,"STUDENT",studentId,current?.phone,updates.phone);}
-    return tx.student.update({where:{id:studentId},data:updates,select:publicSelect});
+    const updated=await tx.student.update({where:{id:studentId},data:updates,select:publicSelect});
+    await require("./SharedStudentProfileService").syncName(tx,studentId,updates);
+    return updated;
   },{isolationLevel:"Serializable"});
   return serializeStudent(student);
 };

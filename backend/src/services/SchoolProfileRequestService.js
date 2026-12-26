@@ -57,6 +57,8 @@ async function completeSchoolProfile(db,actor,tenantCode,input){
   if(!student.schoolProfilePending)return {completed:true};
   const updated=await tx.student.updateMany({where:{id:student.id,accountScope:schoolScope(school.id),studentType:"INSTITUTIONAL",institutionCode:school.institutionCode,status:"ACTIVE",deletedAt:null,schoolProfilePending:true},data:{...data,schoolProfilePending:false}});
   if(updated.count!==1)throw fail("O vínculo foi alterado. Atualize e tente novamente.",409);
+  await require("./SharedStudentProfileService").syncName(tx,student.id,data);
+  await require("./SharedStudentProfileService").reconcileProfile(tx,student.id);
   return {completed:true};
  },{isolationLevel:"Serializable"});
 }

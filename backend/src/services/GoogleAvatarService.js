@@ -1,5 +1,5 @@
 const {defaultStore,LIMITS}=require("./LocalMediaService");
-const {PERSONAL}=require("./StudentAccountScopes");
+const {avatarProfileEligible,syncStudentAvatar}=require("./StudentAvatarSyncService");
 
 // Import only the verified Google's avatar CDN, never arbitrary remote URLs.
 function googlePicture(value){
@@ -13,8 +13,9 @@ function googlePicture(value){
 
 async function importGoogleAvatar(db,student,identity,fetcher=fetch,store=defaultStore){
  const picture=googlePicture(identity?.picture);
- if(!picture||!student?.id||student.avatarUrl!==null||student.googleId!==identity.sub||student.email?.toLowerCase()!==identity.email||student.role!=="STUDENT"||student.accountScope!==PERSONAL||student.status!=="ACTIVE"||student.deletedAt)return false;
+ if(!picture||!student?.id||student.avatarUrl!==null||student.googleId!==identity.sub||student.email?.toLowerCase()!==identity.email||student.role!=="STUDENT"||student.status!=="ACTIVE"||student.deletedAt)return false;
  try{
+  if(!await avatarProfileEligible(db,student))return false;
   const response=await fetcher(picture,{redirect:"error",signal:AbortSignal.timeout(5000),headers:{accept:"image/jpeg,image/png,image/webp"}});
   if(!response.ok)return false;
   const type=response.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
@@ -33,8 +34,15 @@ async function importGoogleAvatar(db,student,identity,fetcher=fetch,store=defaul
   const image=Buffer.concat(chunks);
   const saved=await store.write("data:"+type+";base64,"+image.toString("base64"),{kind:"avatar",scope:"student",ownerId:student.id});
   // A simultaneous manual photo upload always wins. Preserve account isolation.
-  const result=await db.student.updateMany({where:{id:student.id,email:student.email,googleId:identity.sub,role:"STUDENT",accountScope:PERSONAL,status:"ACTIVE",deletedAt:null,avatarUrl:null},data:{avatarUrl:saved.url}});
+  const where={id:student.id,email:student.email,googleId:identity.sub,role:"STUDENT",accountScope:student.accountScope,status:"ACTIVE",deletedAt:null,avatarUrl:null};
+  const write=tx=>tx.student.updateMany({where,data:{avatarUrl:saved.url}});
+  const result=student.accountScope.startsWith("SCHOOL:")?await db.$transaction(async tx=>{
+   const fresh=await tx.student.findUnique({where:{id:student.id}});
+   if(fresh?.googleId!==identity.sub||fresh?.email!==student.email||fresh?.accountScope!==student.accountScope||!await avatarProfileEligible(tx,fresh))return {count:0};
+   return write(tx);
+  },{isolationLevel:"Serializable"}):await write(db);
   if(result.count===0)await store.discard(saved);
+  if(result.count===1)await syncStudentAvatar(db,student.id,{store}).catch(()=>{});
   return result.count===1;
  }catch{
   // The Google login itself must not depend on a functioning image CDN or storage.

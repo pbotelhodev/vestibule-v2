@@ -135,16 +135,17 @@ async function access(db,identity,owner,browserChallenge,intent,c,fetcher=fetch)
    return proofResponse("profile-link",identity,browserChallenge,intent,c,{ownerId:owner.id,targetId:selected.id});
   }
   if(target.scope===PERSONAL){
-   await importGoogleAvatar(db,selected,identity,fetcher);
+   await importGoogleAvatar(db,owner,identity,fetcher);
    return require("./UserService").createStudentSession(selected);
   }
   const choices=await scopes.issueChoiceGrants(db,[selected]);
   if(!choices.length)throw fail("Seu acesso a esta instituição está indisponível.",403);
+  await importGoogleAvatar(db,owner,identity,fetcher);
   return {choices,canCreateIndividual:false,selectedSchool:target.school.institutionCode};
  }
  const personal=trusted.find(row=>row.accountScope===PERSONAL);
- if(personal&&trusted.length===1){await importGoogleAvatar(db,personal,identity,fetcher);return require("./UserService").createStudentSession(personal);}
- if(personal)await importGoogleAvatar(db,personal,identity,fetcher);
+ if(personal&&trusted.length===1){await importGoogleAvatar(db,owner,identity,fetcher);return require("./UserService").createStudentSession(personal);}
+ await importGoogleAvatar(db,owner,identity,fetcher);
  const choices=await scopes.issueChoiceGrants(db,trusted);
  if(!choices.length)throw fail("Seu acesso está indisponível.",403);
  if(choices.length===1&&choices[0].type==="individual")return require("./UserService").createStudentSession(personal);
