@@ -55,16 +55,18 @@ async function verifyIdToken(idToken,c,nonce,fetcher=fetch){
   return {sub:payload.sub,email,picture:googlePicture(payload.picture),name:String(payload.name||email.split("@")[0]).replace(/[\p{Cc}\p{Cf}]/gu,"").trim().slice(0,120)};
  }catch(e){if(e.status)throw e;throw fail("Identidade Google inválida.",401);}
 }
+const deletedAccountError=()=>fail("Sua conta Vestibule associada a este e-mail foi excluída. Entre em contato com o suporte para solicitar a restauração ou use outro e-mail para criar uma nova conta.",403);
 const active=row=>row&&row.role==="STUDENT"&&row.accountScope===PERSONAL&&!row.deletedAt&&row.status==="ACTIVE";
 async function find(db,identity){
  const linked=await db.student.findUnique({where:{googleId:identity.sub}});
  if(linked){
-  if(linked.email.toLowerCase()!==identity.email||linked.accountScope!==PERSONAL||linked.role!=="STUDENT"||linked.deletedAt)throw fail("Não foi possível acessar essa conta Google. Use o atendimento.",403);
+  if(linked.email.toLowerCase()!==identity.email||linked.accountScope!==PERSONAL||linked.role!=="STUDENT")throw fail("Não foi possível acessar essa conta Google. Use o atendimento.",403);
+  if(linked.deletedAt||linked.status==="DELETED")throw deletedAccountError();
   if(!active(linked))throw blockedAccountError(linked);
   return {linked};
  }
  const existing=await db.student.findFirst({where:{...emailWhere(identity.email),accountScope:PERSONAL,role:"STUDENT"}});
- if(existing){if(!active(existing))throw blockedAccountError(existing);if(existing.googleId)throw fail("Esta conta está vinculada a outro Google. Utilize a senha.",409);return {existing};}
+ if(existing){if(existing.deletedAt||existing.status==="DELETED")throw deletedAccountError();if(!active(existing))throw blockedAccountError(existing);if(existing.googleId)throw fail("Esta conta está vinculada a outro Google. Utilize a senha.",409);return {existing};}
  const school=await db.student.findFirst({where:{...emailWhere(identity.email),role:"STUDENT",accountScope:{startsWith:"SCHOOL:"}}});
  if(school)throw fail("Já existe uma conta escolar com esse e-mail. Crie primeiro sua conta individual pelo cadastro normal.",409);
  return {};

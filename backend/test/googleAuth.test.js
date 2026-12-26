@@ -38,3 +38,13 @@ test("avatar claim is retained only from the verified Google ID token and approv
  assert.equal((await google.verifyIdToken(token({picture}),c,"nonce",fetcher)).picture,picture);
  assert.equal((await google.verifyIdToken(token({picture:"https://evil.example/a"}),c,"nonce",fetcher)).picture,null);
 });
+
+test("deleted Google accounts receive restoration guidance but cannot be authenticated or registered again",async()=>{
+ const identity={sub:"google",email:"qa@gmail.com"};
+ const account={id:"student",email:identity.email,role:"STUDENT",accountScope:"PERSONAL",status:"DELETED",deletedAt:new Date(),googleId:"google"};
+ const deleted=e=>e.status===403&&e.message.includes("foi excluída")&&e.message.includes("restauração");
+ await assert.rejects(google.find({student:{findUnique:async()=>account}},identity),deleted);
+ await assert.rejects(google.find({student:{findUnique:async()=>null,findFirst:async()=>({...account,googleId:null})}},identity),deleted);
+ await assert.rejects(google.find({student:{findUnique:async()=>({...account,email:"other@gmail.com"})}},identity),e=>e.status===403&&!e.message.includes("foi excluída"));
+ await assert.rejects(google.find({student:{findUnique:async()=>({...account,accountScope:"SCHOOL:abc"})}},identity),e=>e.status===403&&!e.message.includes("foi excluída"));
+});
