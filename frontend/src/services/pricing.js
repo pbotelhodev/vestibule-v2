@@ -43,14 +43,20 @@ export const enterpriseServices = [
   { id: "provas", label: "Avaliações próprias", description:"Provas e simulados agendados por turma", price: 0 },
   { id: "relatorios", label: "Relatórios avançados", description:"Exportação PDF/Excel e diagnóstico pedagógico", price: 2 },
   { id: "questoes", label: "Banco de questões", price: 2 },
-  { id: "redacao", label: "Redação", description:"Correção pelos professores da instituição", price: 2 },
+  { id: "redacao", label: "Redação sem IA", description:"Correção pelos professores da instituição", price: 2 },
+  { id: "redacao_ia", label: "Redação com IA", description:"Correção pedagógica e análise por IA", price: 4 },
 ];
+export const enterpriseEssayModules = Object.freeze(["redacao","redacao_ia"]);
+export function toggleEnterpriseModule(selected,id) {
+  const next=selected.includes(id)?selected.filter(value=>value!==id):[...selected.filter(value=>!enterpriseEssayModules.includes(id)||!enterpriseEssayModules.includes(value)),id];
+  return hasEnterpriseEvaluation(next)?next:selected;
+}
 export const enterpriseRate = selected =>
-  enterpriseBase + (hasBothEnterpriseEvaluations(selected) ? enterpriseSecondEvaluationPrice : 0) + enterpriseServices.filter(module => selected.includes(module.id)).reduce((total, module) => total + module.price, 0);
+  enterpriseBase + (hasBothEnterpriseEvaluations(selected) ? enterpriseSecondEvaluationPrice : 0) + enterpriseServices.filter(module => selected.includes(module.id)&&!(module.id==="redacao"&&selected.includes("redacao_ia"))).reduce((total, module) => total + module.price, 0);
 export function enterpriseProposalPath(quantity, selected) {
   const params = new URLSearchParams({view:"enterprise"});
   if(Number.isInteger(quantity)&&quantity>=enterpriseMinimumStudents&&quantity<=100000)params.set("alunos",String(quantity));
-  const available=enterpriseServices.filter(service=>selected.includes(service.id)).map(service=>service.id);
+  const available=enterpriseServices.filter(service=>selected.includes(service.id)&&!(service.id==="redacao"&&selected.includes("redacao_ia"))).map(service=>service.id);
   if(hasEnterpriseEvaluation(available))params.set("modulos",available.join(","));
   return "/planos?"+params.toString()+"#proposta-institucional";
 }
@@ -58,7 +64,7 @@ export function enterpriseProposalSelection(search) {
   const params=new URLSearchParams(search);
   const count=params.get("alunos")||"";
   const ids=(params.get("modulos")||"").split(",");
-  const selected=enterpriseServices.filter(service=>ids.includes(service.id)).map(service=>service.id);
+  const selected=enterpriseServices.filter(service=>ids.includes(service.id)&&!(service.id==="redacao"&&ids.includes("redacao_ia"))).map(service=>service.id);
   return {quantity:/^[1-9]\d{0,5}$/.test(count)&&Number(count)>=enterpriseMinimumStudents&&Number(count)<=100000?count:"",selected:hasEnterpriseEvaluation(selected)?selected:[...enterpriseDefaultModules]};
 }
 export const annualEnterpriseRate = monthlyRate => Math.round(monthlyRate * 90) / 100;

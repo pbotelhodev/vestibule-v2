@@ -1,4 +1,4 @@
-export const moduleLabels={simulados:"Simulados",provas:"Provas",relatorios:"Relatórios de desempenho",questoes:"Banco de questões",redacao:"Redação"};
+export const moduleLabels={simulados:"Simulados",provas:"Provas",relatorios:"Relatórios de desempenho",questoes:"Banco de questões",redacao:"Redação sem IA",redacao_ia:"Redação com IA"};
 export const sourceIds=["simulados_vestibule","simulados_proprios"];
 export const sourceLabels={simulados_vestibule:"Acervo Vestibule",simulados_proprios:"Acervo da instituição"};
 export function selectedSources(ids=[]){

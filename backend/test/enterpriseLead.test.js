@@ -116,6 +116,9 @@ test("one assessment modality is required and included; both add three reais",()
     assert.equal(quote.pricePerStudentCents,900);
     assert.equal(quote.modulePricePerStudentCents,200);
   }
+  const ai=normalizeLead({...fixture,moduleIds:["simulados","redacao_ia"],billingCycle:"monthly"});
+  assert.equal(ai.pricePerStudentCents,1100);
+  assert.throws(()=>normalizeLead({...fixture,moduleIds:["simulados","redacao","redacao_ia"]}),{status:400});
   const result=normalizeLead({...fixture,moduleIds:["simulados","provas","relatorios","questoes","redacao"],billingCycle:"annual"});
   assert.equal(result.pricePerStudentCents,1600);
   assert.equal(result.monthlyTotalCents,160000);

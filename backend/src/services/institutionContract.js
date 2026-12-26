@@ -1,6 +1,6 @@
 const {effectivePlan}=require("./subscriptionPeriod");
 const {canAccessPlan}=require("./attemptQuota");
-const BASE_MODULES=Object.freeze(["simulados","provas","relatorios","questoes","redacao"]);
+const BASE_MODULES=Object.freeze(["simulados","provas","relatorios","questoes","redacao","redacao_ia"]);
 const SIMULATION_SOURCES=Object.freeze(["simulados_vestibule","simulados_proprios"]);
 const MODULES=Object.freeze([...BASE_MODULES,...SIMULATION_SOURCES]);
 const invalid=()=>Object.assign(new Error("Selecione recursos contratuais válidos."),{status:400,statusCode:400});

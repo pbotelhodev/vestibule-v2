@@ -40,17 +40,16 @@ test("AI disabled or consent absent refuses to call provider",async()=>{
  assert.equal(called,0);
 });
 
-test("school AI correction is forbidden even with consent",async()=>{
- let called=0;
- await assert.rejects(()=>svc.correctAI({},profile,"school-a",true,"row",{consent:true},()=>called++),{status:403});
- assert.equal(called,0);
-});
-
 test("school scope requires approved membership, active essay module and correct tenant",async()=>{
  const school={id:"school-a",name:"School",role:"INSTITUTION",institutionCode:"school-a",status:"ACTIVE",deletedAt:null};
  const student={...profile,studentType:"INSTITUTIONAL",institutionCode:"school-a",accountScope:"SCHOOL:school-a"};
  const db={student:{findUnique:async()=>student,findMany:async()=>[school]},institutionMembershipRequest:{findFirst:async()=>({id:"approved"})},institutionProfile:{findUnique:async()=>({planStatus:"ACTIVE",planStartsAt:new Date("2000-01-01"),planEndsAt:new Date("2200-01-01"),moduleIds:["redacao"]})}};
  assert.deepEqual(await svc.studentScope(db,student,"school-a",true),{studentId:"p",institutionId:"school-a"});
+ let called=0;
+ await assert.rejects(()=>svc.correctAI(db,student,"school-a",true,"row",{consent:true},()=>called++),{status:403});
+ assert.equal(called,0);
+ db.institutionProfile.findUnique=async()=>({planStatus:"ACTIVE",planStartsAt:new Date("2000-01-01"),planEndsAt:new Date("2200-01-01"),moduleIds:["redacao_ia"]});
+ assert.deepEqual(await svc.studentScope(db,student,"school-a",true,true),{studentId:"p",institutionId:"school-a"});
  await assert.rejects(()=>svc.studentScope(db,student,"school-b",true),{status:403});
  db.institutionProfile.findUnique=async()=>({planStatus:"ACTIVE",planStartsAt:new Date("2000-01-01"),planEndsAt:new Date("2200-01-01"),moduleIds:[]});
  await assert.rejects(()=>svc.studentScope(db,student,"school-a",true),{status:403});

@@ -12,23 +12,29 @@ const themes=[
 const criteria=["Domínio da norma-padrão","Compreensão do tema e repertório","Organização e argumentação","Coesão textual","Proposta de intervenção"];
 const validKey=x=>typeof x==="string"&&/^[a-zA-Z0-9_-]{1,100}$/.test(x);
 const aiReady=()=>process.env.ESSAY_AI_ENABLED==="true"&&Boolean(process.env.OPENAI_API_KEY&&process.env.ESSAY_AI_MODEL);
-async function studentScope(db,identity,tenant,school){
+async function studentScope(db,identity,tenant,school,aiOnly=false){
  const student=await db.student.findUnique({where:{id:identity?.id}});
  if(!student||student.role!=="STUDENT"||student.status!=="ACTIVE"||student.deletedAt)throw fail("Acesso não autorizado.",403);
  const schoolAccount=student.accountScope?.startsWith("SCHOOL:")||student.studentType==="INSTITUTIONAL"&&Boolean(student.institutionCode);
  if(school){
   if(!tenant||!schoolAccount||student.schoolProfilePending)throw fail("Recurso indisponível.",403);
   const ctx=await schoolContext(db,student,tenant);
-  if(ctx.status!=="APPROVED"||!ctx.contractActive||!ctx.modules.includes("redacao"))throw fail("Redação indisponível no ambiente escolar.",403);
+  if(ctx.status!=="APPROVED"||!ctx.contractActive||!ctx.modules.some(id=>id==="redacao"||id==="redacao_ia"))throw fail("Redação indisponível no ambiente escolar.",403);
+  if(aiOnly&&!ctx.modules.includes("redacao_ia"))throw fail("A correção por IA não está habilitada nesta instituição.",403);
   return {studentId:student.id,institutionId:ctx.school.id};
  }
  if(tenant||schoolAccount||effectivePlan(student)!=="premium")throw fail("A redação está disponível no plano Premium.",403);
  return {studentId:student.id,institutionId:null};
 }
+async function availableAI(db,identity,tenant,school){
+ if(!aiReady())return false;
+ if(!school)return true;
+ try{await studentScope(db,identity,tenant,school,true);return true;}catch(e){if(e.status===403)return false;throw e;}
+}
 function pagination(q={}){const page=Math.max(1,Math.min(100000,parseInt(q.page,10)||1)),pageSize=[30,50,100].includes(Number(q.pageSize))?Number(q.pageSize):30;return {page,pageSize,skip:(page-1)*pageSize};}
 const summarySelect={id:true,themeId:true,themeTitle:true,status:true,score:true,reviewSource:true,submittedAt:true,reviewedAt:true,updatedAt:true,createdAt:true};
-async function list(db,identity,tenant,school,q){const scope=await studentScope(db,identity,tenant,school),{page,pageSize,skip}=pagination(q);const [items,total]=await db.$transaction([db.essaySubmission.findMany({where:scope,select:summarySelect,orderBy:[{updatedAt:"desc"},{id:"asc"}],skip,take:pageSize}),db.essaySubmission.count({where:scope})]);return {items,total,page,pageSize,themes,criteria,aiAvailable:!school&&aiReady()};}
-async function read(db,identity,tenant,school,id){const scope=await studentScope(db,identity,tenant,school);const item=await db.essaySubmission.findFirst({where:{...scope,id}});if(!item)throw fail("Redação não encontrada.",404);return {item,criteria,aiAvailable:!school&&aiReady()};}
+async function list(db,identity,tenant,school,q){const scope=await studentScope(db,identity,tenant,school),{page,pageSize,skip}=pagination(q);const [items,total]=await db.$transaction([db.essaySubmission.findMany({where:scope,select:summarySelect,orderBy:[{updatedAt:"desc"},{id:"asc"}],skip,take:pageSize}),db.essaySubmission.count({where:scope})]);return {items,total,page,pageSize,themes,criteria,aiAvailable:await availableAI(db,identity,tenant,school)};}
+async function read(db,identity,tenant,school,id){const scope=await studentScope(db,identity,tenant,school);const item=await db.essaySubmission.findFirst({where:{...scope,id}});if(!item)throw fail("Redação não encontrada.",404);return {item,criteria,aiAvailable:await availableAI(db,identity,tenant,school)};}
 async function save(db,identity,tenant,school,input){
  const {clientKey,themeId,body,submit=false}=input||{};
  const theme=themes.find(t=>t.id===themeId);
@@ -64,7 +70,7 @@ async function provider(item){
  const result=await r.json();return normalizedFeedback(JSON.parse(result.choices[0].message.content));
 }
 async function correctAI(db,identity,tenant,school,id,input,run=provider){
- if(school)throw fail("A correção das redações escolares é realizada pela equipe pedagógica.",403);
+ if(school)await studentScope(db,identity,tenant,school,true);
  if(input?.consent!==true)throw fail("É necessário autorizar o envio do texto ao provedor de correção.");
  if(!aiReady())throw fail("A correção automática ainda não está disponível.",503);
  const scope=await studentScope(db,identity,tenant,school);
@@ -82,7 +88,7 @@ async function correctAI(db,identity,tenant,school,id,input,run=provider){
 }
 async function reviewerScope(db,actor){
  const live=await contextFor(db,actor.member.id,actor.institution.id);
- if(!live||!live.contract.active||!live.contract.moduleIds.includes("redacao")||!(["ADMIN","MANAGER"].includes(live.member.role)||live.member.role==="TEACHER"&&live.member.subjects.includes("PORTUGUES")))throw fail("Redação indisponível para este perfil.",403);
+ if(!live||!live.contract.active||!live.contract.moduleIds.some(id=>id==="redacao"||id==="redacao_ia")||!(["ADMIN","MANAGER"].includes(live.member.role)||live.member.role==="TEACHER"&&live.member.subjects.includes("PORTUGUES")))throw fail("Redação indisponível para este perfil.",403);
  return {institutionId:live.institution.id,student:{},live};
 }
 async function eligibleIds(db,ctx){const memberships=await db.institutionMembershipRequest.findMany({where:{institutionId:ctx.institutionId,status:"APPROVED",student:{role:"STUDENT",status:"ACTIVE",deletedAt:null}},select:{studentId:true}});return memberships.map(x=>x.studentId);}

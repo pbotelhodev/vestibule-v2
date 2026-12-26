@@ -7,7 +7,7 @@ import { referralFromSearch } from "../../services/referral";
 import api from "../../services/api";
 import { formatCnpj, formatPhone, digitsOnly } from "../../services/formatters";
 
-import { enterpriseBase, enterpriseMinimumStudents, enterpriseEvaluationModules, enterpriseSecondEvaluationPrice, hasEnterpriseEvaluation, hasBothEnterpriseEvaluations, enterpriseProposalSelection, enterpriseServices as serviceOptions, enterpriseRate, annualEnterpriseRate, money } from "../../services/pricing";
+import { enterpriseBase, enterpriseMinimumStudents, enterpriseEvaluationModules, enterpriseSecondEvaluationPrice, hasEnterpriseEvaluation, hasBothEnterpriseEvaluations, enterpriseProposalSelection, toggleEnterpriseModule, enterpriseServices as serviceOptions, enterpriseRate, annualEnterpriseRate, money } from "../../services/pricing";
 
 const proposalRoles = ["Diretor(a)", "Supervisor(a)", "Coordenador(a)", "Professor(a)", "Secretaria", "Outro"];
 const states = "AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO".split(" ");
@@ -111,7 +111,7 @@ function EnterprisePlans({initial}) {
   }
   const toggle = id => {
     if (busy) return;
-    setSelected(prev => {const next=prev.includes(id)?prev.filter(v=>v!==id):[...prev,id];return hasEnterpriseEvaluation(next)?next:prev;});
+    setSelected(prev => toggleEnterpriseModule(prev,id));
     clearReceipt();
   };
   const chooseCycle = cycle => {
@@ -236,7 +236,7 @@ function EnterprisePlans({initial}) {
                 <span className="shrink-0 text-xs font-bold text-teal-800">{option.price === 0 ? (selected.includes(option.id) ? (bothEvaluations ? "Selecionado" : "Incluso") : "+ R$ 3 na dupla") : "+" + money(option.price)}</span>
               </label>)}
             </div>
-            <p className="mt-4 text-xs leading-5 text-slate-500">A base inclui gestão de turmas, ambiente exclusivo e implantação guiada. Uma modalidade de avaliação está inclusa; selecionar ambas acrescenta R$ 3 por aluno/mês.</p>
+            <p className="mt-4 text-xs leading-5 text-slate-500">A base inclui gestão de turmas, ambiente exclusivo e implantação guiada. Uma modalidade de avaliação está inclusa; selecionar ambas acrescenta R$ 3 por aluno/mês. Escolha uma modalidade de redação, com ou sem IA. A análise automática depende da ativação do serviço.</p>
           </article>
         </div>
         <aside className="min-w-0 rounded-2xl bg-[#073D3B] p-6 text-white lg:sticky lg:top-24 sm:p-7">

@@ -40,7 +40,7 @@ const enumLabels={
   ACTIVE:"Ativo",PENDING:"Pendente",SUSPENDED:"Suspenso",NOT_CONFIGURED:"Não configurado",PROPOSED:"Proposta",
   ENDED:"Encerrado",CLOSED:"Encerrado",CANCELLED:"Cancelado",EXPIRED:"Expirado",PENDING_CONTACT:"Aguardando contato",CONTACTED:"Contatado",
   TEACHER:"Professor",MANAGER:"Gestor",ADMIN:"Administrador institucional",monthly:"Mensal",annual:"Anual",
-  simulados:"Simulados",provas:"Provas",relatorios:"Relatórios",questoes:"Banco de questões",redacao:"Redação"
+  simulados:"Simulados",provas:"Provas",relatorios:"Relatórios",questoes:"Banco de questões",redacao:"Redação sem IA",redacao_ia:"Redação com IA"
 };
 const clean=value=>String(value??"").trim();
 const fmtDate=value=>value&&Number.isFinite(+new Date(value))?new Date(value).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short",timeZone:"America/Sao_Paulo"}):"—";

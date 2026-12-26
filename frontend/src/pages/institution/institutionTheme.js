@@ -11,7 +11,7 @@ export function institutionMemberDisplayName(member) {
  const unprefixed=name.replace(/^(?:Sup|Coord|Dir|Prof)\.\s+/i,"");
  return prefix+" "+unprefixed;
 }
-export const moduleLabels = Object.freeze({simulados:"Simulados",simulados_vestibule:"Acervo Vestibule",simulados_proprios:"Simulados próprios",provas:"Provas",relatorios:"Relatórios",questoes:"Banco de questões",redacao:"Redação"});
+export const moduleLabels = Object.freeze({simulados:"Simulados",simulados_vestibule:"Acervo Vestibule",simulados_proprios:"Simulados próprios",provas:"Provas",relatorios:"Relatórios",questoes:"Banco de questões",redacao:"Redação sem IA",redacao_ia:"Redação com IA"});
 export const statusLabels = Object.freeze({ACTIVE:"Ativo",NOT_CONFIGURED:"Não configurado",PROPOSED:"Proposta",PENDING:"Pendente",APPROVED:"Aprovado",REJECTED:"Rejeitado",CANCELED:"Cancelado",SUSPENDED:"Suspenso",ENDED:"Encerrado",DRAFT:"Rascunho",TRASH:"Arquivado",DELETED:"Excluído"});
 export const dateLabel = value => { if(!value)return "—"; const d=new Date(value); return Number.isNaN(+d) ? "—" : new Intl.DateTimeFormat("pt-BR",{dateStyle:"short",timeZone:"America/Sao_Paulo"}).format(d); };
 export const countLabel = value => Number.isFinite(Number(value)) && value!=null ? Number(value).toLocaleString("pt-BR") : "—";

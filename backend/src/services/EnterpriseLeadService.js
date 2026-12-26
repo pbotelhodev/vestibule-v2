@@ -1,4 +1,4 @@
-const MODULE_PRICES = Object.freeze({simulados:0,provas:0,relatorios:200,questoes:200,redacao:200});
+const MODULE_PRICES = Object.freeze({simulados:0,provas:0,relatorios:200,questoes:200,redacao:200,redacao_ia:400});
 const BASE_PRICE = 700;
 const SECOND_EVALUATION_PRICE = 300;
 const ANNUAL_DISCOUNT = 10;
@@ -50,6 +50,7 @@ function normalizeLead(body) {
   if (!Array.isArray(body.moduleIds) || body.moduleIds.length > Object.keys(MODULE_PRICES).length || body.moduleIds.some(id => typeof id !== "string" || !Object.hasOwn(MODULE_PRICES,id))) throw invalid("Selecione módulos válidos.");
   const unique = new Set(body.moduleIds);
   if (unique.size !== body.moduleIds.length) throw invalid("Não repita módulos na seleção.");
+  if(unique.has("redacao")&&unique.has("redacao_ia"))throw invalid("Escolha uma modalidade de redação.");
   const moduleIds = Object.keys(MODULE_PRICES).filter(id=>unique.has(id));
   if(!unique.has("simulados")&&!unique.has("provas"))throw invalid("Selecione pelo menos uma modalidade de avaliação.");
   const billingCycle = body.billingCycle;

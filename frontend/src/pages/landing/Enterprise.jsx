@@ -10,7 +10,7 @@ import InstitutionProductDemo from "../../components/ui/InstitutionProductDemo";
 import { EnterpriseHeroVisual, EnterpriseRoleVisual, EnterpriseBrandPreview } from "../../components/ui/EnterpriseVisuals";
 import BrandMotionLines from "../../components/ui/BrandMotionLines";
 import { usePageTitle } from "../../components/hooks/usePageTitle";
-import { enterpriseBase, enterpriseMinimumStudents, enterpriseDefaultModules, enterpriseEvaluationModules, enterpriseServices, hasEnterpriseEvaluation, hasBothEnterpriseEvaluations, enterpriseProposalPath, money } from "../../services/pricing";
+import { enterpriseBase, enterpriseMinimumStudents, enterpriseDefaultModules, enterpriseEvaluationModules, enterpriseServices, hasBothEnterpriseEvaluations, enterpriseProposalPath, toggleEnterpriseModule, money } from "../../services/pricing";
 
 const proposalPath="/planos?view=enterprise#proposta-institucional";
 const primary="inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#087E76] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#076961] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700";
@@ -53,7 +53,7 @@ export default function EnterprisePage(){
  usePageTitle("Simulados e gestão pedagógica para instituições");
  const [demoActive,setDemoActive]=useState(false),[role,setRole]=useState("gestao"),[quantity,setQuantity]=useState("100"),[investmentModules,setInvestmentModules]=useState(()=>[...enterpriseDefaultModules]);
  const customInvestment=hasBothEnterpriseEvaluations(investmentModules)||enterpriseServices.some(service=>service.price>0&&investmentModules.includes(service.id));
- function toggleInvestment(id){setInvestmentModules(current=>{const next=current.includes(id)?current.filter(value=>value!==id):[...current,id];return hasEnterpriseEvaluation(next)?next:current;});}
+ function toggleInvestment(id){setInvestmentModules(current=>toggleEnterpriseModule(current,id));}
  const current=profiles.find(p=>p.id===role)||profiles[0];
  const qtd=/^[1-9]\d{0,5}$/.test(quantity)&&Number(quantity)>=enterpriseMinimumStudents&&Number(quantity)<=100000?Number(quantity):0;
  const demoTrigger=useRef(null);

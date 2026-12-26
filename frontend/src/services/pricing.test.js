@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { individualPrices, individualBilling, individualAnnualPaidMonths, premiumUpgradeQuote, planPrice, enterpriseRate, annualEnterpriseRate, enterpriseServices, enterpriseDefaultModules, enterpriseProposalPath, enterpriseProposalSelection, hasEnterpriseEvaluation } from "./pricing.js";
+import { individualPrices, individualBilling, individualAnnualPaidMonths, premiumUpgradeQuote, planPrice, enterpriseRate, annualEnterpriseRate, enterpriseServices, enterpriseDefaultModules, enterpriseProposalPath, enterpriseProposalSelection, hasEnterpriseEvaluation, toggleEnterpriseModule } from "./pricing.js";
 
 test("individual plan prices consistently match commercial pricing", () => {
   assert.equal(individualPrices.pro, 24.9);
@@ -8,7 +8,7 @@ test("individual plan prices consistently match commercial pricing", () => {
   assert.match(planPrice("pro"), /24,90/);
   assert.match(planPrice("premium"), /44,90/);
 });
-test("institutional pricing includes one evaluation modality for R$7, both R$10 and complete R$16", () => {
+test("institutional pricing includes one evaluation modality for R$7, both R$10, manual essays R$2 and AI essays R$4", () => {
   assert.equal(enterpriseRate([]), 7);
   assert.deepEqual(enterpriseDefaultModules, ["simulados"]);
   assert.equal(enterpriseRate(enterpriseDefaultModules), 7);
@@ -19,7 +19,10 @@ test("institutional pricing includes one evaluation modality for R$7, both R$10 
   assert.equal(enterpriseRate(["simulados", "redacao"]), 9);
   assert.equal(enterpriseRate(["provas", "questoes"]), 9);
   assert.equal(enterpriseRate(["simulados", "questoes", "redacao"]), 11);
-  assert.equal(enterpriseRate(enterpriseServices.map(module => module.id)), 16);
+  assert.equal(enterpriseRate(["simulados", "redacao_ia"]), 11);
+  assert.equal(enterpriseRate(enterpriseServices.map(module => module.id)), 18);
+  assert.deepEqual(toggleEnterpriseModule(["simulados","redacao"],"redacao_ia"),["simulados","redacao_ia"]);
+  assert.deepEqual(toggleEnterpriseModule(["simulados","redacao_ia"],"redacao"),["simulados","redacao"]);
   assert.equal(enterpriseRate(["simulados", "simulados", "unknown"]), 7);
   assert.equal(annualEnterpriseRate(16), 14.4);
 });
