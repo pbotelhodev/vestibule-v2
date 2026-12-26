@@ -177,3 +177,37 @@ test("hosted card binds only exact server checkout/subscription, not external re
  assert.equal(wh.matchOrder(order,{...payment,value:1}),false);
  assert.equal(wh.matchOrder({...order,providerSubscriptionId:"sub_1"},{...payment,checkoutSession:null,subscription:"sub_1"}),true);
 });
+test("Pix mensal manual charges a single cycle, no automatic authorization, even when auto is unavailable",async()=>{
+ for(const plan of ["pro","premium"]){
+  const f=fixture(),api=mockPix(),amount=plan==="pro"?24.9:44.9;
+  const envNoAuto={...env,ASAAS_PIX_AUTOMATIC_ENABLED:"false"};
+  const order=await svc.createOrder(f.db,user,{...input,plan,billing:"monthly",paymentMethod:"pix"},{env:envNoAuto,api,now});
+  assert.equal(order.amountCents,Math.round(amount*100));assert.equal(order.recurring,false);assert.equal(order.recurrenceStatus,null);
+  assert.equal(api.calls[1][0],"/payments");assert.equal(api.calls[1][1].billingType,"PIX");
+  const payment={id:"pay_fixture",customer:"cus_fixture",billingType:"PIX",value:amount,externalReference:order.id,status:"RECEIVED"};
+  await wh.webhook(f.db,{id:"evt_monthly",event:"PAYMENT_RECEIVED",payment:{id:payment.id}},{env:envNoAuto,api:{get:async()=>payment},now});
+  assert.equal(f.student.planActive,plan.toUpperCase());assert.equal(f.student.planExpiresAt.toISOString(),"2027-02-01T12:00:00.000Z");
+  assert.equal(f.order.recurring,false);
+ }
+});
+test("bank Pix Automatic cancellation stops linked subscription and preserves settled access",async()=>{
+ const f=fixture(),calls=[];
+ const api={post:async path=>path==="/customers"?{id:"cus_fixture"}:{id:"auth_fixture",subscriptionId:"sub_fixture",paymentId:"pay_fixture",payload:"qr",encodedImage:"aGVsbG8="},get:async path=>{
+  if(path==="/payments/pay_fixture")return {id:"pay_fixture",customer:"cus_fixture",billingType:"PIX",value:24.9,externalReference:f.order.id,status:"RECEIVED"};
+  if(path==="/pix/automatic/authorizations/auth_fixture")return {id:"auth_fixture",customerId:"cus_fixture",subscriptionId:"sub_fixture",status:"CANCELLED"};
+  if(path==="/subscriptions/sub_fixture")return {id:"sub_fixture",customer:"cus_fixture"};
+  throw Error("unexpected path "+path);
+ },delete:async path=>{calls.push(path);return {deleted:true};}};
+ await svc.createOrder(f.db,user,{...input,billing:"monthly",paymentMethod:"pix_automatic",consentRecurring:true},{env,api,now});
+ await wh.webhook(f.db,{id:"evt_paid",event:"PAYMENT_RECEIVED",payment:{id:"pay_fixture"}},{env,api,now});
+ const expiry=f.student.planExpiresAt;
+ const event={id:"evt_cancel",event:"PIX_AUTOMATIC_RECURRING_AUTHORIZATION_CANCELLED",authorization:{id:"auth_fixture",customerId:"cus_fixture",subscriptionId:"sub_fixture",status:"CANCELLED"}};
+ await wh.webhook(f.db,event,{env,api,now});assert.deepEqual(calls,["/subscriptions/sub_fixture"]);
+ assert.equal(f.order.recurrenceStatus,"CANCELED");assert.equal(f.order.status,"CONFIRMED");assert.equal(f.student.planActive,"PRO");assert.equal(+f.student.planExpiresAt,+expiry);
+ await wh.webhook(f.db,event,{env,api,now});assert.equal(calls.length,1);
+});
+test("unverified Pix cancellation cannot cancel a linked subscription",async()=>{
+ const f=fixture();const api={post:async path=>path==="/customers"?{id:"cus_fixture"}:{id:"auth_fixture",subscriptionId:"sub_fixture",payload:"qr",encodedImage:"aGVsbG8="},get:async()=>({id:"auth_fixture",status:"ACTIVE",customerId:"cus_fixture"}),delete:async()=>assert.fail("no unverified cancel")};
+ await svc.createOrder(f.db,user,{...input,billing:"monthly",paymentMethod:"pix_automatic",consentRecurring:true},{env,api,now});
+ await assert.rejects(()=>wh.webhook(f.db,{id:"evt_fake",event:"PIX_AUTOMATIC_RECURRING_AUTHORIZATION_CANCELLED",authorization:{id:"auth_fixture",customerId:"cus_fixture",status:"CANCELLED"}},{env,api,now}),{status:409});assert.equal(f.order.recurrenceStatus,"PENDING");
+});

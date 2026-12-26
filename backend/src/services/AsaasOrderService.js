@@ -20,8 +20,8 @@ function validDocument(v){
 function normalize(body){
  if(!body||typeof body!=="object"||Array.isArray(body)||Object.keys(body).some(k=>!["plan","billing","paymentMethod","code","idempotencyKey","cpfCnpj","payerName","consentRecurring"].includes(k)))throw fail("Dados inválidos.");
  const {plan,billing,paymentMethod,idempotencyKey}=body;
- if(!Object.hasOwn(plans,plan)||!["monthly","annual"].includes(billing)||!(billing==="monthly"?["card","pix_automatic"]:["card","pix"]).includes(paymentMethod)||!safeId(idempotencyKey)||idempotencyKey.length<16)throw fail("Plano, pagamento ou referência inválidos.");
- if(billing==="monthly"&&body.consentRecurring!==true)throw fail("Confirme sua autorização para os pagamentos mensais.");
+ if(!Object.hasOwn(plans,plan)||!["monthly","annual"].includes(billing)||!(billing==="monthly"?["card","pix","pix_automatic"]:["card","pix"]).includes(paymentMethod)||!safeId(idempotencyKey)||idempotencyKey.length<16)throw fail("Plano, pagamento ou referência inválidos.");
+ if(billing==="monthly"&&paymentMethod!=="pix"&&body.consentRecurring!==true)throw fail("Confirme sua autorização para os pagamentos mensais.");
  let cpfCnpj=null,payerName=null;
  if(paymentMethod!=="card"){
   if(typeof body.cpfCnpj!=="string"||!/^[\d.\/-\s]+$/.test(body.cpfCnpj))throw fail("Informe CPF ou CNPJ válido.");
@@ -71,7 +71,7 @@ async function createOrder(db,user,body,{env=process.env,api=undefined,now=new D
   if(phoneVerification.smsReady()&&!(await phoneVerification.status(tx,phoneVerification.owner("STUDENT",student.id))).verified)throw fail("Verifique o telefone da sua conta antes de contratar.",403);
   if(input.plan==="pro"&&effectivePlan(student,now)==="premium")throw fail("Seu plano Premium ainda está vigente.",409);
   const cost=await price(tx,input,student,now);
-  return tx.asaasOrder.create({data:{id:randomBytes(16).toString("hex"),accountId:user.id,requestKey:input.idempotencyKey,requestHash:hash,plan:input.plan.toUpperCase(),billing:input.billing,paymentMethod:input.paymentMethod,...cost,recurring:input.billing==="monthly",recurrenceStatus:input.billing==="monthly"?"PENDING":null}});
+  return tx.asaasOrder.create({data:{id:randomBytes(16).toString("hex"),accountId:user.id,requestKey:input.idempotencyKey,requestHash:hash,plan:input.plan.toUpperCase(),billing:input.billing,paymentMethod:input.paymentMethod,...cost,recurring:input.billing==="monthly"&&input.paymentMethod!=="pix",recurrenceStatus:input.billing==="monthly"&&input.paymentMethod!=="pix"?"PENDING":null}});
  },{isolationLevel:"Serializable"});}catch(e){if(["P2002","P2034"].includes(e.code))throw fail("Pedido em processamento. Consulte o status.",409);throw e;}
  if(order.existing)return orderPublic(order);
  let patch={status:"OPEN"};
@@ -116,16 +116,26 @@ async function createOrder(db,user,body,{env=process.env,api=undefined,now=new D
 }
 async function listOrders(db,user,env=process.env){userAllowed(user,env);return {items:(await db.asaasOrder.findMany({where:{accountId:user.id},orderBy:{createdAt:"desc"},take:30})).map(orderPublic)};}
 async function lookupOrder(db,user,id,env=process.env){userAllowed(user,env);const row=await db.asaasOrder.findFirst({where:{id,accountId:user.id}});if(!row)throw fail("Pedido não encontrado.",404);return orderPublic(row);}
+async function cancelPixSubscription(api,order,subscriptionId){
+ if(!subscriptionId)return;
+ const sid=providerId(subscriptionId);
+ if(order.providerSubscriptionId&&order.providerSubscriptionId!==sid)throw fail("Assinatura Pix divergente.",409);
+ let subscription;
+ try{subscription=await api.get("/subscriptions/"+sid);}catch(e){if(e.providerStatus===404)return;throw e;}
+ if(subscription?.id!==sid||subscription.customer!==order.customerId)throw fail("Assinatura Pix não corresponde ao cliente.",409);
+ if(subscription.deleted===true)return;
+ try{await api.delete("/subscriptions/"+sid);}catch(e){if(e.providerStatus!==404)throw e;}
+}
 async function cancelOrder(db,user,id,{env=process.env,api=undefined}={}){
  userAllowed(user,env);api=api||client(env);
  const row=await db.asaasOrder.findFirst({where:{id,accountId:user.id}});
  if(!row)throw fail("Pedido não encontrado.",404);
  if(row.recurrenceStatus==="CANCELED"||row.status==="CANCELED")return orderPublic(row);
- if(row.providerAuthorizationId&&row.recurring)await api.delete("/pix/automatic/authorizations/"+providerId(row.providerAuthorizationId));
+ if(row.providerAuthorizationId&&row.recurring){const authorization=await api.delete("/pix/automatic/authorizations/"+providerId(row.providerAuthorizationId));await cancelPixSubscription(api,row,authorization?.subscriptionId||row.providerSubscriptionId);}
  else if(row.providerSubscriptionId&&row.recurring)await api.delete("/subscriptions/"+providerId(row.providerSubscriptionId));
  else if(row.providerCheckoutId&&["OPEN","REVIEW"].includes(row.status))await api.post("/checkouts/"+providerId(row.providerCheckoutId)+"/cancel",{});
  else if(row.providerPaymentId&&["OPEN","REVIEW"].includes(row.status))await api.delete("/payments/"+providerId(row.providerPaymentId));
  else throw fail("Este pedido precisa ser conciliado antes do cancelamento. Fale com o suporte.",409);
  return orderPublic(await db.asaasOrder.update({where:{id},data:{...(row.status==="CONFIRMED"?{}:{status:"CANCELED"}),...(row.recurring?{recurrenceStatus:"CANCELED"}:{})}}));
 }
-module.exports={normalize,price,createOrder,listOrders,lookupOrder,cancelOrder,orderPublic,addMonths,userAllowed};
+module.exports={normalize,price,createOrder,listOrders,lookupOrder,cancelOrder,orderPublic,addMonths,userAllowed,cancelPixSubscription};

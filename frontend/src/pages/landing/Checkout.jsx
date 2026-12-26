@@ -227,7 +227,7 @@ export default function Checkout() {
               <legend className="text-xl font-bold tracking-tight text-[#102b3b]">Forma de pagamento</legend>
               <p className="mt-2 text-sm text-slate-500">Selecione como prefere pagar.</p>
               <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                {[{id:"pix",label:pricing.annual?"Pix":"Pix automático",description:pricing.annual?"Pagamento por código Pix":"Cobrança mensal com autorização no banco",Icon:QrCode},{id:"card",label:"Cartão de crédito",description:pricing.annual ? "Pagamento anual no cartão" : "Assinatura mensal no cartão",Icon:CreditCard}].map(({id,label,description,Icon: MethodIcon})=>(
+                {[{id:"pix",label:"Pix",description:pricing.annual?"Pagamento por código Pix":"Pagamento mensal por código Pix",Icon:QrCode},{id:"card",label:"Cartão de crédito",description:pricing.annual ? "Pagamento anual no cartão" : "Assinatura mensal no cartão",Icon:CreditCard}].map(({id,label,description,Icon: MethodIcon})=>(
                   <label key={id} className={"flex min-w-0 cursor-pointer items-center gap-2 rounded-xl border p-3 transition "+(method===id ? theme.active : "border-slate-200 bg-white hover:bg-slate-50")}>
                     {createElement(MethodIcon,{className:"size-6 shrink-0 "+theme.accent,"aria-hidden":true})}
                     <span className="min-w-0 flex-1"><span className="block text-sm font-bold text-blue-950">{label}</span><span className="mt-0.5 block text-xs text-slate-500">{description}</span></span>

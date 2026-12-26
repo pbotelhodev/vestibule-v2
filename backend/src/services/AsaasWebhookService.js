@@ -2,7 +2,7 @@ const {client,allowlisted,fail}=require("./AsaasClient");
 const {writeVerifiedInvoice}=require("./StaffFinanceService");
 const {recordConfirmedRedemption}=require("./StaffCommissionService");
 const {effectivePlan}=require("./subscriptionPeriod");
-const {addMonths,userAllowed}=require("./AsaasOrderService");
+const {addMonths,userAllowed,cancelPixSubscription}=require("./AsaasOrderService");
 const id=v=>typeof v==="string"&&/^[a-zA-Z0-9_-]{1,160}$/.test(v)?v:null;
 // Asaas event IDs include ampersands (e.g. evt_<hash>&<sequence>); never use them in URL paths.
 const eventId=v=>typeof v==="string"&&/^[a-zA-Z0-9_.:&-]{1,240}$/.test(v);
@@ -138,11 +138,27 @@ async function updateRecurrence(tx,event){
   }
  }
 }
+// An automatic Pix mandate canceled at the payer's bank must not leave a
+// conventional monthly subscription running. Validate the provider state and
+// customer linkage before deleting only the associated future subscription.
+async function cancelBankPixRecurrence(db,event,api,env){
+ if(event.event!=="PIX_AUTOMATIC_RECURRING_AUTHORIZATION_CANCELLED"||!id(event.authorization?.id))return event;
+ const authorizationId=event.authorization.id;
+ const rows=await db.asaasOrder.findMany({where:{providerAuthorizationId:authorizationId,paymentMethod:"pix_automatic"},take:2});
+ if(!rows.length)return event;
+ if(rows.length!==1||!allowlisted(rows[0].accountId,env))throw fail("Autorização fora da homologação.",409);
+ const row=rows[0],provider=api||client(env);
+ const authorization=await provider.get("/pix/automatic/authorizations/"+authorizationId);
+ if(authorization.id!==authorizationId||authorization.customerId!==row.customerId||authorization.status!=="CANCELLED")throw fail("Cancelamento Pix ainda não confirmado.",409);
+ await cancelPixSubscription(provider,row,authorization.subscriptionId||row.providerSubscriptionId);
+ return {...event,authorization:{id:authorizationId,customerId:authorization.customerId,subscriptionId:authorization.subscriptionId||row.providerSubscriptionId,status:"CANCELLED",contractId:authorization.contractId}};
+}
 const QUEUE="queued:";
 async function webhook(db,event,{api=undefined,env=process.env,now=new Date(),queued=false}={}){
  if(!eventId(event?.id)||typeof event.event!=="string"||event.event.length>160)throw fail("Evento inválido.");
  const initial=await db.asaasWebhookEvent.findUnique({where:{id:event.id}});
  if(initial&&(!queued||!initial.event.startsWith(QUEUE)))return {ok:true,duplicate:true};
+ event=await cancelBankPixRecurrence(db,event,api,env);
  let payment=null;
  if(financialEvents.has(event.event)){
   if(!id(event.payment?.id))throw fail("Pagamento sem referência.",400);
