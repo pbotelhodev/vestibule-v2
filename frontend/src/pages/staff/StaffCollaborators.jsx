@@ -1,3 +1,4 @@
+import BrandLoading from "../../components/ui/Loading";
 import { StaffRecordRow } from "./AttemptManagement";
 import { useInfiniteList } from "../../services/useInfiniteList";
 import InfiniteListFooter from "../../components/ui/InfiniteListFooter";
@@ -26,7 +27,7 @@ const roleStyles={ADMIN:"bg-slate-100 text-slate-700",SALES:"bg-teal-50 text-tea
 function Roles({item}){return <div className="flex max-w-[260px] flex-wrap gap-1.5">{getStaffRoles(item).map(r=><span key={r} className={"whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold "+roleStyles[r]}>{profileNames[r]}</span>)}</div>;}
 function Active({item}){return item.removedAt?<div className="whitespace-nowrap"><span className="rounded-full bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700">Excluído</span><p className="mt-1 text-xs text-slate-500">{fmtDate(item.removedAt)}</p></div>:<span className={"whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold "+(item.active?"bg-teal-50 text-teal-800":"bg-slate-100 text-slate-600")}>{item.active?"Ativo":"Inativo"}</span>;}
 function Notice({success=false,children}){return <div role={success?"status":"alert"} className={"my-3 rounded-xl border px-4 py-3 text-sm leading-relaxed "+(success?"border-teal-200 bg-teal-50 text-teal-900":"border-rose-200 bg-rose-50 text-rose-800")}>{children}</div>;}
-function Busy(){return <div role="status" className="flex min-h-28 items-center justify-center gap-2 rounded-xl bg-slate-50/70 p-5 text-sm text-slate-500"><LoaderCircle className="size-4 animate-spin text-teal-700"/>Carregando dados…</div>;}
+function Busy(){return <BrandLoading inline label="Carregando dados…" />;}
 function Empty({children}){return <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-5 py-8 text-center text-sm leading-relaxed text-slate-500">{children}</div>;}
 function Modal({title,subtitle,onClose,children,wide=false}){
   useEffect(()=>{const close=e=>{if(e.key==="Escape")onClose();};const prev=document.body.style.overflow;document.body.style.overflow="hidden";document.addEventListener("keydown",close);return()=>{document.body.style.overflow=prev;document.removeEventListener("keydown",close);};},[onClose]);

@@ -1,9 +1,10 @@
+import BrandLoading from "../../components/ui/Loading";
 import { StaffRecordRow } from "./AttemptManagement";
 import { useInfiniteList } from "../../services/useInfiniteList";
 import InfiniteListFooter from "../../components/ui/InfiniteListFooter";
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, LoaderCircle, RefreshCw, RotateCcw, Search, Trash2, X } from "lucide-react";
+import { Check, RefreshCw, RotateCcw, Search, Trash2, X } from "lucide-react";
 import PermanentDeleteButton from "./PermanentDeleteButton";
 import { staffApi as api } from "../../services/staffAuth";
 
@@ -61,7 +62,7 @@ function ListFrame({title,list,controls,notice,headers,children,empty}){
    </div>
   </div>
   {notice&&<p role="status" className="mb-4 rounded-xl bg-teal-50 p-3 text-sm text-teal-900">{notice}</p>}
-  {list.loading?<div role="status" className="flex min-h-28 items-center justify-center gap-2 rounded-xl bg-slate-50/70 p-5 text-sm text-slate-500"><LoaderCircle className="size-4 animate-spin text-teal-700"/>Carregando dados…</div>:list.error?<p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{list.error}<button className="ml-2 font-bold underline" onClick={list.reload}>Tentar novamente</button></p>:list.data?.items?.length?
+  {list.loading?<BrandLoading inline label="Carregando dados…" />:list.error?<p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{list.error}<button className="ml-2 font-bold underline" onClick={list.reload}>Tentar novamente</button></p>:list.data?.items?.length?
     <div className="w-full overflow-x-auto rounded-xl border border-slate-100"><table className="w-full min-w-155 border-collapse text-left text-sm"><thead className="bg-[#f5f9f8]"><tr className="border-b border-slate-100 text-[11px] font-semibold uppercase tracking-[.09em] text-slate-500">{headers.map(header=><th scope="col" key={header} className="whitespace-nowrap px-4 py-3.5">{header}</th>)}</tr></thead><tbody>{children}</tbody></table></div>:
     <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-5 py-8 text-center"><p className="text-sm leading-relaxed text-slate-500">{empty}</p></div>}
   {!list.loading&&!list.error&&list.data&&<InfiniteListFooter list={list} buttonClass={secondary}/>}

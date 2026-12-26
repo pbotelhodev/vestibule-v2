@@ -1,3 +1,4 @@
+import BrandLoading from "../../components/ui/Loading";
 import { useInfiniteList } from "../../services/useInfiniteList";
 import InfiniteListFooter from "../../components/ui/InfiniteListFooter";
 import {formatCnpj,formatPhone} from "../../services/formatters";
@@ -59,9 +60,7 @@ function Notice({children,kind="error"}){
  const tone=kind==="success"?"border-teal-200 bg-teal-50 text-teal-900":kind==="warning"?"border-amber-200 bg-amber-50 text-amber-900":"border-rose-200 bg-rose-50 text-rose-900";
  return <div role={kind==="success"?"status":"alert"} className={"flex items-start gap-2 rounded-xl border px-4 py-3 text-sm leading-6 "+tone}>{kind==="success"?<Check className="mt-1 size-4 shrink-0"/>:<CircleAlert className="mt-1 size-4 shrink-0"/>}<div className="min-w-0">{children}</div></div>;
 }
-function Loading({label="Carregando solicitações…"}){
- return <div role="status" className="flex min-h-28 items-center justify-center gap-2 rounded-xl bg-slate-50 p-5 text-sm text-slate-500"><LoaderCircle className="size-4 animate-spin text-teal-700"/>{label}</div>;
-}
+function Loading({label="Carregando solicitações…"}){return <BrandLoading inline label={label}/>;}
 function maskedValue(key,value,reveal){
  const raw=clean(value),digits=raw.replace(/\D/g,"");
  if(key==="cnpj"){

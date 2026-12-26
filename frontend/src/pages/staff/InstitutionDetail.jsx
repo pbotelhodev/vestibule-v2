@@ -1,3 +1,4 @@
+import BrandLoading from "../../components/ui/Loading";
 import { useInfiniteList } from "../../services/useInfiniteList";
 import InfiniteListFooter from "../../components/ui/InfiniteListFooter";
 import {institutionPageUrl} from "../../services/institutionHost";
@@ -66,9 +67,7 @@ function Badge({value,label}) {
 function Notice({children,success=false}){
   return <div role={success?"status":"alert"} className={"my-3 rounded-xl border px-4 py-3 text-sm font-medium "+(success?"border-teal-200 bg-teal-50 text-teal-900":"border-red-200 bg-red-50 text-red-900")}>{children}</div>;
 }
-function Loading({label="Carregando..."}) {
-  return <div role="status" className="flex min-h-28 items-center justify-center gap-2 rounded-xl bg-slate-50/70 p-5 text-sm text-slate-500"><LoaderCircle className="size-5 animate-spin text-teal-700"/>{label}</div>;
-}
+function Loading({label="Carregando..."}) {return <BrandLoading inline label={label}/>;}
 function Empty({title,subtitle,action}){
   return <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-5 py-8 text-center">
     <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
@@ -321,7 +320,7 @@ function InstitutionContent({institutionId,staffRole,onBack}) {
       <nav aria-label="Seções da instituição" className="flex w-fit max-w-full flex-wrap gap-1 rounded-xl bg-slate-100 p-1">{tabs.map(({id,label})=><button type="button" key={id} aria-pressed={tab===id} onClick={()=>selectTab(id)} className={"cursor-pointer rounded-lg px-4 py-2.5 text-sm font-semibold transition "+(tab===id?"bg-white text-teal-800 shadow-sm":"text-slate-600 hover:text-teal-800")}>{label}</button>)}</nav>
       {staffRole==="SALES"&&<div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-100 bg-teal-50/70 px-4 py-3 text-xs leading-relaxed text-teal-900"><span>Alterações institucionais propostas pelo Comercial dependem de aprovação administrativa antes de serem aplicadas.</span><Link className="font-bold underline underline-offset-2" to="/staff?view=institution-approvals">Minhas solicitações</Link></div>}
       {notice&&<Notice success>{notice}</Notice>}
-      {loading&&<p role="status" className="flex items-center gap-2 text-xs text-slate-500"><LoaderCircle className="size-3.5 animate-spin"/>Atualizando dados da instituição...</p>}
+      {loading&&<BrandLoading inline compact label="Atualizando dados da instituição..." />}
       {tab==="overview"&&<Overview institution={institution} profile={profile} stats={stats} onTab={selectTab} onEdit={()=>setEditor("contact")}/>}
       {tab==="students"&&<Students path={path} revision={revision} staffRole={staffRole} institution={institution} onChanged={onChanged}/>}
       {tab==="membership"&&<InstitutionMembershipRequests path={path} revision={revision} staffRole={staffRole} onChanged={onChanged}/>}

@@ -1,3 +1,4 @@
+import BrandLoading from "../../../components/ui/Loading";
 import api from "../../../services/api";
 import {useInfiniteList} from "../../../services/useInfiniteList";
 import InfiniteListFooter from "../../../components/ui/InfiniteListFooter";
@@ -113,7 +114,7 @@ function History({ list, theme, paid }) {
     {paid && <span className="text-xs font-bold uppercase tracking-[.2em]" style={{color:theme.dark}}>Análise {theme.name}</span>}
     <h2 className={`${heading} ${paid ? "mt-2" : ""}`}>Histórico dos últimos resultados</h2>
     <p className="mt-1 text-sm leading-6 text-slate-500">Acompanhe os últimos simulados e perceba a evolução do seu desempenho.</p>
-    {list.loading ? <div role="status" className="mt-6 text-sm text-slate-500">Carregando histórico...</div> : list.error ? <p role="alert" className="mt-5 text-sm text-rose-700">{list.error} <button onClick={list.retry} className="underline">Tentar novamente</button></p> : !history.length ? <div className="mt-6"><EmptyState theme={theme} title="Nenhum resultado ainda">Conclua um simulado para começar a construir seu histórico.</EmptyState></div> :
+    {list.loading ? <BrandLoading inline label="Carregando histórico..." /> : list.error ? <p role="alert" className="mt-5 text-sm text-rose-700">{list.error} <button onClick={list.retry} className="underline">Tentar novamente</button></p> : !history.length ? <div className="mt-6"><EmptyState theme={theme} title="Nenhum resultado ainda">Conclua um simulado para começar a construir seu histórico.</EmptyState></div> :
       <div className="mt-5 grid max-h-[34rem] auto-rows-max gap-3 overflow-y-auto overscroll-contain pr-1 sm:grid-cols-2 lg:grid-cols-3 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-200">
         {history.map((item,i) => <article key={item.id ?? i} className="flex flex-col rounded-3xl border bg-white p-4 transition hover:-translate-y-0.5 hover:shadow-md" style={{borderColor:theme.border}}>
           <div className=""><h3 className="line-clamp-2 text-sm font-bold leading-5 text-blue-950">{item.title}</h3><p className="mt-1 text-xs font-medium text-slate-500">{formatDate(item.finishedAt)}</p></div>

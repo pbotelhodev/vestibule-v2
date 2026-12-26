@@ -9,7 +9,7 @@ import InstitutionEntry from "./pages/institution/InstitutionEntry";
 import InstitutionTenantLogin from "./pages/institution/InstitutionTenantLogin";
 import InstitutionSessionBridge from "./pages/institution/InstitutionSessionBridge";
 import SchoolStudentPortal from "./pages/institution/SchoolStudentPortal";
-import InstitutionTenantShell,{InstitutionTenantHome} from "./pages/institution/InstitutionTenantShell";
+import InstitutionTenantShell from "./pages/institution/InstitutionTenantShell";
 
 /* Landing Page */
 import LandingHome from "./pages/landing/LandingHome";
@@ -59,13 +59,17 @@ import StudentSimulationResult from "./pages/student/simulations/StudentSimulati
 export default function App() {
   const tenant=currentTenantCode();
   if(tenant)return <InstitutionTenantShell code={tenant}><RouteScroll/><Routes>
-    <Route path="/" element={<InstitutionTenantHome/>}/>
-    <Route element={<GuestOnly/>}><Route path="/login" element={<InstitutionTenantLogin key="tenant-student" mode="student"/>}/><Route path="/signup" element={<SigUpPage/>}/></Route>
+    <Route element={<InstitutionTenantLogin/>}>
+      <Route index/>
+      <Route path="login"/>
+      <Route path="instituicao/login"/>
+    </Route>
+    <Route element={<GuestOnly/>}><Route path="/signup" element={<SigUpPage/>}/></Route>
     <Route path="/credenciais/recuperar" element={<ForgetPass/>}/>
     <Route path="/credenciais/trocar-email" element={<EmailChange/>}/>
     <Route path="/credenciais/trocar-email-institucional" element={<InstitutionMemberEmailConfirm/>}/>
     <Route path="/aluno/*" element={<SchoolStudentPortal/>}/>
-    <Route path="/instituicao/login" element={<InstitutionTenantLogin key="tenant-staff" mode="staff"/>}/>
+
     <Route path="/instituicao/*" element={<Suspense fallback={<Loading/>}><InstitutionPortal/></Suspense>}/>
     <Route path="/student/*" element={<Navigate to="/aluno" replace/>}/>
     <Route path="*" element={<Navigate to="/" replace/>}/>

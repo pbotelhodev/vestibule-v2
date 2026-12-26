@@ -1,3 +1,4 @@
+import BrandLoading from "../../components/ui/Loading";
 import { referralUrl } from "../../services/referral";
 import { useInfiniteList } from "../../services/useInfiniteList";
 import InfiniteListFooter from "../../components/ui/InfiniteListFooter";
@@ -322,13 +323,7 @@ function Empty({ children }) {
 }
 function Busy() {
   return (
-    <div
-      role="status"
-      className="flex min-h-28 items-center justify-center gap-2 rounded-xl bg-slate-50/70 p-5 text-sm text-slate-500"
-    >
-      <LoaderCircle className="size-4 animate-spin text-teal-700" />
-      Carregando dados…
-    </div>
+    <BrandLoading inline label="Carregando dados…" />
   );
 }
 function useRequest(path, params) {

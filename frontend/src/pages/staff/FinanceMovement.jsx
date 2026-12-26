@@ -1,3 +1,4 @@
+import BrandLoading from "../../components/ui/Loading";
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -85,7 +86,7 @@ export default function FinanceMovement({item,isCommission,onClose,onSaved}) {
   </form>}
   {error&&<p role="alert" className="mt-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
   <section className="mt-5 border-t border-slate-100 pt-4"><h3 className="text-sm font-semibold text-[#17332f]">Histórico de operações</h3>
-   {!details?<p className="mt-2 text-xs text-slate-500">{error?"Histórico indisponível.":"Carregando histórico…"}</p>:details.history.length? <ul className="mt-2 divide-y divide-slate-100">{details.history.map((h,i)=><li key={i} className="py-3 text-sm"><div className="flex flex-wrap justify-between gap-2"><strong className="font-semibold text-slate-800">{historyLabels[h.action]||h.action}</strong><span className="text-xs text-slate-500">{date(h.createdAt)}</span></div>{h.details?.reference&&<p className="mt-1 break-all text-xs text-slate-600">Referência: {h.details.reference}</p>}{h.details?.reason&&<p className="mt-1 break-words text-xs text-slate-600">{h.details.reason}</p>}</li>)}</ul>:<p className="mt-2 text-xs text-slate-500">Nenhuma operação registrada.</p>}
+   {!details?(error?<p className="mt-2 text-xs text-slate-500">Histórico indisponível.</p>:<BrandLoading inline compact label="Carregando histórico…"/>):details.history.length? <ul className="mt-2 divide-y divide-slate-100">{details.history.map((h,i)=><li key={i} className="py-3 text-sm"><div className="flex flex-wrap justify-between gap-2"><strong className="font-semibold text-slate-800">{historyLabels[h.action]||h.action}</strong><span className="text-xs text-slate-500">{date(h.createdAt)}</span></div>{h.details?.reference&&<p className="mt-1 break-all text-xs text-slate-600">Referência: {h.details.reference}</p>}{h.details?.reason&&<p className="mt-1 break-words text-xs text-slate-600">{h.details.reason}</p>}</li>)}</ul>:<p className="mt-2 text-xs text-slate-500">Nenhuma operação registrada.</p>}
   </section>
  </dialog>;
 }

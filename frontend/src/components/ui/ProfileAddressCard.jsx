@@ -1,3 +1,4 @@
+import BrandLoading from "./Loading";
 import {useEffect,useRef,useState} from "react";
 import {Search} from "lucide-react";
 const areas="AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO".split(" ");
@@ -55,7 +56,7 @@ export default function ProfileAddressCard({api,endpoint,panelClass=defaultPanel
   catch(e){setError(e.response?.data?.message||"Não foi possível salvar o endereço.");}finally{setBusy(false);}
  }
  return <section className={panelClass}><h2 className="text-lg font-bold text-slate-900">Endereço</h2><p className="mt-1 text-sm text-slate-500">Cadastro opcional. Digite seu CEP para localizar cidade, estado, rua e bairro automaticamente.</p>
- {loading?<p className="mt-4 text-sm text-slate-500">Carregando…</p>:loadFailed?<div className="mt-4 flex flex-wrap items-center gap-3"><p role="alert" className="text-sm text-rose-700">{error}</p><button type="button" className={buttonClass} onClick={()=>setRevision(v=>v+1)}>Tentar novamente</button></div>:<form onSubmit={save} className="mt-4 space-y-4">
+ {loading?<BrandLoading inline compact label="Carregando…" />:loadFailed?<div className="mt-4 flex flex-wrap items-center gap-3"><p role="alert" className="text-sm text-rose-700">{error}</p><button type="button" className={buttonClass} onClick={()=>setRevision(v=>v+1)}>Tentar novamente</button></div>:<form onSubmit={save} className="mt-4 space-y-4">
   <div className="grid items-start gap-3 sm:grid-cols-6 xl:grid-cols-12">
    <div className="min-w-0 sm:col-span-3 xl:col-span-4">
     <label className="block text-xs font-semibold text-slate-600" htmlFor={endpoint.replace(/\W/g,"")+"-cep"}>CEP</label>

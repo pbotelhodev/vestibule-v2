@@ -1,60 +1,22 @@
-import { GraduationCap } from "lucide-react";
-
-import { useOutletContext } from "react-router-dom";
-import { getPlanPalette } from "../../styles/planPalette";
-
-const Loading = ({ student }) => {
-  const context = useOutletContext();
-  const theme = getPlanPalette((student ?? context?.student)?.planActive);
-
+// Same identity and motion as the first-paint loader in index.html.
+// Inline mode leaves the surrounding page and dialogs interactive.
+export default function Loading({ inline = false, compact = false, label = "Carregando conteúdo", className = "" }) {
   return (
     <div
       role="status"
-      aria-label="Carregando conteúdo"
-      className="fixed inset-0 z-9999 flex min-h-dvh w-full flex-col items-center justify-center gap-5 bg-white/55 backdrop-blur-sm"
+      aria-live="polite"
+      aria-label={label}
+      aria-busy="true"
+      className={(inline
+        ? "flex w-full min-w-0 flex-col items-center justify-center rounded-xl " +
+          (compact ? "min-h-16 gap-2 py-3" : "min-h-32 gap-3 px-4 py-6")
+        : "fixed inset-0 z-9999 grid min-h-dvh w-full place-items-center overflow-hidden bg-[radial-gradient(ellipse_at_50%_45%,#e9f8f4_0%,#f8fcfb_42%,#fff_75%)]") + " " + className}
     >
-      {/* Animação */}
-      <div className="relative grid size-24 place-items-center">
-        <div className="absolute inset-2 rounded-full border border-slate-200" />
-
-        <div className="absolute inset-0 motion-safe:animate-spin">
-          <span
-            className={[
-              "absolute left-1/2 top-0 size-3 -translate-x-1/2 rounded-full",
-              theme.background,
-            ].join(" ")}
-          />
-        </div>
-
-        <div
-          className={[
-            "absolute inset-3 rounded-full border-2 border-transparent border-t-current motion-safe:animate-[spin_3s_linear_infinite_reverse]",
-            theme.primary,
-          ].join(" ")}
-        />
-
-        <div
-          className={[
-            "grid size-11 place-items-center rounded-full",
-            theme.soft,
-          ].join(" ")}
-        >
-          <GraduationCap className={["size-6", theme.primary].join(" ")} />
-        </div>
+      <div className="flex max-w-full flex-col items-center gap-3" aria-hidden="true">
+        <img src="/boot-logo.png" alt="" width="148" height="24" className={(compact ? "w-24" : inline ? "w-32" : "w-[148px]") + " h-auto max-w-full object-contain"} />
+        <div className="vestibule-boot-track" />
       </div>
-
-      {/* Texto */}
-      <div className="text-center">
-        <h3 className="text-sm font-bold text-blue-950">
-          Conectando conhecimento
-        </h3>
-
-        <p className="mt-1 text-xs text-slate-500">
-          Preparando o Vestibule para você.
-        </p>
-      </div>
+      <span className={inline?"text-center text-[11px] font-medium text-slate-500":"sr-only"}>{label}</span>
     </div>
   );
-};
-
-export default Loading;
+}
