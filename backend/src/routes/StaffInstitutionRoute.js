@@ -21,6 +21,13 @@ router.get(base+"/detail",staffOnly,handle(async(req,res)=>res.json(await servic
 router.get(base+"/membership-requests",staffOnly,handle(async(req,res)=>res.json(await membership.listMembershipRequests(db(),req.staff,req.params.id,req.query))));
 router.post(base+"/membership-requests/:requestId",requireStaffRole("ADMIN"),handle(async(req,res)=>res.json(await membership.reviewMembershipRequest(db(),req.staff,req.params.id,req.params.requestId,req.body))));
 router.get(base+"/students",staffOnly,handle(async(req,res)=>res.json(await service.listStudents(db(),req.staff,req.params.id,req.query))));
+const schoolResetLimit=require("express-rate-limit").rateLimit({windowMs:15*60*1000,limit:15,standardHeaders:"draft-7",legacyHeaders:false,keyGenerator:req=>req.staff.studentId,message:{message:"Muitas solicitações. Aguarde alguns minutos."}});
+router.post(base+"/students/:studentId/password-reset",staffOnly,schoolResetLimit,handle(async(req,res)=>{
+  const client=db();
+  const institution=await client.student.findFirst({where:{id:req.params.id,role:"INSTITUTION",status:"ACTIVE",deletedAt:null},select:{id:true,institutionCode:true}});
+  if(!institution?.institutionCode) return res.status(404).json({message:"Instituição indisponível."});
+  res.status(202).json(await require("../services/StudentEmailTokenService").requestStaffReset(client,req.staff,req.params.studentId,institution.institutionCode));
+}));
 router.get(base+"/simulations",staffOnly,handle(async(req,res)=>res.json(await service.listSimulations(db(),req.staff,req.params.id,req.query))));
 router.get(base+"/catalog",staffOnly,handle(async(req,res)=>res.json(await service.listCatalog(db(),req.staff,req.params.id,req.query))));
 router.get(base+"/team",staffOnly,handle(async(req,res)=>res.json(await service.listTeam(db(),req.staff,req.params.id,req.query))));

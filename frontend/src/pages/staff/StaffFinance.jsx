@@ -247,7 +247,7 @@ function MovementTable({ data, commission, onManage }) {
       <table className="w-full min-w-[650px] border-collapse text-left text-sm">
         <thead className="bg-[#f5f9f8]">
           <tr className="border-b border-slate-100 text-[11px] font-semibold uppercase tracking-[.09em] text-slate-500">
-            {(commission ? ["Divulgador","Cliente","Cupom","Comissão","Data da venda","Conciliação","Ações"] : ["Cliente","Cobrança","Bruto","Status","Data","Ações"]).map(label => (
+            {(commission ? ["Divulgador","Cliente","Cupom","Comissão","Data da venda","Conciliação"] : ["Cliente","Cobrança","Bruto","Status","Data"]).map(label => (
               <th key={label} scope="col" className="whitespace-nowrap px-4 py-3.5">{label}</th>
             ))}
           </tr>
@@ -256,21 +256,19 @@ function MovementTable({ data, commission, onManage }) {
           {data.items.map(row => {
             const status = row.status === "PENDING" && row.dueAt && +new Date(row.dueAt) < +new Date(data.asOf) ? "OVERDUE" : row.status;
             return (
-              <tr key={row.id} className="border-b border-slate-100 align-middle last:border-0 hover:bg-slate-50/60">
+              <tr key={row.id} onClick={() => onManage(row, commission)} className="cursor-pointer border-b border-slate-100 align-middle last:border-0 hover:bg-teal-50/40 focus-within:bg-teal-50/40">
                 {commission ? <>
-                  <td className={td}><p className="font-semibold text-[#17332f]">{row.seller?.student?.name || row.seller?.username || "—"}</p></td><td className={td}><p className="text-sm text-slate-700">{row.buyer?.name || "—"}</p></td>
+                  <td className={td}><button type="button" className="cursor-pointer rounded text-left font-semibold text-[#17332f] hover:underline focus-visible:outline-2 focus-visible:outline-teal-700" aria-label={"Detalhes da comissão de "+(row.seller?.student?.name || row.seller?.username || "divulgador")}>{row.seller?.student?.name || row.seller?.username || "—"}</button></td><td className={td}><p className="text-sm text-slate-700">{row.buyer?.name || "—"}</p></td>
                   <td className={td}><code className="whitespace-nowrap rounded-md bg-teal-50 px-2 py-1 text-xs font-semibold text-teal-800">{row.promoCode || "—"}</code></td>
                   <td className={td + " whitespace-nowrap font-semibold tabular-nums text-teal-800"}>{money(row.commissionCents)}</td>
                   <td className={td + " whitespace-nowrap text-xs"}>{date(row.createdAt)}</td>
                   <td className={td}>{row.recoveredAt ? <><p className="font-semibold text-teal-800">Devolvida</p><p className="text-xs text-slate-500">{date(row.recoveredAt)}</p></> : row.status === "REFUNDED" ? <span className="font-semibold text-amber-700">A recuperar</span> : row.settledAt ? <><p className="whitespace-nowrap font-medium text-teal-800">{date(row.settledAt)}</p><p className="mt-1 text-xs text-slate-500">Repasse confirmado</p></> : <span className="text-xs font-medium text-slate-600">Fechamento mensal</span>}</td>
-                  <td className={td}><button type="button" className={btn + " whitespace-nowrap !text-xs"} onClick={() => onManage(row, true)}>Detalhes</button></td>
                 </> : <>
-                  <td className={td}><p className="font-semibold text-[#17332f]">{row.account?.name || "—"}</p><p className="mt-1 max-w-56 break-all text-xs text-slate-500">{row.account?.email || "—"}</p></td>
+                  <td className={td}><button type="button" className="cursor-pointer rounded text-left font-semibold text-[#17332f] hover:underline focus-visible:outline-2 focus-visible:outline-teal-700" aria-label={"Detalhes da cobrança de "+(row.account?.name || "cliente")}>{row.account?.name || "—"}</button><p className="mt-1 max-w-56 break-all text-xs text-slate-500">{row.account?.email || "—"}</p></td>
                   <td className={td}><p className="font-medium">{row.description}</p><p className="mt-1 text-xs text-slate-500">{methods[row.paymentMethod] || "Forma não registrada"}</p></td>
                   <td className={td + " whitespace-nowrap font-semibold tabular-nums text-[#17332f]"}>{money(row.amountCents)}{row.gatewayNetCents!=null?<><p className="mt-1 text-[11px] font-medium text-rose-700">Tarifa: {money(row.amountCents-row.gatewayNetCents)}</p><p className="mt-0.5 text-xs font-semibold text-teal-700">Líquido: {money(row.gatewayNetCents)}</p></>:row.status==="CONFIRMED"?<p className="mt-1 text-[11px] font-normal text-slate-500">Tarifa a confirmar</p>:null}</td>
                   <td className={td}><span className={"whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold " + (tones[status] || "bg-slate-100 text-slate-600")}>{states[status] || status}</span></td>
                   <td className={td + " whitespace-nowrap text-xs"}>{date(row.refundedAt || row.paidAt || row.dueAt || row.createdAt)}<p className="mt-1 text-xs text-slate-500">{row.refundedAt ? "Estorno" : row.paidAt ? "Pagamento" : row.dueAt ? "Vencimento" : "Criação"}</p></td>
-                  <td className={td}><button type="button" className={btn + " whitespace-nowrap !text-xs " + (row.status === "CONFIRMED" && row.paymentRef?.startsWith("asaas-sandbox:") ? "!border-rose-200 !text-rose-700 hover:!bg-rose-50" : "")} onClick={() => onManage(row, false)}>{row.status === "CONFIRMED" ? (row.paymentRef?.startsWith("asaas-sandbox:") ? "Reembolsar / detalhes" : "Estorno / detalhes") : row.status === "PENDING" ? "Gerenciar" : "Detalhes"}</button></td>
                 </>}
               </tr>
             );

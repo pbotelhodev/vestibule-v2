@@ -63,6 +63,16 @@ async function requestReset(db,tenantCode,body,mailer=sendMail){
  catch(e){if(e.statusCode===503||e.status===503||e.statusCode===409)return accepted;throw e;}
  return accepted;
 }
+async function requestStaffReset(db,staff,studentId,tenantCode=null,mailer=sendMail){
+ if(!staff?.studentId||!staff.active||staff.removedAt||!require("./staffRoles").hasStaffRole(staff,"ADMIN","SALES"))throw fail("Acesso não autorizado.",403);
+ if(typeof studentId!=="string"||!studentId||studentId.length>128)throw fail("Conta inválida.",400);
+ if(mailer===sendMail)mailConfig();
+ const result=await issue(db,{studentId,tenantCode,purpose:"RESET"},mailer);
+ if(!result)throw fail("Conta indisponível para redefinição de senha.",404);
+ if(result.cooldown)throw fail("Aguarde um minuto para solicitar outro e-mail.",429);
+ await db.staffAudit.create({data:{actorStudentId:staff.studentId,action:"REQUEST_STUDENT_PASSWORD_RESET",targetType:"STUDENT",targetId:studentId,details:{scope:tenantCode?"INSTITUTION":"PERSONAL"}}});
+ return {sent:true};
+}
 async function requestVerification(db,student,tenantCode,mailer=sendMail){
  if(!student?.id)throw fail("Sessão inválida.",401);
  if(student.emailVerifiedAt)return {verified:true};
@@ -99,4 +109,4 @@ async function confirm(db,tenantCode,body,purpose){
   return reset?{changed:true}:{verified:true};
  });
 }
-module.exports={requestReset,requestVerification,confirmReset:(db,tenant,body)=>confirm(db,tenant,body,"RESET"),confirmVerification:(db,tenant,body)=>confirm(db,tenant,body,"VERIFY"),sendMail};
+module.exports={requestStaffReset,requestReset,requestVerification,confirmReset:(db,tenant,body)=>confirm(db,tenant,body,"RESET"),confirmVerification:(db,tenant,body)=>confirm(db,tenant,body,"VERIFY"),sendMail};

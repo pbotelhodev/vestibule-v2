@@ -20,6 +20,11 @@ exports.institutionAccounts=async(req,res)=>{
  try {if(req.tenantCode)return res.status(403).json({message:"Acesse sua conta individual."});return res.json({items:await require("../services/StudentAccountScopes").institutionAccounts(require("../db/prisma"),req.user)});}
  catch(error){return handleError(res,error);}
 };
+exports.institutionSessionGrant=async(req,res)=>{
+ res.set("Cache-Control","no-store");
+ try{if(req.tenantCode)return res.status(403).json({message:"Acesse sua conta individual."});return res.json(await require("../services/StudentAccountScopes").institutionSessionGrant(require("../db/prisma"),req.user,req.body));}
+ catch(error){return handleError(res,error);}
+};
 exports.requestInstitutionAccount=async(req,res)=>{
  res.set("Cache-Control","no-store");
  try{if(req.tenantCode)return res.status(403).json({message:"Acesse sua conta individual."});const result=await require("../services/SchoolProfileRequestService").requestSchoolProfile(require("../db/prisma"),req.user,req.body);return res.status(result.created?201:200).json(result);}

@@ -493,10 +493,10 @@ test("contacted supervisor proposal requires verified distinct master and create
  assert.deepEqual(updates,[{address:lead.address}]);
 });
 
-test("grouped user list counts one email as one identity while preserving independent editable profiles",async()=>{
- const personal={id:"personal",email:"shared@example.invalid",name:"Student",accountScope:"PERSONAL",createdAt:new Date("2026-01-01")};
- const school={...personal,id:"school",accountScope:"SCHOOL:abc",createdAt:new Date("2026-02-01")};
- const db={$queryRaw:async(strings,...values)=>{assert.ok(strings.join("").includes('GROUP BY lower(s."email")'));assert.ok(values.includes("shared"));return [{total:1,emails:[personal.email]}];},student:{findMany:async q=>{assert.equal(q.select.passwordHash,undefined);assert.equal(q.select.googleId,undefined);assert.equal(q.select.accountScope,true);return [personal,school];}}};
- const result=await service.users(db,{grouped:1,search:"shared",page:1,pageSize:30});
- assert.equal(result.total,1);assert.equal(result.items.length,1);assert.equal(result.items[0].id,personal.id);assert.deepEqual(result.items[0].profiles.map(row=>row.id),["personal","school"]);
+test("users list contains only personal profiles; explicit support lookup includes school profiles",async()=>{
+ const seen=[];const db={student:{findMany:async q=>{assert.equal(q.select.passwordHash,undefined);assert.equal(q.select.googleId,undefined);seen.push(q.where);return [];},count:async()=>0}};
+ await service.users(db,{grouped:1,search:"shared",page:1,pageSize:30});
+ assert.equal(seen[0].accountScope,"PERSONAL");
+ await service.users(db,{purpose:"support",search:"shared",page:1,pageSize:30});
+ assert.equal(seen[1].accountScope,undefined);assert.equal(seen[1].role,"STUDENT");
 });

@@ -111,7 +111,7 @@ export default function SchoolStudentPortal(){
  useEffect(()=>{clearPersonalSpace();void refresh();const onExpire=()=>navigate("/login",{replace:true});const onFocus=()=>{void refresh();};window.addEventListener("vestibule:session-expired",onExpire);window.addEventListener("focus",onFocus);const timer=setInterval(onFocus,30000);return()=>{window.removeEventListener("vestibule:session-expired",onExpire);window.removeEventListener("focus",onFocus);clearInterval(timer);};},[refresh,navigate]);
  useEffect(()=>{document.title=(data?.school?.name||"Área escolar")+" | Vestibule";},[data?.school?.name]);
  const onPersonal=()=>{clearPersonalSpace();window.open(mainSiteUrl("/signup?individual=1"),"_blank","noopener,noreferrer");};
- const signOut=async()=>{try{await logoutStudent();}catch{/* Local session is cleared by logoutStudent. */}finally{navigate("/login",{replace:true});}};
+ const signOut=async()=>{try{await logoutStudent();}catch{/* Local session is cleared by logoutStudent. */}finally{navigate("/login?sessao=verificada",{replace:true});}};
  if(!getSessionToken())return <Navigate to="/login" replace/>;
  if(!data||!student)return error?<main className="grid min-h-dvh place-items-center bg-slate-50 p-5"><div className={panel}><Fail message={error} onRetry={refresh}/></div></main>:<Loading/>;
  if(data.status!=="APPROVED"||student.schoolProfilePending===true)return <SchoolProfileGate key={student.id+":"+data.status} data={data} student={student} refresh={refresh} signOut={signOut} onFinish={async()=>{await refresh();navigate(base,{replace:true});}}/>;

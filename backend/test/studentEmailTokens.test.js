@@ -68,3 +68,16 @@ test("school staff-backed and synthetic internal accounts cannot get student tok
  f.personal.staffAccess={};f.personal.email="internal@staff.vestibule.invalid";await assert.rejects(service.requestVerification(f.db,f.personal,null,f.mailer),{status:403});
  assert.equal(f.messages.length,0);
 });
+test("staff resets selected active account only, using registered address and tenant, with cooldown and no token disclosure",async()=>{
+ const f=fixture(),audit=[];
+ f.db.staffAudit={create:async({data})=>audit.push(data)};
+ const staff={studentId:"staff",role:"SALES",active:true};
+ await assert.rejects(service.requestStaffReset(f.db,{...staff,role:"CONTENT"},f.personal.id,null,f.mailer),{status:403});
+ await assert.rejects(service.requestStaffReset(f.db,staff,f.school.id,null,f.mailer),{status:404});
+ assert.deepEqual(await service.requestStaffReset(f.db,staff,f.personal.id,null,f.mailer),{sent:true});
+ assert.equal(f.messages[0].to,f.personal.email);assert.equal(f.messages[0].code,null);
+ await assert.rejects(service.requestStaffReset(f.db,staff,f.personal.id,null,f.mailer),{status:429});
+ assert.deepEqual(await service.requestStaffReset(f.db,staff,f.school.id,"schoolcode",f.mailer),{sent:true});
+ assert.equal(f.messages[1].code,"schoolcode");assert.equal(audit.length,2);
+ assert.ok(!JSON.stringify(audit).includes(f.messages[0].token));
+});

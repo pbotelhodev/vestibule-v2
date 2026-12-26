@@ -22,6 +22,8 @@ router.get("/overview",guard("ADMIN","SALES","AFFILIATE","CONTENT"),handle(async
 router.get("/users",commercial,handle(async(req,res)=>res.json(await service.users(db(),req.query))));
 router.post("/users",commercial,handle(async(req,res)=>res.status(201).json({item:await service.createUser(db(),req.user.id,req.body,operationRole(req.staff))})));
 router.patch("/users/:id",commercial,handle(async(req,res)=>res.json({item:await service.updateUser(db(),req.user.id,req.params.id,req.body,operationRole(req.staff))})));
+const staffResetLimit=require("express-rate-limit").rateLimit({windowMs:15*60*1000,limit:15,standardHeaders:"draft-7",legacyHeaders:false,keyGenerator:req=>req.staff.studentId,message:{message:"Muitas solicitações. Aguarde alguns minutos."}});
+router.post("/users/:id/password-reset",commercial,staffResetLimit,handle(async(req,res)=>res.status(202).json(await require("../services/StudentEmailTokenService").requestStaffReset(db(),req.staff,req.params.id))));
 router.get("/institutions",commercial,handle(async(req,res)=>res.json(await service.institutions(db(),req.query))));
 router.post("/institutions",commercial,institutionChange("CREATE_INSTITUTION",req=>({institutionId:null,resourceId:null,payload:req.body}),async(req,res)=>res.status(201).json({item:await service.createInstitution(db(),req.user.id,req.body)})));
 router.patch("/institutions/:id",commercial,institutionChange("UPDATE_INSTITUTION",req=>({institutionId:req.params.id,resourceId:null,payload:req.body}),async(req,res)=>res.json({item:await service.updateInstitution(db(),req.user.id,req.params.id,req.body)})));

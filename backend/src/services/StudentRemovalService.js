@@ -88,12 +88,13 @@ function pagination(query){
  if(!page||!pageSize||query.search!=null&&typeof query.search!=="string")throw fail("Filtros inválidos.");
  return {page,pageSize,search:(query.search||"").trim().slice(0,100),skip:(page-1)*pageSize};
 }
+function removalAccountScope(query){if(query.institutionId==null||query.institutionId==="")return "PERSONAL";if(typeof query.institutionId!=="string"||!/^[A-Za-z0-9_-]{1,128}$/.test(query.institutionId))throw fail("Instituição inválida.");return "SCHOOL:"+query.institutionId;}
 async function listRequests(db,staff,query={}){
  guard(staff);
  const p=pagination(query),admin=hasStaffRole(staff,"ADMIN"),status=query.status??"PENDING";
  if(!["PENDING","APPROVED","REJECTED","ALL"].includes(status))throw fail("Status inválido.");
- const where={...(admin?{}:{requestedBy:staff.studentId}),...(status==="ALL"?{}:{status})};
- if(p.search){const contains={contains:p.search,mode:"insensitive"};where.student={is:{OR:[{name:contains},{nickname:contains},...(admin?[{email:contains}]:[])]}};}
+ const where={student:{is:{accountScope:removalAccountScope(query)}},...(admin?{}:{requestedBy:staff.studentId}),...(status==="ALL"?{}:{status})};
+ if(p.search){const contains={contains:p.search,mode:"insensitive"};where.student={is:{accountScope:removalAccountScope(query),OR:[{name:contains},{nickname:contains},...(admin?[{email:contains}]:[])]}};}
  const [rows,total]=await db.$transaction([db.studentRemovalRequest.findMany({where,select:requestSelect,skip:p.skip,take:p.pageSize,orderBy:[{createdAt:"desc"},{id:"desc"}]}),db.studentRemovalRequest.count({where})],{isolationLevel:"RepeatableRead"});
  const ids=admin?[...new Set(rows.map(row=>row.requestedBy))]:[];
  const names=new Map(ids.length?(await db.student.findMany({where:{id:{in:ids}},select:{id:true,name:true}})).map(row=>[row.id,row.name]):[]);
@@ -102,7 +103,7 @@ async function listRequests(db,staff,query={}){
 }
 async function listTrash(db,staff,query={}){
  guard(staff,true);
- const p=pagination(query),where={...eligibleWhere,status:"DELETED"};
+ const p=pagination(query),where={...eligibleWhere,status:"DELETED",accountScope:removalAccountScope(query)};
  if(p.search){const contains={contains:p.search,mode:"insensitive"};where.OR=[{name:contains},{nickname:contains},{email:contains}];}
  const [items,total]=await db.$transaction([db.student.findMany({where,select:studentSelect,skip:p.skip,take:p.pageSize,orderBy:[{deletedAt:{sort:"desc",nulls:"last"}},{id:"desc"}]}),db.student.count({where})],{isolationLevel:"RepeatableRead"});
  return {items,total,page:p.page,pageSize:p.pageSize};

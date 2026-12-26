@@ -4,14 +4,14 @@ const svc=require("../src/services/StaffInstitutionService");
 const admin={active:true,studentId:"admin",role:"ADMIN"},sales={active:true,studentId:"seller",role:"SALES"};
 const institution={id:"school",name:"School",email:"school@example.invalid",institutionCode:"SCHOOL-123",status:"ACTIVE"};
 const tenantAttemptScope={simulation:{OR:[{ownerInstitutionId:null},{ownerInstitutionId:"school"}]}};
-const scope={role:"STUDENT",status:{not:"DELETED"},studentType:"INSTITUTIONAL",institutionCode:"SCHOOL-123"};
+const scope={role:"STUDENT",status:{not:"DELETED"},studentType:"INSTITUTIONAL",institutionCode:"SCHOOL-123",accountScope:"SCHOOL:school",deletedAt:null};
 const empty={institutionId:"school",cnpj:null,city:null,phone:null,responsibleName:null,seatLimit:null,moduleIds:[],billingCycle:null,pricePerStudentCents:null,planStatus:"NOT_CONFIGURED",planStartsAt:null,planEndsAt:null};
 const proposal={seatLimit:100,moduleIds:["relatorios","simulados"],billingCycle:"monthly",pricePerStudentCents:500,planStatus:"PROPOSED",planStartsAt:"2027-01-01",planEndsAt:"2027-12-31"};
 function dbFor(read={}){
  const tx={
   student:{findFirst:async q=>{assert.deepEqual(q.where,{id:"school",role:"INSTITUTION",status:{not:"DELETED"},deletedAt:null});assert.equal(q.select.passwordHash,undefined);return institution;},
    findMany:async q=>{if(q.where.role==="INSTITUTION"){assert.deepEqual(q.where.institutionCode,{equals:"SCHOOL-123",mode:"insensitive"});return [{id:"school"}];}
-    assert.equal(q.where.role,"STUDENT");assert.equal(q.where.studentType,scope.studentType);assert.equal(q.where.institutionCode,scope.institutionCode);return [{id:"s1"},{id:"s2"}];},
+    assert.equal(q.where.role,"STUDENT");assert.equal(q.where.studentType,scope.studentType);assert.equal(q.where.institutionCode,scope.institutionCode);assert.equal(q.where.accountScope,scope.accountScope);return [{id:"s1"},{id:"s2"}];},
    count:async q=>{if(q.where.membershipApplications){assert.deepEqual(q.where,require("../src/services/institutionBilling").billableStudentWhere(institution));return 1;}assert.deepEqual(q.where,{...scope,status:"ACTIVE"});return 1;}},
   simulation:{findMany:async q=>{assert.deepEqual(q.where,{ownerInstitutionId:"school",deletedAt:null});return [];}},
   institutionProfile:{findUnique:async q=>{assert.deepEqual(q.where,{institutionId:"school"});return null;}},
@@ -97,7 +97,7 @@ test("assignment requires published catalog entry and unassignment never deletes
 });
 test("all dossier routes enforce staff role guard and reject other roles",async()=>{
  const router=require("../src/routes/StaffInstitutionRoute");
- assert.equal(router.stack.filter(l=>l.route).length,13);
+ assert.equal(router.stack.filter(l=>l.route).length,14);
  for(const layer of router.stack.filter(l=>l.route)){
    const gate=layer.route.stack[0].handle;
    for(const role of ["ADMIN","SALES","AFFILIATE","CONTENT",null]){

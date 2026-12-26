@@ -38,13 +38,13 @@ async function accountTenant(db,row){
  if(!school?.institutionCode||!await studentAllowedOnTenant(db,row,school.institutionCode))return null;
  return school;
 }
-async function issueChoiceGrants(db,rows){
+async function issueChoiceGrants(db,rows,ttlMs=5*60*1000){
  const options=[];
  for(const row of rows){
   const tenant=await accountTenant(db,row);
   if(row.accountScope!==PERSONAL&&!tenant)continue;
   const grant=randomBytes(32).toString("hex");
-  await db.studentLoginGrant.create({data:{tokenHash:hash(grant),studentId:row.id,tenantId:tenant?.id||null,fingerprint:credentialFingerprint(row),expiresAt:new Date(Date.now()+5*60*1000)}});
+  await db.studentLoginGrant.create({data:{tokenHash:hash(grant),studentId:row.id,tenantId:tenant?.id||null,fingerprint:credentialFingerprint(row),expiresAt:new Date(Date.now()+ttlMs)}});
   options.push({grant,type:tenant?"institution":"individual",name:tenant?.name||"Vestibule",schoolCode:tenant?.institutionCode||null});
  }
  return options;
@@ -62,6 +62,29 @@ async function redeemChoiceGrant(db,rawGrant,tenantCode){
   if(consumed.count!==1)throw fail("Seleção inválida ou expirada.",401);
   return row;
  },{isolationLevel:"ReadCommitted"});
+}
+function sameStudentIdentity(source,target){
+ return Boolean(source&&target&&source.role==="STUDENT"&&target.role==="STUDENT"&&source.status==="ACTIVE"&&target.status==="ACTIVE"&&!source.deletedAt&&!target.deletedAt&&source.email.toLowerCase()===target.email.toLowerCase()&&!(source.googleId&&target.googleId&&source.googleId!==target.googleId)&&((source.emailVerifiedAt&&target.emailVerifiedAt)||(source.passwordHash&&source.passwordHash===target.passwordHash)));
+}
+// A session on the main domain grants a short-lived, one-use token only for
+// an already-proven school profile. The JWT itself never crosses origins.
+async function institutionSessionGrant(db,actor,input){
+ if(actor?.role!=="STUDENT"||actor.accountScope!==PERSONAL||actor.status!=="ACTIVE")throw fail("Acesse sua conta individual.",403);
+ if(!input||typeof input!=="object"||Array.isArray(input)||Object.keys(input).some(k=>k!=="code")||typeof input.code!=="string")throw fail("Informe o código institucional.");
+ const code=input.code.trim().toLowerCase();
+ if(!/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(code))throw fail("Instituição inválida.");
+ return db.$transaction(async tx=>{
+  const source=await tx.student.findUnique({where:{id:actor.id}});
+  if(!source||source.accountScope!==PERSONAL||source.status!=="ACTIVE"||source.role!=="STUDENT"||source.deletedAt||source.email!==actor.email)throw fail("Sua sessão mudou. Entre novamente.",401);
+  const school=await schoolForCode(tx,code);
+  if(!school)throw fail("Instituição indisponível.",404);
+  const target=await tx.student.findFirst({where:{...emailWhere(source.email),role:"STUDENT",accountScope:schoolScope(school.id),status:"ACTIVE",deletedAt:null}});
+  if(!target||!await studentAllowedOnTenant(tx,target,school.institutionCode))throw fail("Seu acesso a esta instituição está indisponível.",403);
+  if(!sameStudentIdentity(source,target))throw fail("Confirme este perfil institucional uma vez com sua senha ou Google.",409);
+  const [choice]=await issueChoiceGrants(tx,[target],90*1000);
+  if(!choice||choice.schoolCode!==school.institutionCode)throw fail("Seu acesso a esta instituição está indisponível.",403);
+  return choice;
+ },{isolationLevel:"Serializable"});
 }
 // Account directory is derived exclusively from the authenticated personal profile.
 async function institutionAccounts(db,student){
@@ -82,4 +105,4 @@ async function institutionAccounts(db,student){
   return [{name:school.name,code:school.institutionCode,status:!active?"UNAVAILABLE":latest?.status==="APPROVED"&&row.institutionCode?.toLowerCase()===school.institutionCode.toLowerCase()?"APPROVED":latest?.status==="PENDING"?"PENDING":"UNAVAILABLE"}];
  }).sort((a,b)=>a.name.localeCompare(b.name,"pt-BR"));
 }
-module.exports={PERSONAL,NON_STUDENT,schoolScope,schoolId,emailWhere,scopedEmail,matchingCredentials,assertSignupAllowed,loginCandidates,accountTenant,issueChoiceGrants,redeemChoiceGrant,institutionAccounts};
+module.exports={PERSONAL,NON_STUDENT,schoolScope,schoolId,emailWhere,scopedEmail,matchingCredentials,assertSignupAllowed,loginCandidates,accountTenant,issueChoiceGrants,redeemChoiceGrant,institutionAccounts,sameStudentIdentity,institutionSessionGrant};

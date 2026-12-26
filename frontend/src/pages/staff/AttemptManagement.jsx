@@ -1,8 +1,10 @@
 import { useInfiniteList } from "../../services/useInfiniteList";
 import InfiniteListFooter from "../../components/ui/InfiniteListFooter";
 import TicketProtocol from "../../components/ui/TicketProtocol";
-import { useState } from "react";
+import { Children, Fragment, cloneElement, isValidElement, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
+  ChevronRight,
   Trash2,
   RotateCcw,
   Send,
@@ -38,6 +40,29 @@ const message = (e) =>
   e?.response?.data?.error ||
   "Não foi possível concluir a operação.";
 const short = (id) => "#" + String(id).slice(0, 13).toUpperCase();
+// Shared record interaction for the staff lists: the entire row opens the detail panel.
+function flattenRecordCells(children) {
+  return Children.toArray(children).flatMap(child => isValidElement(child) && child.type === Fragment ? flattenRecordCells(child.props.children) : [child]);
+}
+function RecordDetail({title, onClose, children, actions, keepOpen=false}) {
+  const ref=useRef(null), previous=useRef(document.activeElement);
+  useEffect(()=>{const node=ref.current,trigger=previous.current;node?.querySelector("button")?.focus();return()=>trigger?.focus?.()},[]);
+  const onKeyDown=e=>{if(!ref.current?.contains(e.target))return;if(e.key==="Escape"){e.stopPropagation();onClose();return}if(e.key!=="Tab")return;const focusable=Array.from(ref.current?.querySelectorAll("button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex='0']")||[]);if(!focusable.length)return;if(e.shiftKey&&document.activeElement===focusable[0]){e.preventDefault();focusable.at(-1).focus()}else if(!e.shiftKey&&document.activeElement===focusable.at(-1)){e.preventDefault();focusable[0].focus()}};
+  return createPortal(<div className="fixed inset-0 z-[45] grid place-items-center bg-slate-950/40 p-4 backdrop-blur-[2px]" onClick={e=>{e.stopPropagation();if(e.target===e.currentTarget)onClose()}}><section ref={ref} role="dialog" aria-modal="true" aria-label={title} onKeyDown={onKeyDown} className="flex max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"><header className="flex items-center justify-between gap-4 border-b border-slate-100 px-5 py-4"><div><p className="text-xs font-semibold uppercase tracking-wide text-teal-700">Detalhes do registro</p><h2 className="mt-1 break-words text-lg font-bold text-[#17332f]">{title}</h2></div><button type="button" aria-label="Fechar detalhes" className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-50" onClick={onClose}><X className="size-5"/></button></header><div className="overflow-y-auto p-5">{children}</div><footer className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 p-4" onClick={e=>{if(e.currentTarget.contains(e.target)&&!keepOpen&&e.target.closest("button:not([disabled])")&&!e.target.closest("[data-keep-open]"))onClose()}}>{actions}</footer></section></div>,document.body)
+}
+const recordInteractive=e=>e.target.closest?.("button,a,input,select,textarea,[role='button']");
+export function StaffRecordRow({children,title,labels=[],className="",keepOpen=false,...props}) {
+  const [open,setOpen]=useState(false),cells=flattenRecordCells(children).filter(isValidElement);
+  const action=cells.at(-1),details=cells.slice(0,-1);
+  const activate=e=>{if(!recordInteractive(e))setOpen(true)};
+  return <><tr {...props} aria-label={"Abrir detalhes: "+title} tabIndex={0} onClick={activate} onKeyDown={e=>{if(e.target===e.currentTarget&&(e.key==="Enter"||e.key===" ")){e.preventDefault();setOpen(true)}}} className={className+" cursor-pointer transition focus-visible:outline-2 focus-visible:outline-teal-700 [&_button]:hidden"}>{details.map((cell,i)=>cloneElement(cell,{key:i}))}{action&&cloneElement(action,{key:"details",children:<span className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700">Detalhes <ChevronRight className="size-4"/></span>})}</tr>{open&&<RecordDetail title={title} onClose={()=>setOpen(false)} actions={action?.props.children} keepOpen={keepOpen}><div className="grid min-w-0 gap-3 sm:grid-cols-2">{details.map((cell,i)=><div key={i} className="min-w-0 break-words rounded-xl border border-slate-100 bg-slate-50/60 p-3"><p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-500">{labels[i]||"Informação"}</p><div className="text-sm text-slate-800">{cell.props.children}</div></div>)}</div></RecordDetail>}</>
+}
+export function StaffRecordCard({children,title,className="",...props}) {
+ const [open,setOpen]=useState(false),parts=flattenRecordCells(children).filter(isValidElement);
+ const action=parts.at(-1),details=parts.slice(0,-1);
+ return <><article {...props} aria-label={"Abrir detalhes: "+title} tabIndex={0} onClick={e=>{if(!recordInteractive(e))setOpen(true)}} onKeyDown={e=>{if(e.target===e.currentTarget&&(e.key==="Enter"||e.key===" ")){e.preventDefault();setOpen(true)}}} className={className+" cursor-pointer transition hover:bg-slate-50/60 focus-visible:outline-2 focus-visible:outline-teal-700 [&_button]:hidden"}>{details.map((item,i)=>cloneElement(item,{key:i}))}<span className="inline-flex items-center justify-end gap-1 text-xs font-semibold text-teal-700">Detalhes <ChevronRight className="size-4"/></span></article>{open&&<RecordDetail title={title} onClose={()=>setOpen(false)} actions={action?.props.children}>{details.map((item,i)=>cloneElement(item,{key:i}))}</RecordDetail>}</>
+}
+
 function Dialog({ action, onClose, onDone }) {
   const [reason, setReason] = useState(""),
     [attemptId, setAttemptId] = useState(""),
@@ -280,8 +305,7 @@ export function AttemptRemovalRequests({ isAdmin = false }) {
       <State list={list} empty="Nenhuma solicitação nesta etapa.">
         <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
           {list.data?.items?.map((r) => (
-            <article
-              key={r.id}
+            <StaffRecordCard title={r.simulationTitle||"Solicitação de tentativa"} key={r.id}
               className="grid gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_auto]"
             >
               <div className="min-w-0 space-y-2">
@@ -378,7 +402,7 @@ export function AttemptRemovalRequests({ isAdmin = false }) {
                   </>
                 )}
               </div>
-            </article>
+            </StaffRecordCard>
           ))}
         </div>
       </State>
@@ -508,7 +532,7 @@ export default function AttemptManagement() {
                       "Plano",
                       "Finalização",
                       "Resultado",
-                      "Ações",
+                      "Detalhes",
                     ].map((k) => (
                       <th key={k} className="px-4 py-3">
                         {k}
@@ -518,8 +542,7 @@ export default function AttemptManagement() {
                 </thead>
                 <tbody>
                   {list.data?.items.map((a) => (
-                    <tr
-                      key={a.id}
+                    <StaffRecordRow title={a.simulation?.title||"Tentativa"} labels={["Estudante","Simulado","Plano","Finalização","Resultado"]} key={a.id}
                       className="border-t border-slate-100 hover:bg-slate-50/60"
                     >
                       <td className="px-4 py-4">
@@ -607,7 +630,7 @@ export default function AttemptManagement() {
                           )}
                         </div>
                       </td>
-                    </tr>
+                    </StaffRecordRow>
                   ))}
                 </tbody>
               </table>

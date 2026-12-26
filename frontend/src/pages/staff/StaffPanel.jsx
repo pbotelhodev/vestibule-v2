@@ -418,6 +418,7 @@ function Table({
   items,
   render,
   keyFn = (x) => x.id,
+  onRowClick,
   empty = "Nenhum registro encontrado.",
 }) {
   if (!items?.length) return <Empty>{empty}</Empty>;
@@ -437,7 +438,8 @@ function Table({
           {items.map((x) => (
             <tr
               key={keyFn(x)}
-              className="border-b border-slate-100 align-middle last:border-0 hover:bg-slate-50/60"
+              onClick={onRowClick?()=>onRowClick(x):undefined}
+              className={"border-b border-slate-100 align-middle last:border-0 hover:bg-slate-50/60 "+(onRowClick?"cursor-pointer":"")}
             >
               {render(x)}
             </tr>
@@ -879,7 +881,6 @@ function UserEditor({ user, staffRole, onClose, onSaved }) {
     [password, setPassword] = useState(""),
     [status, setStatus] = useState(user?.status || "ACTIVE"),
     [statusReason, setStatusReason] = useState(user?.statusReason || ""),
-    [institutionCode,setInstitutionCode]=useState(""),
     [plan, setPlan] = useState(user?.planActive || "FREE"),
     [expiry, setExpiry] = useState(
       user?.planExpiresAt ? String(user.planExpiresAt).slice(0, 10) : "",
@@ -902,7 +903,6 @@ function UserEditor({ user, staffRole, onClose, onSaved }) {
         nickname: clean(nickname) || null,
         ...(create ? {phone: clean(phone) || null} : {}),
         ...(create || admin ? { email: clean(email) } : {}),
-        ...(create&&status==="ACTIVE"&&clean(institutionCode)?{institutionCode:clean(institutionCode)}:{}),
         ...(admin ? { status, statusReason: status === "ACTIVE" ? null : clean(statusReason) || null, planActive: plan, planExpiresAt: iso } : {}),
       };
       if (create) await api.post("/staff/users", { ...data, password });
@@ -1004,7 +1004,6 @@ function UserEditor({ user, staffRole, onClose, onSaved }) {
               <span className="mt-1 block text-xs font-normal text-slate-500">O motivo selecionado será mostrado após o aluno confirmar e-mail e senha.</span>
             </Label>
           )}
-          {create&&status==="ACTIVE"&&<Label label="Solicitar vínculo institucional (opcional)" span><input className={field} value={institutionCode} onChange={e=>setInstitutionCode(e.target.value.toLowerCase())} placeholder="Ex.: colegiofoco" maxLength={64}/><span className="mt-1 block text-xs font-normal text-slate-500">O aluno será vinculado somente após a aprovação da solicitação.</span></Label>}
           <Label label="Plano">
             <select
               disabled={!admin}
@@ -1051,8 +1050,11 @@ function UserEditor({ user, staffRole, onClose, onSaved }) {
   );
 }
 function UsersView({ staffRole }) {
-  const list = useList("/staff/users",{grouped:"1"});
+  const list = useList("/staff/users");
   const [selectedIdentity,setSelectedIdentity]=useState(null);
+  const [resetBusy,setResetBusy]=useState(false),[resetMessage,setResetMessage]=useState(""),[resetError,setResetError]=useState("");
+  function selectUser(user){setSelectedIdentity(user);setResetMessage("");setResetError("");}
+  async function sendReset(){if(resetBusy||!selectedIdentity)return;setResetBusy(true);setResetError("");setResetMessage("");try{const {data}=await api.post("/staff/users/"+encodeURIComponent(selectedIdentity.id)+"/password-reset",{});if(!data.sent)throw new Error();setResetMessage("Link de redefinição enviado ao e-mail cadastrado.");}catch(e){setResetError(errText(e));}finally{setResetBusy(false);}}
   const [userView,setUserView]=useState("students");
   const [editor, setEditor] = useState(null),
     [message, setMessage] = useState("");
@@ -1092,14 +1094,15 @@ function UsersView({ staffRole }) {
         {message && <Notice kind="success">{message}</Notice>}
         <ListState list={list}>
           <Table
-            columns={["Usuário","Ambientes","Cadastro","Ações"]}
+            columns={["Usuário","Plano","Situação","Cadastro"]}
+            onRowClick={selectUser}
             items={list.data?.items}
             render={(u) => (
               <>
-                <td className={td}><Person value={u}/></td>
-                <td className={td}><span className="text-sm font-semibold text-slate-700">{u.profiles?.length||1} {(u.profiles?.length||1)===1?"perfil":"perfis"}</span><div className="mt-1 flex flex-wrap gap-1">{(u.profiles||[u]).map(profile=><span key={profile.id} className="rounded-md bg-slate-100 px-2 py-1 text-xs text-slate-600">{profile.accountScope==="PERSONAL"?"Individual":profile.institutionCode||"Instituição"}</span>)}</div></td>
-                <td className={td+" whitespace-nowrap text-xs"}>{fmtDate(u.createdAt)}</td>
-                <td className={td}><button type="button" className={secondary} onClick={()=>{setSelectedIdentity(u);setMessage("");}}><Pencil className="size-3.5"/> Gerenciar</button></td>
+                <td className={td}><button type="button" onClick={e=>{e.stopPropagation();selectUser(u);}} className="cursor-pointer rounded-lg text-left hover:bg-teal-50 focus-visible:outline-teal-600"><Person value={u}/></button></td>
+                <td className={td}><Badge value={u.planActive}/></td><td className={td}><Badge value={u.status}/></td>
+<td className={td+" whitespace-nowrap text-xs"}>{fmtDate(u.createdAt)}</td>
+
               </>
             )}
           />
@@ -1107,13 +1110,14 @@ function UsersView({ staffRole }) {
         </ListState>
       </section>
       {selectedIdentity&&<FormModal title={selectedIdentity.name} subtitle={selectedIdentity.email} onClose={()=>setSelectedIdentity(null)}>
-        <div className="space-y-4">
-          <p className="text-sm text-slate-500">Uma identidade, com os dados e permissões de cada ambiente preservados.</p>
+        <div className="space-y-4 p-5 sm:p-6">
+          <p className="text-sm text-slate-500">Conta individual Vestibule. Os perfis institucionais são administrados nas respectivas instituições.</p>
           {(selectedIdentity.profiles||[selectedIdentity]).map(profile=><section key={profile.id} className="rounded-xl border border-slate-200 p-4">
             <div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className="font-semibold text-slate-900">{profile.accountScope==="PERSONAL"?"Perfil individual":profile.institutionCode||"Perfil institucional"}</h3><p className="mt-1 text-xs text-slate-500">Cadastro: {fmtDate(profile.createdAt)}</p></div><div className="flex gap-2"><Badge value={profile.status}/><Badge value={profile.planActive}/></div></div>
-            {profile.planExpiresAt&&<p className="mt-2 text-xs text-slate-500">Validade: {fmtDate(profile.planExpiresAt)}</p>}
-            <div className="mt-3 flex flex-wrap gap-2"><button type="button" className={secondary} onClick={()=>{setSelectedIdentity(null);setEditor(profile);}}><Pencil className="size-3.5"/> Editar</button><StudentRemovalAction student={profile} staffRole={staffRole} onChanged={msg=>{setSelectedIdentity(null);setMessage(msg);list.reload();}}/><StudentUnlinkButton student={profile} staffRole={staffRole} onUnlinked={msg=>{setSelectedIdentity(null);setMessage(msg);list.reload();}}/></div>
+            <p className="mt-2 text-xs text-slate-500">Apelido: {profile.nickname||"—"} · Telefone: {profile.phone?formatPhone(profile.phone):"—"}</p><p className="mt-1 text-xs text-slate-500">Último acesso: {fmtDate(profile.lastLoginAt)}</p>{profile.planExpiresAt&&<p className="mt-2 text-xs text-slate-500">Validade: {fmtDate(profile.planExpiresAt)}</p>}
+            <div className="mt-3 flex flex-wrap gap-2"><button type="button" className={secondary} onClick={()=>{setSelectedIdentity(null);setEditor(profile);}}><Pencil className="size-3.5"/> Editar</button><StudentRemovalAction student={profile} staffRole={staffRole} onChanged={msg=>{setSelectedIdentity(null);setMessage(msg);list.reload();}}/><button type="button" className={secondary} disabled={resetBusy||profile.status!=="ACTIVE"} onClick={sendReset}>{resetBusy?"Enviando…":"Enviar link de redefinição de senha"}</button></div>
           </section>)}
+          {resetError&&<Notice>{resetError}</Notice>}{resetMessage&&<Notice kind="success">{resetMessage}</Notice>}
         </div>
       </FormModal>}
       {editor && (
@@ -1465,12 +1469,12 @@ function Institutions({ staffRole, onOpen, initialSection="institutions" }) {
   const [view,setView]=useState(initialSection);
   const [approvalView,setApprovalView]=useState("changes");
   const leadView=view==="leads"||view==="archived-leads";
-  const switchView=id=>{setView(id);setMessage("");setError("");list.setPage(1);if(id==="institutions"||id==="leads"||id==="archived-leads")list.reload();};
+  const switchView=id=>{setSelectedLead(null);setView(id);setMessage("");setError("");list.setPage(1);if(id==="institutions"||id==="leads"||id==="archived-leads")list.reload();};
   const list = useList("/staff/institutions",{leadArchive:view==="archived-leads"?"archived":"active"}),
     [editor, setEditor] = useState(null),
     [message, setMessage] = useState(""),
     [error, setError] = useState(""),
-    [saving, setSaving] = useState(null),[archiveTarget,setArchiveTarget]=useState(null);
+    [saving, setSaving] = useState(null),[archiveTarget,setArchiveTarget]=useState(null),[selectedLead,setSelectedLead]=useState(null);
   async function archive(){
     if(!archiveTarget||saving)return;setSaving(archiveTarget.id);setError("");
     try{const response=await api.post("/staff/leads/"+encodeURIComponent(archiveTarget.id)+"/archive",{});setMessage(response.data?.queued?"Exclusão enviada para aprovação.":"Solicitação excluída. O histórico foi preservado.");setArchiveTarget(null);list.reload();}catch(e){setError(errText(e));setArchiveTarget(null);}finally{setSaving(null);}
@@ -1488,7 +1492,7 @@ function Institutions({ staffRole, onOpen, initialSection="institutions" }) {
           ? "Solicitação enviada para aprovação. O status atual permanece até a análise."
           : "Status da solicitação atualizado.",
       );
-      list.reload();
+      setSelectedLead(null);list.reload();
     } catch (e) {
       setError(errText(e));
     } finally {
@@ -1597,15 +1601,13 @@ function Institutions({ staffRole, onOpen, initialSection="institutions" }) {
                   "Instituição",
                   "Status",
                   "Cadastro",
-                  "Ações",
                 ]}
                 items={list.data?.leads}
+                onRowClick={lead=>{setSelectedLead(lead);setError("");}}
                 render={(l) => (
                   <>
                     <td className={td}>
-                      <p className="font-semibold text-slate-900">
-                        {l.representativeName || "—"}
-                      </p>
+                      <button type="button" className="cursor-pointer text-left font-semibold text-slate-900 hover:text-teal-800" onClick={e=>{e.stopPropagation();setSelectedLead(l);setError("");}}>{l.representativeName || "—"}</button>
                       {l.role&&<p className="mt-1 text-xs font-semibold text-slate-700">{l.role}</p>}
                       <p className="mt-1 text-xs text-slate-500">
                         {l.email || "—"}
@@ -1641,11 +1643,26 @@ function Institutions({ staffRole, onOpen, initialSection="institutions" }) {
                     <td className={td + " whitespace-nowrap text-xs"}>
                       {fmtDate(l.createdAt)}
                     </td>
-                    <td className={td}>
+
+                  </>
+                )}
+              />
+              <Pager list={list} total={list.data?.leadsTotal} lead />
+            </>
+          )}
+        </ListState>
+      </section>
+      {selectedLead&&(()=>{
+        const l=selectedLead;
+        const facts=[["Responsável",l.representativeName],["Função",l.role],["E-mail",l.email],["Contato institucional",l.institutionEmail],["Telefone",l.whatsapp],["CNPJ",formatCnpj(l.cnpj)],["Cidade",l.city],["Endereço",[l.address?.street,l.address?.number,l.address?.neighborhood,l.address?.zipCode].filter(Boolean).join(", ")],["Previsão de alunos",l.studentCount],["Modalidade",l.billingCycle==="annual"?"Anual":l.billingCycle==="monthly"?"Mensal":"—"],["Valor por aluno",fmtMoney(l.pricePerStudentCents)],["Total da proposta",fmtMoney(l.totalCents)],["Cadastro",fmtDate(l.createdAt)]];
+        return <FormModal title={l.institutionName||"Solicitação comercial"} subtitle="Informações e ações da proposta" onClose={()=>{if(!saving)setSelectedLead(null);}}>
+          <div className="p-5 sm:p-6"><div className="mb-4 flex items-center gap-2"><Badge value={l.archivedAt?"Excluída":l.convertedInstitutionId?"Convertida":l.status}/>{l.pendingAction&&<span className="text-xs font-semibold text-amber-700">Aguardando aprovação</span>}</div>
+            <dl className="grid gap-4 sm:grid-cols-2">{facts.map(([label,value])=><div key={label} className="min-w-0"><dt className="text-xs font-semibold text-slate-500">{label}</dt><dd className="mt-1 break-words text-sm text-slate-800">{value??"—"}</dd></div>)}</dl>
+            {error&&<Notice>{error}</Notice>}<div className="mt-5 border-t border-slate-100 pt-4">
                       <label className="sr-only" htmlFor={"lead-" + l.id}>
                         Alterar status
                       </label>
-                      {l.archivedAt?(staffRole==="ADMIN"?<PermanentDeleteButton kind="leads" id={l.id} trashedAt={l.archivedAt} name={l.institutionName} onDeleted={msg=>{setMessage(msg);list.reload();}}/>:<span className="text-xs text-slate-500">Histórico preservado</span>):l.convertedInstitutionId?(l.convertedInstitution?.status==="DELETED"?<span className="text-xs text-slate-500">Instituição na lixeira</span>:<button type="button" className={secondary} onClick={()=>onOpen(l.convertedInstitutionId)}>Ver instituição</button>):<>
+                      {l.archivedAt?(staffRole==="ADMIN"?<PermanentDeleteButton kind="leads" id={l.id} trashedAt={l.archivedAt} name={l.institutionName} onDeleted={msg=>{setSelectedLead(null);setMessage(msg);list.reload();}}/>:<span className="text-xs text-slate-500">Histórico preservado</span>):l.convertedInstitutionId?(l.convertedInstitution?.status==="DELETED"?<span className="text-xs text-slate-500">Instituição na lixeira</span>:<button type="button" className={secondary} onClick={()=>{setSelectedLead(null);onOpen(l.convertedInstitutionId);}}>Ver instituição</button>):<>
                       <select
                         className={field + " min-w-40"}
                         id={"lead-" + l.id}
@@ -1660,17 +1677,12 @@ function Institutions({ staffRole, onOpen, initialSection="institutions" }) {
                           </option>
                         ))}
                       </select>
-                      {l.status==="CONTACTED"&&<div className="mt-2 flex flex-wrap items-center gap-2"><button type="button" className={primary+" !min-h-9 !px-3 !py-2 !text-xs"} disabled={saving===l.id||Boolean(l.pendingAction)} onClick={()=>{setEditor({create:true,lead:l});setMessage("");}}><Plus className="size-3.5"/>Cadastrar</button><button type="button" className={secondary+" !min-h-9 !px-3 !py-2 !text-xs !text-rose-700"} disabled={saving===l.id||Boolean(l.pendingAction)} onClick={()=>setArchiveTarget(l)}>Excluir</button></div>}
+                      {l.status==="CONTACTED"&&<div className="mt-2 flex flex-wrap items-center gap-2"><button type="button" className={primary+" !min-h-9 !px-3 !py-2 !text-xs"} disabled={saving===l.id||Boolean(l.pendingAction)} onClick={()=>{setSelectedLead(null);setEditor({create:true,lead:l});setMessage("");}}><Plus className="size-3.5"/>Cadastrar</button><button type="button" className={secondary+" !min-h-9 !px-3 !py-2 !text-xs !text-rose-700"} disabled={saving===l.id||Boolean(l.pendingAction)} onClick={()=>{setSelectedLead(null);setArchiveTarget(l);}}>Excluir</button></div>}
                       </>}
-                    </td>
-                  </>
-                )}
-              />
-              <Pager list={list} total={list.data?.leadsTotal} lead />
-            </>
-          )}
-        </ListState>
-      </section>
+                    </div>
+          </div>
+        </FormModal>;
+      })()}
       {archiveTarget&&<FormModal title="Excluir solicitação comercial?" subtitle={"A solicitação de "+archiveTarget.institutionName+" sairá da lista ativa. O histórico será preservado."} onClose={()=>setArchiveTarget(null)}><div className="flex flex-wrap justify-end gap-2 p-5"><button type="button" className={secondary} disabled={Boolean(saving)} onClick={()=>setArchiveTarget(null)}>Cancelar</button><button type="button" className={primary+" !bg-rose-700 hover:!bg-rose-800"} disabled={Boolean(saving)} onClick={archive}>{staffRole==="SALES"?"Solicitar exclusão":"Excluir solicitação"}</button></div></FormModal>}
       {editor && (
         <InstitutionEditor
@@ -1695,6 +1707,7 @@ function Attempts({navigation}) {
 }
 function Audit() {
   const list = useList("/staff/audit");
+  const [selected,setSelected]=useState(null);
   return (
     <>
       <Header
@@ -1707,6 +1720,7 @@ function Audit() {
           <Table
             columns={["Data", "Colaborador", "Ação", "Alvo"]}
             items={list.data?.items}
+            onRowClick={setSelected}
             render={(a) => (
               <>
                 <td className={td + " whitespace-nowrap text-xs"}>
@@ -1714,7 +1728,7 @@ function Audit() {
                 </td>
                 <td className={td}>{a.actorName || a.actorStudentId || "—"}</td>
                 <td className={td}>
-                  <strong className="font-semibold">{a.action || "—"}</strong>
+                  <button type="button" className="cursor-pointer text-left font-semibold hover:text-teal-800" onClick={e=>{e.stopPropagation();setSelected(a);}}>{a.action || "—"}</button>
                 </td>
                 <td className={td}>
                   <p>{a.targetType || "—"}</p>
@@ -1728,6 +1742,7 @@ function Audit() {
           <Pager list={list} />
         </ListState>
       </section>
+      {selected&&<FormModal title="Registro de auditoria" subtitle={fmtDate(selected.createdAt)} onClose={()=>setSelected(null)}><div className="space-y-4 p-5 sm:p-6"><dl className="grid gap-4 sm:grid-cols-2">{[["Ação",selected.action],["Colaborador",selected.actorName||selected.actorStudentId],["Tipo de alvo",selected.targetType],["Identificador do alvo",selected.targetId],["Identificador do registro",selected.id]].map(([label,value])=><div key={label}><dt className="text-xs font-semibold text-slate-500">{label}</dt><dd className="mt-1 break-all text-sm text-slate-800">{value||"—"}</dd></div>)}</dl>{selected.details&&<div><h3 className="mb-2 text-sm font-semibold">Detalhes registrados</h3><pre className="max-h-72 overflow-auto whitespace-pre-wrap break-all rounded-xl bg-slate-50 p-3 text-xs text-slate-700">{JSON.stringify(selected.details,(key,value)=>/password|senha|token|secret|authorization|credential|hash|cpf|card/i.test(key)?"[protegido]":value,2)}</pre></div>}</div></FormModal>}
     </>
   );
 }

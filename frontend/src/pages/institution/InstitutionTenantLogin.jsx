@@ -1,4 +1,4 @@
-import {useEffect,useState} from "react";
+import {useEffect,useState,useRef} from "react";
 import {Link,useLocation,useNavigate} from "react-router-dom";
 import {ArrowLeft,ArrowRight,Eye,EyeOff,ShieldCheck} from "lucide-react";
 import Logo from "../../components/ui/Logo";
@@ -6,6 +6,7 @@ import BrandMotionLines from "../../components/ui/BrandMotionLines";
 import Alert from "../../components/ui/Alert";
 import AccountAccessNotice from "../landing/AccountAccessNotice";
 import {loginStudent,selectStudentAccount} from "../../services/authServices";
+import {getSessionToken} from "../../services/authSession";
 import {clearPersonalSpace} from "../../services/studentSpace";
 
 import {getInstitutionToken,institutionLogin,institutionError} from "./institutionAuth";
@@ -20,6 +21,13 @@ export default function InstitutionTenantLogin({mode}){
  const tenant=useInstitutionTenant(),navigate=useNavigate(),location=useLocation(),student=mode==="student";
 
  const [email,setEmail]=useState(location.state?.email??""),[password,setPassword]=useState(""),[show,setShow]=useState(false),[busy,setBusy]=useState(false),[alert,setAlert]=useState(location.state?.alert??null),[access,setAccess]=useState(null);
+ const bridgeStarted=useRef(false);
+ useEffect(()=>{
+  if(!student||!tenant||bridgeStarted.current)return;
+  if(getSessionToken()||window.location.hash.startsWith("#conta:")||new URLSearchParams(location.search).get("sessao")==="verificada"){bridgeStarted.current=true;return;}
+  bridgeStarted.current=true;
+  window.location.replace(mainSiteUrl("/acesso-institucional?"+new URLSearchParams({codigo:tenant.code}).toString()));
+ },[student,tenant,location.search]);
  useEffect(()=>{document.title=(tenant?.name||"Instituição")+" | Entrar";if(!student&&getInstitutionToken())navigate("/instituicao",{replace:true});},[tenant?.name,student,navigate]);
  useEffect(()=>{if(!student||!tenant)return;const match=window.location.hash.match(/^#conta:([a-f0-9]{64})$/);if(!match)return;window.history.replaceState(window.history.state,"",window.location.pathname+window.location.search);setBusy(true);selectStudentAccount(match[1]).then(()=>navigate("/aluno",{replace:true})).catch(error=>setAlert({type:"error",title:"Seleção expirada",message:institutionError(error)})).finally(()=>setBusy(false));},[student,tenant,navigate]);
  async function submit(e){

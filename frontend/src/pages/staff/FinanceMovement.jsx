@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { staffApi as api } from "../../services/staffAuth";
@@ -19,6 +19,8 @@ const historyLabels = {INVOICE_RECEIVE:"Recebimento registrado",INVOICE_REFUND:"
 
 export default function FinanceMovement({item,isCommission,onClose,onSaved}) {
  const options=isCommission?(item.status==="REFUNDED"&&item.settledAt&&!item.recoveredAt?["recover"]:[]):item.status==="CONFIRMED"?["refund"]:item.status==="PENDING"?["receive","reschedule","cancel"]:[];
+ const dialogRef=useRef(null);
+ useEffect(()=>{const dialog=dialogRef.current;if(dialog&&!dialog.open)dialog.showModal();return()=>{if(dialog?.open)dialog.close();};},[]);
  const [action,setAction]=useState("");
  const [reference,setReference]=useState("");
  const [reason,setReason]=useState("");
@@ -48,8 +50,7 @@ export default function FinanceMovement({item,isCommission,onClose,onSaved}) {
    }catch(e){setError(e.response?.data?.message||"Não foi possível registrar a movimentação. Atualize e tente novamente.");}
    finally{setBusy(false);}
  }
- return <div onKeyDown={e=>{if(e.key==="Escape"&&!busy)onClose();}} className="fixed inset-0 z-50 grid place-items-center bg-slate-950/50 p-4 backdrop-blur-[2px]">
- <section role="dialog" aria-modal="true" aria-labelledby="movement-title" className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-xl sm:p-6">
+ return <dialog ref={dialogRef} onCancel={e=>{e.preventDefault();if(!busy)onClose();}} aria-labelledby="movement-title" className="fixed inset-0 m-auto max-h-[92dvh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-xl backdrop:bg-slate-950/50 backdrop:backdrop-blur-sm sm:p-6">
   <header className="flex items-start justify-between gap-4">
    <div className="min-w-0"><h2 id="movement-title" className="text-xl font-semibold tracking-tight text-[#17332f]">{isCommission?"Detalhes da comissão":"Detalhes da cobrança"}</h2><p className="mt-1 break-words text-sm text-slate-500">{isCommission?(item.seller?.student?.name||item.seller?.username):(item.account?.name||"Cliente")}</p></div>
    <button aria-label="Fechar" type="button" onClick={onClose} disabled={busy} className={button}><X className="size-4"/></button>
@@ -86,5 +87,5 @@ export default function FinanceMovement({item,isCommission,onClose,onSaved}) {
   <section className="mt-5 border-t border-slate-100 pt-4"><h3 className="text-sm font-semibold text-[#17332f]">Histórico de operações</h3>
    {!details?<p className="mt-2 text-xs text-slate-500">{error?"Histórico indisponível.":"Carregando histórico…"}</p>:details.history.length? <ul className="mt-2 divide-y divide-slate-100">{details.history.map((h,i)=><li key={i} className="py-3 text-sm"><div className="flex flex-wrap justify-between gap-2"><strong className="font-semibold text-slate-800">{historyLabels[h.action]||h.action}</strong><span className="text-xs text-slate-500">{date(h.createdAt)}</span></div>{h.details?.reference&&<p className="mt-1 break-all text-xs text-slate-600">Referência: {h.details.reference}</p>}{h.details?.reason&&<p className="mt-1 break-words text-xs text-slate-600">{h.details.reason}</p>}</li>)}</ul>:<p className="mt-2 text-xs text-slate-500">Nenhuma operação registrada.</p>}
   </section>
- </section></div>;
+ </dialog>;
 }

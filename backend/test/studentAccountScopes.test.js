@@ -99,3 +99,35 @@ test("personal account can discover each school profile without exposing credent
  await assert.rejects(scopes.institutionAccounts(db,schoolA),{statusCode:403});
  await assert.rejects(scopes.institutionAccounts(db,{...personal,status:"SUSPENDED"}),{statusCode:403});
 });
+
+test("authenticated personal session opens only its verified institutional profile through a one-use tenant grant",async()=>{
+ const {personal,schoolA,a,b}=await fixture();
+ const own={...personal,emailVerifiedAt:new Date(),googleId:"google-id"};
+ const target={...schoolA,emailVerifiedAt:new Date(),passwordHash:"distinct-existing-hash"};
+ const grants=new Map();
+ const db={
+  $transaction:async fn=>fn(db),
+  student:{
+   findUnique:async({where})=>where.id===own.id?own:null,
+   findMany:async({where})=>where.role==="INSTITUTION"&&where.institutionCode.equals===a.institutionCode?[a]:[],
+   findFirst:async({where})=>where.role==="INSTITUTION"&&where.id===a.id?a:where.role==="STUDENT"&&where.accountScope===target.accountScope&&where.email.equals===own.email?target:null,
+  },
+  institutionMembershipRequest:{findFirst:async({where})=>where.studentId===target.id&&where.institutionId===a.id&&where.status==="APPROVED"?{id:"membership"}:null},
+  studentLoginGrant:{create:async({data})=>grants.set(data.tokenHash,data),findUnique:async({where})=>{const r=grants.get(where.tokenHash);return r?{...r,student:target}:null;},deleteMany:async({where})=>({count:grants.delete(where.tokenHash)?1:0})}
+ };
+ const choice=await scopes.institutionSessionGrant(db,own,{code:a.institutionCode});
+ assert.equal(choice.schoolCode,a.institutionCode);
+ assert.equal(choice.type,"institution");
+ assert.ok([...grants.values()][0].expiresAt.getTime()-Date.now()<=90000);
+ await assert.rejects(scopes.redeemChoiceGrant(db,choice.grant,null),{statusCode:401});
+ await assert.rejects(scopes.redeemChoiceGrant(db,choice.grant,b.institutionCode),{statusCode:401});
+ assert.equal((await scopes.redeemChoiceGrant(db,choice.grant,a.institutionCode)).id,target.id);
+ await assert.rejects(scopes.redeemChoiceGrant(db,choice.grant,a.institutionCode),{statusCode:401});
+ target.emailVerifiedAt=null;
+ await assert.rejects(scopes.institutionSessionGrant(db,own,{code:a.institutionCode}),{statusCode:409});
+ target.passwordHash=own.passwordHash;
+ assert.equal((await scopes.institutionSessionGrant(db,own,{code:a.institutionCode})).schoolCode,a.institutionCode);
+ await assert.rejects(scopes.institutionSessionGrant(db,target,{code:a.institutionCode}),{statusCode:403});
+ target.status="SUSPENDED";
+ await assert.rejects(scopes.institutionSessionGrant(db,own,{code:a.institutionCode}),{statusCode:403});
+});

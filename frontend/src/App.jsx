@@ -7,6 +7,7 @@ import {currentTenantCode} from "./services/institutionHost";
 import ExternalRedirect from "./components/ui/ExternalRedirect";
 import InstitutionEntry from "./pages/institution/InstitutionEntry";
 import InstitutionTenantLogin from "./pages/institution/InstitutionTenantLogin";
+import InstitutionSessionBridge from "./pages/institution/InstitutionSessionBridge";
 import SchoolStudentPortal from "./pages/institution/SchoolStudentPortal";
 import InstitutionTenantShell,{InstitutionTenantHome} from "./pages/institution/InstitutionTenantShell";
 
@@ -79,6 +80,7 @@ export default function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SigUpPage />} />
       </Route>
+      <Route path="/acesso-institucional" element={<InstitutionSessionBridge/>}/>
       <Route path="/credenciais/recuperar" element={<ForgetPass />} />
       <Route path="/credenciais/trocar-email" element={<EmailChange />} />
       <Route path="/planos" element={<Plans />} />

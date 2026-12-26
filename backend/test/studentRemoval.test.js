@@ -77,3 +77,20 @@ test("routes guard commercial actions and administrator-only decisions/restorati
   }
  }
 });
+
+test("removal queues isolate personal and exact school scopes while retaining staff permission restrictions",async()=>{
+ const queries=[];
+ const model={findMany:async({where})=>{queries.push(where);return [];},count:async()=>0};
+ const db={studentRemovalRequest:model,student:model,$transaction:async ops=>Promise.all(ops)};
+ await svc.listRequests(db,admin,{});
+ assert.equal(queries.at(-1).student.is.accountScope,"PERSONAL");
+ await svc.listRequests(db,sales,{institutionId:"school-1",search:"Aluno"});
+ assert.equal(queries.at(-1).student.is.accountScope,"SCHOOL:school-1");
+ assert.equal(queries.at(-1).requestedBy,"sales");
+ await svc.listTrash(db,admin,{});
+ assert.equal(queries.at(-1).accountScope,"PERSONAL");
+ await svc.listTrash(db,admin,{institutionId:"school-1"});
+ assert.equal(queries.at(-1).accountScope,"SCHOOL:school-1");
+ await assert.rejects(svc.listTrash(db,sales,{institutionId:"school-1"}),{status:403});
+ await assert.rejects(svc.listRequests(db,admin,{institutionId:"../bad"}),{status:400});
+});

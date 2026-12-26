@@ -145,14 +145,8 @@ function profileFields(body){
 }
 // Staff identities without student credentials are not student accounts, even with a contact e-mail.
 const actualStudentWhere={role:"STUDENT",status:{not:"DELETED"},deletedAt:null,AND:[{NOT:{email:{endsWith:"@staff.vestibule.invalid"}}},{OR:[{passwordHash:{not:null}},{googleId:{not:null}},{staffAccess:{is:null}}]}]};
-async function distinctStudentCount(db){
- const [row]=await db.$queryRaw`SELECT count(DISTINCT lower(s."email"))::int AS total
-  FROM "Student" s
-  WHERE s."role"::text='STUDENT' AND s."status"::text<>'DELETED' AND s."deletedAt" IS NULL
-   AND lower(s."email") NOT LIKE '%@staff.vestibule.invalid'
-   AND (s."passwordHash" IS NOT NULL OR s."googleId" IS NOT NULL OR NOT EXISTS(SELECT 1 FROM "StaffAccess" a WHERE a."studentId"=s."id"))`;
- return row?.total||0;
-}
+const personalStudentWhere={...actualStudentWhere,accountScope:"PERSONAL"};
+const distinctStudentCount=db=>db.student.count({where:personalStudentWhere});
 async function overview(db,staff){
   const roles=rolesOf(staff), role=operationRole(staff);
   if(!role||!roles.length)throw fail("Acesso não autorizado.",403);
@@ -196,29 +190,7 @@ async function overview(db,staff){
   if(Object.keys(totals).length)result.totals=totals;
   return result;
 }
-async function groupedUsers(db,p){
-  // Paginate identities, not environments. Search any profile, then return all
-  // profiles for the selected identities; editing remains explicitly per profile.
-  const [page]=await db.$queryRaw`
-    WITH matches AS (
-      SELECT lower(s."email") AS email, max(s."createdAt") AS latest
-      FROM "Student" s
-      WHERE s."role"::text='STUDENT' AND s."status"::text<>'DELETED' AND s."deletedAt" IS NULL
-        AND lower(s."email") NOT LIKE '%@staff.vestibule.invalid'
-        AND (s."passwordHash" IS NOT NULL OR s."googleId" IS NOT NULL OR NOT EXISTS(SELECT 1 FROM "StaffAccess" a WHERE a."studentId"=s."id"))
-        AND (${p.search}='' OR strpos(lower(s."name"),lower(${p.search}))>0 OR strpos(lower(s."email"),lower(${p.search}))>0
-          OR strpos(lower(coalesce(s."nickname",'')),lower(${p.search}))>0 OR strpos(lower(coalesce(s."phone",'')),lower(${p.search}))>0)
-      GROUP BY lower(s."email")
-    ), selected AS (SELECT email,latest FROM matches ORDER BY latest DESC,email ASC OFFSET ${p.skip} LIMIT ${p.take})
-    SELECT (SELECT count(*)::int FROM matches) AS total,coalesce((SELECT jsonb_agg(email ORDER BY latest DESC,email ASC) FROM selected),'[]'::jsonb) AS emails
-  `;
-  const emails=page?.emails||[];
-  const profiles=emails.length?await db.student.findMany({where:{...actualStudentWhere,OR:emails.map(email=>({email:{equals:email,mode:"insensitive"}}))},select:{...userSelect,accountScope:true},orderBy:{createdAt:"asc"}}):[];
-  const grouped=new Map(emails.map(email=>[email,[]]));
-  for(const profile of profiles)grouped.get(profile.email.toLowerCase())?.push(profile);
-  return {items:emails.flatMap(email=>{const environments=grouped.get(email);if(!environments.length)return [];const main=environments.find(row=>row.accountScope==="PERSONAL")||environments[0];return [{...main,profiles:environments,createdAt:environments[0].createdAt}];}),total:page?.total||0,page:p.page,pageSize:p.pageSize};
-}
-const users=(db,query)=>{const p=pagination(query);return String(query?.grouped)==="1"?groupedUsers(db,p):list(db.student,{...actualStudentWhere,...searchWhere(p.search,["name","email","nickname","phone"])},userSelect,p);};
+const users=(db,query)=>{const p=pagination(query);const scope=query?.purpose==="support"?actualStudentWhere:personalStudentWhere;return list(db.student,{...scope,...searchWhere(p.search,["name","email","nickname","phone"])},{...userSelect,accountScope:true},p);};
 async function createUser(db,actor,input,actorRole="ADMIN"){
   if(!["ADMIN","SALES"].includes(actorRole))throw fail("Acesso não autorizado.",403);
   const body=pickInput(input,["name","email","nickname","phone","password","status","statusReason","planActive","planExpiresAt","institutionCode"]);

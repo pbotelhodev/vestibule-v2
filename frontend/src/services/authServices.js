@@ -25,6 +25,7 @@ export const changePassword = async data => { await api.post("/auth/change-passw
 
 export const requestInstitutionAccount = async code => (await api.post("/auth/institution-accounts",{code})).data;
 export const completeSchoolProfile = async fields => (await api.patch("/auth/school-profile",fields)).data;
+export const requestInstitutionSession = async code => (await api.post("/auth/institution-accounts/access",{code})).data;
 export const getInstitutionAccounts = async () => (await api.get("/auth/institution-accounts")).data.items;
 
 export const joinInstitution = async code => (await api.post("/auth/institution", { code })).data.student;
