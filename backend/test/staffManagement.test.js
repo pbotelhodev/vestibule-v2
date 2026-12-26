@@ -481,3 +481,14 @@ test("overview matches visible support queue and separates platform and institut
   const content=await service.overview(db,{role:"CONTENT",active:true,studentId:"content-owner"});
   assert.deepEqual(content.totals,{simulations:3,published:2});
 });
+
+test("contacted supervisor proposal requires verified distinct master and creates separate inactive member",async()=>{
+ const lead={id:"lead-supervisor",institutionName:"School Lead",status:"CONTACTED",email:"supervisor@example.invalid",role:"Supervisor(a)",city:"Montes Claros / MG",address:{zipCode:"39400001",city:"Montes Claros",state:"MG"},representativeName:"Supervisor Teste",whatsapp:"+5538999990000",studentCount:50,moduleIds:["simulados"],billingCycle:"monthly",pricePerStudentCents:700,totalCents:35000,archivedAt:null,convertedInstitutionId:null};
+ const members=[],updates=[];
+ const db=dbTx({enterpriseLead:{findUnique:async()=>({...lead}),updateMany:async q=>{Object.assign(lead,q.data);return {count:1};}},student:{findFirst:async()=>null,create:async q=>({...q.data,id:"inst-supervisor"})},institutionProfile:{create:async q=>q.data,update:async q=>updates.push(q.data)},institutionTeamMember:{create:async q=>members.push(q.data)},staffAudit:{create:async()=>{}}});
+ await assert.rejects(service.convertLead(db,"admin",lead.id,{email:lead.email}),{status:400});
+ const item=await service.convertLead(db,"admin",lead.id,{email:"master@example.invalid"});
+ assert.equal(item.institutionTeam.create.email,"master@example.invalid");
+ assert.deepEqual(members,[{institutionId:"inst-supervisor",name:lead.representativeName,email:lead.email,phone:lead.whatsapp,role:"MANAGER",jobTitle:"SUPERVISOR",isMaster:false,active:false}]);
+ assert.deepEqual(updates,[{address:lead.address}]);
+});

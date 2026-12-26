@@ -11,7 +11,7 @@ const institutionSelect={id:true,name:true,email:true,status:true,institutionCod
 const studentSelect={id:true,name:true,nickname:true,email:true,status:true,planActive:true,planExpiresAt:true,createdAt:true,lastLoginAt:true};
 const simulationSelect={id:true,publicId:true,title:true,subject:true,requiredPlan:true,published:true,ownerInstitutionId:true};
 const teamSelect={id:true,name:true,email:true,phone:true,role:true,jobTitle:true,isMaster:true,active:true,subjects:true,avatarUrl:true,createdAt:true,updatedAt:true};
-const profileSelect={institutionId:true,brandColor:true,logoUrl:true,...Object.fromEntries(profileFields.map(field=>[field,true]))};
+const profileSelect={institutionId:true,brandColor:true,logoUrl:true,address:true,...Object.fromEntries(profileFields.map(field=>[field,true]))};
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
 const contains=value=>({contains:value,mode:"insensitive"});
 const validId=value=>typeof value==="string"&&value.length>=1&&value.length<=120&&value.trim()===value&&!/[\p{Cc}\p{Cf}]/u.test(value);

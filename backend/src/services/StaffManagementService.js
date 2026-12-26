@@ -245,7 +245,7 @@ async function updateUser(db,actor,id,input,actorRole="ADMIN"){
     return item;
   });
 }
-const leadSelect={id:true,institutionName:true,city:true,cnpj:true,studentCount:true,representativeName:true,role:true,email:true,whatsapp:true,moduleIds:true,billingCycle:true,pricePerStudentCents:true,monthlyTotalCents:true,annualDiscountPercent:true,totalCents:true,status:true,archivedAt:true,convertedInstitutionId:true,convertedInstitution:{select:{status:true}},createdAt:true};
+const leadSelect={id:true,institutionName:true,city:true,cnpj:true,address:true,studentCount:true,representativeName:true,role:true,email:true,whatsapp:true,moduleIds:true,billingCycle:true,pricePerStudentCents:true,monthlyTotalCents:true,annualDiscountPercent:true,totalCents:true,status:true,archivedAt:true,convertedInstitutionId:true,convertedInstitution:{select:{status:true}},createdAt:true};
 async function institutions(db,query){
   const p=pagination(query);
   if(query.leadArchive!=null&&!["active","archived"].includes(query.leadArchive))throw fail("Filtro de solicitações inválido.");
@@ -346,7 +346,13 @@ async function convertLead(db,actor,id,input){
     const netMonthly=lead.billingCycle==="annual"?Math.round(lead.totalCents/(12*lead.studentCount)):lead.pricePerStudentCents;
     const data={name:lead.institutionName,email:lead.email,cnpj:lead.cnpj,city:lead.city,responsibleName:lead.representativeName,phone:lead.whatsapp,seatLimit:lead.studentCount,billingCycle:lead.billingCycle,pricePerStudentCents:netMonthly,moduleIds:lead.moduleIds,...body};
     if(data.pricePerStudentCents==null||data.seatLimit==null||!["monthly","annual"].includes(data.billingCycle))throw fail("Informe o valor mensal por aluno, a previsão de alunos e a modalidade contratada.");
+    const role=String(lead.role||"").normalize("NFD").replace(/\p{Diacritic}/gu,"").toLowerCase();
+    const delegated=role.startsWith("supervisor")?"SUPERVISOR":role.startsWith("coordenador")?"COORDINATOR":null;
+    const namedNonDirector=delegated||["professor","secretaria","outro"].some(prefix=>role.startsWith(prefix));
+    if(namedNonDirector&&(!body.email||String(body.email).trim().toLowerCase()===lead.email.toLowerCase()))throw fail("Informe o e-mail confirmado da conta master, diferente do representante.",400);
     const institution=await createInstitution({$transaction:fn=>fn(tx)},actor,data);
+    if(lead.address)await tx.institutionProfile.update({where:{institutionId:institution.id},data:{address:lead.address}});
+    if(delegated)await tx.institutionTeamMember.create({data:{institutionId:institution.id,name:lead.representativeName,email:lead.email,phone:lead.whatsapp,role:"MANAGER",jobTitle:delegated,isMaster:false,active:false}});
     const updated=await tx.enterpriseLead.updateMany({where:{id,status:"CONTACTED",archivedAt:null,convertedInstitutionId:null},data:{status:"CLOSED",convertedInstitutionId:institution.id}});
     if(updated.count!==1)throw fail("Solicitação alterada. Atualize e tente novamente.",409);
     await audit(tx,actor,"CONVERT_LEAD","ENTERPRISE_LEAD",id,{institutionId:institution.id});

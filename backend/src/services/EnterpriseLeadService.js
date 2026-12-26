@@ -36,12 +36,14 @@ function normalizeLead(body) {
   if (!body || typeof body !== "object" || Array.isArray(body)) throw invalid("Confira os dados da solicitação.");
   const institutionName = cleanText(body.institutionName,"o nome da instituição",180);
   const cnpj = cleanCnpj(body.cnpj);
-  const city = optionalText(body.city,"a cidade");
+  const address=body.address===undefined?null:require("./ProfileAddressService").normalizeAddress(body.address);
+  const city=address?.city?[address.city,address.state].filter(Boolean).join(" / "):optionalText(body.city,"a cidade");
   const count = body.studentCount;
   const studentCount = typeof count === "string" && /^\d+$/.test(count.trim()) ? Number(count.trim()) : count;
   if (!Number.isInteger(studentCount) || studentCount < 20 || studentCount > 100000) throw invalid("Informe uma quantidade inteira de alunos entre 20 e 100.000.");
   const representativeName = cleanText(body.representativeName,"o nome do responsável");
   const role = optionalText(body.role,"o cargo");
+  if(Object.hasOwn(body,"address")&&!["Diretor(a)","Supervisor(a)","Coordenador(a)","Professor(a)","Secretaria","Outro"].includes(role))throw invalid("Selecione um cargo válido.");
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
   if (email.length > 254 || !/^[^\s@<>]+@[^\s@<>.]+(?:\.[^\s@<>.]+)+$/.test(email) || /[\x00-\x1f\x7f]/.test(email)) throw invalid("Informe um e-mail válido.");
   const whatsapp = cleanWhatsapp(body.whatsapp);
@@ -57,7 +59,7 @@ function normalizeLead(body) {
   const monthlyTotalCents=pricePerStudentCents*studentCount;
   const annualDiscountPercent=billingCycle==="annual"?ANNUAL_DISCOUNT:0;
   const totalCents=billingCycle==="annual"?Math.round(monthlyTotalCents*12*(100-ANNUAL_DISCOUNT)/100):monthlyTotalCents;
-  return {institutionName,cnpj,city,studentCount,representativeName,role,email,whatsapp,moduleIds,billingCycle,
+  return {institutionName,cnpj,city,...(address?{address}:{}),studentCount,representativeName,role,email,whatsapp,moduleIds,billingCycle,
     basePerStudentCents:BASE_PRICE,modulePricePerStudentCents,pricePerStudentCents,monthlyTotalCents,annualDiscountPercent,totalCents};
 }
 

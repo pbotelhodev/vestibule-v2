@@ -1165,11 +1165,13 @@ function parseInstitutionPrice(value) {
 }
 function InstitutionEditor({ item, lead, staffRole, onSaved, onClose }) {
   const create = !item;
+  const leadRole=String(lead?.role||"").normalize("NFD").replace(/\p{Diacritic}/gu,"").toLowerCase();
+  const nonDirector=/^(supervisor|coordenador|professor|secretaria|outro)/.test(leadRole);
   const cityParts=String(lead?.city||"").split(" / ");
   const leadCity=cityParts.length===2&&/^[A-Z]{2}$/.test(cityParts[1])?[null,cityParts[0],cityParts[1]]:null;
   const originalMonthly=lead?.billingCycle==="annual"?Math.round(lead.totalCents/(12*lead.studentCount)):lead?.pricePerStudentCents;
   const [name, setName] = useState(item?.name || lead?.institutionName || ""),
-    [email, setEmail] = useState(item?.email || lead?.email || ""),
+    [email, setEmail] = useState(item?.email || (!nonDirector?lead?.email:"") || ""),
     [code, setCode] = useState(item?.institutionCode || ""),
     [status, setStatus] = useState(item?.status || "ACTIVE"),
     [priceText, setPriceText] = useState(Number.isSafeInteger(originalMonthly)?(originalMonthly/100).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2}):""),
@@ -1265,7 +1267,7 @@ function InstitutionEditor({ item, lead, staffRole, onSaved, onClose }) {
       onClose={onClose}
     >
       <form onSubmit={submit} className="p-5 sm:p-6">
-        {lead&&<p className="mb-4 rounded-xl border border-teal-100 bg-teal-50 p-3 text-sm leading-6 text-teal-900">Dados preenchidos com a proposta comercial. Ajuste os valores e módulos negociados antes de cadastrar. {lead.billingCycle==="annual"&&"O valor mensal inclui o desconto anual original da proposta."}</p>}
+        {lead&&<p className="mb-4 rounded-xl border border-teal-100 bg-teal-50 p-3 text-sm leading-6 text-teal-900">Dados preenchidos com a proposta comercial. {lead.role&&<>Solicitante: {lead.role}. </>}{nonDirector&&<>Informe o e-mail do master confirmado pela instituição. </>}Ajuste os valores e módulos negociados antes de cadastrar. {lead.billingCycle==="annual"&&"O valor mensal inclui o desconto anual original da proposta."}</p>}
         <div className="grid gap-4 sm:grid-cols-2">
           <Label label="Nome da instituição" span>
             <input
@@ -1276,7 +1278,7 @@ function InstitutionEditor({ item, lead, staffRole, onSaved, onClose }) {
               placeholder="Nome da escola ou cursinho"
             />
           </Label>
-          <Label label="E-mail institucional">
+          <Label label={lead?"E-mail confirmado da conta master":"E-mail institucional"}>
             <input
               required
               type="email"
@@ -1621,6 +1623,7 @@ function Institutions({ staffRole, onOpen, initialSection="institutions" }) {
                       <p className="font-semibold text-slate-900">
                         {l.representativeName || "—"}
                       </p>
+                      {l.role&&<p className="mt-1 text-xs font-semibold text-slate-700">{l.role}</p>}
                       <p className="mt-1 text-xs text-slate-500">
                         {l.email || "—"}
                       </p>
@@ -1637,6 +1640,8 @@ function Institutions({ staffRole, onOpen, initialSection="institutions" }) {
                       <p className="mt-1 text-xs text-slate-500">
                         {[
                           l.city,
+                          l.address?.street?[l.address.street,l.address.number,l.address.neighborhood].filter(Boolean).join(", "):null,
+                          l.address?.zipCode?("CEP "+l.address.zipCode):null,
                           l.studentCount != null
                             ? l.studentCount + " aluno(s)"
                             : null,

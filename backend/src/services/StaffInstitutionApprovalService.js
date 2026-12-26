@@ -75,7 +75,7 @@ async function snapshot(tx,record){
  const {action,institutionId,resourceId}=record;
  if(action==="CREATE_INSTITUTION")return null;
  if(["UPDATE_LEAD","CONVERT_LEAD","ARCHIVE_LEAD"].includes(action)){
-   const lead=await tx.enterpriseLead.findUnique({where:{id:resourceId},select:action==="CONVERT_LEAD"?{...leadFields,email:true,cnpj:true,city:true,representativeName:true,whatsapp:true,studentCount:true,moduleIds:true,billingCycle:true,pricePerStudentCents:true,totalCents:true}:leadFields});
+   const lead=await tx.enterpriseLead.findUnique({where:{id:resourceId},select:action==="CONVERT_LEAD"?{...leadFields,email:true,cnpj:true,city:true,address:true,role:true,representativeName:true,whatsapp:true,studentCount:true,moduleIds:true,billingCycle:true,pricePerStudentCents:true,totalCents:true}:leadFields});
    if(!lead)throw fail("Solicitação comercial não encontrada.",404);
    return serialize({lead});
  }

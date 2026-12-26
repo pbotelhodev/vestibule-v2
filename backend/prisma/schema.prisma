@@ -268,6 +268,7 @@ enum EnterpriseLeadStatus {
 }
 
 model EnterpriseLead {
+  address                    Json?
   id                         String               @id @default(uuid())
   institutionName            String
   cnpj                       String?
@@ -403,6 +404,7 @@ enum InstitutionTeamRole {
 }
 
 model InstitutionProfile {
+  address Json?
   institutionId String @id
   brandColor String @default("teal")
   logoUrl String?

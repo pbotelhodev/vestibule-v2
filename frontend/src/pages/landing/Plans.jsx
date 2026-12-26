@@ -9,6 +9,11 @@ import { formatCnpj, formatPhone, digitsOnly } from "../../services/formatters";
 
 import { enterpriseBase, enterpriseMinimumStudents, enterpriseEvaluationModules, enterpriseSecondEvaluationPrice, hasEnterpriseEvaluation, hasBothEnterpriseEvaluations, enterpriseProposalSelection, enterpriseServices as serviceOptions, enterpriseRate, annualEnterpriseRate, money } from "../../services/pricing";
 
+const proposalRoles = ["Diretor(a)", "Supervisor(a)", "Coordenador(a)", "Professor(a)", "Secretaria", "Outro"];
+const states = "AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO".split(" ");
+const addressKeys = ["street","number","complement","neighborhood","city","state"];
+const formatCep = value => digitsOnly(value).slice(0,8).replace(/^(\d{5})(\d)/,"$1-$2");
+
 const fieldClass = "mt-2 min-h-12 w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-900 outline-none transition placeholder:font-normal placeholder:text-slate-400 hover:border-slate-400 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15";
 
 export default function PlansPage() {
@@ -67,7 +72,7 @@ function UserPlans({referral}) {
   </section>;
 }
 function EnterprisePlans({initial}) {
-  const [data, setData] = useState({ instituicao:"", cnpj:"", cidade:"", alunos:initial.quantity, nome:"", cargo:"", email:"", whatsapp:"" });
+  const [data, setData] = useState({ instituicao:"", cnpj:"", zipCode:"", street:"", number:"", complement:"", neighborhood:"", city:"", state:"", alunos:initial.quantity, nome:"", cargo:"", email:"", whatsapp:"" });
   const [selected, setSelected] = useState(() => initial.selected);
   const [billingCycle, setBillingCycle] = useState("monthly");
   const [summary, setSummary] = useState("");
@@ -76,6 +81,9 @@ function EnterprisePlans({initial}) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const dialogRef = useRef(null);
+  const cepRequest = useRef(null);
+  const [cepState, setCepState] = useState("");
+  useEffect(()=>()=>cepRequest.current?.abort(),[]);
   const price = enterpriseRate(selected);
   const bothEvaluations = hasBothEnterpriseEvaluations(selected);
   const annualRate = annualEnterpriseRate(price);
@@ -88,6 +96,19 @@ function EnterprisePlans({initial}) {
     setData(prev => ({ ...prev, [key]: formatted }));
     clearReceipt();
   };
+  async function lookupCep(value) {
+    const zipCode=formatCep(value); const digits=digitsOnly(zipCode);
+    cepRequest.current?.abort(); cepRequest.current=null;
+    const snapshot={...data,zipCode};
+    setData(prev=>({...prev,zipCode})); clearReceipt(); setCepState("");
+    if(digits.length!==8)return;
+    const req=new AbortController();cepRequest.current=req;setCepState("Consultando…");
+    try {const {data:result}=await api.get("/enterprise/cep/"+digits,{signal:req.signal});
+      if(cepRequest.current!==req||req.signal.aborted)return;
+      setData(prev=>{if(digitsOnly(prev.zipCode)!==digits)return prev;const next={...prev};for(const key of ["street","neighborhood","city","state"])if(prev[key]===snapshot[key])next[key]=result.address?.[key]||"";return next;});setCepState("");
+    }catch(e){if(cepRequest.current===req&&!req.signal.aborted)setCepState(e.response?.status===404?"CEP não encontrado.":"Preencha o endereço manualmente.");}
+    finally{if(cepRequest.current===req)cepRequest.current=null;}
+  }
   const toggle = id => {
     if (busy) return;
     setSelected(prev => {const next=prev.includes(id)?prev.filter(v=>v!==id):[...prev,id];return hasEnterpriseEvaluation(next)?next:prev;});
@@ -104,7 +125,7 @@ function EnterprisePlans({initial}) {
 
   const quote = async event => {
     event.preventDefault();
-    if (busy || receipt) return;
+    if (busy || receipt || cepRequest.current) return;
     setError(""); setCopyStatus("");
     const cnpj = digitsOnly(data.cnpj);
     const whatsapp = digitsOnly(data.whatsapp);
@@ -113,10 +134,13 @@ function EnterprisePlans({initial}) {
     if (!/^[1-9]\d[2-9]\d{7,8}$/.test(nationalPhone) || (data.whatsapp.startsWith("+") && !whatsapp.startsWith("55"))) { setError("Informe um WhatsApp brasileiro válido com DDD."); return; }
     if (!Number.isSafeInteger(Number(data.alunos)) || quantity < enterpriseMinimumStudents || quantity > 100000) { setError("Informe de 20 a 100.000 alunos para solicitar uma proposta."); return; }
     if(!hasEnterpriseEvaluation(selected)){setError("Selecione ao menos uma modalidade de avaliação.");return;}
+    if(!proposalRoles.includes(data.cargo)){setError("Selecione o cargo.");return;}
+    if(data.zipCode&&digitsOnly(data.zipCode).length!==8){setError("Informe um CEP com 8 dígitos.");return;}
     const payload = {
       institutionName: data.instituicao.trim(),
       cnpj: cnpj || undefined,
-      city: data.cidade.trim(),
+      city: data.city.trim(),
+      address: Object.fromEntries(["zipCode",...addressKeys].map(key=>[key,data[key].trim()]).filter(([,value])=>value)),
       studentCount: quantity,
       representativeName: data.nome.trim(),
       role: data.cargo.trim(),
@@ -137,7 +161,7 @@ function EnterprisePlans({initial}) {
         "Protocolo: " + result.receiptId,
         "Instituição: " + payload.institutionName,
         "CNPJ: " + (cnpj ? formatCnpj(cnpj) : "Não informado"),
-        "Cidade: " + (payload.city || "Não informada"),
+        "Endereço: " + ([payload.address.street,payload.address.number,payload.address.complement,payload.address.neighborhood,payload.address.city,payload.address.state,payload.address.zipCode].filter(Boolean).join(", ") || "Não informado"),
         "Alunos: " + quantity.toLocaleString("pt-BR"),
         "Representante: " + payload.representativeName,
         "Cargo: " + (payload.role || "Não informado"),
@@ -181,15 +205,25 @@ function EnterprisePlans({initial}) {
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               {field("instituicao","Nome da instituição","Ex.: Colégio Alfa","text",true,{autoComplete:"organization",maxLength:150})}
               {field("cnpj","CNPJ","00.000.000/0001-00","text",false,{inputMode:"numeric",maxLength:18})}
-              {field("cidade","Cidade","Montes Claros","text",false,{autoComplete:"address-level2",maxLength:100})}
               {field("alunos","Número de alunos","Ex.: 450","number",true,{min:enterpriseMinimumStudents,max:100000,step:1,inputMode:"numeric"})}
+              <label className="block min-w-0 text-sm font-semibold text-slate-700">CEP<input value={data.zipCode} onChange={e=>void lookupCep(e.target.value)} placeholder="00000-000" className={fieldClass} inputMode="numeric" maxLength={9} autoComplete="postal-code" disabled={busy}/>{cepState&&<span role="status" className="mt-1 block text-xs font-normal text-slate-500">{cepState}</span>}</label>
+              <div className="sm:col-span-2 grid gap-4 sm:grid-cols-[minmax(0,1fr)_7rem]">
+                {field("street","Logradouro","Rua, avenida","text",false,{autoComplete:"address-line1",maxLength:160})}
+                {field("number","Número","Nº","text",false,{maxLength:20})}
+              </div>
+              {field("neighborhood","Bairro","Bairro","text",false,{autoComplete:"address-level3",maxLength:100})}
+              {field("complement","Complemento","Opcional","text",false,{autoComplete:"address-line2",maxLength:120})}
+              <div className="sm:col-span-2 grid gap-4 sm:grid-cols-[minmax(0,1fr)_7rem]">
+                {field("city","Cidade","Cidade","text",false,{autoComplete:"address-level2",maxLength:100})}
+                <label className="block min-w-0 text-sm font-semibold text-slate-700">UF<select value={data.state} onChange={e=>change("state",e.target.value)} className={fieldClass} autoComplete="address-level1" disabled={busy}><option value="">UF</option>{states.map(uf=><option key={uf}>{uf}</option>)}</select></label>
+              </div>
             </div>
           </article>
           <article className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-7">
             <h3 className="flex items-center gap-2 text-lg font-bold text-[#102b3b]"><UserRound className="size-5 text-teal-800"/> Representante</h3>
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
               {field("nome","Nome","Seu nome","text",true,{autoComplete:"name",maxLength:120})}
-              {field("cargo","Cargo","Coordenação","text",false,{autoComplete:"organization-title",maxLength:100})}
+              <label className="block min-w-0 text-sm font-semibold text-slate-700">Cargo<select required value={data.cargo} onChange={e=>change("cargo",e.target.value)} className={fieldClass} autoComplete="organization-title" disabled={busy}><option value="" disabled>Selecione o cargo</option>{proposalRoles.map(role=><option key={role} value={role}>{role}</option>)}</select></label>
               {field("email","E-mail","nome@instituicao.com","email",true,{autoComplete:"email",maxLength:254})}
               {field("whatsapp","WhatsApp","(00) 00000-0000","tel",true,{autoComplete:"tel",inputMode:"tel",maxLength:19})}
             </div>
@@ -225,7 +259,7 @@ function EnterprisePlans({initial}) {
               </label>
             )}
           </fieldset>
-          <button type="submit" disabled={busy || Boolean(receipt)} className="mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#9DEBDD] px-4 text-sm font-bold text-[#073D3B] hover:bg-teal-200 disabled:opacity-60">
+          <button type="submit" disabled={busy || Boolean(receipt) || cepState==="Consultando…"} className="mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#9DEBDD] px-4 text-sm font-bold text-[#073D3B] hover:bg-teal-200 disabled:opacity-60">
             {busy ? "Enviando..." : receipt ? "Solicitação enviada" : "Enviar solicitação"}{receipt ? <CheckCircle2 className="size-4"/> : <ArrowRight className="size-4"/>}
           </button>
           {error && <p role="alert" className="mt-3 rounded-lg border border-rose-300/40 bg-rose-500/15 p-3 text-xs leading-5 text-rose-100">{error}</p>}

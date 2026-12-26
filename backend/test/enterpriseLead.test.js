@@ -80,11 +80,12 @@ test("registered lead route sends no-store and 201, invalid request cannot creat
   try {
     const router=require("../src/routes/EnterpriseRoute");
     const layers=router.stack.filter(l=>l.route);
-    assert.equal(layers.length,1);
-    assert.equal(layers[0].route.path,"/lead");
-    assert.deepEqual(Object.keys(layers[0].route.methods),["post"]);
-    assert.equal(layers[0].route.stack.length,2); // rate-limit middleware plus handler
-    const handler=layers[0].route.stack.at(-1).handle;
+    assert.equal(layers.length,2);
+    const leadLayer=layers.find(l=>l.route.path==="/lead");
+    assert.ok(layers.some(l=>l.route.path==="/cep/:cep"&&l.route.methods.get));
+    assert.deepEqual(Object.keys(leadLayer.route.methods),["post"]);
+    assert.equal(leadLayer.route.stack.length,2); // rate-limit middleware plus handler
+    const handler=leadLayer.route.stack.at(-1).handle;
     const invoke=async body=>{
       const output={};
       const res={set:(k,v)=>{output[k]=v;return res;},status:v=>{output.status=v;return res;},json:v=>{output.body=v;return res;}};
@@ -114,4 +115,13 @@ test("one assessment modality is required and included; both add three reais",()
   assert.equal(result.pricePerStudentCents,1700);
   assert.equal(result.monthlyTotalCents,170000);
   assert.equal(result.totalCents,1836000);
+});
+test("structured school address and standard representative role are saved without granting access", async()=>{
+ const address={zipCode:"39400-001",street:"Rua Exemplo",number:"10",city:"Montes Claros",state:"MG"};
+ const lead=normalizeLead({...fixture,address,role:"Supervisor(a)"});
+ assert.equal(lead.city,"Montes Claros / MG");
+ assert.deepEqual(lead.address,{...address,zipCode:"39400001"});
+ assert.equal(lead.role,"Supervisor(a)");
+ assert.throws(()=>normalizeLead({...fixture,address,role:"ADMIN"}),{status:400});
+ assert.throws(()=>normalizeLead({...fixture,address:{...address,state:"XX"},role:"Diretor(a)"}),{status:400});
 });
