@@ -9,6 +9,7 @@ import {institutionPageUrl} from "../../services/institutionHost";
 import {selectStudentAccount} from "../../services/authServices";
 import {LEGAL_VERSION} from "../../services/legalVersion";
 import AccountAccessNotice from "./AccountAccessNotice";
+import Loading from "../../components/ui/Loading";
 import {SignupPhoneField} from "../../components/ui/PhoneVerificationCard";
 
 const field="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-100";
@@ -21,9 +22,9 @@ export default function GoogleSignIn({returnTo,mode="login",callbackOnly=false,s
  const [initial]=useState(callback),[available,setAvailable]=useState(false),[busy,setBusy]=useState(Boolean(initial)),[detail,setDetail]=useState(null),[error,setError]=useState(""),[name,setName]=useState(""),[password,setPassword]=useState(""),[terms,setTerms]=useState(false),[phoneProof,setPhoneProof]=useState(null),[accountAccess,setAccountAccess]=useState(null),[choices,setChoices]=useState(null);
  const exchange=useRef(null),finishing=useRef(false);
  const {destination,signup}=googleFlowContext(initial,mode,returnTo);
- const targetSchool=initial?.saved?.schoolCode||schoolCode;
+ const targetSchool=initial?.saved?.schoolCode||schoolCode,staff=initial?.saved?.mode==="staff"||mode==="staff";
  const buttonLabel=signup?"Cadastrar com Google":"Entrar com Google";
- function back(){const path=targetSchool&&institutionPageUrl(targetSchool,signup?"/signup":"/login");window.location.replace(path||checkoutAuthPath(signup?"signup":"login",destination));}
+ function back(){const path=targetSchool&&institutionPageUrl(targetSchool,staff?"/instituicao/login":signup?"/signup":"/login");window.location.replace(path||checkoutAuthPath(signup?"signup":"login",destination));}
  const choose=useCallback(async choice=>{
   if(choice.type==="institution"){
    const url=institutionPageUrl(choice.schoolCode,"/login");
@@ -33,14 +34,20 @@ export default function GoogleSignIn({returnTo,mode="login",callbackOnly=false,s
   await selectStudentAccount(choice.grant);navigate(destination,{replace:true});
  },[navigate,destination]);
  const acceptResult=useCallback(async data=>{
+  if(staff&&data.institutionStaff){
+   const {schoolCode,grant}=data.institutionStaff,url=institutionPageUrl(schoolCode,"/instituicao/login");
+   if(!url||schoolCode!==targetSchool||!/^[a-f0-9]{64}$/.test(grant))throw new Error("Portal indisponível");
+   window.location.replace(url+"#equipe:"+grant);return;
+  }
+  if(staff&&(data.flow!=="institution-staff-link"||data.schoolCode!==targetSchool))throw new Error("Resposta inválida");
   if(data.token){clearPersonalSpace();setSessionToken(data.token);navigate(destination,{replace:true});return;}
   if(Array.isArray(data.choices)&&data.choices.length){
    if(data.selectedSchool){const choice=data.choices.find(item=>item.type==="institution"&&item.schoolCode===data.selectedSchool);if(!choice)throw new Error("Portal indisponível");await choose(choice);return;}
    setDetail(null);setChoices(data);return;
   }
-  if(!["signup","link","profile","profile-link"].includes(data.flow)||typeof data.proof!=="string")throw new Error("Resposta inválida");
+  if(!["signup","link","profile","profile-link","institution-staff-link"].includes(data.flow)||typeof data.proof!=="string")throw new Error("Resposta inválida");
   setName(data.name||"");setTerms(false);setPhoneProof(null);setChoices(null);setDetail(data);
- },[choose,navigate,destination]);
+ },[choose,navigate,destination,staff,targetSchool]);
  useEffect(()=>{let alive=true;api.get("/auth/google/status").then(r=>{if(alive)setAvailable(r.data.available===true);}).catch(()=>{});return()=>{alive=false;};},[]);
  useEffect(()=>{
   if(!initial)return;
@@ -63,10 +70,10 @@ export default function GoogleSignIn({returnTo,mode="login",callbackOnly=false,s
   try{
    const verifier=b64(crypto.getRandomValues(new Uint8Array(32)));
    const challenge=b64(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier))));
-   const {data}=await api.post("/auth/google/start",{challenge,schoolCode:targetSchool||undefined,signup,personalOnly:shouldPreserveCheckout(destination)});
+   const {data}=await api.post("/auth/google/start",{challenge,schoolCode:targetSchool||undefined,signup:!staff&&signup,institutionStaff:staff,personalOnly:!staff&&shouldPreserveCheckout(destination)});
    const url=new URL(data.url);
    if(url.origin!=="https://accounts.google.com"||url.pathname!=="/o/oauth2/v2/auth")throw new Error("URL inválida");
-   sessionStorage.setItem(key,JSON.stringify({state:data.state,verifier,destination,schoolCode:targetSchool||undefined,mode:signup?"signup":"login"}));
+   sessionStorage.setItem(key,JSON.stringify({state:data.state,verifier,destination,schoolCode:targetSchool||undefined,mode:staff?"staff":signup?"signup":"login"}));
    window.location.assign(url.href);
   }catch(e){setError(message(e));setBusy(false);}
  }
@@ -81,11 +88,12 @@ export default function GoogleSignIn({returnTo,mode="login",callbackOnly=false,s
  async function chooseProfile(choice){setBusy(true);setError("");try{await choose(choice);}catch(e){setError(message(e));setBusy(false);}}
  if(choices)return <div className="space-y-3"><h2 className="text-xl font-bold text-slate-900">Qual ambiente quer acessar?</h2><p className="text-sm text-slate-500">Uma conta, seus estudos separados por ambiente.</p>{choices.choices.map(choice=><button key={choice.grant} type="button" disabled={busy} onClick={()=>chooseProfile(choice)} className="flex w-full items-center justify-between rounded-xl border border-slate-200 p-4 text-left font-semibold hover:border-teal-600 hover:bg-teal-50">{choice.name}<span className="text-xs text-slate-500">{choice.type==="institution"?"Instituição":"Individual"}</span></button>)}{choices.canCreateIndividual&&<a href="/signup" className="block text-sm font-semibold text-teal-800 underline">Criar perfil individual Vestibule</a>}{error&&<p role="alert" className="rounded-xl bg-rose-50 p-3 text-xs text-rose-800">{error}</p>}<button type="button" onClick={back} className="text-sm font-semibold text-teal-800 underline">Voltar</button></div>;
  if(accountAccess)return <AccountAccessNotice access={accountAccess} onBack={()=>callbackOnly?back():setAccountAccess(null)}/>;
- const linking=detail&&["link","profile-link"].includes(detail.flow);
+ if(callbackOnly&&busy&&!detail)return <Loading inline label="Conectando ao Google…"/>;
+ const linking=detail&&["link","profile-link","institution-staff-link"].includes(detail.flow);
  return <div className="space-y-3">
   {!callbackOnly&&<div className="my-6 flex items-center gap-3 text-xs font-medium text-slate-400"><span className="h-px flex-1 bg-slate-200"/>ou<span className="h-px flex-1 bg-slate-200"/></div>}
   {detail?<form onSubmit={finish} className="space-y-3 rounded-xl border border-teal-100 bg-teal-50/40 p-4"><h2 className="font-bold text-slate-900">{linking?"Vincule sua conta Google":detail.flow==="profile"?"Ative seu perfil neste ambiente":"Crie sua conta Vestibule"}</h2><p className="break-all text-xs text-slate-600">{detail.email}</p>
-   {linking?<><p className="text-xs text-slate-600">Confirme sua senha Vestibule uma única vez para vincular este acesso com segurança.</p><label className="block text-sm font-semibold">Senha atual<input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)} className={field}/></label></>:<>
+   {linking?<><p className="text-xs text-slate-600">{staff?"Confirme sua senha institucional uma única vez para vincular este acesso com segurança.":"Confirme sua senha Vestibule uma única vez para vincular este acesso com segurança."}</p><label className="block text-sm font-semibold">Senha atual<input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)} className={field}/></label></>:<>
     <label className="block text-sm font-semibold">Nome completo<input required minLength={2} maxLength={120} value={name} onChange={e=>setName(e.target.value)} className={field}/></label>
     {detail.flow==="signup"&&<SignupPhoneField email={detail.email} institutionCode={detail.schoolCode||""} onProof={setPhoneProof} disabled={busy}/>}
     <label className="flex items-start gap-2 text-xs text-slate-600"><input type="checkbox" required checked={terms} onChange={e=>setTerms(e.target.checked)} className="mt-0.5 accent-teal-700"/><span>Li e aceito os <a href="/termos-e-privacidade#termos" target="_blank" rel="noopener noreferrer" className="font-bold text-teal-800 underline">Termos de uso</a> e confirmo a leitura da <a href="/termos-e-privacidade#privacidade" target="_blank" rel="noopener noreferrer" className="font-bold text-teal-800 underline">Política de privacidade</a>.</span></label>

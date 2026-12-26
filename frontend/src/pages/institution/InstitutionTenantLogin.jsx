@@ -9,7 +9,7 @@ import {loginStudent,selectStudentAccount,getMe} from "../../services/authServic
 import {getSessionToken} from "../../services/authSession";
 import {clearPersonalSpace} from "../../services/studentSpace";
 import {embeddedInstitutionGrant,validInstitutionGrant} from "../../services/institutionSessionExchange";
-import {getInstitutionToken,institutionLogin,institutionError} from "./institutionAuth";
+import {getInstitutionToken,institutionLogin,institutionError,redeemInstitutionGoogle} from "./institutionAuth";
 import {googleSchoolPath} from "../../services/googleFlow";
 import {institutionShortName,mainSiteUrl} from "../../services/institutionHost";
 import {useInstitutionTenant} from "./institutionTenantContext";
@@ -38,7 +38,21 @@ export default function InstitutionTenantLogin(){
 
  useEffect(()=>{
   if(!mode||!code)return;
-  if(!student){if(getInstitutionToken())navigate("/instituicao",{replace:true});return;}
+  if(!student){
+   const incoming=location.hash.startsWith("#equipe:")?location.hash.slice(8):null;
+   if(validInstitutionGrant(incoming)){
+    let active=true;
+    if(explicitGrant.current?.grant!==incoming){
+     window.history.replaceState(window.history.state,"",window.location.pathname+window.location.search);
+     explicitGrant.current={grant:incoming,promise:redeemInstitutionGoogle(incoming)};
+    }
+    queueMicrotask(()=>{if(active)setChecking(true);});
+    explicitGrant.current.promise.then(()=>{if(active)navigate("/instituicao",{replace:true});}).catch(error=>{if(active)setAlert({type:"error",title:"Acesso Google indisponível",message:institutionError(error)});}).finally(()=>{if(active)setChecking(false);});
+    return()=>{active=false;};
+   }
+   if(getInstitutionToken())navigate("/instituicao",{replace:true});
+   return;
+  }
   const abort=new AbortController();
   const active=()=>!abort.signal.aborted;
   async function verify(){
@@ -126,7 +140,7 @@ export default function InstitutionTenantLogin(){
       <div><div className="flex min-h-5 flex-wrap items-center justify-between gap-2"><label htmlFor="tenant-login-password" className="text-sm font-semibold text-slate-800">Senha</label>{student?<Link to="/credenciais/recuperar" className="text-xs font-semibold text-[var(--inst-primary)] hover:underline sm:text-sm">Esqueci minha senha</Link>:<span className="text-xs text-slate-500 sm:text-sm">Use seu acesso da escola</span>}</div><div className="relative"><input id="tenant-login-password" className={input+" pr-12"} type={show?"text":"password"} autoComplete="current-password" disabled={busy} required value={password} onChange={e=>setPassword(e.target.value)} placeholder="Sua senha"/><button type="button" onClick={()=>setShow(v=>!v)} aria-label={show?"Ocultar senha":"Mostrar senha"} aria-pressed={show} className="absolute inset-y-0 right-1 grid w-10 cursor-pointer place-items-center rounded-lg text-slate-500 hover:text-[var(--inst-primary)]">{show?<EyeOff size={20}/>:<Eye size={20}/>}</button></div></div>
       <button type="submit" disabled={busy||checking} className="flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--inst-primary)] px-4 text-[15px] font-bold text-white transition hover:bg-[var(--inst-muted)] disabled:cursor-wait disabled:opacity-70">{busy?"Entrando…":checking?"Verificando sessão…":student?"Entrar como aluno":"Entrar como colaborador"}<ArrowRight size={16}/></button>
      </form>}
-     {student&&!access&&<a href={mainSiteUrl(googleSchoolPath(tenant.code))} className="mt-4 flex min-h-12 w-full items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">Entrar com Google</a>}
+     {!access&&<a href={mainSiteUrl(googleSchoolPath(tenant.code,student?"login":"staff"))} className="mt-4 flex min-h-12 w-full items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">Entrar com Google</a>}
      <div className="mt-4 flex min-h-[64px] items-center rounded-xl border border-slate-100 bg-slate-50 px-4 py-3 text-sm leading-5 text-slate-600">{student?<p>Novo aluno? <Link to="/signup" className="font-semibold text-[var(--inst-primary)] hover:underline">Crie sua conta e solicite vínculo.</Link></p>:<p>Sem acesso? Procure o administrador da sua instituição para obter suas credenciais.</p>}</div>
      <button type="button" disabled={busy} onClick={()=>choose(null)} className="mt-5 inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-[var(--inst-primary)] disabled:opacity-50"><ArrowLeft size={14}/>Voltar à escolha de perfil</button>
     </div>}

@@ -441,6 +441,8 @@ model InstitutionTeamMember {
   subjects Subject[] @default([])
   avatarUrl String?
   sessions InstitutionSession[]
+  googleIdentity InstitutionGoogleIdentity?
+  googleLoginGrants InstitutionGoogleLoginGrant[]
   emailChange InstitutionMemberEmailChange?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1114,4 +1116,24 @@ model SavedPaymentCard {
   student Student @relation(fields:[studentId],references:[id],onDelete:Cascade)
   sourceOrder AsaasOrder @relation(fields:[id],references:[id],onDelete:Cascade)
   @@index([studentId,environment,createdAt])
+}
+model InstitutionGoogleIdentity {
+  memberId String @id
+  institutionId String
+  googleId String
+  fingerprint String
+  member InstitutionTeamMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  @@unique([institutionId, googleId])
+}
+
+model InstitutionGoogleLoginGrant {
+  tokenHash String @id
+  institutionId String
+  memberId String
+  googleId String
+  fingerprint String
+  expiresAt DateTime
+  member InstitutionTeamMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  @@index([memberId])
+  @@index([expiresAt])
 }

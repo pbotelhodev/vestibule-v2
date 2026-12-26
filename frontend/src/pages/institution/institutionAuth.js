@@ -33,6 +33,11 @@ export async function institutionLogin(credentials) {
   saveToken(data.token);
   return data;
 }
+export async function redeemInstitutionGoogle(grant) {
+  const {data}=await institutionApi.post("/institution-auth/google/redeem",{grant});
+  saveToken(data.token);
+  return data;
+}
 export async function getInstitutionMe() { return (await institutionApi.get("/institution-auth/me")).data; }
 export async function institutionLogout() {
   try { await institutionApi.post("/institution-auth/logout"); }
