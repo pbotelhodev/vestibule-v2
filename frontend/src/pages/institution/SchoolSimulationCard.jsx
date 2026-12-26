@@ -28,10 +28,16 @@ export default function SchoolSimulationCard({item,history=[]}){
  const CardIcon=state.disabled?Lock:Icon;
  const name=item.authorName?institutionMemberDisplayName({name:item.authorName,role:item.authorRole==="Professor(a)"?"TEACHER":undefined,jobTitle:item.authorJobTitle}):"Equipe pedagógica";
  return <article className="group relative flex min-w-0 flex-col overflow-hidden rounded-[1.7rem] border border-slate-200 bg-white p-5 shadow-sm transition duration-300 hover:border-[var(--inst-border)] hover:shadow-lg">
-  <div className="flex min-w-0 items-start justify-between gap-2.5">
+  <div className="flex min-h-12 min-w-0 items-start justify-between gap-2.5">
    <div className="flex min-w-0 items-center gap-2">
     <span className={"grid size-10 shrink-0 place-items-center rounded-2xl transition-transform group-hover:scale-105 "+(state.disabled?"text-slate-400":iconColor)}><CardIcon className="size-5"/></span>
-    <span title={item.origin} className="min-w-0 truncate text-[11px] font-medium text-slate-500">{item.origin}</span>
+    <div className="min-w-0 flex-1">
+     <p title={item.origin} className="truncate text-[11px] font-medium text-slate-500">{item.origin}</p>
+     {item.schoolExam&&<div className="mt-1 flex min-w-0 items-center gap-1.5">
+      <span className="grid size-6 shrink-0 place-items-center overflow-hidden rounded-full bg-[var(--inst-light)] text-[9px] font-bold text-[var(--inst-primary)]">{item.authorAvatarUrl?<MediaImage src={item.authorAvatarUrl} alt={"Foto de "+name} className="size-6 object-cover" fallback={initials(name)}/>:initials(name)}</span>
+      <p title={name} className="min-w-0 truncate text-xs font-bold text-slate-800">{name}</p>
+     </div>}
+    </div>
    </div>
    <span className={"inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold ring-1 "+badge}><StatusIcon size={13}/>{state.label}</span>
   </div>
@@ -39,10 +45,6 @@ export default function SchoolSimulationCard({item,history=[]}){
    <div className="flex items-center gap-2"><span className="size-1.5 shrink-0 rounded-full bg-[var(--inst-primary)]"/><p className="text-xs font-extrabold uppercase tracking-[0.15em] text-[var(--inst-primary)]">{subjectLabels[item.subject]||item.subject||"Geral"}</p></div>
    <h3 title={item.title} className="mt-2 line-clamp-2 wrap-break-word text-[1.05rem] font-bold leading-snug text-slate-950 sm:text-lg">{item.title}</h3>
    <p title={item.description} className="mt-2 line-clamp-2 text-sm leading-6 text-slate-500">{item.description||"Avaliação disponível no acervo da sua escola."}</p>
-   {item.schoolExam&&<div className="mt-3 flex min-w-0 items-center gap-2 rounded-xl bg-slate-50/80 px-3 py-2">
-    <span className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-full bg-[var(--inst-light)] text-xs font-bold text-[var(--inst-primary)]">{item.authorAvatarUrl?<MediaImage src={item.authorAvatarUrl} alt={"Foto de "+name} className="size-9 object-cover" fallback={initials(name)}/>:initials(name)}</span>
-    <div className="min-w-0 flex-1"><p className="text-[10px] font-medium text-slate-500">{item.authorRole||"Responsável"}</p><p title={name} className="truncate text-xs font-bold text-slate-800">{name}</p></div>
-   </div>}
    {item.opensAt&&item.closesAt&&<div className="mt-3 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs leading-5 text-slate-600">
     <p className="font-semibold text-slate-800">{state.kind==="upcoming"?"Abertura agendada":state.kind==="ended"?"Prazo encerrado":"Período de realização"}</p>
     <p>De {dateLabel(item.opensAt)} até {dateLabel(item.closesAt)}</p>
