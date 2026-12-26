@@ -77,13 +77,12 @@ export default function StudentProfile(){
       <div className="grid items-stretch gap-3 xl:grid-cols-2">
         <form className={cardClass+ " flex flex-col justify-between"} onSubmit={e=>save(e,{name:name.trim(),nickname:nickname.trim() || null})}>
           <div className="flex items-center gap-3"><UserRound className={`size-5 shrink-0 ${theme.color}`} aria-hidden="true"/><div><h2 className="text-lg font-bold text-blue-950">Dados pessoais</h2><p className="text-xs text-slate-500">Edite seus dados de identificação.</p></div></div>
-          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-slate-100 pb-3"><p className="text-xs font-semibold text-slate-600">Foto de perfil</p><ImageUpload api={api} endpoint="/student/media/avatar" value={student.avatarUrl||""} onChange={url=>setStudent(prev=>({...prev,avatarUrl:url||null}))} disabled={busy}/></div>
+          <div className="mt-4 flex flex-col gap-4 rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:flex-row sm:items-center sm:gap-5"><div className="min-w-0 flex-1"><p className="mb-2 text-xs font-semibold text-slate-600">Foto de perfil</p><ImageUpload variant="avatar" fallback={initials} api={api} endpoint="/student/media/avatar" value={student.avatarUrl||""} onChange={url=>setStudent(prev=>({...prev,avatarUrl:url||null}))} disabled={busy}/></div><BillingCpfField inputClass={inputClass} className="flex-1 border-t border-slate-200 pt-3 sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0"/></div>
           <div className="mt-3 grid items-start gap-x-3 gap-y-3 sm:grid-cols-2">
             <label className="text-xs font-semibold text-slate-600">Nome completo<input className={inputClass} value={name} onChange={e=>setName(e.target.value)} required minLength={2} maxLength={120}/></label>
             <label className="text-xs font-semibold text-slate-600">Como quer ser chamado<input className={inputClass} value={nickname} onChange={e=>setNickname(e.target.value)} maxLength={60} autoComplete="nickname" placeholder="Ex.: Juninho"/><span className="mt-1 block font-normal text-slate-500">Seu apelido aparecerá no painel e no ranking.</span></label>
             <PhoneVerificationCard phone={student.phone} variant="profile" onVerified={data=>setStudent(prev=>({...prev,phone:data.phone}))}/>
             <EmailVerificationCard student={student} setStudent={setStudent} compact showChange inline/>
-            <BillingCpfField inputClass={inputClass}/>
           </div>
           <button type="submit" disabled={busy} className={`mt-4 inline-flex w-fit items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60 ${theme.button}`}><Save className="size-4"/> Salvar dados</button>
         </form>
