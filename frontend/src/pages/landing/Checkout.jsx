@@ -1,6 +1,6 @@
 import { createElement, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, CreditCard, LockKeyhole, QrCode, Sparkles, Rocket } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, CreditCard, LockKeyhole, QrCode, Sparkles, Rocket, UserRound, Mail } from "lucide-react";
 import Logo from "../../components/ui/Logo";
 import { usePageTitle } from "../../components/hooks/usePageTitle";
 import { userPlansData } from "../../services/userPlans";
@@ -10,7 +10,6 @@ import CheckoutAccount from "./CheckoutAccount";
 import PhoneVerificationCard from "../../components/ui/PhoneVerificationCard";
 import AsaasPaymentModal from "./AsaasPaymentModal";
 import { getSessionToken } from "../../services/authSession";
-import { formatPhone } from "../../services/formatters";
 import { individualBilling, money, premiumUpgradeQuote } from "../../services/pricing";
 import { getPlanExpiry } from "../../services/planExpiry";
 import { normalizePromoCode, requestCheckoutCoupon, applyCheckoutCoupon } from "../../services/checkoutCoupon";
@@ -155,13 +154,36 @@ export default function Checkout() {
             <h2 className="text-xl font-bold tracking-tight text-[#102b3b]">Sua conta</h2>
             {status === "loading" ? <div aria-label="Carregando conta" className="mt-4 space-y-3 motion-safe:animate-pulse"><div className="h-4 w-3/5 rounded bg-slate-100"/><div className="h-4 w-4/5 rounded bg-slate-100"/></div> :
               status === "error" ? <div className="mt-4 rounded-xl border border-amber-100 bg-amber-50 p-4 text-sm text-amber-900">Não foi possível verificar sua conta. <button onClick={()=>setRetry(n=>n+1)} type="button" className="font-semibold underline">Tentar novamente</button></div> :
-              status === "restricted" ? <div className="mt-4 rounded-xl border border-amber-100 bg-amber-50 p-4 text-sm text-amber-900">Esta assinatura precisa de uma conta individual. <button type="button" onClick={switchAccount} className="font-bold underline">Trocar conta</button></div> : status === "ready" ? <div className="mt-4 rounded-xl border border-slate-200 bg-[#f7fbfa] p-4 lg:mt-3 lg:p-3">
-                <div className="flex items-start justify-between gap-3"><div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-2"><div className="min-w-0"><p className="break-words font-semibold text-blue-950">{student.name}</p><p className="mt-1 break-all text-sm text-slate-600">{student.email}</p></div><div>{student.phone&&<p className="text-sm text-slate-600">{formatPhone(student.phone)}</p>}<p className="mt-1 text-xs font-medium text-slate-500">Plano atual: <span className="capitalize text-slate-900">{student.planActive}</span></p></div></div>{accountComplete&&<CheckCircle2 className={"size-5 shrink-0 "+theme.accent} aria-label="Dados completos"/>}</div>
-                {missing.includes("email") && <p role="alert" className="mt-3 text-sm text-amber-800">Confira seu e-mail cadastrado antes de continuar.</p>}
-                {missing.includes("name")&&<form onSubmit={saveContact} className="mt-4 border-t border-slate-200 pt-4"><label className="block text-xs font-semibold text-slate-600">Nome completo<input required value={contactName} minLength={2} maxLength={120} autoComplete="name" onChange={e=>setContactName(e.target.value)} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-blue-950 outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-100"/></label>{contactError&&<p role="alert" className="mt-2 text-xs text-rose-700">{contactError}</p>}<button type="submit" disabled={savingContact} className={"mt-3 min-h-10 rounded-lg px-4 text-sm font-semibold text-white disabled:opacity-60 "+theme.button}>{savingContact?"Salvando...":"Salvar nome"}</button></form>}
-                  <div className="mt-3"><PhoneVerificationCard key={student.id} phone={student.phone} onStatus={setPhoneVerification} onVerified={data=>{setStudent(current=>({...current,phone:data.phone}));setContactSaved(true);setPaymentNotice(false);}}/></div>
-                  <button type="button" onClick={switchAccount} className="mt-3 ml-4 inline-block text-xs font-bold text-slate-500 hover:underline">Usar outra conta</button>
-                {contactSaved && <p role="status" className="mt-2 text-xs font-semibold text-emerald-700">Dados atualizados.</p>}
+              status === "restricted" ? <div className="mt-4 rounded-xl border border-amber-100 bg-amber-50 p-4 text-sm text-amber-900">Esta assinatura precisa de uma conta individual. <button type="button" onClick={switchAccount} className="font-bold underline">Trocar conta</button></div> : status === "ready" ? <div className="mt-4 overflow-hidden rounded-2xl border border-teal-100 bg-white shadow-[0_4px_18px_-12px_rgba(7,61,59,.24)] lg:mt-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-teal-100/80 bg-[#f3faf8] px-4 py-3">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-white text-teal-700 ring-1 ring-teal-100"><UserRound size={18} aria-hidden="true"/></span>
+                    <h3 className="text-sm font-bold text-[#102b3b]">Dados pessoais</h3>
+                  </div>
+                  <span className={"inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold "+(accountComplete?"bg-teal-100 text-teal-800":"bg-white text-slate-600 ring-1 ring-slate-200")}>
+                    {accountComplete?<><CheckCircle2 size={13} aria-hidden="true"/>Dados completos</>:phoneVerification===null?"Conferindo dados":"Dados pendentes"}
+                  </span>
+                </div>
+                <div className="space-y-3 px-4 py-3">
+                  <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-semibold text-slate-500">Nome completo</p>
+                      <p className="mt-0.5 break-words text-sm font-semibold text-[#102b3b]">{student.name||"Não informado"}</p>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500"><Mail size={13} aria-hidden="true"/>E-mail</p>
+                      <p className="mt-0.5 break-all text-sm font-semibold text-[#102b3b]">{student.email||"Não informado"}</p>
+                    </div>
+                  </div>
+                  {missing.includes("email") && <p role="alert" className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">Confira seu e-mail cadastrado antes de continuar.</p>}
+                  {missing.includes("name")&&<form onSubmit={saveContact} className="space-y-2"><label className="block text-xs font-semibold text-slate-600">Nome completo<input required value={contactName} minLength={2} maxLength={120} autoComplete="name" onChange={e=>setContactName(e.target.value)} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-blue-950 outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-100"/></label>{contactError&&<p role="alert" className="text-xs text-rose-700">{contactError}</p>}<button type="submit" disabled={savingContact} className={"min-h-10 rounded-lg px-4 text-sm font-semibold text-white disabled:opacity-60 "+theme.button}>{savingContact?"Salvando...":"Salvar nome"}</button></form>}
+                  <PhoneVerificationCard key={student.id} variant="checkout" phone={student.phone} onStatus={setPhoneVerification} onVerified={data=>{setStudent(current=>({...current,phone:data.phone}));setContactSaved(true);setPaymentNotice(false);}}/>
+                  {contactSaved && <p role="status" className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700"><CheckCircle2 size={14} aria-hidden="true"/>Dados atualizados.</p>}
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/60 px-4 py-2.5">
+                  <p className="text-xs font-medium text-slate-500">Plano atual: <span className="ml-1 rounded-md bg-white px-2 py-1 font-bold uppercase text-teal-800 ring-1 ring-teal-100">{student.planActive}</span></p>
+                  <button type="button" onClick={switchAccount} className="min-h-9 rounded-lg px-2 py-1 text-xs font-bold text-teal-800 transition hover:bg-teal-50 hover:underline focus-visible:outline-2 focus-visible:outline-teal-700">Usar outra conta</button>
+                </div>
               </div> : <CheckoutAccount onAuthenticated={()=>setRetry(n=>n+1)}/>}
             {activePlan === "pro" && <section className="mt-5 rounded-2xl border border-teal-100 bg-teal-50/50 p-4 sm:p-5">
               <p className="text-xs font-semibold text-teal-800">Seu Pro já está ativo</p>

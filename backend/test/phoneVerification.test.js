@@ -58,3 +58,30 @@ test("recycled number revokes prior verification atomically, preserves account a
  assert.equal((await svc.status(db,kind)).verified,true);
  await assert.rejects(()=>svc.preventDirectChange(db,"STUDENT","old","38999990000","38988880000"),{status:409});
 });
+
+test("trial Verify is opt-in, profile and destination allowlisted, never requires public signup OTP",async()=>{
+ const keys={TWILIO_VERIFY_TRIAL_MODE:"true",TWILIO_ACCOUNT_SID:"AC"+"a".repeat(32),TWILIO_AUTH_TOKEN:"fake",TWILIO_VERIFY_SERVICE_SID:"VA"+"b".repeat(32),TWILIO_VERIFY_TRIAL_STUDENT_IDS:"new",TWILIO_VERIFY_TRIAL_NUMBERS:"+5538999990000",PHONE_OTP_SECRET:key};
+ const previous=Object.fromEntries(Object.keys(keys).map(k=>[k,process.env[k]])),originalFetch=global.fetch;
+ Object.assign(process.env,keys);const calls=[],phone="+5538999990000",sid="VE"+"c".repeat(32),actor=svc.owner("STUDENT","new"),db=fixture();
+ global.fetch=async(url,options)=>{calls.push({url,body:options.body});const check=url.endsWith("/VerificationCheck");return{ok:true,json:async()=>({sid,service_sid:keys.TWILIO_VERIFY_SERVICE_SID,to:phone,status:check&&options.body.get("Code")==="123456"?"approved":"pending",valid:check&&options.body.get("Code")==="123456"})};};
+ try{
+ assert.equal(svc.smsReady(),false);
+ assert.equal((await svc.status(db,actor)).available,true);
+ assert.equal((await svc.status(db,svc.owner("STUDENT","old"))).available,false);
+ await assert.rejects(()=>svc.start(db,svc.owner("STUDENT","old"),phone),{status:503});
+ await assert.rejects(()=>svc.start(db,actor,"+5538999999999"),{status:403});
+ await assert.rejects(()=>svc.start(db,svc.signupBinding("a@example.invalid","PERSONAL"),phone),{status:503});
+ assert.equal(calls.length,0);
+ const r=await svc.start(db,actor,phone);assert.equal(calls.length,1);
+ assert.equal(calls[0].body.get("Channel"),"sms");
+ assert.equal(calls[0].body.get("To"),phone);
+ assert.equal(db.rows[0].codeHash,"twilio-verify:"+sid);
+ await assert.rejects(()=>svc.verifyCode(db,svc.owner("STUDENT","old"),{challengeId:r.challengeId,code:"123456"}),{status:400});
+ assert.equal(calls.length,1);
+ await assert.rejects(()=>svc.verifyCode(db,actor,{challengeId:r.challengeId,code:"000000"}),{status:400});
+ assert.equal(db.rows[0].attempts,1);
+ const v=await svc.verifyCode(db,actor,{challengeId:r.challengeId,code:"123456"});assert.equal(calls.at(-1).body.get("VerificationSid"),sid);
+ assert.equal((await svc.confirmOwner(db,actor,v.proof)).verified,true);
+ await assert.rejects(()=>svc.verifyCode(db,actor,{challengeId:r.challengeId,code:"123456"}),{status:400});
+ }finally{global.fetch=originalFetch;for(const k of Object.keys(keys)){if(previous[k]===undefined)delete process.env[k];else process.env[k]=previous[k]}}
+});

@@ -3,7 +3,20 @@ const {schoolForCode}=require("./institutionHost");
 const fail=(message,status=400)=>Object.assign(new Error(message),{status,statusCode:status});
 const sha=x=>createHash("sha256").update(x).digest("hex");
 const secret=()=>{const v=process.env.PHONE_OTP_SECRET;if(typeof v!=="string"||v.length<32)throw fail("A verificação por SMS ainda não está disponível.",503);return v;};
-const smsReady=()=>Boolean(process.env.PHONE_OTP_SECRET?.length>=32&&process.env.TWILIO_ACCOUNT_SID&&process.env.TWILIO_AUTH_TOKEN&&process.env.TWILIO_FROM_NUMBER);
+const trialMode=()=>process.env.TWILIO_VERIFY_TRIAL_MODE==="true";
+const smsReady=()=>Boolean(!trialMode()&&process.env.PHONE_OTP_SECRET?.length>=32&&process.env.TWILIO_ACCOUNT_SID&&process.env.TWILIO_AUTH_TOKEN&&process.env.TWILIO_FROM_NUMBER);
+const trialBinding=binding=>Boolean(trialMode()&&binding.kind==="STUDENT"&&process.env.PHONE_OTP_SECRET?.length>=32&&/^AC[a-f0-9]{32}$/i.test(process.env.TWILIO_ACCOUNT_SID||"")&&process.env.TWILIO_AUTH_TOKEN&&/^VA[a-f0-9]{32}$/i.test(process.env.TWILIO_VERIFY_SERVICE_SID||"")&&String(process.env.TWILIO_VERIFY_TRIAL_STUDENT_IDS||"").split(",").map(x=>x.trim()).includes(binding.id));
+const trialPhone=phone=>String(process.env.TWILIO_VERIFY_TRIAL_NUMBERS||"").split(",").map(x=>x.trim()).includes(phone);
+const providerSid=s=>typeof s==="string"&&/^VE[a-f0-9]{32}$/i.test(s);
+const trialHash=sid=>"twilio-verify:"+sid;
+async function verifyProvider(action,params){
+ const sid=process.env.TWILIO_VERIFY_SERVICE_SID,auth=Buffer.from(process.env.TWILIO_ACCOUNT_SID+":"+process.env.TWILIO_AUTH_TOKEN).toString("base64");
+ const response=await fetch("https://verify.twilio.com/v2/Services/"+encodeURIComponent(sid)+"/"+action,{method:"POST",headers:{Authorization:"Basic "+auth,"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams(params),signal:AbortSignal.timeout(10000)});
+ if(!response.ok)throw fail("Nao foi possivel confirmar o SMS.",503);
+ return response.json();
+}
+const trialSend=async phone=>{const r=await verifyProvider("Verifications",{To:phone,Channel:"sms"});if(!providerSid(r.sid)||r.status!=="pending"||r.to!==phone||r.service_sid!==process.env.TWILIO_VERIFY_SERVICE_SID)throw fail("Falha ao iniciar SMS.",503);return r.sid;};
+const trialCheck=async (phone,sid,code)=>{try{const r=await verifyProvider("VerificationCheck",{VerificationSid:sid,Code:code});return r.status==="approved"&&r.valid===true&&r.to===phone&&r.sid===sid&&r.service_sid===process.env.TWILIO_VERIFY_SERVICE_SID;}catch{return false;}};
 const invalid=()=>fail("Código inválido, expirado ou já utilizado. Solicite outro código.",400);
 function normalizePhone(value){
  if(typeof value!=="string"||!/^\+?[-(). 0-9]+$/.test(value.trim()))throw fail("Informe um número de telefone válido com DDD.");
@@ -55,8 +68,9 @@ async function twilioSend(to,code){
 }
 async function transact(db,work){try{return await db.$transaction(work,{isolationLevel:"Serializable"});}catch(e){if(["P2034","P2002"].includes(e.code))throw fail("Solicitação simultânea. Tente novamente.",409);throw e;}}
 async function start(db,binding,number,{send=twilioSend,key=secret(),now=new Date()}={}){
- if(send===twilioSend&&!smsReady())throw fail("A verificação por SMS ainda não está disponível.",503);
- const phone=normalizePhone(number),code=String(randomInt(0,1000000)).padStart(6,"0");
+ if(send===twilioSend&&!smsReady()&&!trialBinding(binding))throw fail("A verificação por SMS ainda não está disponível.",503);
+ const phone=normalizePhone(number),trial=send===twilioSend&&trialBinding(binding)&&trialPhone(phone),code=String(randomInt(0,1000000)).padStart(6,"0");
+ if(send===twilioSend&&!smsReady()&&!trial)throw fail("Numero nao autorizado para o teste de SMS.",403);
  const row={id:randomUUID(),bindingKind:binding.kind,bindingId:binding.id,phone,expiresAt:new Date(+now+300000),createdAt:now};
  const saved=await transact(db,async tx=>{
   if(binding.kind!=="SIGNUP")await liveOwner(tx,binding);
@@ -68,9 +82,9 @@ async function start(db,binding,number,{send=twilioSend,key=secret(),now=new Dat
   ]);
   if(perPhone>=3||perOwner>=5||recent)throw fail("Aguarde antes de solicitar outro SMS.",429);
   await tx.phoneVerificationChallenge.updateMany({where:{bindingKind:binding.kind,bindingId:binding.id,consumedAt:null,expiresAt:{gt:now}},data:{expiresAt:now}});
-  return tx.phoneVerificationChallenge.create({data:{...row,codeHash:codeHash(row,code,key)}});
+  return tx.phoneVerificationChallenge.create({data:{...row,codeHash:trial?"twilio-pending":codeHash(row,code,key)}});
  });
- try{await send(phone,code);}catch(e){await db.phoneVerificationChallenge.updateMany({where:{id:saved.id},data:{expiresAt:now}});throw fail("Não foi possível enviar o SMS. Tente novamente mais tarde.",503);}
+ try{if(trial){const sid=await trialSend(phone);const r=await db.phoneVerificationChallenge.updateMany({where:{id:saved.id,codeHash:"twilio-pending",expiresAt:{gt:now}},data:{codeHash:trialHash(sid)}});if(r.count!==1)throw Error("stale");}else await send(phone,code);}catch(e){await db.phoneVerificationChallenge.updateMany({where:{id:saved.id},data:{expiresAt:now}});throw fail("Não foi possível enviar o SMS. Tente novamente mais tarde.",503);}
  return {challengeId:saved.id,expiresAt:saved.expiresAt,maskedPhone:mask(phone),resendAfterSeconds:60};
 }
 async function verifyCode(db,binding,input={}, {key=secret(),now=new Date()}={}){
@@ -82,11 +96,13 @@ async function verifyCode(db,binding,input={}, {key=secret(),now=new Date()}={})
   if(!row)return {ok:false};
   const changed=await tx.phoneVerificationChallenge.updateMany({where:{id:row.id,bindingKind:binding.kind,bindingId:binding.id,verifiedAt:null,consumedAt:null,expiresAt:{gt:now},attempts:row.attempts},data:{attempts:{increment:1}}});
   if(!changed.count)return {ok:false};
+  if(row.codeHash.startsWith("twilio-verify:"))return {trialRow:row};
   if(!constantEqual(row.codeHash,codeHash(row,input.code,key)))return {ok:false};
   await tx.phoneVerificationChallenge.update({where:{id:row.id},data:{verifiedAt:now,proofHash:sha(proof),expiresAt:new Date(+now+600000)}});
   return {ok:true,phone:row.phone};
  });
  // Failed guesses must commit their attempt count; do not throw inside the transaction.
+ if(outcome.trialRow){const row=outcome.trialRow,sid=row.codeHash.slice("twilio-verify:".length);if(!trialBinding(binding)||!trialPhone(row.phone)||!providerSid(sid)||!await trialCheck(row.phone,sid,input.code))throw invalid();const applied=await db.phoneVerificationChallenge.updateMany({where:{id:row.id,bindingKind:binding.kind,bindingId:binding.id,codeHash:row.codeHash,verifiedAt:null,consumedAt:null,expiresAt:{gt:new Date()}},data:{verifiedAt:new Date(),proofHash:sha(proof),expiresAt:new Date(Date.now()+600000)}});if(applied.count!==1)throw invalid();return {proof,phone:row.phone,expiresInSeconds:600};}
  if(!outcome.ok)throw invalid();
  return {proof,phone:outcome.phone,expiresInSeconds:600};
 }
@@ -135,7 +151,7 @@ async function confirmOwner(db,actor,proof,{notify=revokeNotification,now=new Da
 async function status(db,actor){
  const row=await liveOwner(db,actor),ownership=await db.verifiedPhoneOwnership.findUnique({where:{ownerKind_ownerId:{ownerKind:actor.kind,ownerId:actor.id}}});
  let matching=false;try{matching=!!ownership&&normalizePhone(row.phone)===ownership.phone;}catch{}
- return {phone:row.phone??"",verified:matching,maskedPhone:matching?mask(ownership.phone):null,available:smsReady()};
+ return {phone:row.phone??"",verified:matching,maskedPhone:matching?mask(ownership.phone):null,available:smsReady()||trialBinding(actor)};
 }
 async function preventDirectChange(tx,kind,id,current,next){
  const same=String(current??"").replace(/\D/g,"")===String(next??"").replace(/\D/g,"");

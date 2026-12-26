@@ -27,3 +27,19 @@ Se o telefone já estiver verificado em outra conta, a verificação é transfer
 Código HMAC sem armazenar OTP em texto puro, expiração de 5 minutos, até 5 tentativas por código, limites por telefone e por conta, janela de reenvio de 60 segundos, prova de uso único com validade de 10 minutos. O comprovante de cadastro é vinculado ao e-mail e ambiente institucional ou individual. As rotas de perfil exigem sessão autenticada. Nenhum dado real é enviado nos testes de serviço.
 
 Teste: node --test test/phoneVerification.test.js a partir de backend.
+## Twilio Verify trial (opcional, teste privado)
+
+A conta trial atual nao permite enviar textos OTP personalizados pela API de Messaging. Use a API Verify com o template do provedor. O trial tem limite de destinatarios previamente verificados, por isso permanece **desabilitado para cadastro publico**. O teste e restrito a contas de estudante existentes e identificadas explicitamente; nao habilite em producao antes da aprovacao comercial e de entrega real.
+
+No backend/.env (nao compartilhar segredos):
+
+    TWILIO_VERIFY_TRIAL_MODE=true
+    TWILIO_VERIFY_SERVICE_SID=
+    TWILIO_VERIFY_TRIAL_STUDENT_IDS=
+    TWILIO_VERIFY_TRIAL_NUMBERS=
+    TWILIO_ACCOUNT_SID=
+    TWILIO_AUTH_TOKEN=
+
+Preencha o Service SID VA do Verify, o Account SID AC e o Auth Token. Os dois allowlists sao separados por virgula: IDs UUID de contas de teste, numeros E.164 verificados previamente junto ao Twilio. Preferencialmente use uma unica conta de teste e um unico numero. Assinale o modo trial antes de preencher as credenciais. Entre na conta de teste, abra o perfil e solicite a verificacao do numero permitido. O servidor somente marca a posse depois da verificacao real aprovada no provedor e de um comprovante de uso unico. Nao ha numero de remetente proprio no trial. Cadastros normais nao exigem este OTP e os demais perfis nao podem disparar SMS. Nenhuma transacao financeira e habilitada por esta configuracao.
+
+Documentacao: https://www.twilio.com/docs/usage/trials/try-out-verify

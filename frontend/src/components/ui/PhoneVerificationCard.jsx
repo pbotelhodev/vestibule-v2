@@ -1,6 +1,7 @@
 import {useEffect,useState} from "react";
 import {CheckCircle2,Phone,ShieldCheck} from "lucide-react";
 import personalApi from "../../services/api";
+import {formatPhone} from "../../services/formatters";
 const field="mt-1 block min-h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-teal-600";
 const btn="inline-flex min-h-10 cursor-pointer items-center justify-center rounded-xl bg-[var(--inst-primary,#087e76)] px-3 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50";
 const secondary="inline-flex min-h-10 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 disabled:opacity-50";
@@ -27,11 +28,12 @@ export function SignupPhoneField({email,institutionCode="",onProof,disabled=fals
  if(!available)return null;
  return <section className="min-w-0 rounded-xl border border-teal-100 bg-teal-50/40 p-4 sm:col-span-2"><div className="mb-3 flex items-center gap-2"><ShieldCheck size={17} className="text-teal-700"/><div><h3 className="text-sm font-bold text-slate-900">Confirme seu telefone</h3><p className="mt-1 text-xs text-slate-500">Usaremos um SMS para comprovar que você tem acesso ao número. O telefone não substitui sua senha. Se já estiver verificado em outra conta ou ambiente, a verificação será transferida para esta conta, sem mudar seus outros acessos.</p></div></div><OTPForm key={email.trim().toLowerCase()+"|"+institutionCode} api={personalApi} endpoint="/auth/phone/signup" binding={{email,institutionCode}} disabled={disabled||!email.includes("@")} onProof={onProof}/></section>;
 }
-export default function PhoneVerificationCard({api=personalApi,endpoint="/student/phone",phone="",onVerified,onStatus}){
+export default function PhoneVerificationCard({api=personalApi,endpoint="/student/phone",phone="",onVerified,onStatus,variant}){
  const [status,setStatus]=useState(null),[editing,setEditing]=useState(false),[error,setError]=useState("");
  useEffect(()=>{let active=true;api.get(endpoint).then(({data})=>{if(active){setStatus(data);onStatus?.(data);}}).catch(e=>{if(active)setError(err(e));});return()=>{active=false;};},[api,endpoint,onStatus]);
  async function apply(proof){if(!proof)return;const {data}=await api.post(endpoint+"/confirm",{proof});setStatus(old=>({...old,...data}));onStatus?.({...status,...data});setEditing(false);await onVerified?.(data);}
- return <section className="min-w-0 rounded-xl border border-slate-200 bg-slate-50/50 p-3.5"><div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><h3 className="flex items-center gap-2 text-sm font-semibold text-slate-800"><Phone size={16} className="text-[var(--inst-primary,#087e76)]"/>Telefone</h3><p className="mt-1 break-words text-xs text-slate-600">{status?.phone||phone||"Não informado"} · {status?.verified?"Verificado":"Não verificado"}</p></div>{status?.available&&!editing&&<button type="button" className={secondary+" text-xs"} onClick={()=>setEditing(true)}>{status.verified?"Alterar telefone":"Verificar telefone"}</button>}</div>
+ const checkout=variant==="checkout";
+ return <section className={checkout?"min-w-0 border-t border-slate-100 pt-3":"min-w-0 rounded-xl border border-slate-200 bg-slate-50/50 p-3.5"}><div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><h3 className={checkout?"flex items-center gap-1.5 text-[11px] font-semibold text-slate-500":"flex items-center gap-2 text-sm font-semibold text-slate-800"}><Phone size={checkout?13:16} className="text-[var(--inst-primary,#087e76)]"/>Telefone</h3><p className={checkout?"mt-0.5 break-words text-sm font-semibold text-[#102b3b]":"mt-1 break-words text-xs text-slate-600"}>{formatPhone(status?.phone||phone)||"Não informado"} <span className={checkout?"ml-1 text-[11px] font-medium text-slate-500":""}>· {status?.verified?"Verificado":"Não verificado"}</span></p></div>{status?.available&&!editing&&<button type="button" className={secondary+" text-xs"} onClick={()=>setEditing(true)}>{status.verified?"Alterar telefone":"Verificar telefone"}</button>}</div>
  {status?.verified&&<p className="mt-2 text-xs text-emerald-700">Posse do número confirmada.</p>}
  {status&&!status.available&&<p className="mt-2 text-xs text-slate-500">A verificação SMS está indisponível no momento. Seu número atual permanece como contato.</p>}
  {error&&<p role="alert" className="mt-2 text-xs text-rose-700">{error}</p>}
