@@ -63,7 +63,7 @@ function DashboardAd() {
 }
 
 const attemptPricing={annual:false,total:5,couponDiscount:0};
-const buyButton="mt-auto inline-flex min-h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-violet-700 px-3 py-2 text-xs font-bold text-white transition hover:bg-violet-800";
+const buyButton="col-span-2 inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-violet-700 px-4 py-2 text-xs font-bold text-white transition hover:bg-violet-800 @md:col-span-1 @md:w-44";
 export default function FreeAttemptOptions({ showAd = false, quota, student, onPurchase }) {
   const location = useLocation(),sectionRef = useRef(null),purchaseCallback=useRef(onPurchase);
   const [purchaseOpen,setPurchaseOpen]=useState(false),[method,setMethod]=useState("pix"),[pendingId,setPendingId]=useState(null),[notice,setNotice]=useState("");
@@ -88,7 +88,7 @@ export default function FreeAttemptOptions({ showAd = false, quota, student, onP
     else if(details?.orderId===pendingId)setPendingId(null);
   }
   const purchased=quota?.purchasedCredits??0;
-  return <section id="tentativas-extras" ref={sectionRef} tabIndex={-1} aria-label="Opções de tentativas extras" className={"grid scroll-mt-5 gap-3 outline-none focus-visible:ring-2 focus-visible:ring-violet-400 "+(showAd?"items-stretch rounded-2xl border border-violet-100 bg-white p-3 shadow-sm xl:grid-cols-[minmax(0,390px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,440px)_minmax(0,1fr)]":"")}>
+  return <section id="tentativas-extras" ref={sectionRef} tabIndex={-1} aria-label="Opções de tentativas extras" className={"grid min-w-0 grid-cols-1 scroll-mt-5 gap-3 outline-none focus-visible:ring-2 focus-visible:ring-violet-400 "+(showAd?"items-stretch rounded-2xl border border-violet-100 bg-white p-3 shadow-sm xl:grid-cols-[minmax(0,clamp(390px,38%,530px))_minmax(0,1fr)]":"")}>
     {showAd && <DashboardAd />}
     <article className={"flex min-w-0 flex-col gap-3 rounded-2xl "+(showAd?"p-1 sm:p-2":"border border-violet-100 bg-white p-4 shadow-sm sm:p-5")}>
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -98,18 +98,26 @@ export default function FreeAttemptOptions({ showAd = false, quota, student, onP
         </div>
         <Link to="/planos" state={{view:"pro"}} className="inline-flex shrink-0 items-center gap-1 text-sm font-bold text-violet-700 hover:underline">Conhecer Pro <ArrowRight className="size-4"/></Link>
       </div>
-      <div className="grid flex-1 items-stretch gap-3 sm:grid-cols-2">
-        <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-violet-100 bg-violet-50/55 p-3 sm:p-4">
-          <div className="flex min-w-0 items-start gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl border border-violet-100 bg-white text-violet-700"><CirclePlay className="size-5"/></span>
-            <div className="min-w-0"><h3 className="text-sm font-bold text-blue-950">Ver anúncio de 1 min</h3><p className="mt-1 text-xs font-medium text-violet-800">+1 tentativa de simulado</p></div>
+      <div className={"grid flex-1 items-stretch gap-2.5 "+(showAd?"grid-cols-1":"sm:grid-cols-2")}>
+        <div className="@container min-w-0 rounded-xl border border-violet-100 bg-violet-50/55 p-3 sm:px-4">
+          <div className="grid h-full min-h-[48px] grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 @md:grid-cols-[auto_minmax(0,1fr)_auto]">
+            <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-white text-violet-700 ring-1 ring-violet-100"><CirclePlay className="size-6"/></span>
+            <div className="min-w-0">
+              <h3 className="text-sm font-bold text-blue-950">Ver anúncio de 1 min</h3>
+              <p className="mt-1 text-xs leading-5 text-slate-600">Ganhe uma tentativa extra de simulado.</p>
+            </div>
+            <button type="button" disabled aria-label="Ver anúncio de um minuto" title="Anúncio indisponível" className="col-span-2 min-h-11 w-full cursor-not-allowed rounded-xl border border-violet-100 bg-white px-4 py-2 text-xs font-semibold text-slate-500 @md:col-span-1 @md:w-44">Indisponível</button>
           </div>
-          <button type="button" disabled aria-label="Ver anúncio de um minuto" title="Anúncio indisponível" className="mt-auto min-h-10 w-full cursor-not-allowed rounded-lg border border-violet-100 bg-white px-3 py-2 text-xs font-semibold text-slate-500">Indisponível</button>
         </div>
-        <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:p-4">
-          <div className="flex min-w-0 items-start gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-violet-700"><CreditCard className="size-5"/></span>
-            <div className="min-w-0"><h3 className="text-sm font-bold text-blue-950">Comprar tentativa</h3><p className="mt-1 text-xs font-medium text-violet-800">R$ 5,00 · Pix ou cartão à vista</p></div>
+        <div className="@container min-w-0 rounded-xl border border-violet-200 bg-white p-3 sm:px-4">
+          <div className="grid h-full min-h-[48px] grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 @md:grid-cols-[auto_minmax(0,1fr)_auto]">
+            <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-violet-100 text-violet-700"><CreditCard className="size-6"/></span>
+            <div className="min-w-0">
+              <h3 className="text-sm font-bold text-blue-950">Comprar tentativa</h3>
+              <p className="mt-1 flex flex-wrap items-baseline gap-x-2 text-xs text-slate-600"><strong className="text-lg font-extrabold leading-none tracking-tight text-violet-800">R$ 5,00</strong><span>Pix ou cartão à vista</span></p>
+            </div>
+            <button type="button" onClick={()=>{setNotice("");setPurchaseOpen(true);}} className={buyButton} aria-label={pendingId?"Acompanhar pagamento de tentativa":"Comprar uma tentativa por cinco reais"}>{pendingId?"Acompanhar pagamento":"Comprar tentativa"} <ArrowRight size={15}/></button>
           </div>
-          <button type="button" onClick={()=>{setNotice("");setPurchaseOpen(true);}} className={buyButton} aria-label={pendingId?"Acompanhar pagamento de tentativa":"Comprar uma tentativa por cinco reais"}>{pendingId?"Acompanhar pagamento":"Comprar tentativa"} <ArrowRight size={15}/></button>
         </div>
       </div>
       {purchased>0&&<p className="text-xs font-semibold text-emerald-700">{purchased} {purchased===1?"crédito extra disponível":"créditos extras disponíveis"}</p>}
