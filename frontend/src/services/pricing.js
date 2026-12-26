@@ -39,10 +39,10 @@ export const enterpriseSecondEvaluationPrice = 3;
 export const hasEnterpriseEvaluation = selected => enterpriseEvaluationModules.some(id => selected.includes(id));
 export const hasBothEnterpriseEvaluations = selected => enterpriseEvaluationModules.every(id => selected.includes(id));
 export const enterpriseServices = [
-  { id: "simulados", label: "Simulados do Vestibule", price: 0 },
+  { id: "simulados", label: "Simulados do Vestibule", description:"Acervo de simulados prontos para os alunos", price: 0 },
   { id: "provas", label: "Avaliações próprias", description:"Provas e simulados agendados por turma", price: 0 },
   { id: "relatorios", label: "Relatórios avançados", description:"Exportação PDF/Excel e diagnóstico pedagógico", price: 2 },
-  { id: "questoes", label: "Banco de questões", price: 2 },
+  { id: "questoes", label: "Banco de questões", description:"Organize e reutilize questões nas avaliações", price: 2 },
   { id: "redacao", label: "Redação sem IA", description:"Correção pelos professores da instituição", price: 2 },
   { id: "redacao_ia", label: "Redação com IA", description:"Correção pedagógica e análise por IA", price: 4 },
 ];
