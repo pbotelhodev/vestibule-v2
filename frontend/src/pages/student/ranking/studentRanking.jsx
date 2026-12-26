@@ -4,7 +4,6 @@ import InfiniteListFooter from "../../../components/ui/InfiniteListFooter";
 import { Link, useOutletContext } from "react-router-dom";
 import { Trophy, ArrowRight, Users, Target, RefreshCw } from "lucide-react";
 import MediaImage from "../../../components/ui/MediaImage";
-import CardSkeleton from "../../../components/ui/CardSkeleton";
 import { planThemes, formatPercent } from "../../../services/performace/servicesPerformace";
 
 const card = "rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm shadow-slate-950/[.025]";
@@ -45,38 +44,50 @@ export default function StudentRanking() {
   const rank = typeof data?.myRank === "object" ? data?.myRank?.rank : data?.myRank;
 
   return <div className="mx-auto w-full max-w-450 space-y-4 pb-10 md:space-y-5">
-    <header className="flex min-w-0 flex-col items-start gap-4 px-1 py-2 sm:flex-row sm:items-center sm:justify-between sm:py-3">
-      <div className="min-w-0">
-        <h1 className="text-2xl font-bold leading-tight text-slate-900 sm:text-3xl">Ranking de estudantes</h1>
-        <p className="mt-1.5 text-sm leading-relaxed text-slate-600">Veja sua posição e compare sua média de acertos no mês.</p>
-      </div>
-      <Link to="/student/simulados" className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 ${theme.button}`}>Explorar simulados <ArrowRight className="size-4" aria-hidden="true" /></Link>
-    </header>
-    {reward && <section aria-label="Premiação mensal" className="flex flex-col gap-3 rounded-2xl border border-amber-200 bg-linear-to-r from-amber-50 via-white to-amber-50/50 p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5">
-      <div className="flex min-w-0 items-start gap-3">
-        <Trophy aria-hidden="true" className="mt-0.5 size-6 shrink-0 text-amber-600"/>
-        <div>
-          <h2 className="font-bold text-blue-950">Ganhe {reward}</h2>
-          <p className="mt-1 text-sm leading-6 text-slate-600">Termine o mês em primeiro lugar pela melhor média de acertos para receber {reward}.</p>
+    <section aria-labelledby="ranking-title" className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm shadow-slate-950/[.025]">
+      <header className="flex min-w-0 flex-col items-start gap-4 px-5 pt-5 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:pt-6">
+        <div className="min-w-0">
+          <h1 id="ranking-title" className="text-2xl font-bold leading-tight text-slate-900 sm:text-3xl">Ranking de estudantes</h1>
+          <p className="mt-1.5 text-sm leading-relaxed text-slate-600">Veja sua posição e compare sua média de acertos no mês.</p>
         </div>
-      </div>
-      <p className="shrink-0 text-xs leading-relaxed text-slate-500 sm:max-w-40 sm:text-right">Benefício liberado após o fechamento e a conferência do ranking mensal.</p>
-    </section>}
-    {error ? <section className={card}><h2 className="font-bold text-slate-900">Não foi possível carregar o ranking.</h2><p className="mt-1 text-sm text-slate-500">Tente novamente em instantes.</p><button className="mt-4 flex items-center gap-2 text-sm font-bold" style={{color:theme.dark}} onClick={retry}><RefreshCw className="size-4" /> Tentar novamente</button></section> : !data ? <CardSkeleton layout="ranking" /> : <>
-      <section className="grid gap-6 rounded-3xl border bg-white p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(300px,0.85fr)]" style={{borderColor:theme.border}}>
-        <div className="flex min-w-0 items-start gap-4">
-          <div className="grid size-14 shrink-0 place-items-center rounded-2xl" style={{backgroundColor:theme.tint,color:theme.dark}}><Trophy className="size-7" aria-hidden="true"/></div>
-          <div className="min-w-0">
-            <p className="text-xs font-semibold capitalize text-slate-500">{data.period?.label || "Ranking mensal"}</p>
-            <h2 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">{rank != null ? `${rank}º lugar no ranking` : "Sua primeira posição"}</h2>
+        <Link to="/student/simulados" className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 ${theme.button}`}>Explorar simulados <ArrowRight className="size-4" aria-hidden="true" /></Link>
+      </header>
+
+      <div className={`mx-5 mt-5 grid border-t border-slate-200 sm:mx-6 sm:mt-6 ${reward ? "xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]" : ""}`}>
+        <div className="min-w-0 py-5 sm:py-6 xl:pr-6">
+          <p className="text-sm font-semibold capitalize text-slate-500">{data?.period?.label || "Ranking mensal"}</p>
+          {error ? <div className="mt-3">
+            <h2 className="font-semibold text-slate-900">Não foi possível carregar o ranking.</h2>
+            <p className="mt-1 text-sm text-slate-500">Tente novamente em instantes.</p>
+            <button className="mt-3 inline-flex items-center gap-2 text-sm font-semibold" style={{color:theme.dark}} onClick={retry}><RefreshCw className="size-4" aria-hidden="true" /> Tentar novamente</button>
+          </div> : !data ? <div role="status" aria-label="Carregando sua posição" className="mt-3 space-y-3 motion-safe:animate-pulse">
+            <div className="h-8 w-40 rounded-md bg-slate-200" aria-hidden="true"/>
+            <div className="h-3 w-56 max-w-full rounded-md bg-slate-100" aria-hidden="true"/>
+            <div className="grid grid-cols-2 gap-4 pt-2" aria-hidden="true"><div className="h-12 rounded-lg bg-slate-100"/><div className="h-12 rounded-lg bg-slate-100"/></div>
+          </div> : <>
+            <h2 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">{rank != null ? <><span style={{color:theme.dark}}>{rank}º lugar</span> no ranking</> : "Ainda sem posição"}</h2>
             <p className="mt-1 text-sm leading-relaxed text-slate-500">{rank != null ? "Continue praticando para melhorar sua média." : "Conclua um simulado para participar do ranking deste mês."}</p>
-          </div>
+            <dl className="mt-5 flex flex-wrap gap-x-8 gap-y-4 sm:gap-x-10">
+              <div className="min-w-0"><dt className="text-xs font-medium text-slate-500">Sua média</dt><dd className="mt-1 text-2xl font-bold tabular-nums text-slate-900">{formatPercent(myEntry?.accuracy)}</dd></div>
+              <div className="min-w-0 border-l border-slate-200 pl-5 sm:pl-8"><dt className="text-xs font-medium text-slate-500">Simulados considerados</dt><dd className="mt-1 text-2xl font-bold tabular-nums text-slate-900">{myEntry?.attempts ?? "-"}</dd></div>
+            </dl>
+          </>}
         </div>
-        <dl className="grid grid-cols-2 divide-x divide-slate-200 overflow-hidden rounded-2xl border bg-slate-50/60 py-3" style={{borderColor:theme.border}}>
-          <div className="min-w-0 px-4"><dt className="text-xs font-medium text-slate-500">Sua média</dt><dd className="mt-2 text-2xl font-extrabold tabular-nums" style={{color:theme.dark}}>{formatPercent(myEntry?.accuracy)}</dd></div>
-          <div className="min-w-0 px-4"><dt className="text-xs font-medium text-slate-500">Simulados considerados</dt><dd className="mt-2 text-2xl font-extrabold tabular-nums text-slate-900">{myEntry?.attempts ?? "—"}</dd></div>
-        </dl>
-      </section>
+        {reward && <aside aria-label="Premiação mensal" className="min-w-0 border-t border-slate-200 py-5 sm:py-6 xl:border-t-0 xl:border-l xl:pl-6">
+          <div className="flex items-start gap-3.5">
+            <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-amber-50 text-amber-700"><Trophy aria-hidden="true" className="size-6"/></div>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-amber-700">Premiação do mês</p>
+              <h2 className="mt-1 text-lg font-bold leading-snug text-slate-900">Ganhe {reward}</h2>
+              <p className="mt-2 text-sm leading-relaxed text-slate-600">Termine o mês em primeiro lugar pela melhor média de acertos e receba o benefício.</p>
+              <p className="mt-3 text-xs leading-relaxed text-slate-500">Liberado após o fechamento e a conferência do ranking mensal.</p>
+            </div>
+          </div>
+        </aside>}
+      </div>
+    </section>
+    {!error && !data && <div aria-hidden="true" className={card + " space-y-4 motion-safe:animate-pulse"}><div className="h-5 w-40 rounded-md bg-slate-200"/><div className="grid gap-3 sm:grid-cols-3">{[1,2,3].map(place=><div key={place} className="h-40 rounded-2xl bg-slate-100"/>)}</div></div>}
+    {!error && data && <>
       {!ranking.length ? <section className={card}><div className="flex flex-col items-center rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 p-10 text-center"><Trophy className="size-9" style={{color:theme.dark}}/><h2 className="mt-4 font-bold text-slate-900">O pódio ainda está vazio</h2><p className="mt-1 max-w-sm text-sm text-slate-500">Assim que os primeiros resultados deste mês forem registrados, a classificação aparecerá aqui.</p><Link to="/student/simulados" className="mt-4 text-sm font-bold" style={{color:theme.dark}}>Fazer um simulado →</Link></div></section> : <>
         <section className={card}><h2 className="mb-1 text-lg font-bold text-slate-900">Destaques do mês</h2><p className="mb-5 text-sm text-slate-500">Os primeiros colocados na classificação.</p><Podium ranking={ranking} theme={theme}/></section>
         <section className={card}>
