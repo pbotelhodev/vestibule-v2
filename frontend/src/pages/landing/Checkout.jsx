@@ -299,7 +299,7 @@ export default function Checkout() {
           </aside>
         </div>
       </div>
-      <AsaasPaymentModal key={JSON.stringify([student?.id,plan,billing,method,requestedCoupon])} open={(paymentNotice && accountComplete && !couponPending)||Boolean(returnOrderId&&status==="ready")} onClose={closePayment} returnOrderId={returnOrderId} plan={selectedPlan.name} method={method} pricing={pricing} mode={mode} upgradeQuote={upgradeQuote} requestedCoupon={requestedCoupon}/>
+      <AsaasPaymentModal key={JSON.stringify([student?.id,student?.name,plan,billing,method,requestedCoupon])} payerNameDefault={student?.name||""} open={(paymentNotice && accountComplete && !couponPending)||Boolean(returnOrderId&&status==="ready")} onClose={closePayment} returnOrderId={returnOrderId} plan={selectedPlan.name} method={method} pricing={pricing} mode={mode} upgradeQuote={upgradeQuote} requestedCoupon={requestedCoupon}/>
     </main>
   );
 }

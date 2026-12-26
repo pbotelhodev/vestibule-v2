@@ -21,9 +21,9 @@ function secureHostedUrl(value){
 }
 function currentOrders(result){return Array.isArray(result)?result:Array.isArray(result?.items)?result.items:Array.isArray(result?.orders)?result.orders:[];}
 
-export default function AsaasPaymentModal({open,onClose,plan,method,pricing,mode,upgradeQuote,requestedCoupon,returnOrderId}){
+export default function AsaasPaymentModal({open,onClose,plan,method,pricing,mode,upgradeQuote,requestedCoupon,returnOrderId,payerNameDefault=""}){
  const dialog=useRef(null),inflight=useRef(false),key=useRef(null);
- const [savedDocument,setSavedDocument]=useState(null),[useSavedCpf,setUseSavedCpf]=useState(false),[saveBillingCpf,setSaveBillingCpf]=useState(false),[cardNumber,setCardNumber]=useState(""),[expiryMonth,setExpiryMonth]=useState(""),[expiryYear,setExpiryYear]=useState(""),[ccv,setCcv]=useState(""),[autoPix,setAutoPix]=useState(false),[config,setConfig]=useState(null),[ordersReady,setOrdersReady]=useState(false),[configError,setConfigError]=useState(""),[order,setOrder]=useState(null),[payerName,setPayerName]=useState(""),[taxId,setTaxId]=useState(""),[consent,setConsent]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(""),[copied,setCopied]=useState(false),[revision,setRevision]=useState(0);
+ const [savedDocument,setSavedDocument]=useState(null),[useSavedCpf,setUseSavedCpf]=useState(false),[saveBillingCpf,setSaveBillingCpf]=useState(false),[cardNumber,setCardNumber]=useState(""),[expiryMonth,setExpiryMonth]=useState(""),[expiryYear,setExpiryYear]=useState(""),[ccv,setCcv]=useState(""),[autoPix,setAutoPix]=useState(false),[config,setConfig]=useState(null),[ordersReady,setOrdersReady]=useState(false),[configError,setConfigError]=useState(""),[order,setOrder]=useState(null),[payerName,setPayerName]=useState(payerNameDefault),[taxId,setTaxId]=useState(""),[consent,setConsent]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(""),[copied,setCopied]=useState(false),[revision,setRevision]=useState(0);
  const billing=pricing.annual?"annual":"monthly",paymentMethod=method==="card"?"card":billing==="monthly"&&autoPix&&config?.pixAutomatic?"pix_automatic":"pix",recurring=billing==="monthly"&&paymentMethod!=="pix",annualUpgrade=mode==="upgrade"&&pricing.annual;
  const estimate=annualUpgrade?upgradeQuote?.totalDue:null;
  const document=digitsOnly(taxId),matchedMethod=config?.enabled&&(paymentMethod==="card"?config.card:paymentMethod==="pix_automatic"?config.pixAutomatic:config.pix);
@@ -33,7 +33,7 @@ export default function AsaasPaymentModal({open,onClose,plan,method,pricing,mode
  const displayTotal=orderAmount??(annualUpgrade?estimate:pricing.total);
  const hostedUrl=secureHostedUrl(order?.hostedUrl),qr=qrSource(order?.qr?.encodedImage),payload=typeof order?.qr?.payload==="string"?order.qr.payload:"";
  const orderId=order?.id,orderPending=pending(order),effectiveMethod=order?.paymentMethod||paymentMethod,effectiveRecurring=order?.recurring??recurring;
- useEffect(()=>{if(!open)return;let active=true;api.get("/student/billing-document").then(({data})=>{if(active)setSavedDocument(data);}).catch(()=>{if(active)setSavedDocument(null);});return()=>{active=false;};},[open]);
+ useEffect(()=>{if(!open)return;let active=true;api.get("/student/billing-document").then(({data})=>{if(active){setSavedDocument(data);setUseSavedCpf(Boolean(data?.saved));setSaveBillingCpf(false);}}).catch(()=>{if(active){setSavedDocument(null);setUseSavedCpf(false);}});return()=>{active=false;};},[open]);
  useEffect(()=>{const node=dialog.current;if(!node)return;if(open&&!node.open)node.showModal();else if(!open&&node.open)node.close();},[open]);
  useEffect(()=>{
   if(!open)return;let active=true;setOrdersReady(false);setConfigError("");
