@@ -21,6 +21,32 @@ function secureHostedUrl(value){
 }
 function currentOrders(result){return Array.isArray(result)?result:Array.isArray(result?.items)?result.items:Array.isArray(result?.orders)?result.orders:[];}
 
+function PaymentReceipt({order,actionClass}){
+ const plan=order.plan==="premium"?"Premium":"Pro";
+ const billing=order.billing==="annual"?"Anual":"Mensal";
+ const method=order.paymentMethod==="card"?"Cartão de crédito":order.paymentMethod==="pix_automatic"?"Pix Automático":"Pix";
+ const issued=order.createdAt?new Date(order.createdAt).toLocaleDateString("pt-BR"):"—";
+ return <div className="space-y-4">
+  <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+   <div className="bg-gradient-to-b from-teal-50 to-white px-5 pb-5 pt-6 text-center">
+    <div className="mx-auto grid size-14 place-items-center rounded-full bg-teal-100 text-teal-700 ring-4 ring-white"><CheckCircle2 size={29}/></div>
+    <h3 className="mt-4 text-xl font-bold tracking-tight text-slate-900">Pagamento confirmado!</h3>
+    <p className="mt-1 text-sm text-slate-500">Tudo certo com sua assinatura.</p>
+    <p className="mt-4 text-3xl font-extrabold tracking-tight text-teal-800">{money(order.amountCents/100)}</p>
+    <p className="mt-1 text-xs font-semibold uppercase tracking-wider text-slate-500">Valor confirmado</p>
+   </div>
+   <div className="relative border-t border-dashed border-slate-300 px-5 py-4">
+    <span aria-hidden="true" className="absolute -left-3 -top-3 size-6 rounded-full border border-slate-200 bg-slate-50"/><span aria-hidden="true" className="absolute -right-3 -top-3 size-6 rounded-full border border-slate-200 bg-slate-50"/>
+    <dl className="space-y-3 text-sm">
+     {[["Plano","Vestibule "+plan],["Periodicidade",billing],["Pagamento",method],["Pedido emitido em",issued]].map(([label,value])=><div key={label} className="flex justify-between gap-3"><dt className="text-slate-500">{label}</dt><dd className="text-right font-semibold text-slate-800">{value}</dd></div>)}
+     <div className="border-t border-dashed border-slate-200 pt-3"><dt className="text-xs text-slate-500">Protocolo do pedido</dt><dd className="mt-1 break-all font-mono text-xs font-semibold text-slate-700">{order.id}</dd></div>
+    </dl>
+   </div>
+   <div className="border-t border-slate-100 bg-slate-50 px-5 py-3 text-center text-xs leading-5 text-slate-500">Vestibule · Comprovante de assinatura</div>
+  </div>
+  <Link to="/portal" className={actionClass}>Acessar plataforma <ArrowRight size={16}/></Link>
+ </div>;
+}
 export default function AsaasPaymentModal({open,onClose,plan,method,pricing,mode,upgradeQuote,requestedCoupon,returnOrderId,payerNameDefault=""}){
  const dialog=useRef(null),inflight=useRef(false),key=useRef(null);
  const [savedDocument,setSavedDocument]=useState(null),[useSavedCpf,setUseSavedCpf]=useState(false),[saveBillingCpf,setSaveBillingCpf]=useState(false),[cardNumber,setCardNumber]=useState(""),[expiryMonth,setExpiryMonth]=useState(""),[expiryYear,setExpiryYear]=useState(""),[ccv,setCcv]=useState(""),[autoPix,setAutoPix]=useState(false),[config,setConfig]=useState(null),[ordersReady,setOrdersReady]=useState(false),[configError,setConfigError]=useState(""),[order,setOrder]=useState(null),[payerName,setPayerName]=useState(payerNameDefault),[taxId,setTaxId]=useState(""),[consent,setConsent]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(""),[copied,setCopied]=useState(false),[revision,setRevision]=useState(0);
@@ -88,7 +114,7 @@ export default function AsaasPaymentModal({open,onClose,plan,method,pricing,mode
    {annualUpgrade&&!upgradeQuote?.confirmed&&<p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">O crédito depende do pagamento anterior. Aguarde a confirmação do valor antes de criar a cobrança.</p>}
    {mode==="renew"&&<p className="text-xs leading-5 text-slate-600">A renovação anual acrescenta 12 meses ao fim do período já pago.</p>}
    {mode==="downgrade"&&<p className="text-xs leading-5 text-slate-600">O novo plano começa depois do fim do Premium já pago, conforme as condições confirmadas.</p>}
-   {configError?<><p role="alert" className="text-sm text-rose-700">{configError}</p><button className={secondary} type="button" onClick={()=>setRevision(n=>n+1)}>Tentar novamente</button></>:(!config||!ordersReady)?<p role="status" className="text-sm text-slate-600">Verificando pagamento…</p>:!matchedMethod&&!order?<p role="status" className="flex gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm leading-6 text-slate-600"><LockKeyhole className="mt-0.5 size-4 shrink-0 text-teal-700"/>Esta forma de pagamento não está disponível para esta conta no momento. Nenhuma cobrança foi realizada.</p>:confirmed(order)?<div className="rounded-xl border border-teal-200 bg-teal-50 p-4 text-center"><CheckCircle2 className="mx-auto size-10 text-teal-700"/><h3 className="mt-3 text-lg font-bold text-teal-950">Pagamento confirmado!</h3><p className="mt-2 text-sm leading-6 text-teal-900">Confira os benefícios e a vigência atualizada no portal.</p>{order?.recurring&&["PENDING","ACTIVE"].includes(order.recurrenceStatus)&&<button type="button" className={secondary+" mt-3"} disabled={busy} onClick={cancel}>Cancelar renovação automática</button>}{order?.recurring&&order.recurrenceStatus==="CANCELED"&&<p className="mt-3 text-xs font-semibold text-teal-800">Renovação cancelada. O acesso permanece até o vencimento do período já pago.</p>}<Link to="/portal" className={action+" mt-4"}>Acessar plataforma <ArrowRight size={16}/></Link></div>:ended(order)?<div className="rounded-xl border border-slate-200 bg-slate-50 p-4"><p className="font-bold">Pedido encerrado</p><p className="mt-2 text-sm leading-6 text-slate-600">Este pedido não confirma uma nova assinatura.</p><button type="button" className={secondary+" mt-3"} onClick={newOrder}>Gerar novo pedido</button></div>:orderPending?<div className="space-y-3">
+   {configError?<><p role="alert" className="text-sm text-rose-700">{configError}</p><button className={secondary} type="button" onClick={()=>setRevision(n=>n+1)}>Tentar novamente</button></>:(!config||!ordersReady)?<p role="status" className="text-sm text-slate-600">Verificando pagamento…</p>:!matchedMethod&&!order?<p role="status" className="flex gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm leading-6 text-slate-600"><LockKeyhole className="mt-0.5 size-4 shrink-0 text-teal-700"/>Esta forma de pagamento não está disponível para esta conta no momento. Nenhuma cobrança foi realizada.</p>:confirmed(order)?<PaymentReceipt order={order} actionClass={action}/>:ended(order)?<div className="rounded-xl border border-slate-200 bg-slate-50 p-4"><p className="font-bold">Pedido encerrado</p><p className="mt-2 text-sm leading-6 text-slate-600">Este pedido não confirma uma nova assinatura.</p><button type="button" className={secondary+" mt-3"} onClick={newOrder}>Gerar novo pedido</button></div>:orderPending?<div className="space-y-3">
     <p role="status" className="rounded-xl border border-teal-100 bg-teal-50 p-3 text-sm font-semibold text-teal-800">{statusOf(order)==="REVIEW"?"Pedido em análise. Não crie outro até que a conciliação seja concluída.":"Aguardando confirmação do provedor."}</p>
     {effectiveMethod==="card"?<><p className="text-sm leading-6 text-slate-600">Pagamento em processamento. A confirmação será sincronizada com o Asaas.</p>{hostedUrl?<a href={hostedUrl} target="_blank" rel="noopener noreferrer" className={action}>Abrir pagamento seguro <ExternalLink size={16}/></a>:<p className="text-sm text-slate-600">Aguarde a autorização do cartão ou consulte o status abaixo.</p>}</>:<>
      <p className="text-sm leading-6 text-slate-600">{effectiveMethod==="pix_automatic"&&effectiveRecurring?"Use o QR Code para autorizar a cobrança mensal.":"Leia o QR Code ou copie e cole o código Pix."}</p>
@@ -108,7 +134,7 @@ export default function AsaasPaymentModal({open,onClose,plan,method,pricing,mode
     <button type="submit" className={action} disabled={!createAllowed||busy||!open}>{busy?"Preparando pagamento…":paymentMethod==="card"?"Confirmar pagamento":recurring?"Gerar autorização Pix":"Gerar Pix"}{paymentMethod==="card"?<CreditCard size={16}/>:<QrCode size={16}/>}</button>
    </form>}
    {error&&<p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
-   <p className="flex items-start gap-2 text-xs leading-5 text-slate-500"><LockKeyhole className="mt-0.5 size-4 shrink-0 text-teal-700"/>Seu acesso será liberado após a confirmação do pagamento.</p>
+   <p className="flex items-start gap-2 text-xs leading-5 text-slate-500"><LockKeyhole className="mt-0.5 size-4 shrink-0 text-teal-700"/>{confirmed(order)?"Sua assinatura foi confirmada.":"Seu acesso será liberado após a confirmação do pagamento."}</p>
    <button type="button" onClick={onClose} className="min-h-10 w-full cursor-pointer rounded-xl px-4 text-sm font-bold text-teal-800 hover:bg-teal-50">Voltar à assinatura</button>
   </div>
  </dialog>;
