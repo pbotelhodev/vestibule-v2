@@ -48,12 +48,12 @@ export default function InstitutionPortal(){
   catch(e){if(seq===request.current)setError(institutionError(e));}
   finally{if(seq===request.current)setRefreshing(false);}
  },[]);
- useEffect(()=>{void refresh();function onFocus(){void refresh();}function onExpired(){navigate(base+"/login",{replace:true});}window.addEventListener("focus",onFocus);window.addEventListener(sessionExpiredEvent,onExpired);return()=>{request.current+=1;window.removeEventListener("focus",onFocus);window.removeEventListener(sessionExpiredEvent,onExpired);};},[refresh,navigate]);
+ useEffect(()=>{void refresh();function onFocus(){void refresh();}function onExpired(){navigate("/login?sessao=verificada",{replace:true});}window.addEventListener("focus",onFocus);window.addEventListener(sessionExpiredEvent,onExpired);return()=>{request.current+=1;window.removeEventListener("focus",onFocus);window.removeEventListener(sessionExpiredEvent,onExpired);};},[refresh,navigate]);
  useEffect(()=>{document.title=(names[section]||"Instituições")+" | Vestibule";},[section]);
  const closeMenu=useCallback(()=>setOpen(false),[]);
- async function logout(){try{await institutionLogout();}catch{/* Browser session has already been removed. */}finally{navigate(base+"/login",{replace:true});}}
+ async function logout(){try{await institutionLogout();}catch{/* Browser session has already been removed. */}finally{navigate("/login?sessao=verificada",{replace:true});}}
  function updateBrand(next){setBrandOverride(old=>({...old,...next}));void refresh();}
- if(!getInstitutionToken())return <Navigate to={base+"/login"} replace/>;
+ if(!getInstitutionToken())return <Navigate to={"/login?sessao=verificada"} replace/>;
  if(!overview)return <div style={themeVariables("teal")} className="grid min-h-dvh place-items-center bg-slate-50 p-4"><div className="w-full max-w-lg space-y-4">{error?<><Notice>{error}</Notice><div className="flex justify-center gap-2"><button type="button" className={primary} onClick={()=>{setRefreshing(true);void refresh();}} disabled={refreshing}><RefreshCw size={16}/>Tentar novamente</button><button type="button" className={secondary} onClick={logout}>Voltar ao login</button></div></>:<Loading label="Preparando o ambiente institucional…"/>}</div></div>;
  const {institution,member:accountMember}=overview,contract=overview.contract||{},permissions=overview.permissions||{},stats=overview.stats||{};
  const branding={color:institution.brandColor||contract.brandColor||"teal",logoUrl:institution.logoUrl??contract.logoUrl??null,...brandOverride};
@@ -74,7 +74,7 @@ export default function InstitutionPortal(){
     <Route path="contrato" element={member.role!=="TEACHER"?<ContractOverview {...common}/>:<Restricted/>}/>
     <Route path="dados" element={permissions.canManageTeam?<InstitutionAccount/>:<Restricted/>}/>
     <Route path="identidade" element={permissions.canManageBranding?<InstitutionBranding institution={institution} branding={branding} onUpdate={updateBrand}/>:<Restricted/>}/>
-    <Route path="perfil" element={<InstitutionProfile institution={institution} member={member} onRefresh={refresh} onSessionEnd={()=>navigate(base+"/login",{replace:true})}/>}/>
+    <Route path="perfil" element={<InstitutionProfile institution={institution} member={member} onRefresh={refresh} onSessionEnd={()=>navigate("/login?sessao=verificada",{replace:true})}/>}/>
     <Route path="*" element={<Navigate to={base} replace/>}/>
    </Routes>
   </main></div></div>;

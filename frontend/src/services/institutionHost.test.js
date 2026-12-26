@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {tenantFromHostname,tenantUrl,institutionPageUrl,mainSiteUrl,institutionShortName,publicAliasCanonicalUrl} from "./institutionHost.js";
+import {tenantFromHostname,tenantUrl,institutionPageUrl,mainSiteUrl,institutionShortName,publicAliasCanonicalUrl,institutionLoginCanonicalUrl} from "./institutionHost.js";
 test("domain uses only the assigned canonical institutional code",()=>{
  assert.equal(tenantFromHostname("colegiofoco.vestibule.com.br"),"colegiofoco");
  assert.equal(tenantFromHostname("colegiofoco.localhost",true),"colegiofoco");
@@ -12,7 +12,7 @@ test("domain uses only the assigned canonical institutional code",()=>{
 
 test("institution and personal portals use separate canonical origins",()=>{
  const local={hostname:"localhost",port:"5173"};const school={hostname:"colegiofoco.localhost",port:"5173"};
- assert.equal(institutionPageUrl("ColegioFoco","/instituicao/login",local,true),"http://colegiofoco.localhost:5173/instituicao/login");
+ assert.equal(institutionPageUrl("ColegioFoco","/instituicao/login",local,true),"http://colegiofoco.localhost:5173/login");
  assert.equal(institutionPageUrl("colegiofoco","/aluno",local,false),"https://colegiofoco.vestibule.com.br/aluno");
  assert.equal(mainSiteUrl("/student/dashboard?individual=1",school,true),"http://localhost:5173/student/dashboard?individual=1");
  assert.equal(mainSiteUrl("/student/dashboard?individual=1",school,false),"https://vestibule.com.br/student/dashboard?individual=1");
@@ -27,4 +27,12 @@ test("www alias preserves referral query and hash without redirecting institutio
  assert.equal(publicAliasCanonicalUrl("https://www.vestibule.com.br/planos?cupom=PEDRO5#preco"),"https://vestibule.com.br/planos?cupom=PEDRO5#preco");
  assert.equal(publicAliasCanonicalUrl("http://www.vestibule.com.br/"),"https://vestibule.com.br/");
  for(const url of ["https://vestibule.com.br/","https://colegiofoco.vestibule.com.br/login","https://www.vestibule.com.br.evil.test/","invalid"])assert.equal(publicAliasCanonicalUrl(url),null);
+});
+test("one school login URL preserves Google grant and explicit logout query",()=>{
+ assert.equal(institutionLoginCanonicalUrl("https://colegiofoco.vestibule.com.br/"),"https://colegiofoco.vestibule.com.br/login");
+ assert.equal(institutionLoginCanonicalUrl("http://colegiofoco.localhost:5173/?sessao=verificada#conta:grant",true),"http://colegiofoco.localhost:5173/login?sessao=verificada#conta:grant");
+ assert.equal(institutionLoginCanonicalUrl("https://colegiofoco.vestibule.com.br/instituicao/login#equipe:grant"),"https://colegiofoco.vestibule.com.br/login#equipe:grant");
+ assert.equal(institutionLoginCanonicalUrl("https://vestibule.com.br/"),null);
+ assert.equal(institutionLoginCanonicalUrl("https://colegiofoco.vestibule.com.br/instituicao"),null);
+ assert.equal(institutionLoginCanonicalUrl("https://colegiofoco.vestibule.com.br/login"),null);
 });

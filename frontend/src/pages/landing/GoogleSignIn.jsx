@@ -24,7 +24,7 @@ export default function GoogleSignIn({returnTo,mode="login",callbackOnly=false,s
  const {destination,signup}=googleFlowContext(initial,mode,returnTo);
  const targetSchool=initial?.saved?.schoolCode||schoolCode,staff=initial?.saved?.mode==="staff"||mode==="staff",autoInstitution=initial?.saved?.mode==="auto"||mode==="auto";
  const buttonLabel=signup?"Cadastrar com Google":"Entrar com Google";
- function back(){const path=targetSchool&&institutionPageUrl(targetSchool,staff?"/instituicao/login":signup?"/signup":"/login");window.location.replace(path||checkoutAuthPath(signup?"signup":"login",destination));}
+ function back(){const path=targetSchool&&institutionPageUrl(targetSchool,signup?"/signup":"/login");window.location.replace(path||checkoutAuthPath(signup?"signup":"login",destination));}
  const choose=useCallback(async choice=>{
   if(choice.type==="institution"){
    const url=institutionPageUrl(choice.schoolCode,"/login");
@@ -35,7 +35,7 @@ export default function GoogleSignIn({returnTo,mode="login",callbackOnly=false,s
  },[navigate,destination]);
  const acceptResult=useCallback(async data=>{
   if((staff||autoInstitution)&&data.institutionStaff){
-   const {schoolCode,grant}=data.institutionStaff,url=institutionPageUrl(schoolCode,"/instituicao/login");
+   const {schoolCode,grant}=data.institutionStaff,url=institutionPageUrl(schoolCode,"/login");
    if(!url||schoolCode!==targetSchool||!/^[a-f0-9]{64}$/.test(grant))throw new Error("Portal indisponível");
    window.location.replace(url+"#equipe:"+grant);return;
   }

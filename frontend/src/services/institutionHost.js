@@ -13,7 +13,8 @@ export function institutionPageUrl(code,path="/",location=globalThis.location,de
  const slug=String(code??"").trim().toLowerCase();
  if(!tenantUrl(slug)||!/^\/(?:aluno(?:\/|$)|instituicao(?:\/|$)|login$|signup$|$)/.test(path)||path.includes("\\")||Array.from(path).some(ch=>ch.charCodeAt(0)<32))return null;
  const local=dev&&(["localhost","127.0.0.1","[::1]"].includes(location?.hostname)||location?.hostname?.endsWith(".localhost"));
- return (local?"http://"+slug+".localhost:"+(location.port||"5173"):"https://"+slug+".vestibule.com.br")+path;
+ const canonical=path==="/"||path==="/instituicao/login"?"/login":path;
+ return (local?"http://"+slug+".localhost:"+(location.port||"5173"):"https://"+slug+".vestibule.com.br")+canonical;
 }
 export function mainSiteUrl(path="/",location=globalThis.location,dev=import.meta.env?.DEV){
  const local=dev&&(["localhost","127.0.0.1","[::1]"].includes(location?.hostname)||location?.hostname?.endsWith(".localhost"));
@@ -30,5 +31,13 @@ export function publicAliasCanonicalUrl(href){
   url.protocol="https:";url.hostname="vestibule.com.br";url.port="";
   url.username="";url.password="";
   return url.href;
+ }catch{return null;}
+}
+/** Same school, one official login URL; retain OAuth handoffs and query strings. */
+export function institutionLoginCanonicalUrl(href,dev=import.meta.env?.DEV){
+ try{
+  const url=new URL(href);
+  if(!tenantFromHostname(url.hostname,dev)||!["/","/instituicao/login","/instituicao/login/","/login/"].includes(url.pathname))return null;
+  url.pathname="/login";return url.href;
  }catch{return null;}
 }

@@ -1,6 +1,6 @@
 import { lazy, Suspense } from "react";
 import Loading from "./components/ui/Loading";
-import { Routes, Route, Navigate } from "react-router-dom";
+import { Routes, Route, Navigate,useLocation } from "react-router-dom";
 import RouteScroll from "./components/ui/RouteScroll";
 import GuestOnly from "./components/ui/GuestOnly";
 import {currentTenantCode} from "./services/institutionHost";
@@ -56,14 +56,14 @@ import StudentSimulationResult from "./pages/student/simulations/StudentSimulati
 
 /* ============= Instituition ============= */
 
+function TenantLoginRedirect(){const location=useLocation();return <Navigate to={{pathname:"/login",search:location.search,hash:location.hash}} state={location.state} replace/>;}
+
 export default function App() {
   const tenant=currentTenantCode();
   if(tenant)return <InstitutionTenantShell code={tenant}><RouteScroll/><Routes>
-    <Route element={<InstitutionTenantLogin/>}>
-      <Route index/>
-      <Route path="login"/>
-      <Route path="instituicao/login"/>
-    </Route>
+    <Route path="/" element={<TenantLoginRedirect/>}/>
+    <Route path="/login" element={<InstitutionTenantLogin/>}/>
+    <Route path="/instituicao/login" element={<TenantLoginRedirect/>}/>
     <Route element={<GuestOnly/>}><Route path="/signup" element={<SigUpPage/>}/></Route>
     <Route path="/credenciais/recuperar" element={<ForgetPass/>}/>
     <Route path="/credenciais/trocar-email" element={<EmailChange/>}/>
@@ -136,8 +136,8 @@ export default function App() {
         <Route path="*" element={<ErrorPage inPanel />} />
       </Route>
 
-      <Route path="/instituicao/login" element={<InstitutionEntry path="/instituicao/login"/>} />
-      <Route path="/instituicao/*" element={<InstitutionEntry path="/instituicao/login"/>} />
+      <Route path="/instituicao/login" element={<InstitutionEntry path="/login"/>} />
+      <Route path="/instituicao/*" element={<InstitutionEntry path="/login"/>} />
       <Route path="/staff/login" element={<StaffLogin />} />
       <Route path="/staff" element={<StaffPanel />} />
       <Route path="/admin" element={<Navigate to="/staff" replace />} />

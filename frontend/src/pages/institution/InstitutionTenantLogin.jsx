@@ -46,8 +46,8 @@ export default function InstitutionTenantLogin(){
    if(explicitLogout)return;
    // Only resume an existing verified session. Legacy login URLs still render
    // the same form; logout does not jump into the other role unexpectedly.
-   const checkStudent=location.pathname!=="/instituicao/login"&&Boolean(getSessionToken());
-   const checkStaff=location.pathname!=="/login"&&Boolean(getInstitutionToken());
+   const checkStudent=Boolean(getSessionToken());
+   const checkStaff=Boolean(getInstitutionToken());
    if(checkStudent||checkStaff){
     setChecking(true);
     const [student,staff]=await Promise.all([checkStudent?getMe().then(()=>true).catch(()=>false):false,checkStaff?getInstitutionMe().then(()=>true).catch(()=>false):false]);
@@ -56,7 +56,7 @@ export default function InstitutionTenantLogin(){
     if(student&&staff){setChoices({session:true,items:["student","staff"]});return;}
     if(student||staff){navigate(pathFor(staff?"staff":"student"),{replace:true});return;}
    }
-   if(bridgeChecked.current||location.pathname==="/instituicao/login")return;
+   if(bridgeChecked.current)return;
    const grant=await embeddedInstitutionGrant(code,{signal:abort.signal});
    if(!active())return;
    bridgeChecked.current=true;
@@ -85,7 +85,7 @@ export default function InstitutionTenantLogin(){
    setPassword("");setChoices(null);
    const blocked=error.response?.data?.accountAccess;
    if(error.response?.status===403&&["PENDING","SUSPENDED"].includes(blocked?.status)&&typeof blocked.supportToken==="string")setAccess(blocked);
-   else setAlert({type:"error",title:"Não foi possível entrar",message:institutionError(error)});
+   else setAlert({type:"error",title:"Não foi possível entrar",message:error.response?.status===404?"O serviço de acesso está temporariamente indisponível. Atualize a página e tente novamente.":institutionError(error)});
   }finally{setBusy(false);}
  }
  function choose(kind){if(choices.session)navigate(pathFor(kind),{replace:true});else void submit(null,kind);}
