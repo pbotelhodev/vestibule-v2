@@ -122,7 +122,7 @@ export default function FreeAttemptOptions({ showAd = false, quota, student, onP
       </div>
       {purchased>0&&<p className="text-xs font-semibold text-emerald-700">{purchased} {purchased===1?"crédito extra disponível":"créditos extras disponíveis"}</p>}
       {notice&&<p role="status" className="text-xs font-semibold text-emerald-700">{notice}</p>}
-      <p className="text-xs leading-5 text-slate-500">No Pro, faça simulados à vontade.</p>
+      <p className="text-xs leading-5 text-slate-500">Simulados ilimitados no Pro.</p>
     </article>
     <AsaasPaymentModal open={purchaseOpen} onClose={closePurchase} plan="free" method={method} onMethodChange={setMethod} product="attempt" pricing={attemptPricing} payerNameDefault={student?.name||""}/>
   </section>;
