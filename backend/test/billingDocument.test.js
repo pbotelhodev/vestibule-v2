@@ -2,7 +2,7 @@ const test=require("node:test");
 const assert=require("node:assert/strict");
 const b=require("../src/services/StudentBillingDocumentService");
 const {resolveUpgradeCredit}=require("../src/services/UpgradeCreditService");
-const env={ASAAS_ENV:"sandbox",BILLING_CPF_KEY:Buffer.alloc(32,7).toString("base64")};
+const env={ASAAS_ENV:"sandbox",ASAAS_SANDBOX_TEST_ACCOUNT_IDS:"a,b",BILLING_CPF_KEY:Buffer.alloc(32,7).toString("base64")};
 const user={id:"a",accountScope:"PERSONAL",role:"STUDENT",status:"ACTIVE"};
 test("CPF is consented, encrypted, masked, scoped and removable",async()=>{
  const rows=new Map(),k=x=>x.studentId+"|"+x.environment;

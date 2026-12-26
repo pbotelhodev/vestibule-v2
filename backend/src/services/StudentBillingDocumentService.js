@@ -1,8 +1,10 @@
 const crypto=require("node:crypto");
+const {allowlisted}=require("./AsaasClient");
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
 function scope(actor,env=process.env){
  if(!actor||actor.accountScope!=="PERSONAL"||actor.role!=="STUDENT"||actor.status!=="ACTIVE"||!actor.id)throw fail("Acesse sua conta individual.",403);
  if(!["sandbox","production"].includes(env.ASAAS_ENV))throw fail("Cadastro de cobrança temporariamente indisponível.",503);
+ if(env.ASAAS_ENV==="sandbox"&&!allowlisted(actor.id,env))throw fail("Cadastro de cobrança temporariamente indisponível.",403);
  return env.ASAAS_ENV;
 }
 function key(env=process.env){
