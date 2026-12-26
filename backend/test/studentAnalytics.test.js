@@ -67,7 +67,7 @@ test("ranking uses best distinct simulation, anonymized name, no student id, no 
 });
 
 test("ranking service queries actual monthly window and returns honest empty state", async () => {
-  const db = {attempt:{findMany:async q=>{
+  const db = {staffAudit:{findMany:async()=>[]},attempt:{findMany:async q=>{
     assert.equal(q.where.registeredAt.gte.toISOString(),"2026-12-01T03:00:00.000Z");
     assert.equal(q.where.registeredAt.lt.toISOString(),"2027-01-01T03:00:00.000Z");
     return [];
@@ -94,6 +94,7 @@ test("Express route handlers require a valid session and respect plan analytics 
   // Intercept only the Prisma singleton; real route, middleware and session
   // lookup code execute against a disposable in-memory fixture.
   require.cache[prismaPath] = { id:prismaPath, filename:prismaPath, loaded:true, exports:{
+    staffAudit:{findMany:async()=>[]},
     studentSession:{findUnique:async q => q.where.tokenHash === hash ? {id:"session",expiresAt:new Date(Date.now()+60000),student:{id:"student",name:"Ana Exemplo",status:"ACTIVE",role:"STUDENT",planActive}} : null},
     asaasPayment:{count:async()=>0},
     attempt:{findMany:async () => [fixture],count:async ()=>1,groupBy:async ()=>[{simulationId:"sim"}]},
@@ -167,6 +168,7 @@ test("Premium best position is recalculated only in months with real attempts", 
   const dates = [{registeredAt:new Date("2026-11-12T03:00:00Z")},{registeredAt:new Date("2026-11-23T03:00:00Z")}];
   let historyQueries = 0, monthQueries = 0;
   const db = {
+    staffAudit:{findMany:async()=>[]},
     attempt:{findMany:async q=>{
       if(q.where.studentId) {
         historyQueries++;
@@ -193,6 +195,7 @@ test("Premium best position is recalculated only in months with real attempts", 
 
 test("best position is null with no valid recorded attempts", async () => {
   const result=await getStudentRanking({
+    staffAudit:{findMany:async()=>[]},
     attempt:{findMany:async ()=>[]},
     student:{findMany:async ()=>{throw new Error("No valid candidates");}},
   },{id:"inactive",planActive:"PREMIUM"},new Date("2026-12-23"));
@@ -209,4 +212,18 @@ test("ranking shares equal averages without using volume; unequal exams have equ
     row("c","1",5,2),row("c","1",5,1),
   ],"a");
   assert.deepEqual(result.ranking.map(r=>[r.accuracy,r.rank]),[[50,1],[50,1],[40,3]]);
+});
+
+
+test("public ranking excludes test accounts and synthetic attempts without deleting them", async () => {
+  const users=[{id:"real",name:"Real Student"},{id:"qa",name:"QA Student"},{id:"owner",name:"Owner Tester"}];
+  const row=(id,studentId,correct)=>({id,studentId,simulationId:id,answers:Array.from({length:10},(_,i)=>ans(i,i<correct))});
+  const attempts=[row("genuine","real",6),row("qa-attempt","qa",10),row("synthetic","owner",10),row("genuine-owner","owner",5)];
+  const db={staffAudit:{findMany:async()=>[{targetType:"Student",targetId:"qa"},{targetType:"Attempt",targetId:"synthetic"}]},attempt:{findMany:async q=>{
+    assert.deepEqual(q.where.studentId,{notIn:["qa"]});assert.deepEqual(q.where.id,{notIn:["synthetic"]});return attempts;
+  }},student:{findMany:async q=>users.filter(u=>q.where.id.in.includes(u.id))}};
+  const result=await getStudentRanking(db,{id:"owner",planActive:"FREE"},new Date("2026-12-26"));
+  assert.equal(result.myRank,2);assert.deepEqual(result.ranking.map(x=>x.accuracy),[60,50]);
+  const qa=await getStudentRanking(db,{id:"qa",planActive:"FREE"},new Date("2026-12-26"));
+  assert.equal(qa.myRank,null);
 });

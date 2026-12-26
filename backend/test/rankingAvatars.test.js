@@ -10,6 +10,7 @@ const attempt=studentId=>({studentId,simulationId:"exam",answers:[{alternative:{
 const row=(id,avatarUrl)=>({id,name:"Test Student",avatarUrl,role:"STUDENT",status:"ACTIVE"});
 function fakeDb(users,attempts){
  return {
+  staffAudit:{findMany:async()=>[]},
   attempt:{findMany:async ({where})=>{
    assert.equal(where.institutionId,null);assert.equal(where.simulation.ownerInstitutionId,null);assert.equal(where.deletedAt,null);
    return attempts;

@@ -90,12 +90,30 @@ function calculateRanking(students, attempts, studentId, avatarOwnerId) {
   return { ranking: top, myRank: mine?.rank ?? null };
 }
 
+// Staff-audited QA identities and synthetic attempts remain available in their
+// private history, but never contribute to the real public ranking or prize.
+async function rankingExclusions(db) {
+  const rows = await db.staffAudit.findMany({
+    where: { OR: [
+      { targetType: "Student", action: "TEST_ACCOUNT_CREATE" },
+      { targetType: "Attempt", action: "TEST_ATTEMPT_CREATE" },
+    ] },
+    select: { targetType: true, targetId: true },
+  });
+  return {
+    students: [...new Set(rows.filter(row => row.targetType === "Student").map(row => row.targetId))],
+    attempts: [...new Set(rows.filter(row => row.targetType === "Attempt").map(row => row.targetId))],
+  };
+}
+
 const getMonthRanking = async (
   db,
   studentId,
   { start, end },
   avatarOwnerId,
+  excluded,
 ) => {
+  const qa = excluded || await rankingExclusions(db);
   // Attempt has no Student relation in the existing schema; ignore orphan
   // attempts and accounts other than active students without selecting emails.
   const attempts = await db.attempt.findMany({
@@ -104,24 +122,30 @@ const getMonthRanking = async (
       institutionId: null,
       simulation: { ownerInstitutionId: null },
       registeredAt: { gte: start, lt: end },
+      ...(qa.students.length ? { studentId: { notIn: qa.students } } : {}),
+      ...(qa.attempts.length ? { id: { notIn: qa.attempts } } : {}),
     },
     select: {
+      id: true,
       studentId: true,
       simulationId: true,
       answers: { select: { alternative: { select: { isCorrect: true } } } },
     },
   });
-  const ids = [...new Set(attempts.map((a) => a.studentId))];
+  const publicAttempts = attempts.filter(a => !qa.students.includes(a.studentId) && !qa.attempts.includes(a.id));
+  const ids = [...new Set(publicAttempts.map((a) => a.studentId))];
   const students = ids.length
     ? await db.student.findMany({
         where: { id: { in: ids }, role: "STUDENT", status: "ACTIVE" },
         select: { id: true, name: true, nickname: true, avatarUrl: true },
       })
     : [];
-  return calculateRanking(students, attempts, studentId, avatarOwnerId);
+  return calculateRanking(students, publicAttempts, studentId, avatarOwnerId);
 };
 
-async function bestHistoricalRank(db, studentId, now, currentRank) {
+async function bestHistoricalRank(db, studentId, now, currentRank, excluded) {
+  const qa = excluded || await rankingExclusions(db);
+  if (qa.students.includes(studentId)) return null;
   // Only months with recorded attempts from this student are candidates.
   // Reconstruct the past ranking with the same scoring rules and the currently
   // active student population; no stored historical snapshots exist.
@@ -135,6 +159,7 @@ async function bestHistoricalRank(db, studentId, now, currentRank) {
       institutionId: null,
       simulation: { ownerInstitutionId: null },
       registeredAt: { lt: currentStart },
+      ...(qa.attempts.length ? { id: { notIn: qa.attempts } } : {}),
     },
     select: { registeredAt: true },
   });
@@ -149,7 +174,7 @@ async function bestHistoricalRank(db, studentId, now, currentRank) {
   for (const window of [...candidates.values()].sort(
     (a, b) => b.start - a.start,
   )) {
-    const { myRank } = await getMonthRanking(db, studentId, window);
+    const { myRank } = await getMonthRanking(db, studentId, window, undefined, qa);
     if (myRank !== null) best = best === null ? myRank : Math.min(best, myRank);
     if (best === 1) break;
   }
@@ -158,7 +183,8 @@ async function bestHistoricalRank(db, studentId, now, currentRank) {
 
 const getStudentRanking = async (db, student, now = new Date(), query = {}) => {
   const { start, end } = monthWindow(now);
-  const current = await getMonthRanking(db, student.id, { start, end });
+  const qa = await rankingExclusions(db);
+  const current = await getMonthRanking(db, student.id, { start, end }, undefined, qa);
   const page=Math.max(1,Math.min(100000,Number.parseInt(query.page,10)||1)),pageSize=[30,50,100].includes(Number(query.pageSize))?Number(query.pageSize):30;
   const paged=query.pageSize!=null;
   return {
@@ -166,7 +192,7 @@ const getStudentRanking = async (db, student, now = new Date(), query = {}) => {
     ...(paged?{ranking:current.ranking.slice((page-1)*pageSize,page*pageSize),total:current.ranking.length,page,pageSize,myEntry:current.ranking.find(row=>row.isCurrentStudent)||null}:{}),
     bestRank:
       effectivePlan(student) === "premium"
-        ? await bestHistoricalRank(db, student.id, now, current.myRank)
+        ? await bestHistoricalRank(db, student.id, now, current.myRank, qa)
         : null,
     period: {
       start,
@@ -178,7 +204,7 @@ const getStudentRanking = async (db, student, now = new Date(), query = {}) => {
       }).format(start),
     },
     methodology:
-      "Classificação pela média percentual de acertos das melhores tentativas dos simulados pessoais distintos no mês, todos com o mesmo peso. Avaliações realizadas pelo contrato institucional não concorrem ao ranking público. A média é arredondada para uma casa decimal. Médias iguais compartilham a posição; quantidade de tentativas ou acertos não desempata. Exibimos os 100 melhores e sua posição, quando disponível. A melhor posição histórica é recalculada nos meses registrados, usando os mesmos critérios e os estudantes atualmente ativos.",
+      "Classificação pela média percentual de acertos das melhores tentativas dos simulados pessoais distintos no mês, todos com o mesmo peso. Avaliações institucionais e testes internos não concorrem ao ranking público. A média é arredondada para uma casa decimal. Médias iguais compartilham a posição; quantidade de tentativas ou acertos não desempata. Exibimos os 100 melhores e sua posição, quando disponível. A melhor posição histórica é recalculada nos meses registrados, usando os mesmos critérios e os estudantes atualmente ativos.",
   };
 };
 
