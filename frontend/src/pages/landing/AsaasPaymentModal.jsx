@@ -28,7 +28,7 @@ export default function AsaasPaymentModal({open,onClose,plan,method,pricing,mode
  const estimate=annualUpgrade?upgradeQuote?.totalDue:null;
  const document=digitsOnly(taxId),matchedMethod=config?.enabled&&(paymentMethod==="card"?config.card:paymentMethod==="pix_automatic"?config.pixAutomatic:config.pix);
  const validCard=["4539656048392220","5263837253278275","4444444444444444","5184019740373151","4916561358240741"].includes(digitsOnly(cardNumber))&&/^(0[1-9]|1[0-2])$/.test(expiryMonth)&&/^20\d{2}$/.test(expiryYear)&&/^\d{3}$/.test(ccv)&&(document==="24971563792"||useSavedCpf&&savedDocument?.saved);
- const createAllowed=ordersReady&&!configError&&matchedMethod&&(payerName.trim().length>=3&&(useSavedCpf&&savedDocument?.saved||document==="24971563792"))&&(paymentMethod!=="card"||validCard)&&(!recurring||consent)&&(!annualUpgrade||upgradeQuote?.confirmed);
+ const createAllowed=ordersReady&&!configError&&matchedMethod&&(!annualUpgrade||upgradeQuote?.confirmed);
  const orderAmount=Number.isSafeInteger(order?.amountCents)?order.amountCents/100:null;
  const displayTotal=orderAmount??(annualUpgrade?estimate:pricing.total);
  const hostedUrl=secureHostedUrl(order?.hostedUrl),qr=qrSource(order?.qr?.encodedImage),payload=typeof order?.qr?.payload==="string"?order.qr.payload:"";
@@ -57,6 +57,10 @@ export default function AsaasPaymentModal({open,onClose,plan,method,pricing,mode
  },[open,orderId,orderPending]);
  async function create(event){
   event.preventDefault();if(inflight.current||!createAllowed||orderPending||confirmed(order))return;
+  if(payerName.trim().length<3){setError("Informe o nome completo do pagador.");return;}
+  if(!(useSavedCpf&&savedDocument?.saved||document==="24971563792")){setError("Para homologar, use o CPF de teste informado. Não utilize um CPF real.");return;}
+  if(paymentMethod==="card"&&!validCard){setError("Confira o número do cartão de teste, validade e CVV. Não utilize um cartão real.");return;}
+  if(recurring&&!consent){setError("Confirme a autorização de renovação mensal.");return;}
   inflight.current=true;setBusy(true);setError("");
   if(!key.current)key.current=crypto.randomUUID();
   try{
