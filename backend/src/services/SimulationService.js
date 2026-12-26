@@ -20,7 +20,7 @@ const findSimulationCatalog=async(database=db,student,options={})=>{
    orderBy:[{reviewedAt:{sort:"desc",nulls:"last"}},{createdAt:"desc"},{id:"asc"}],
    select:{
      id:true,publicId:true,title:true,description:true,published:true,ownerInstitutionId:true,
-     createdAt:true,updatedAt:true,timePerQuestionsSecond:true,totalTimeSeconds:true,requiredPlan:true,subject:true,
+     createdAt:true,updatedAt:true,timePerQuestionsSecond:true,totalTimeSeconds:true,requiredPlan:true,subject:true,enemYear:true,
      questions:{select:{id:true}},...linkageSelect(policy)
    }
  });
@@ -42,7 +42,7 @@ async function findPersonalCatalogPage(database=db,student,query={}) {
  const search=words.map(term=>({OR:[...['title','description','publicId'].map(field=>({[field]:{contains:term,mode:'insensitive'}})),{subject:{in:subjects.filter(v=>v.includes(normalized(term)))}}]}));
  const base=scopeFor(policy),where={AND:[base,...search,...(query.status==='done'?[done]:query.status==='available'?[available]:query.status==='locked'?[locked]:[])]};
  const [rows,total,all,availableCount,doneCount,lockedCount]=await Promise.all([
-  database.simulation.findMany({where,skip:(page-1)*pageSize,take:pageSize,orderBy:[{reviewedAt:{sort:'desc',nulls:'last'}},{createdAt:'desc'},{id:'asc'}],select:{id:true,publicId:true,title:true,description:true,published:true,ownerInstitutionId:true,createdAt:true,updatedAt:true,timePerQuestionsSecond:true,totalTimeSeconds:true,requiredPlan:true,subject:true,_count:{select:{questions:true,attempts:{where:attemptWhere}}}}}),
+  database.simulation.findMany({where,skip:(page-1)*pageSize,take:pageSize,orderBy:[{reviewedAt:{sort:'desc',nulls:'last'}},{createdAt:'desc'},{id:'asc'}],select:{id:true,publicId:true,title:true,description:true,published:true,ownerInstitutionId:true,createdAt:true,updatedAt:true,timePerQuestionsSecond:true,totalTimeSeconds:true,requiredPlan:true,subject:true,enemYear:true,_count:{select:{questions:true,attempts:{where:attemptWhere}}}}}),
   database.simulation.count({where}),database.simulation.count({where:base}),database.simulation.count({where:{AND:[base,available]}}),database.simulation.count({where:{AND:[base,done]}}),database.simulation.count({where:{AND:[base,locked]}})
  ]);
  const items=rows.map(({_count,ownerInstitutionId,...row})=>{const access=simulationAttemptAccess({plan,quota,count:_count.attempts,simulation:{...row,ownerInstitutionId},entitlement:{allowed:true,institutionId:null}});return {...row,...access,questionCount:_count.questions,attemptsUsed:_count.attempts,alreadyDone:_count.attempts>0,attemptPlan:plan,monthlyBlocked:access.blockedReason==='FREE_LIMIT'};});

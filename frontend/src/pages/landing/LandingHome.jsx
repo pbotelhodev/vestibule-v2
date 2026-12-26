@@ -89,6 +89,7 @@ const LandingPage = () => {
     <div className="mx-auto w-full max-w-7xl px-5 sm:px-8 xl:px-12 2xl:max-w-360">
       <div className="mx-auto mb-4 max-w-3xl text-center sm:mb-5"><span className={markups}>Produto</span><h2 className="mt-4 text-3xl font-extrabold tracking-[-.035em] text-[#102b3b] sm:text-4xl lg:text-5xl">Seu desempenho, em foco.</h2><p className="mx-auto mt-4 max-w-xl text-sm leading-7 text-slate-600 sm:text-base">Simulados, histórico e análise por matéria em um único painel. Descubra onde melhorar e prepare-se com clareza.</p></div>
       <ProductDemo/>
+      <div className="mt-5 flex flex-col items-start justify-between gap-3 rounded-2xl border border-teal-100 bg-white px-5 py-4 sm:flex-row sm:items-center"><div><p className="text-xs font-semibold uppercase tracking-wide text-teal-700">Preparação para o ENEM</p><h3 className="mt-1 text-lg font-bold text-[#102b3b]">Além dos acertos: nota TRI estimada</h3><p className="mt-1 text-sm leading-6 text-slate-600">Acompanhe sua proficiência por área em simulados ENEM com parâmetros oficiais do INEP.</p></div><Link to="/signup" className={primaryBtn}>Começar a praticar <ArrowRight className="size-4"/></Link></div>
     </div>
   </section>
 
@@ -102,7 +103,7 @@ const LandingPage = () => {
             {[
               {title:"Defina sua meta",text:"Escolha seu objetivo e acompanhe a evolução da sua preparação.",Icon:Target},
               {title:"Pratique com simulados",text:"Encontre provas e questões que façam sentido para seus estudos.",Icon:ListChecks},
-              {title:"Entenda seu desempenho",text:"Descubra seus acertos, erros e resultados por matéria.",Icon:BarChart3},
+              {title:"Entenda seu desempenho",text:"Veja acertos, resultados por matéria e a nota TRI estimada nos simulados ENEM compatíveis.",Icon:BarChart3},
               {title:"Estude com estratégia",text:"Use os resultados para priorizar o conteúdo que precisa de atenção.",Icon:CalendarDays},
             ].map((step,i)=><li key={step.title} className="min-w-0 border-b border-slate-100 py-6 last:border-b-0 sm:nth-last-[-n+2]:border-b-0 lg:border-b-0 lg:pt-8 lg:pb-0"><div className="flex items-center justify-between"><span aria-hidden="true" className="text-3xl font-extrabold tracking-tight tabular-nums text-[#087E76]/55">{String(i+1).padStart(2,"0")}</span><step.Icon aria-hidden="true" className="size-5 text-[#087E76]" strokeWidth={1.8}/></div><h3 className="mt-4 text-base font-bold tracking-tight text-[#102b3b] sm:text-lg">{step.title}</h3><p className="mt-2 max-w-[28ch] text-sm leading-6 text-slate-600">{step.text}</p></li>)}
           </ol>

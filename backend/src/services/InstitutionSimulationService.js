@@ -56,6 +56,7 @@ function textQuery(query){
 function normalizeBody(input,partial=false){
  if(!input||typeof input!=="object"||Array.isArray(input))throw fail("Simulado inválido.");
  if(has(input,"requiredPlan")&&(typeof input.requiredPlan!=="string"||input.requiredPlan.trim().toUpperCase()!=="FREE"))throw fail("Simulados da instituição não possuem planos pessoais.");
+ if(input.enemYear!=null||Array.isArray(input.questions)&&input.questions.some(q=>q?.enemItemRef))throw fail("A TRI oficial é vinculada pelo acervo Vestibule.");
  const schedule=normalizeSchedule(input);
  const core=Object.fromEntries(Object.entries(input).filter(([key])=>!scheduleKeys.includes(key)));
  const data=partial&&!Object.keys(core).length?{}:normalizeSimulation(partial?core:{...core,requiredPlan:"FREE"},partial);

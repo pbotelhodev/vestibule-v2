@@ -166,6 +166,7 @@ model Simulation {
   updatedAt              DateTime @updatedAt
   timePerQuestionsSecond Int
   totalTimeSeconds       Int?
+  enemYear               Int?
   requiredPlan           Plan     @default(FREE)
   subject                Subject  @default(GERAL)
 
@@ -185,6 +186,7 @@ model Question {
   imageUrl            String?
   imageCaption        String?
   statementAfterImage String?
+  enemItemRef         String?
   imageAlt            String?
   createdAt           DateTime   @default(now())
   updatedAt           DateTime   @updatedAt

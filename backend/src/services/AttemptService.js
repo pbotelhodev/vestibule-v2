@@ -395,6 +395,7 @@ const analyzePerformance = (correction) => {
    CONSULTAR E CORRIGIR TENTATIVA
 ====================================================== */
 
+const {estimateTri}=require("./enemTri");
 const getAttemptResult = async (
   publicId,
   attemptId,
@@ -430,6 +431,7 @@ const getAttemptResult = async (
           deletedAt:true,
           reviewStatus:true,
           references: true,
+          enemYear:true,
           questions: {
             orderBy: {
               order: "asc",
@@ -441,6 +443,7 @@ const getAttemptResult = async (
               imageUrl:true,imageAlt:true,imageCaption:true,statementAfterImage:true,
               subject: true,
               topic: true,
+              enemItemRef:true,
               alternatives: {
                 select: {
                   id: true,
@@ -608,6 +611,7 @@ const getAttemptResult = async (
       durationFormatted,
     },
 
+    tri: !options.schoolOnly&&!attempt.institutionId?estimateTri(attempt.simulation.enemYear,attempt.simulation.questions.map((q,i)=>({ref:q.enemItemRef,correct:correction[i].status==="correct",correctLetter:correction[i].correctAnswer?.letter})),access.plan!=="free"):null,
     correction,
     analysis: filteredAnalysis,
   };

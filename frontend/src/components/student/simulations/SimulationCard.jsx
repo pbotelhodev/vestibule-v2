@@ -265,7 +265,7 @@ const SimulationCard = ({ simulation, studentPlan, preview = false }) => {
                     : currentTheme.subjectText,
                 ].join(" ")}
               >
-                {simulation.originCode
+                {simulation.enemYear ? "ENEM "+simulation.enemYear+" · "+(subjectLabel[subject]||"Geral") : simulation.originCode
                   ? `${simulation.originCode.toUpperCase()} · ${subjectLabel[subject] || "Geral"}`
                   : subjectLabel[subject] || "Geral"}
               </p>

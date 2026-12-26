@@ -6,6 +6,7 @@ import SimulationReferencesEditor,{normalizeEditorNotes,serializeReferenceNotes,
 import SimulationReference,{applicableReferences} from "../../components/ui/SimulationReference";
 import ImageUpload from "../../components/ui/ImageUpload";
 import MediaImage from "../../components/ui/MediaImage";
+import EnemItemPicker from "./EnemItemPicker";
 import {
   ArrowLeft,
   BookOpen,
@@ -84,6 +85,7 @@ const newQuestion = (subject) => ({
 const newForm = () => ({
   title: "",
   description: "",
+  enemYear: null,
   subject: "GERAL",
   requiredPlan: "FREE",
   timePerQuestionsSecond: 120,
@@ -112,6 +114,7 @@ function payload(form, published) {
   return {
     title: clean(form.title),
     description: optional(form.description),
+    enemYear: form.enemYear?Number(form.enemYear):null,
     subject: form.subject,
     requiredPlan: form.requiredPlan,
     timePerQuestionsSecond: Number(form.timePerQuestionsSecond),
@@ -119,6 +122,7 @@ function payload(form, published) {
     references:serializeReferenceNotes(form.references||[]),
     questions: form.questions.map((q, i) => ({
       order: i + 1,
+      ...(form.enemYear&&q.enemItemRef?{enemItemRef:q.enemItemRef}:{}),
       statement: clean(q.statement),
       subject: q.subject,
       topic: clean(q.topic),
@@ -270,7 +274,7 @@ function QuestionPreview({ question, index }) {
           </h3>
           <p className="text-xs text-slate-500">
             {subjects[question.subject] ?? question.subject}
-          </p>
+          </p>{question.enemItemRef&&<p className="text-xs font-semibold text-teal-700">TRI · ENEM {question.enemItemRef.replaceAll(":"," / ")}</p>}
         </div>
       </header>
       <p className="whitespace-pre-wrap wrap-break-word text-sm leading-6 text-slate-800">
@@ -321,6 +325,7 @@ function QuestionPreview({ question, index }) {
 function QuestionEditor({
   question,
   index,
+  enemYear,
   disabled,
   onChange,
   onRemove,
@@ -421,6 +426,7 @@ function QuestionEditor({
               />
             </Field>
           </div>
+          {enemYear&&<EnemItemPicker key={enemYear+":"+question.key} year={enemYear} question={question} disabled={disabled} onChange={onChange}/>}
           <Field label="Enunciado">
             <textarea
               rows={4}
@@ -1154,6 +1160,9 @@ const noticeBanner = notice && (
                       className={inputClass + " resize-y"}
                     />
                   </Field>
+                  <Field label="Origem da prova" hint="A TRI é calculada apenas nas questões ENEM vinculadas a parâmetros oficiais.">
+                    <Select value={form.enemYear?String(form.enemYear):"other"} disabled={locked||saving} options={{other:"Outro vestibular, concurso ou simulado próprio",2020:"ENEM 2020",2021:"ENEM 2021",2022:"ENEM 2022",2023:"ENEM 2023",2024:"ENEM 2024",2025:"ENEM 2025"}} onChange={v=>{setForm(old=>({...old,enemYear:v==="other"?null:Number(v),questions:old.questions.map(q=>({...q,enemItemRef:null,enemProofHint:""}))}));setChanged(true);}}/>
+                  </Field>
                   <Field label="Matéria">
                     <Select
                       value={form.subject}
@@ -1219,7 +1228,7 @@ const noticeBanner = notice && (
                   onClick={() =>
                     update("questions", [
                       ...form.questions,
-                      newQuestion(form.subject),
+                      {...newQuestion(form.subject),enemProofHint:form.enemYear?(form.questions.at(-1)?.enemItemRef?.split(":")[1]||form.questions.at(-1)?.enemProofHint||""):""},
                     ])
                   }
                   className={primary}
@@ -1251,6 +1260,7 @@ const noticeBanner = notice && (
                     <QuestionEditor
                       key={q.key}
                       question={q}
+                      enemYear={form.enemYear}
                       index={i}
                       total={form.questions.length}
                       disabled={locked || saving}

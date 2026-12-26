@@ -20,6 +20,7 @@ export const userPlansData = [
     features: [
       "2 tentativas mensais no total",
       "Resumo de desempenho",
+      "Nota TRI estimada nos simulados ENEM compatíveis",
       "Histórico de tentativas e resultados",
       "Perfil e meta de aprovação",
     ],
@@ -41,6 +42,7 @@ export const userPlansData = [
     features: [
       "Simulados distintos ilimitados (sem refazer)",
       "Desempenho por matéria",
+      "Análise e evolução da nota TRI estimada (ENEM)",
       "Histórico completo",
       "Comparativo mensal de evolução",
     ],

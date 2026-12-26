@@ -1,6 +1,7 @@
 const express=require("express");
 const {requireStaffRole}=require("../middlewares/staffIdentity");
 const service=require("../services/StaffSimulationService");
+const tri=require("../services/enemTri");
 const db=require("../db/prisma");
 
 function createStaffSimulationRouter(database=db, roleMiddleware=requireStaffRole) {
@@ -11,6 +12,7 @@ function createStaffSimulationRouter(database=db, roleMiddleware=requireStaffRol
     next(err);
   });
   router.get("/simulations",handle(async(req,res)=>res.json(await service.listSimulations(database,req.query,req.staff))));
+  router.get("/simulations/enem/catalog",handle(async(req,res)=>res.json({years:tri.years,...(req.query.year?{proofs:tri.proofOptions(req.query.year)}:{}),...(req.query.year&&req.query.proof?{items:tri.proofItems(req.query.year,req.query.proof)}:{})})));
   router.get("/simulations/:id",handle(async(req,res)=>res.json(await service.getSimulation(database,req.params.id))));
   router.post("/simulations",handle(async(req,res)=>res.status(201).json(await service.createSimulation(database,req.body,req.staff))));
   router.patch("/simulations/:id",handle(async(req,res)=>res.json(await service.updateSimulation(database,req.params.id,req.body,req.staff))));

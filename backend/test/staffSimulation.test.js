@@ -126,7 +126,9 @@ test("staff simulations are guarded by real ADMIN/CONTENT middleware and reject 
  const router=createStaffSimulationRouter(db,requireStaffRole);
  const gate=router.stack[0];
  assert.ok(gate.match("/simulations"));assert.ok(gate.match("/simulations/id"));
- assert.equal(router.stack.slice(1).length,10);
+ assert.equal(router.stack.slice(1).length,11);
+ assert.ok(gate.match("/simulations/enem/catalog"));
+ assert.ok(router.stack.some(layer=>layer.route?.path==="/simulations/enem/catalog"));
  const identity=createStaffIdentity(db);
  async function run(id){
    let req={get:()=>""};
