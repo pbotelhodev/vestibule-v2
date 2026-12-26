@@ -165,6 +165,7 @@ function Empty({ theme, Icon = BookOpenCheck, title, description, children }) {
 function Quota({ quota, plan, theme, expiry }) {
   const unlimited = plan !== "free";
   const remaining = quota?.remaining;
+  const monthlyRemaining=quota?.monthlyRemaining??remaining,purchased=quota?.purchasedCredits??0;
   return (
     <aside className="relative rounded-2xl border border-white bg-white/90 p-5 shadow-sm shadow-slate-900/5 backdrop-blur">
       <div className="flex items-center justify-between gap-3">
@@ -205,23 +206,23 @@ function Quota({ quota, plan, theme, expiry }) {
           <>
             <div className="flex items-center justify-between gap-2">
               <span className="text-sm text-slate-600">
-                {quota?.institutionSimulationSource&&quota.institutionSimulationSource!=="NONE"?"Tentativas pessoais restantes":"Tentativas restantes"}
+                {purchased>0?"Cota mensal restante":quota?.institutionSimulationSource&&quota.institutionSimulationSource!=="NONE"?"Tentativas pessoais restantes":"Tentativas restantes"}
               </span>
               <strong className={"text-lg tabular-nums " + theme.color}>
-                {remaining == null ? "—" : remaining + "/" + quota.limit}
+                {remaining == null ? "—" : monthlyRemaining + "/" + quota.limit}
               </strong>
             </div>
             {quota?.limit > 0 && (
               <div
                 className="mt-3 flex gap-2"
-                aria-label={remaining + " tentativas disponíveis"}
+                aria-label={monthlyRemaining + " tentativas da cota mensal disponíveis"}
               >
                 {Array.from({ length: quota.limit }, (_, index) => (
                   <span
                     key={index}
                     className={
                       "h-2 flex-1 rounded-full " +
-                      (index < remaining ? theme.bar : "bg-slate-200")
+                      (index < monthlyRemaining ? theme.bar : "bg-slate-200")
                     }
                   />
                 ))}
@@ -233,6 +234,7 @@ function Quota({ quota, plan, theme, expiry }) {
                 : "A cota é compartilhada por todos os simulados gratuitos."}{" "}
               {quota?.resetsAt && "Renova em " + dateText(quota.resetsAt) + "."}{quota?.institutionSimulationSource&&quota.institutionSimulationSource!=="NONE"&&" Os simulados disponibilizados pela escola não consomem esta cota."}
             </p>
+            {purchased>0&&<p className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-emerald-700">+{purchased} {purchased===1?"tentativa extra":"tentativas extras"}</p>}
             {remaining === 0 && (
               <Link to="/student/dashboard#tentativas-extras" className="mt-3 inline-flex items-center gap-1 text-sm font-bold text-violet-700 hover:underline">
                 Obter tentativa extra <ArrowRight className="size-4" />
@@ -1087,7 +1089,7 @@ export default function StudentDashboard() {
           </div>
           {plan === "free" ? (
             <>
-              <FreeAttemptOptions showAd quota={quota} />
+              <FreeAttemptOptions showAd quota={quota} student={student} onPurchase={()=>setRetry(n=>n+1)} />
               <HistoryCards
                 data={data}
                 theme={theme}

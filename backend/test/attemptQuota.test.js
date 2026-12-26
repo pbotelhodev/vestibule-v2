@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { monthWindow, getQuota, canAccessPlan, canRepeatSimulation, simulationAttemptAccess } = require("../src/services/attemptQuota");
+const { monthWindow, getQuota, consumePurchasedCredit, canAccessPlan, canRepeatSimulation, simulationAttemptAccess } = require("../src/services/attemptQuota");
 
 test("monthly interval changes at midnight Brasília, including year rollover", () => {
   const before = monthWindow(new Date("2027-01-01T02:59:59Z"));
@@ -12,7 +12,7 @@ test("monthly interval changes at midnight Brasília, including year rollover", 
 });
 test("free counts only its own Free submissions this month, not per simulation", async () => {
   let filter;
-  const client={attempt:{count:async args=>{filter=args.where;return 2}}};
+  const client={asaasPayment:{count:async()=>0},attempt:{count:async args=>{filter=args.where;return 2}}};
   const q=await getQuota(client,{studentId:"fixture",plan:"free"},new Date("2027-01-01T04:00:00Z"));
   assert.equal(q.remaining,0); assert.equal(q.limit,2);
   assert.equal(filter.institutionId,null);assert.equal(filter.deletedAt,null);assert.equal(filter.studentId,"fixture");assert.equal(filter.planAtAttempt,"FREE");
@@ -46,7 +46,7 @@ test("Free has two new global attempts automatically at midnight in Brasilia", a
     {studentId:"fixture",planAtAttempt:"PRO",registeredAt:new Date("2027-01-01T03:00:00Z")},
     {studentId:"other",planAtAttempt:"FREE",registeredAt:new Date("2027-01-01T03:00:00Z")},
   ];
-  const client = {attempt:{count:async ({where})=>rows.filter(row=>
+  const client = {asaasPayment:{count:async()=>0},attempt:{count:async ({where})=>rows.filter(row=>
     row.studentId === where.studentId && row.planAtAttempt === where.planAtAttempt &&
     (row.institutionId??null) === where.institutionId && row.registeredAt >= where.registeredAt.gte && row.registeredAt < where.registeredAt.lt
   ).length}};
@@ -68,3 +68,5 @@ test("institutional quota is separate and never repeats",()=>{
  assert.equal(simulationAttemptAccess({...data,plan:"premium",count:1}).blockedReason,"ALREADY_COMPLETED");
  assert.equal(simulationAttemptAccess({...data,entitlement:{allowed:false}}).blockedReason,"NOT_AVAILABLE");
 });
+
+test("paid attempt balance remains independent of monthly quota and consumes once",async()=>{let count=2,consumed=null;const client={attempt:{count:async({where})=>{assert.equal(where.purchasedCredit,false);return count;}},asaasPayment:{count:async({where})=>{assert.equal(where.order.billing,"one_time");assert.equal(where.order.accountId,"fixture");return consumed?0:1;},findFirst:async()=>consumed?null:{id:"p"},updateMany:async({data})=>{consumed=data.consumedAttemptId;return {count:1};}}};const access={studentId:"fixture",plan:"free"};let q=await getQuota(client,access);assert.equal(q.monthlyRemaining,0);assert.equal(q.remaining,1);assert.equal(q.purchasedCredits,1);count=0;q=await getQuota(client,access);assert.equal(q.remaining,3);assert(await consumePurchasedCredit(client,"fixture","a1"));assert.equal(await consumePurchasedCredit(client,"fixture","a2"),false);assert.equal((await getQuota(client,access)).purchasedCredits,0);});

@@ -7,8 +7,10 @@ export const paymentOrderStatus = order => String(order?.status || "").toUpperCa
 export const paymentOrderConfirmed = order => ["PAID","CONFIRMED","RECEIVED","COMPLETED"].includes(paymentOrderStatus(order));
 export const paymentOrderEnded = order => ["CANCELED","CANCELLED","EXPIRED","REFUNDED","FAILED","DECLINED"].includes(paymentOrderStatus(order));
 export const paymentOrderPending = order => Boolean(order?.id) && !paymentOrderConfirmed(order) && !paymentOrderEnded(order);
-export function resumeCheckoutOrder(list,plan,billing,method) {
-  return list.find(item=>paymentOrderPending(item)&&item.plan===plan.toLowerCase()&&item.billing===billing&&item.paymentMethod===method) || list.find(paymentOrderPending) || null;
+export const checkoutProduct = order => order?.product === "attempt" ? "attempt" : "subscription";
+export function resumeCheckoutOrder(list,plan,billing,method,product="subscription") {
+  const open=list.filter(item=>checkoutProduct(item)===product&&paymentOrderPending(item));
+  return open.find(item=>item.plan===plan.toLowerCase()&&item.billing===billing&&item.paymentMethod===method) || open[0] || null;
 }
 export const checkoutPath = (plan, billing, method, intent) => {
   if (!["pro", "premium"].includes(plan)) return null;

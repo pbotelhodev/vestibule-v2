@@ -65,6 +65,7 @@ test("catalog and direct question endpoint use the same institution scope",async
   findUnique:async q=>{calls.push(["exam",q]);return {questions:[]};},
  };
  db.attempt={count:async()=>0};
+ db.asaasPayment={count:async()=>0};
  await findSimulationCatalog(db,student);
  assert.deepEqual(calls.find(x=>x[0]==="catalog")[1].where.OR,[{ownerInstitutionId:"institution-1"},{ownerInstitutionId:null,institutions:{some:{institutionId:"institution-1"}}}]);
  assert.equal(await findSimulationExam("unassigned",student,db),null);

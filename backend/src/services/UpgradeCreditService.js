@@ -13,7 +13,7 @@ async function resolveUpgradeCredit(db,student,now=new Date()){
  if(singleCredit===null){
   const manual=student.planStartedAt==null&&student.planExpiresAt==null&&student.planPaidCents==null;
   if(!manual)return null;
-  const paid=await db.billingInvoice.count({where:{accountId:student.id,status:"CONFIRMED"}});
+  const paid=await db.billingInvoice.count({where:{accountId:student.id,status:"CONFIRMED",OR:[{billing:null},{billing:{not:"one_time"}}]}});
   return paid===0?0:null;
  }
  let term=student,total=0;

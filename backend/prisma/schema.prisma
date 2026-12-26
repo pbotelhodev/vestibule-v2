@@ -226,6 +226,7 @@ model Attempt {
   registeredAt   DateTime @default(now())
   deletedAt      DateTime?
   planAtAttempt  Plan?
+  purchasedCredit Boolean @default(false)
   institutionId String?
   institution Student? @relation("InstitutionAttempts", fields:[institutionId], references:[id], onDelete:Restrict)
 
@@ -994,6 +995,7 @@ model AsaasPayment {
   termStart DateTime?
   termEnd DateTime?
   previousTerm Json?
+  consumedAttemptId String? @unique
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@index([orderId,createdAt])

@@ -2,7 +2,7 @@ const {timingSafeEqual}=require("node:crypto");
 const API="https://api-sandbox.asaas.com/v3";
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
 const credentials=env=>env.ASAAS_ENV==="sandbox"&&typeof env.ASAAS_API_KEY==="string"&&/^(\$aact_hmlg_|sandbox)/i.test(env.ASAAS_API_KEY)&&env.ASAAS_WEBHOOK_TOKEN?.length>=32;
-const allowlisted=(studentId,env=process.env)=>String(env.ASAAS_SANDBOX_TEST_ACCOUNT_IDS||"").split(",").map(s=>s.trim()).includes(studentId);
+const allowlisted=(studentId,env=process.env)=>typeof studentId==="string"&&studentId.length>0&&env.ASAAS_ENV==="sandbox"&&(env.ASAAS_SANDBOX_ALL_ACCOUNTS==="true"||String(env.ASAAS_SANDBOX_TEST_ACCOUNT_IDS||"").split(",").map(s=>s.trim()).includes(studentId));
 function config(studentId,env=process.env){
  const enabled=Boolean(credentials(env)&&env.ASAAS_WEBHOOK_READY==="true"&&allowlisted(studentId,env));
  return {enabled,environment:"sandbox",pix:enabled,card:enabled,pixAutomatic:enabled&&env.ASAAS_PIX_AUTOMATIC_ENABLED==="true"};

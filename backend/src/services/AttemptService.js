@@ -3,7 +3,7 @@ const { effectivePlan } = require("./subscriptionPeriod");
 const {institutionSimulationPolicy,schoolOnlyPolicy,personalOnlyPolicy,simulationEntitlement}=require("./institutionContract");
 const {scopeFor,linkageSelect}=require("./SimulationService");
 const db = require("../db/prisma");
-const { canAccessPlan, canRepeatSimulation, getQuota, simulationAttemptAccess } = require("./attemptQuota");
+const { canAccessPlan, canRepeatSimulation, getQuota, consumePurchasedCredit, simulationAttemptAccess } = require("./attemptQuota");
 
 /* ======================================================
    CONFIGURAÇÕES
@@ -200,6 +200,7 @@ const createAttempt = async (publicId, data, authenticatedStudent, database=db, 
             throw createError("Você já utilizou as 2 tentativas Free deste mês. Novos simulados serão liberados no próximo mês.", 403);
           }
 
+          const usesPurchasedCredit=!schoolAttempt&&!quota.unlimited&&quota.monthlyRemaining===0;
           const attempt = await tx.attempt.create({
             data: {
               studentId: access.studentId,
@@ -209,6 +210,7 @@ const createAttempt = async (publicId, data, authenticatedStudent, database=db, 
               finishedReason:verifiedWindow?.finishedReason??finishReason,
               registeredAt,
               planAtAttempt: access.plan.toUpperCase(),
+              purchasedCredit:usesPurchasedCredit,
               institutionId:currentEntitlement.institutionId,
               answers: {
                 create: answers,
@@ -221,13 +223,17 @@ const createAttempt = async (publicId, data, authenticatedStudent, database=db, 
             },
           });
 
+          if(usesPurchasedCredit&&!(await consumePurchasedCredit(tx,access.studentId,attempt.id)))throw createError("Crédito indisponível. Atualize e tente novamente.",409);
           return {
             attemptId: attempt.id,
             simulationId: attempt.simulationId,
             finishedAt: attempt.finishedAt,
             institutional:schoolAttempt,
             consumesPersonalCredit:!schoolAttempt&&!quota.unlimited,
-            attemptsUsed: quota.unlimited ? null : quota.used + (schoolAttempt?0:1),
+            attemptsUsed: quota.unlimited ? null : quota.used + (schoolAttempt||usesPurchasedCredit?0:1),
+            purchasedCreditUsed:usesPurchasedCredit,
+            purchasedCredits:quota.unlimited?null:quota.purchasedCredits-(usesPurchasedCredit?1:0),
+            monthlyRemaining:quota.unlimited?null:quota.monthlyRemaining-(schoolAttempt||usesPurchasedCredit?0:1),
             attemptsLimit: quota.limit,
             unlimited: quota.unlimited,
             remaining: quota.unlimited ? null : quota.remaining - (schoolAttempt?0:1),

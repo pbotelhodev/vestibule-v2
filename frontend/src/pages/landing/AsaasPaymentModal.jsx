@@ -1,11 +1,11 @@
 import BrandLoading from "../../components/ui/Loading";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, createElement } from "react";
 import { ArrowRight, CheckCircle2, Copy, CreditCard, LoaderCircle, LockKeyhole, QrCode, RefreshCw, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import api from "../../services/api";
 import { digitsOnly } from "../../services/formatters";
 import { money } from "../../services/pricing";
-import { sandboxPaymentAllowed, paymentOrderStatus as statusOf, paymentOrderConfirmed as confirmed, paymentOrderEnded as ended, paymentOrderPending as pending, resumeCheckoutOrder } from "../../services/checkout";
+import { sandboxPaymentAllowed, paymentOrderStatus as statusOf, paymentOrderConfirmed as confirmed, paymentOrderEnded as ended, paymentOrderPending as pending, resumeCheckoutOrder, checkoutProduct } from "../../services/checkout";
 
 const action="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#087E76] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#076961] disabled:cursor-not-allowed disabled:opacity-50";
 const secondary="inline-flex min-h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-teal-800 hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-50";
@@ -16,7 +16,8 @@ const fmtTaxId=value=>{const d=digitsOnly(value).slice(0,11);return d.replace(/^
 const qrSource=image=>{const value=String(image||"").replace(/^data:image\/png;base64,/,"");return value.length<=300000&&/^[A-Za-z0-9+/=]+$/.test(value)?"data:image/png;base64,"+value:"";};
 function currentOrders(result){return Array.isArray(result)?result:Array.isArray(result?.items)?result.items:Array.isArray(result?.orders)?result.orders:[];}
 
-function PaymentReceipt({order,actionClass}){
+function PaymentReceipt({order,actionClass,onContinue}){
+ const attempt=checkoutProduct(order)==="attempt";
  const plan=order.plan==="premium"?"Premium":"Pro";
  const billing=order.billing==="annual"?"Anual":"Mensal";
  const method=order.paymentMethod==="card"?"Cartão de crédito":order.paymentMethod==="pix_automatic"?"Pix Automático":"Pix";
@@ -26,29 +27,30 @@ function PaymentReceipt({order,actionClass}){
    <div className="bg-gradient-to-b from-teal-50 to-white px-5 pb-5 pt-6 text-center">
     <div className="mx-auto grid size-14 place-items-center rounded-full bg-teal-100 text-teal-700 ring-4 ring-white"><CheckCircle2 size={29}/></div>
     <h3 className="mt-4 text-xl font-bold tracking-tight text-slate-900">Pagamento confirmado!</h3>
-    <p className="mt-1 text-sm text-slate-500">Tudo certo com sua assinatura.</p>
+    <p className="mt-1 text-sm text-slate-500">{attempt?"Sua tentativa extra foi liberada.":"Tudo certo com sua assinatura."}</p>
     <p className="mt-4 text-3xl font-extrabold tracking-tight text-teal-800">{money(order.amountCents/100)}</p>
     <p className="mt-1 text-xs font-semibold uppercase tracking-wider text-slate-500">Valor confirmado</p>
    </div>
    <div className="relative border-t border-dashed border-slate-300 px-5 py-4">
     <span aria-hidden="true" className="absolute -left-3 -top-3 size-6 rounded-full border border-slate-200 bg-slate-50"/><span aria-hidden="true" className="absolute -right-3 -top-3 size-6 rounded-full border border-slate-200 bg-slate-50"/>
     <dl className="space-y-3 text-sm">
-     {[["Plano","Vestibule "+plan],["Periodicidade",billing],["Pagamento",method],...(order.installmentCount>1?[["Parcelamento",order.installmentCount+"x de "+money(Math.floor(order.amountCents/order.installmentCount)/100)+(order.amountCents%order.installmentCount?" (última ajustada)":"")]]:[]),["Pedido emitido em",issued]].map(([label,value])=><div key={label} className="flex justify-between gap-3"><dt className="text-slate-500">{label}</dt><dd className="text-right font-semibold text-slate-800">{value}</dd></div>)}
+     {[...(attempt?[["Produto","1 tentativa extra"],["Cobrança","Pagamento único"]]:[["Plano","Vestibule "+plan],["Periodicidade",billing]]),["Pagamento",method],...(order.installmentCount>1?[["Parcelamento",order.installmentCount+"x de "+money(Math.floor(order.amountCents/order.installmentCount)/100)+(order.amountCents%order.installmentCount?" (última ajustada)":"")]]:[]),["Pedido emitido em",issued]].map(([label,value])=><div key={label} className="flex justify-between gap-3"><dt className="text-slate-500">{label}</dt><dd className="text-right font-semibold text-slate-800">{value}</dd></div>)}
      <div className="border-t border-dashed border-slate-200 pt-3"><dt className="text-xs text-slate-500">Protocolo do pedido</dt><dd className="mt-1 break-all font-mono text-xs font-semibold text-slate-700">{order.id}</dd></div>
     </dl>
    </div>
-   <div className="border-t border-slate-100 bg-slate-50 px-5 py-3 text-center text-xs leading-5 text-slate-500">Vestibule · Comprovante de assinatura</div>
+   <div className="border-t border-slate-100 bg-slate-50 px-5 py-3 text-center text-xs leading-5 text-slate-500">Vestibule · {attempt?"Comprovante de compra":"Comprovante de assinatura"}</div>
   </div>
-  <Link to="/portal" className={actionClass}>Acessar plataforma <ArrowRight size={16}/></Link>
+  {attempt?<button type="button" onClick={onContinue} className={actionClass}>Continuar estudando <ArrowRight size={16}/></button>:<Link to="/portal" className={actionClass}>Acessar plataforma <ArrowRight size={16}/></Link>}
  </div>;
 }
-export default function AsaasPaymentModal({open,onClose,plan,method,pricing,mode,upgradeQuote,requestedCoupon,returnOrderId,payerNameDefault=""}){
+export default function AsaasPaymentModal({open,onClose,plan,method,pricing,mode,upgradeQuote,requestedCoupon,returnOrderId,payerNameDefault="",product="subscription",onMethodChange}){
+ const attempt=product==="attempt";
  const dialog=useRef(null),inflight=useRef(false),key=useRef(null);
  const [savedDocument,setSavedDocument]=useState(null),[useSavedCpf,setUseSavedCpf]=useState(false),[saveBillingCpf,setSaveBillingCpf]=useState(false),[cardNumber,setCardNumber]=useState(""),[expiryMonth,setExpiryMonth]=useState(""),[expiryYear,setExpiryYear]=useState(""),[ccv,setCcv]=useState(""),[installmentCount,setInstallmentCount]=useState(1),[autoPix,setAutoPix]=useState(false),[config,setConfig]=useState(null),[ordersReady,setOrdersReady]=useState(false),[configError,setConfigError]=useState(""),[order,setOrder]=useState(null),[previousRecurrence,setPreviousRecurrence]=useState(null),[payerName,setPayerName]=useState(payerNameDefault),[taxId,setTaxId]=useState(""),[consent,setConsent]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(""),[copied,setCopied]=useState(false),[revision,setRevision]=useState(0);
  const [savedCardInfo,setSavedCardInfo]=useState(null),[useSavedCard,setUseSavedCard]=useState(false),[saveCard,setSaveCard]=useState(false),[verification,setVerification]=useState(""),[codeSent,setCodeSent]=useState(false),[cardActionBusy,setCardActionBusy]=useState(false);
  const selectedCard=useSavedCard?savedCardInfo?.card:null;
  const [replacePremium,setReplacePremium]=useState(false);
- const billing=pricing.annual?"annual":"monthly",paymentMethod=method==="card"?"card":billing==="monthly"&&autoPix&&config?.pixAutomatic?"pix_automatic":"pix",recurring=billing==="monthly"&&paymentMethod!=="pix",annualUpgrade=mode==="upgrade"&&pricing.annual;
+ const billing=attempt?"one_time":pricing.annual?"annual":"monthly",paymentMethod=method==="card"?"card":billing==="monthly"&&autoPix&&config?.pixAutomatic?"pix_automatic":"pix",recurring=billing==="monthly"&&paymentMethod!=="pix",annualUpgrade=mode==="upgrade"&&pricing.annual;
  const estimate=annualUpgrade?upgradeQuote?.totalDue:null;
  const document=digitsOnly(taxId),matchedMethod=sandboxPaymentAllowed(config,paymentMethod);
  const validCard=["4539656048392220","5263837253278275","4444444444444444","5184019740373151","4916561358240741"].includes(digitsOnly(cardNumber))&&/^(0[1-9]|1[0-2])$/.test(expiryMonth)&&/^20\d{2}$/.test(expiryYear)&&/^\d{3}$/.test(ccv)&&(document.length===11&&!/^([0-9])\1+$/.test(document)||useSavedCpf&&savedDocument?.saved);
@@ -68,14 +70,14 @@ export default function AsaasPaymentModal({open,onClose,plan,method,pricing,mode
   api.get(providerPath+"/config").then(async({data})=>{
    if(!active)return;setConfig(data);
    if(returnOrderId){
-    try{const {data:returned}=await api.get(providerPath+"/orders/"+encodeURIComponent(returnOrderId));if(!active)return;if(returned?.id!==returnOrderId||returned?.plan!==plan.toLowerCase()||!["annual","monthly"].includes(returned.billing)||!["pix","pix_automatic","card"].includes(returned.paymentMethod)){setConfigError("Este pedido não corresponde ao plano ou à forma de pagamento selecionada. Volte à assinatura para conferir os dados.");return;}setOrder(returned);setOrdersReady(true);}catch(error){if(active)setConfigError(errorText(error));}
+    try{const {data:returned}=await api.get(providerPath+"/orders/"+encodeURIComponent(returnOrderId));if(!active)return;if(returned?.id!==returnOrderId||checkoutProduct(returned)!==product||returned?.plan!==plan.toLowerCase()||!(attempt?["one_time"]:["annual","monthly"]).includes(returned.billing)||!["pix","pix_automatic","card"].includes(returned.paymentMethod)){setConfigError("Este pedido não corresponde ao plano ou à forma de pagamento selecionada. Confira os dados antes de continuar.");return;}setOrder(returned);setOrdersReady(true);}catch(error){if(active)setConfigError(errorText(error));}
     return;
    }
-   if(data?.enabled){try{const {data:existing}=await api.get(providerPath+"/orders");if(!active)return;const list=currentOrders(existing);const found=resumeCheckoutOrder(list,plan,billing,paymentMethod);const previous=list.find(item=>confirmed(item)&&item.recurring&&["PENDING","ACTIVE"].includes(item.recurrenceStatus));setPreviousRecurrence(previous||null);setOrder(found);setOrdersReady(true);}catch{if(active)setConfigError("Não foi possível conferir os pedidos anteriores. Tente novamente antes de criar uma cobrança.");}}
+   if(data?.enabled){try{const {data:existing}=await api.get(providerPath+"/orders");if(!active)return;const list=currentOrders(existing);const found=resumeCheckoutOrder(list,plan,billing,paymentMethod,product);const previous=attempt?null:list.find(item=>checkoutProduct(item)==="subscription"&&confirmed(item)&&item.recurring&&["PENDING","ACTIVE"].includes(item.recurrenceStatus));setPreviousRecurrence(previous||null);setOrder(found);setOrdersReady(true);}catch{if(active)setConfigError("Não foi possível conferir os pedidos anteriores. Tente novamente antes de criar uma cobrança.");}}
    else setOrdersReady(true);
   }).catch(()=>{if(active){setConfig(null);setConfigError("Não foi possível verificar a disponibilidade do pagamento.");}});
   return()=>{active=false;};
- },[open,revision,plan,billing,paymentMethod,returnOrderId]);
+ },[open,revision,plan,billing,paymentMethod,returnOrderId,product,attempt]);
  useEffect(()=>{
   if(!open||!orderId||!orderPending)return;
   let active=true,checking=false;
@@ -95,8 +97,8 @@ export default function AsaasPaymentModal({open,onClose,plan,method,pricing,mode
   if(!key.current)key.current=crypto.randomUUID();
   try{
    if(previousRecurrence){const {data:closed}=await api.post(providerPath+"/orders/"+encodeURIComponent(previousRecurrence.id)+"/cancel");if(closed?.id!==previousRecurrence.id||closed.recurrenceStatus!=="CANCELED")throw Error("Não foi possível encerrar a renovação anterior.");setPreviousRecurrence(null);}
-   const {data}=await api.post(providerPath+"/orders",{plan:plan.toLowerCase(),billing,paymentMethod,installmentCount:billing==="annual"&&paymentMethod==="card"?installmentCount:1,expectedAmountCents:Math.round(displayTotal*100),code:pricing.couponCode||requestedCoupon||undefined,idempotencyKey:key.current,payerName:payerName.trim(),...(useSavedCpf?{useSavedCpf:true}:{cpfCnpj:document,...(saveBillingCpf?{saveBillingCpf:true}:{})}),...(paymentMethod==="card"?(selectedCard?{savedCardId:selectedCard.id,savedCardVerification:verification}:{sandboxCard:{number:digitsOnly(cardNumber),expiryMonth,expiryYear,ccv},...(saveCard?{saveCard:true}:{})}):{}),...(recurring?{consentRecurring:consent}:{}),...(mode==="downgrade"?{replacePremium}: {})});
-   if(!data?.id)throw Error("Resposta de pagamento inválida.");
+   const {data}=await api.post(providerPath+"/orders",{...(attempt?{product:"attempt"}:{plan:plan.toLowerCase()}),billing,paymentMethod,installmentCount:billing==="annual"&&paymentMethod==="card"?installmentCount:1,expectedAmountCents:Math.round(displayTotal*100),...(attempt?{}:{code:pricing.couponCode||requestedCoupon||undefined}),idempotencyKey:key.current,payerName:payerName.trim(),...(useSavedCpf?{useSavedCpf:true}:{cpfCnpj:document,...(saveBillingCpf?{saveBillingCpf:true}:{})}),...(paymentMethod==="card"?(selectedCard?{savedCardId:selectedCard.id,savedCardVerification:verification}:{sandboxCard:{number:digitsOnly(cardNumber),expiryMonth,expiryYear,ccv},...(saveCard?{saveCard:true}:{})}):{}),...(recurring?{consentRecurring:consent}:{}),...(mode==="downgrade"?{replacePremium}: {})});
+   if(!data?.id||checkoutProduct(data)!==product)throw Error("Resposta de pagamento inválida.");
    setOrder(data);setCopied(false);setCardNumber("");setExpiryMonth("");setExpiryYear("");setCcv("");setVerification("");
   }catch(error){setError(errorText(error));}
   finally{inflight.current=false;setBusy(false);}
@@ -106,22 +108,24 @@ export default function AsaasPaymentModal({open,onClose,plan,method,pricing,mode
  async function cancel(){if(!orderId||busy||!window.confirm(confirmed(order)&&order.recurring?"Cancelar a renovação automática? O período já pago será preservado.":"Cancelar este pedido de pagamento?"))return;setBusy(true);setError("");try{const {data}=await api.post(providerPath+"/orders/"+encodeURIComponent(orderId)+"/cancel");if(data?.id===orderId)setOrder(data);else await refresh();}catch(error){setError(errorText(error));}finally{setBusy(false);}}
  async function copy(){try{await navigator.clipboard.writeText(payload);setCopied(true);}catch{setError("Selecione o código Pix e copie manualmente.");}}
  function newOrder(){setOrder(null);key.current=null;setError("");setCopied(false);}
- function closeCurrent(){dialog.current?.close();}
- function handleClose(){setReplacePremium(false);const settled=confirmed(order);if(settled||ended(order))newOrder();else if(order?.id)key.current=null;onClose(settled);}
- return <dialog ref={dialog} onClose={handleClose} aria-labelledby="payment-modal-title" className="m-auto max-h-[92dvh] w-[calc(100%-2rem)] max-w-md overflow-auto rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/55">
+ function closeCurrent(){if(attempt&&busy)return;dialog.current?.close();}
+ function handleClose(){setReplacePremium(false);const settled=confirmed(order);if(settled||ended(order))newOrder();else if(order?.id)key.current=null;onClose(settled,{pending:pending(order),orderId:order?.id??null});}
+ return <dialog ref={dialog} onClose={handleClose} onCancel={event=>{if(attempt&&busy)event.preventDefault();}} aria-labelledby="payment-modal-title" className="m-auto max-h-[92dvh] w-[calc(100%-2rem)] max-w-md overflow-auto rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/55">
   <header className="flex items-start justify-between gap-3 bg-[#073D3B] p-5 text-white">
-   <div className="min-w-0"><p className="text-xs font-semibold text-[#9DEBDD]">Vestibule {order?.plan?order.plan[0].toUpperCase()+order.plan.slice(1):plan} · {(order?.billing||billing)==="annual"?"Anual":"Mensal"}</p><h2 id="payment-modal-title" className="mt-1.5 text-xl font-bold">{confirmed(order)?"Comprovante":effectiveMethod==="card"?"Pagar com cartão":effectiveMethod==="pix_automatic"?"Autorizar Pix Automático":"Pagar com Pix"}</h2>
+   <div className="min-w-0"><p className="text-xs font-semibold text-[#9DEBDD]">{attempt?"Vestibule · 1 tentativa extra": "Vestibule "+(order?.plan?order.plan[0].toUpperCase()+order.plan.slice(1):plan)+" · "+((order?.billing||billing)==="annual"?"Anual":"Mensal")}</p><h2 id="payment-modal-title" className="mt-1.5 text-xl font-bold">{confirmed(order)?"Comprovante":effectiveMethod==="card"?"Pagar com cartão":effectiveMethod==="pix_automatic"?"Autorizar Pix Automático":"Pagar com Pix"}</h2>
     {!confirmed(order)&&annualUpgrade&&upgradeQuote&&upgradeQuote.totalDue<pricing.total+(pricing.couponDiscount||0)&&<p className="mt-2 text-sm text-teal-100/75">Preço anual <del className="ml-1">{money(pricing.total+(pricing.couponDiscount||0))}</del></p>}
-    {!confirmed(order)&&<p className="mt-2 text-3xl font-extrabold tracking-tight">{displayTotal==null?"Total a confirmar":money(displayTotal)} {displayTotal!=null&&<span className="text-sm font-normal text-teal-100/75">{(order?.billing||billing)==="annual"?"/ano":"/mês"}</span>}</p>}
+    {!confirmed(order)&&<p className="mt-2 text-3xl font-extrabold tracking-tight">{displayTotal==null?"Total a confirmar":money(displayTotal)} {displayTotal!=null&&<span className="text-sm font-normal text-teal-100/75">{attempt?" · à vista":(order?.billing||billing)==="annual"?"/ano":"/mês"}</span>}</p>}
    </div><button type="button" aria-label="Fechar pagamento" onClick={closeCurrent} className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-white hover:bg-white/10"><X size={21}/></button>
   </header>
   <div className="space-y-4 p-5">
+   {attempt&&!order&&config&&<div className="grid grid-cols-2 gap-2" aria-label="Forma de pagamento">{[["pix",QrCode,"Pix"],["card",CreditCard,"Cartão à vista"]].map(([id,Icon,label])=><button key={id} type="button" aria-pressed={method===id} disabled={busy||!!key.current||!sandboxPaymentAllowed(config,id)} onClick={()=>onMethodChange?.(id)} className={"flex min-h-12 cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 "+(method===id?"border-teal-600 bg-teal-50 text-teal-800":"border-slate-200 bg-white text-slate-600 hover:border-teal-300")}>{createElement(Icon,{size:17})}{label}</button>)}</div>}
+   {attempt&&!order&&<p className="text-xs leading-5 text-slate-500">Compra única de 1 tentativa extra. Sem renovação automática.</p>}
    {pricing.couponDiscount>0&&<p className="text-sm font-semibold text-teal-800">Cupom {pricing.couponCode}: desconto de {money(pricing.couponDiscount)} incluído.</p>}
    {annualUpgrade&&!upgradeQuote?.confirmed&&<p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">O crédito depende do histórico de pagamentos. Se o saldo não for validado, por exemplo após renovações antecipadas, procure o suporte antes de gerar uma cobrança.</p>}
    {mode==="renew"&&billing==="annual"&&<p className="text-xs leading-5 text-slate-600">A renovação anual acrescenta 12 meses ao fim do período já pago.</p>}
 
    {annualUpgrade&&upgradeQuote?.confirmed&&upgradeQuote.totalDue===0&&<p className="rounded-xl border border-teal-100 bg-teal-50 p-3 text-xs leading-5 text-teal-900">Seu saldo cobre o upgrade. Entre em contato com o suporte para validá-lo, sem gerar outra cobrança.</p>}
-   {configError?<><p role="alert" className="text-sm text-rose-700">{configError}</p><button className={secondary} type="button" onClick={()=>setRevision(n=>n+1)}>Tentar novamente</button></>:(!config||!ordersReady)?<BrandLoading inline compact label="Verificando pagamento…" />:!matchedMethod&&!order?<p role="status" className="flex gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm leading-6 text-slate-600"><LockKeyhole className="mt-0.5 size-4 shrink-0 text-teal-700"/>Esta forma de pagamento não está disponível para esta conta no momento. Nenhuma cobrança foi realizada.</p>:confirmed(order)?<PaymentReceipt order={order} actionClass={action}/>:ended(order)?<div className="rounded-xl border border-slate-200 bg-slate-50 p-4"><p className="font-bold">Pedido encerrado</p><p className="mt-2 text-sm leading-6 text-slate-600">Este pedido não confirma uma nova assinatura.</p><button type="button" className={secondary+" mt-3"} onClick={newOrder}>Gerar novo pedido</button></div>:orderPending?<div className="space-y-3">
+   {configError?<><p role="alert" className="text-sm text-rose-700">{configError}</p><button className={secondary} type="button" onClick={()=>setRevision(n=>n+1)}>Tentar novamente</button></>:(!config||!ordersReady)?<BrandLoading inline compact label="Verificando pagamento…" />:!matchedMethod&&!order?<p role="status" className="flex gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm leading-6 text-slate-600"><LockKeyhole className="mt-0.5 size-4 shrink-0 text-teal-700"/>Esta forma de pagamento não está disponível para esta conta no momento. Nenhuma cobrança foi realizada.</p>:confirmed(order)?<PaymentReceipt order={order} actionClass={action} onContinue={closeCurrent}/>:ended(order)?<div className="rounded-xl border border-slate-200 bg-slate-50 p-4"><p className="font-bold">Pedido encerrado</p><p className="mt-2 text-sm leading-6 text-slate-600">{attempt?"Nenhum crédito foi liberado por este pedido.":"Este pedido não confirma uma nova assinatura."}</p><button type="button" className={secondary+" mt-3"} onClick={newOrder}>Gerar novo pedido</button></div>:orderPending?<div className="space-y-3">
     <div role="status" className="rounded-xl border border-teal-100 bg-teal-50 p-4 text-teal-900"><BrandLoading inline compact label={statusOf(order)==="REVIEW"?"Verificando pagamento":"Aguardando confirmação"}/><p className="mt-1 text-center text-xs leading-5">Seu pedido está em processamento. Não é necessário pagar novamente.</p></div>
     {effectiveMethod==="card"?<><p className="text-sm leading-6 text-slate-600">Estamos processando seu pagamento. Você pode acompanhar a confirmação nesta tela.</p>{order.legacyHosted?<p role="alert" className="rounded-xl bg-slate-50 p-3 text-sm leading-6 text-slate-700">Este pedido utiliza um fluxo de cartão anterior. Se ainda não pagou, cancele o pedido e gere outro. Se já pagou, atualize seu status antes de continuar.</p>:<p className="text-sm text-slate-600">A confirmação chegará automaticamente.</p>}</>:<>
      <p className="text-sm leading-6 text-slate-600">{effectiveMethod==="pix_automatic"&&effectiveRecurring?"Use o QR Code para autorizar a cobrança mensal.":"Leia o QR Code ou copie e cole o código Pix."}</p>
@@ -146,8 +150,8 @@ export default function AsaasPaymentModal({open,onClose,plan,method,pricing,mode
     <button type="submit" className={action} disabled={!createAllowed||busy||cardActionBusy||!open||mode==="downgrade"&&!replacePremium||paymentMethod==="card"&&!verificationReady}>{busy?"Processando…":paymentMethod==="card"?"Confirmar pagamento":recurring?"Gerar autorização Pix":"Gerar Pix"}{paymentMethod==="card"?<CreditCard size={16}/>:<QrCode size={16}/>}</button>
    </form>}
    {error&&<p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
-   <p className="flex items-start gap-2 text-xs leading-5 text-slate-500"><LockKeyhole className="mt-0.5 size-4 shrink-0 text-teal-700"/>{confirmed(order)?"Sua assinatura foi confirmada.":"Seu acesso será liberado após a confirmação do pagamento."}</p>
-   {!confirmed(order)&&<button type="button" onClick={closeCurrent} className="min-h-10 w-full cursor-pointer rounded-xl px-4 text-sm font-bold text-teal-800 hover:bg-teal-50">Voltar à assinatura</button>}
+   <p className="flex items-start gap-2 text-xs leading-5 text-slate-500"><LockKeyhole className="mt-0.5 size-4 shrink-0 text-teal-700"/>{confirmed(order)?attempt?"Sua tentativa extra foi liberada.":"Sua assinatura foi confirmada.":attempt?"Sua tentativa será liberada após a confirmação do pagamento.":"Seu acesso será liberado após a confirmação do pagamento."}</p>
+   {!confirmed(order)&&<button type="button" onClick={closeCurrent} className="min-h-10 w-full cursor-pointer rounded-xl px-4 text-sm font-bold text-teal-800 hover:bg-teal-50">{attempt?"Voltar":"Voltar à assinatura"}</button>}
   </div>
  </dialog>;
 }

@@ -8,7 +8,7 @@ const {enqueueWebhook,drainWebhookQueue,reconcileOrder}=require("../services/Asa
 const db=()=>require("../db/prisma");
 const limit=rateLimit({windowMs:15*60*1000,limit:12,standardHeaders:"draft-7",legacyHeaders:false,keyGenerator:req=>req.user.id,message:{message:"Muitas operações. Aguarde alguns minutos."}});
 const handle=(fn,status=200)=>async(req,res,next)=>{res.set("Cache-Control","no-store");try{res.status(status).json(await fn(req));}catch(error){if(error.status||error.statusCode)return res.status(error.status||error.statusCode).json({message:error.message});next(error);}};
-router.get("/config",identity,handle(req=>provider.config(req.user.id)));
+router.get("/config",identity,handle(req=>provider.config(req.user.accountScope==="PERSONAL"&&req.user.role==="STUDENT"&&req.user.status==="ACTIVE"?req.user.id:null)));
 router.get("/saved-card",identity,handle(async req=>{const data=await savedCards.getOwn(db(),req.user);return {...data,verification:data.card?await verifyCard.method(db(),req.user):null};}));
 router.delete("/saved-card",identity,limit,handle(req=>savedCards.removeOwn(db(),req.user)));
 router.post("/saved-card/code",identity,limit,handle(req=>verifyCard.requestCode(db(),req.user,req.sessionId,req.body?.cardId)));

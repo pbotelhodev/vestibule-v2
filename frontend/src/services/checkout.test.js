@@ -86,3 +86,12 @@ test("fresh checkout ignores old receipts, resumes unresolved orders and preserv
  assert.equal(resumeCheckoutOrder([receipt,{...open,status:"FAILED"},{...review,status:"REFUNDED"}],"Pro","annual","card"),null);
  assert.equal(shouldPreserveCheckout("/checkout/pro?order=0123456789abcdef0123456789abcdef"),true);
 });
+
+test("attempt checkout resumes only credits and subscriptions never reuse credit orders",()=>{
+ const credit={id:"credit",product:"attempt",plan:"free",billing:"one_time",paymentMethod:"pix",status:"OPEN"};
+ const subscription={id:"subscription",product:"subscription",plan:"pro",billing:"annual",paymentMethod:"card",status:"OPEN"};
+ assert.equal(resumeCheckoutOrder([credit,subscription],"pro","annual","card"),subscription);
+ assert.equal(resumeCheckoutOrder([credit],"pro","annual","card"),null);
+ assert.equal(resumeCheckoutOrder([subscription,credit],"free","one_time","card","attempt"),credit);
+ assert.equal(resumeCheckoutOrder([subscription,{...credit,status:"CONFIRMED"}],"free","one_time","pix","attempt"),null);
+});

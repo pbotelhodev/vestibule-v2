@@ -356,3 +356,25 @@ test("a new Premium term or previously consumed consent cannot be downgraded by 
  await f.db.asaasOrder.update({data:{premiumReplacementConsumedAt:now}});
  await assert.rejects(()=>wh.applyPayment(f.db,f.order,p,now,env),{status:409});assert.equal(f.student.planActive,"PREMIUM");
 });
+
+test("extra attempt fixed price, no subscription effects, duplicate and refund safety",async()=>{const credit={...input,product:"attempt",plan:"free",billing:"one_time",expectedAmountCents:500};assert.equal(svc.normalize({...credit,plan:undefined}).plan,"free");for(const change of [{expectedAmountCents:499},{billing:"monthly"},{paymentMethod:"pix_automatic"},{code:"SALE5"},{plan:"premium"},{consentRecurring:true},{installmentCount:2}])assert.throws(()=>svc.normalize({...credit,...change}),{status:400});const f=fixture(),api=mockPix();const order=await svc.createOrder(f.db,user,credit,{env,api,now});assert.equal(order.product,"attempt");assert.equal(order.amountCents,500);assert.equal(order.recurring,false);assert.equal(api.calls[1][1].value,5);await svc.createOrder(f.db,user,credit,{env,api,now});assert.equal(api.calls.length,3);const payment={id:"pay_fixture",customer:"cus_fixture",billingType:"PIX",externalReference:order.id,value:5,status:"RECEIVED"};await wh.applyPayment(f.db,f.order,payment,now,env);assert.equal(f.payments.size,1);assert.equal(f.student.planActive,"FREE");assert.equal(f.calls.length,0);assert.equal(f.invoices.get("asaas-sandbox:pay_fixture").billing,"one_time");await wh.applyPayment(f.db,f.order,payment,now,env);assert.equal(f.payments.size,1);assert.equal(wh.matchOrder(f.order,{...payment,id:"pay_other"}),false);await wh.applyPayment(f.db,f.order,{...payment,status:"REFUNDED"},now,env);assert.equal(f.payments.get(payment.id).status,"REFUNDED");assert.equal(f.student.planActive,"FREE");assert.equal(f.calls.length,0);await wh.applyPayment(f.db,f.order,payment,now,env);assert.equal(f.payments.get(payment.id).status,"REFUNDED");});
+
+test("extra attempt card is a single charge without recurrence; paid subscribers cannot buy Free credits",async()=>{const credit={...input,product:"attempt",plan:"free",billing:"one_time",expectedAmountCents:500,paymentMethod:"card",sandboxCard:{number:"4444444444444444",expiryMonth:"12",expiryYear:"2099",ccv:"123"}};const calls=[],api={post:async(p,b)=>{calls.push([p,b]);return {id:p==="/customers"?"cus_fixture":"pay_fixture"}}};const f=fixture();const order=await svc.createOrder(f.db,user,credit,{env,api,now});assert.equal(order.amountCents,500);assert.equal(order.recurring,false);assert.equal(calls[1][0],"/payments");assert.equal(calls[1][1].value,5);assert.equal(calls[1][1].installmentCount,undefined);const paid={...user,planActive:"PRO",planExpiresAt:new Date("2028-01-01")};await assert.rejects(()=>svc.createOrder(fixture(paid).db,paid,credit,{env,api,now}),{status:409});assert.equal(calls.length,2);});
+
+test("chargeback review freezes unused credit; confirmed reversal restores only same payment; refund retains spent marker",async()=>{const credit={...input,product:"attempt",billing:"one_time",plan:"free",expectedAmountCents:500};const f=fixture();const order=await svc.createOrder(f.db,user,credit,{env,api:mockPix(),now});const payment={id:"pay_fixture",customer:"cus_fixture",billingType:"PIX",externalReference:order.id,value:5,status:"RECEIVED"};await wh.applyPayment(f.db,f.order,payment,now,env);await wh.applyPayment(f.db,f.order,{...payment,status:"CHARGEBACK_REQUESTED"},now,env);assert.equal(f.order.status,"REVIEW");await wh.applyPayment(f.db,f.order,payment,now,env);assert.equal(f.order.status,"CONFIRMED");assert.equal(f.payments.size,1);f.payments.get(payment.id).consumedAttemptId="finished-attempt";await wh.applyPayment(f.db,f.order,{...payment,status:"REFUNDED"},now,env);assert.equal(f.payments.get(payment.id).status,"REFUNDED");assert.equal(f.payments.get(payment.id).consumedAttemptId,"finished-attempt");await wh.applyPayment(f.db,f.order,payment,now,env);assert.equal(f.payments.get(payment.id).status,"REFUNDED");assert.equal(f.student.planActive,"FREE");});
+
+test("all active personal accounts may purchase when sandbox-wide access is configured",async()=>{
+ const wide={...env,ASAAS_SANDBOX_ALL_ACCOUNTS:"true",ASAAS_SANDBOX_TEST_ACCOUNT_IDS:""};
+ assert.equal(provider.config("new-user",wide).enabled,true);
+ assert.equal(provider.config(null,wide).enabled,false);
+ assert.equal(provider.config("",wide).enabled,false);
+ assert.equal(provider.config("new-user",{...wide,ASAAS_ENV:"production"}).enabled,false);
+ assert.equal(provider.config("new-user",{...wide,ASAAS_WEBHOOK_READY:"false"}).enabled,false);
+ assert.equal(provider.config("new-user",{...wide,ASAAS_SANDBOX_ALL_ACCOUNTS:"false"}).enabled,false);
+ const fresh={...user,id:"new-user"};
+ const order=await svc.createOrder(fixture(fresh).db,fresh,input,{env:wide,api:mockPix(),now});
+ assert.equal(order.status,"OPEN");
+ for(const actor of [{...fresh,status:"SUSPENDED"},{...fresh,accountScope:"SCHOOL:school"},{...fresh,role:"ADMIN"}]){
+  await assert.rejects(()=>svc.createOrder(fixture(actor).db,actor,input,{env:wide,api:mockPix(),now}),{status:403});
+ }
+});

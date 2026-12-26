@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowRight, CirclePlay, CreditCard } from "lucide-react";
 import { planPrice } from "../../../services/pricing";
 import api from "../../../services/api";
+import AsaasPaymentModal from "../../../pages/landing/AsaasPaymentModal";
+import {paymentOrderConfirmed,paymentOrderEnded,checkoutProduct} from "../../../services/checkout";
 
 function DashboardAd() {
   const [ad, setAd] = useState(null);
@@ -24,7 +26,7 @@ function DashboardAd() {
   const creativeUrl = ad && ad.id !== failedId ? api.defaults.baseURL.replace(/\/$/, "") + "/advertising/media/" + encodeURIComponent(ad.id) : null;
 
   return (
-    <article aria-label="Publicidade" className="min-w-0 self-center">
+    <article aria-label="Publicidade" className="min-w-0 self-start">
       <div className="@container relative aspect-video w-full overflow-hidden rounded-2xl bg-slate-950 shadow-sm ring-1 ring-slate-900/10">
         {creativeUrl ? (ad.mediaType.startsWith("video/") ? (
           <video
@@ -49,7 +51,7 @@ function DashboardAd() {
             <div className="relative flex flex-col items-start gap-1.5 @sm:gap-3">
               <span className="text-[10px] font-semibold tracking-wide text-indigo-200 sm:text-xs">Vestibule Pro</span>
               <h2 className="max-w-[80%] text-base font-bold leading-tight tracking-tight @xs:text-xl @md:text-2xl">Mais simulados.<br />Mais preparação.</h2>
-              <p className="text-xs text-indigo-100 @md:text-sm">Simulados distintos ilimitados · {planPrice("pro")}/mês</p>
+              <p className="text-xs text-indigo-100 @md:text-sm">Simulados à vontade · {planPrice("pro")}/mês</p>
               <span className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-indigo-950">Conhecer o Pro <ArrowRight className="size-3.5" /></span>
             </div>
           </Link>
@@ -60,9 +62,12 @@ function DashboardAd() {
   );
 }
 
-export default function FreeAttemptOptions({ showAd = false, quota }) {
-  const location = useLocation();
-  const sectionRef = useRef(null);
+const attemptPricing={annual:false,total:5,couponDiscount:0};
+const buyButton="mt-auto inline-flex min-h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-violet-700 px-3 py-2 text-xs font-bold text-white transition hover:bg-violet-800";
+export default function FreeAttemptOptions({ showAd = false, quota, student, onPurchase }) {
+  const location = useLocation(),sectionRef = useRef(null),purchaseCallback=useRef(onPurchase);
+  const [purchaseOpen,setPurchaseOpen]=useState(false),[method,setMethod]=useState("pix"),[pendingId,setPendingId]=useState(null),[notice,setNotice]=useState("");
+  useEffect(()=>{purchaseCallback.current=onPurchase;},[onPurchase]);
   useEffect(() => {
     if (location.hash !== "#tentativas-extras") return;
     const section = sectionRef.current;
@@ -70,28 +75,47 @@ export default function FreeAttemptOptions({ showAd = false, quota }) {
     section.focus({ preventScroll: true });
     section.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   }, [location.hash, location.key]);
-  return <section id="tentativas-extras" ref={sectionRef} tabIndex={-1} aria-label="Opções de tentativas extras" className={"grid scroll-mt-5 gap-3 outline-none focus-visible:ring-2 focus-visible:ring-violet-400 "+(showAd?"items-center rounded-2xl border border-violet-100 bg-white p-3 shadow-sm xl:grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)]":"")}>
+  useEffect(()=>{
+    if(!pendingId||purchaseOpen)return;let active=true,checking=false;
+    async function check(){if(checking)return;checking=true;try{const {data}=await api.get("/checkout/asaas/orders/"+encodeURIComponent(pendingId));if(!active||data.id!==pendingId||checkoutProduct(data)!=="attempt")return;if(paymentOrderConfirmed(data)){setPendingId(null);setNotice("Pagamento confirmado. Sua tentativa extra foi liberada.");purchaseCallback.current?.();}else if(paymentOrderEnded(data))setPendingId(null);}catch{/* Payment remains pending until verified. */}finally{checking=false;}}
+    const timer=window.setInterval(check,10000);window.addEventListener("focus",check);void check();
+    return()=>{active=false;window.clearInterval(timer);window.removeEventListener("focus",check);};
+  },[pendingId,purchaseOpen]);
+  function closePurchase(confirmed,details){
+    setPurchaseOpen(false);
+    if(confirmed){setPendingId(null);setNotice("Pagamento confirmado. Sua tentativa extra foi liberada.");onPurchase?.();}
+    else if(details?.pending&&details.orderId)setPendingId(details.orderId);
+    else if(details?.orderId===pendingId)setPendingId(null);
+  }
+  const purchased=quota?.purchasedCredits??0;
+  return <section id="tentativas-extras" ref={sectionRef} tabIndex={-1} aria-label="Opções de tentativas extras" className={"grid scroll-mt-5 gap-3 outline-none focus-visible:ring-2 focus-visible:ring-violet-400 "+(showAd?"items-stretch rounded-2xl border border-violet-100 bg-white p-3 shadow-sm xl:grid-cols-[minmax(0,390px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,440px)_minmax(0,1fr)]":"")}>
     {showAd && <DashboardAd />}
-    <article className={"min-w-0 rounded-2xl "+(showAd?"p-1 sm:p-2":"border border-violet-100 bg-white p-4 shadow-sm sm:p-5")}>
+    <article className={"flex min-w-0 flex-col gap-3 rounded-2xl "+(showAd?"p-1 sm:p-2":"border border-violet-100 bg-white p-4 shadow-sm sm:p-5")}>
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div><h2 className="text-base font-bold text-blue-950">Quer fazer mais simulados?</h2><p className="mt-1 text-xs leading-5 text-slate-500">{quota?.remaining===0?"Sua cota mensal Free terminou.":"Continue praticando além da cota mensal Free."} Você pode praticar com o plano Pro; as tentativas extras estão indisponíveis neste momento.</p></div>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-base font-bold text-blue-950">Quer fazer mais simulados?</h2>
+          <p className="mt-1 text-xs leading-5 text-slate-500">{quota?.remaining===0?"Sua cota Free terminou.": "Continue praticando além da cota mensal Free."} Adicione uma tentativa extra por R$ 5,00.</p>
+        </div>
         <Link to="/planos" state={{view:"pro"}} className="inline-flex shrink-0 items-center gap-1 text-sm font-bold text-violet-700 hover:underline">Conhecer Pro <ArrowRight className="size-4"/></Link>
       </div>
-      <div className="mt-4 grid gap-2 sm:grid-cols-2">
-        <div className="rounded-xl border border-violet-100 bg-violet-50/55 p-3">
-          <div className="flex items-start justify-between gap-1.5"><CirclePlay className="size-5 shrink-0 text-violet-700"/></div>
-          <h3 className="mt-2 text-sm font-bold text-blue-950">Ver anúncio de 1 min</h3>
-          <p className="mt-1 text-xs font-medium text-violet-800">+1 tentativa de simulado</p>
-          <button type="button" disabled aria-label="Ver anúncio de um minuto" title="Anúncio indisponível" className="mt-3 w-full cursor-not-allowed rounded-lg border border-violet-100 bg-white px-3 py-2 text-xs font-semibold text-slate-500">Indisponível</button>
+      <div className="grid flex-1 items-stretch gap-3 sm:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-violet-100 bg-violet-50/55 p-3 sm:p-4">
+          <div className="flex min-w-0 items-start gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl border border-violet-100 bg-white text-violet-700"><CirclePlay className="size-5"/></span>
+            <div className="min-w-0"><h3 className="text-sm font-bold text-blue-950">Ver anúncio de 1 min</h3><p className="mt-1 text-xs font-medium text-violet-800">+1 tentativa de simulado</p></div>
+          </div>
+          <button type="button" disabled aria-label="Ver anúncio de um minuto" title="Anúncio indisponível" className="mt-auto min-h-10 w-full cursor-not-allowed rounded-lg border border-violet-100 bg-white px-3 py-2 text-xs font-semibold text-slate-500">Indisponível</button>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-          <div className="flex items-start justify-between gap-1.5"><CreditCard className="size-5 shrink-0 text-violet-700"/></div>
-          <h3 className="mt-2 text-sm font-bold text-blue-950">Comprar tentativa</h3>
-          <p className="mt-1 text-xs font-medium text-violet-800">R$ 5 por tentativa</p>
-          <button type="button" disabled aria-label="Comprar tentativa por cinco reais" title="Compra indisponível" className="mt-3 w-full cursor-not-allowed rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-500">Indisponível</button>
+        <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:p-4">
+          <div className="flex min-w-0 items-start gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-violet-700"><CreditCard className="size-5"/></span>
+            <div className="min-w-0"><h3 className="text-sm font-bold text-blue-950">Comprar tentativa</h3><p className="mt-1 text-xs font-medium text-violet-800">R$ 5,00 · Pix ou cartão à vista</p></div>
+          </div>
+          <button type="button" onClick={()=>{setNotice("");setPurchaseOpen(true);}} className={buyButton} aria-label={pendingId?"Acompanhar pagamento de tentativa":"Comprar uma tentativa por cinco reais"}>{pendingId?"Acompanhar pagamento":"Comprar tentativa"} <ArrowRight size={15}/></button>
         </div>
       </div>
-      <p className="mt-3 text-xs leading-5 text-slate-500">No Pro, faça simulados distintos sem limite mensal de tentativas.</p>
+      {purchased>0&&<p className="text-xs font-semibold text-emerald-700">{purchased} {purchased===1?"crédito extra disponível":"créditos extras disponíveis"}</p>}
+      {notice&&<p role="status" className="text-xs font-semibold text-emerald-700">{notice}</p>}
+      <p className="text-xs leading-5 text-slate-500">No Pro, faça simulados à vontade.</p>
     </article>
+    <AsaasPaymentModal open={purchaseOpen} onClose={closePurchase} plan="free" method={method} onMethodChange={setMethod} product="attempt" pricing={attemptPricing} payerNameDefault={student?.name||""}/>
   </section>;
 }

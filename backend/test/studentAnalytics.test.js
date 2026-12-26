@@ -95,6 +95,7 @@ test("Express route handlers require a valid session and respect plan analytics 
   // lookup code execute against a disposable in-memory fixture.
   require.cache[prismaPath] = { id:prismaPath, filename:prismaPath, loaded:true, exports:{
     studentSession:{findUnique:async q => q.where.tokenHash === hash ? {id:"session",expiresAt:new Date(Date.now()+60000),student:{id:"student",name:"Ana Exemplo",status:"ACTIVE",role:"STUDENT",planActive}} : null},
+    asaasPayment:{count:async()=>0},
     attempt:{findMany:async () => [fixture],count:async ()=>1,groupBy:async ()=>[{simulationId:"sim"}]},
     student:{findMany:async () => [{id:"student",name:"Ana Exemplo"}]},
     simulation:{

@@ -9,7 +9,7 @@ const scope={status:"ACTIVE",role:"STUDENT",deletedAt:null,NOT:{email:{endsWith:
 const dateParts=d=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit"}).formatToParts(d);
 const monthKey=d=>dateParts(d).filter(x=>["year","month"].includes(x.type)).map(x=>x.value).join("-");
 function eligibleInvoice(invoice,now=new Date()){
- if(!invoice||invoice.status!=="CONFIRMED"||!invoice.paidAt||invoice.refundedAt||!["monthly","annual"].includes(invoice.billing)||!(invoice.amountCents>0))return false;
+ if(!invoice||invoice.status!=="CONFIRMED"||!invoice.paidAt||invoice.refundedAt||(!["monthly","annual"].includes(invoice.billing)&&!(invoice.billing==="one_time"&&invoice.amountCents===500&&invoice.description==="Vestibule - tentativa avulsa (SANDBOX)"))||!(invoice.amountCents>0))return false;
  const paid=new Date(invoice.paidAt);
  if(!Number.isFinite(+paid)||paid>now)return false;
  const withinSevenDays=now-paid<=7*86400000;
@@ -22,7 +22,7 @@ function id(v){if(typeof v!=="string"||!/^[A-Za-z0-9_-]{1,128}$/.test(v))throw f
 async function assertStudent(db,actor){if(!actor)throw fail("Sessão inválida.",401);const student=await db.student.findFirst({where:{id:actor,...scope},select:{id:true}});if(!student)throw fail("Acesso indisponível.",403);}
 async function assertStaff(db,staff,role){if(!staff?.active||staff.removedAt||!staff.studentId||!hasStaffRole(staff,role))throw fail("Acesso não autorizado.",403);const row=await db.staffAccess.findUnique({where:{studentId:staff.studentId},select:{active:true,removedAt:true,roles:true,role:true,student:{select:{status:true}}}});if(!row?.active||row.removedAt||row.student?.status!=="ACTIVE"||!hasStaffRole(row,role))throw fail("Acesso não autorizado.",403);}
 const audit=(db,actor,action,targetId,details)=>db.staffAudit.create({data:{actorStudentId:actor,action,targetType:"SUPPORT_TICKET",targetId,details}});
-const invoiceWhere=actor=>({accountId:actor,status:"CONFIRMED",billing:{in:["monthly","annual"]},paidAt:{not:null},refundRequest:{is:null}});
+const invoiceWhere=actor=>({accountId:actor,status:"CONFIRMED",billing:{in:["monthly","annual","one_time"]},paidAt:{not:null},refundRequest:{is:null}});
 async function listOwnSupport(db,actor,now=new Date(),query={}){
  await assertStudent(db,actor);
  const page=Math.max(1,Math.min(100000,Number.parseInt(query.page,10)||1)),pageSize=[30,50,100].includes(Number(query.pageSize))?Number(query.pageSize):30;
@@ -54,7 +54,7 @@ async function createOwnRefund(db,actor,input,now=new Date()){
   if(!invoice)throw fail("Pagamento não encontrado.",404);
   if(invoice.refundRequest)throw fail("Já existe uma solicitação para este pagamento.",409);
   if(!eligibleInvoice(invoice,now))throw fail("Pagamento fora do período de solicitação. Abra um chamado comum para análise.",409);
-  const ticket=await transaction.supportTicket.create({data:{subjectId:actor,title:invoice.billing==="annual"?"Cancelamento do plano anual":"Estorno da mensalidade",description:reason,source:"REFUND",createdBy:actor,updatedBy:actor,priority:"HIGH"},select:{id:true}});
+  const ticket=await transaction.supportTicket.create({data:{subjectId:actor,title:invoice.billing==="one_time"?"Estorno da tentativa avulsa":invoice.billing==="annual"?"Cancelamento do plano anual":"Estorno da mensalidade",description:reason,source:"REFUND",createdBy:actor,updatedBy:actor,priority:"HIGH"},select:{id:true}});
   await transaction.refundRequest.create({data:{ticketId:ticket.id,invoiceId},select:{id:true}});
   await audit(transaction,actor,"STUDENT_REQUEST_REFUND",ticket.id,{subjectId:actor,invoiceId,amountCents:invoice.amountCents,billing:invoice.billing});
   return transaction.supportTicket.findUnique({where:{id:ticket.id},select:studentTicket});
@@ -139,6 +139,8 @@ async function submitRefund(db,staff,ticketId,input,mediaStore=defaultStore){
 }
 // Cancel only the entitlement actually financed by the approved invoice.
 async function cancelPlanForRefund(transaction,invoice,now=new Date()){
+ // A tentativa avulsa não financia assinatura; sua revogação é feita exclusivamente na conciliação do gateway.
+ if(invoice.billing==="one_time")return {status:"NOT_APPLICABLE"};
  const account=await transaction.student.findUnique({where:{id:invoice.accountId},select:{id:true,role:true,planActive:true,planStartedAt:true,planExpiresAt:true,planPaidCents:true}});
  if(!account||account.role!=="STUDENT")return {status:"NEEDS_REVIEW"};
  if(account.planActive==="FREE"||(account.planExpiresAt&&+new Date(account.planExpiresAt)<=+now))return {status:"ALREADY_FREE"};

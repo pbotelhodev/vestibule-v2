@@ -136,3 +136,5 @@ test("new refund evidence goes to authenticated local media references only afte
  assert.equal(calls,1);
  assert.deepEqual(state.row.evidence,[{name:"comprovante.png",mime:"image/png",url:"/api/media/12345678-abcd-4abc-8abc-123456789abc"}]);
 });
+
+test("credit refund within seven days is eligible but never changes a subscription",async()=>{const invoice={...bill,billing:"one_time",description:"Vestibule - tentativa avulsa (SANDBOX)",amountCents:500,paidAt:new Date(+now-6*86400000)};assert(svc.eligibleInvoice(invoice,now));assert.equal(svc.eligibleInvoice({...invoice,paidAt:new Date(+now-8*86400000)},now),false);assert.equal((await svc.cancelPlanForRefund({},invoice,now)).status,"NOT_APPLICABLE");});

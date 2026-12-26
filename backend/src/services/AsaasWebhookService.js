@@ -15,6 +15,7 @@ const periodSnapshot=student=>({planActive:student.planActive,planExpiresAt:stud
 function matchOrder(order,payment){
  if(!order||!id(payment.id)||!id(payment.customer)||cents(payment.value)!==order.amountCents)return false;
  if((order.installmentCount??1)>1)return payment.aggregate===true&&payment.id===order.providerInstallmentId&&payment.installment===order.providerInstallmentId&&payment.customer===order.customerId&&payment.billingType==="CREDIT_CARD"&&payment.externalReference===order.id;
+ if(order.billing==="one_time"&&order.providerPaymentId&&payment.id!==order.providerPaymentId)return false;
  if(payment.billingType!==(order.paymentMethod==="card"?"CREDIT_CARD":"PIX"))return false;
  if(order.paymentMethod==="card"){
   if(order.customerId&&payment.customer!==order.customerId)return false;
@@ -61,15 +62,26 @@ async function applyPayment(tx,order,payment,now,env){
  const previous=await tx.asaasPayment.findUnique({where:{id:payment.id}});
  if(previous&&previous.orderId!==order.id)throw fail("Pagamento já vinculado a outro pedido.",409);
  if(!previous&&!order.recurring&&await tx.asaasPayment.findFirst({where:{orderId:order.id,status:"CONFIRMED"},select:{id:true}}))throw fail("Já existe uma cobrança confirmada para este pedido.",409);
+ const attempt=order.billing==="one_time";
+ if(attempt&&(order.plan!=="FREE"||order.amountCents!==500||order.recurring||order.sellerId||order.promoCode||(order.installmentCount??1)!==1||!["pix","card"].includes(order.paymentMethod)))throw fail("Pedido de tentativa avulsa inválido.",409);
+ if(attempt&&(!previous||!["CONFIRMED","REFUNDED"].includes(previous.status))&&["CONFIRMED","REFUNDED"].includes(order.status))throw fail("Tentativa já conciliada.",409);
  const paymentRef=ref(payment.id);
  const gatewayNetCents=netOf(payment);
  const gatewayReceivedCents=payment.aggregate?payment.receivedNetCents:payment.status==="RECEIVED"?gatewayNetCents:0;
- const invoiceData={paymentRef,accountId:order.accountId,description:"Vestibule "+order.plan+" (SANDBOX)",amountCents:order.amountCents,paymentMethod:order.paymentMethod,billing:order.billing,...(gatewayNetCents!==null&&Number.isSafeInteger(gatewayReceivedCents)?{gatewayNetCents,gatewayReceivedCents}:{})};
+ const invoiceData={paymentRef,accountId:order.accountId,description:attempt?"Vestibule - tentativa avulsa (SANDBOX)":"Vestibule "+order.plan+" (SANDBOX)",amountCents:order.amountCents,paymentMethod:order.paymentMethod,billing:order.billing,...(gatewayNetCents!==null&&Number.isSafeInteger(gatewayReceivedCents)?{gatewayNetCents,gatewayReceivedCents}:{})};
  if(confirmed.has(payment.status)){
   if(previous?.status==="REFUNDED")return;
-  if(previous?.status==="CONFIRMED"){await writeVerifiedInvoice(tx,{...invoiceData,status:"CONFIRMED",paidAt:previous.paidAt??now});return;}
+  if(previous?.status==="CONFIRMED"){await writeVerifiedInvoice(tx,{...invoiceData,status:"CONFIRMED",paidAt:previous.paidAt??now});if(attempt&&order.status==="REVIEW")await tx.asaasOrder.update({where:{id:order.id},data:{status:"CONFIRMED"}});return;}
   // Commit invoice, commission and entitlement in one serializable transaction.
   const student=await tx.student.findUnique({where:{id:order.accountId}});userAllowed(student,env);
+  if(attempt){
+   const invoice=await writeVerifiedInvoice(tx,{...invoiceData,status:"CONFIRMED",paidAt:now});
+   if(invoice.status!=="CONFIRMED")throw fail("Cobrança não pode ser ativada.",409);
+   const data={orderId:order.id,amountCents:500,status:"CONFIRMED",paidAt:invoice.paidAt??now};
+   await tx.asaasPayment.upsert({where:{id:payment.id},create:{id:payment.id,...data},update:data});
+   await tx.asaasOrder.update({where:{id:order.id},data:{status:"CONFIRMED",qrPayload:null,qrImage:null}});
+   return;
+  }
   const replacingPremium=effectivePlan(student,now)==="premium"&&order.plan==="PRO";
   if(replacingPremium&&(!order.premiumReplacementTerm||order.premiumReplacementConsumedAt||order.premiumReplacementTerm!==premiumTermFingerprint(student)))throw fail("Pagamento exige análise: o Premium vigente não corresponde à troca autorizada.",409);
   const snapshot=periodSnapshot(student);
@@ -106,6 +118,11 @@ async function applyPayment(tx,order,payment,now,env){
   }
   const invoice=await writeVerifiedInvoice(tx,{...invoiceData,status:"REFUNDED",paidAt:previous.paidAt,refundedAt:now});
   if(invoice.status!=="REFUNDED")throw fail("Estorno requer conciliação.",409);
+  if(attempt){
+   await tx.asaasPayment.update({where:{id:payment.id},data:{status:"REFUNDED"}});
+   await tx.asaasOrder.update({where:{id:order.id},data:{status:"REFUNDED",qrPayload:null,qrImage:null}});
+   return;
+  }
   await tx.couponRedemption.updateMany({where:{paymentRef,status:"CONFIRMED"},data:{status:"REFUNDED",refundRecordedAt:now,refundSeenAt:null}});
   const snapshot=previous.previousTerm;
   let restore={planActive:"FREE",planExpiresAt:null,planStartedAt:null,planPaidCents:null};

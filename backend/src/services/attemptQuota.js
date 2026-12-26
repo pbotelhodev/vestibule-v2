@@ -23,6 +23,15 @@ const monthWindow = (now = new Date()) => {
   };
 };
 
+const creditWhere = studentId => ({status:"CONFIRMED",amountCents:500,consumedAttemptId:null,order:{accountId:studentId,billing:"one_time",plan:"FREE",status:"CONFIRMED"}});
+// Each confirmed payment is a single durable credit, never a renewable counter.
+async function consumePurchasedCredit(client,studentId,attemptId){
+ const where=creditWhere(studentId);
+ const credit=await client.asaasPayment.findFirst({where,orderBy:[{paidAt:"asc"},{id:"asc"}],select:{id:true}});
+ if(!credit)return false;
+ const updated=await client.asaasPayment.updateMany({where:{...where,id:credit.id},data:{consumedAttemptId:attemptId}});
+ return updated.count===1;
+}
 const getQuota = async (client, access, now = new Date()) => {
   if (access.plan !== "free") {
     return { unlimited: true, limit: null, used: null, remaining: null, resetsAt: null };
@@ -33,11 +42,14 @@ const getQuota = async (client, access, now = new Date()) => {
       studentId: access.studentId,
       deletedAt: null,
       planAtAttempt: "FREE",
+      purchasedCredit: false,
       institutionId: null,
       registeredAt: { gte: start, lt: end },
     },
   });
-  return { unlimited: false, limit: FREE_MONTHLY_LIMIT, used, remaining: Math.max(0, FREE_MONTHLY_LIMIT - used), resetsAt: end };
+  const purchasedCredits=await client.asaasPayment.count({where:creditWhere(access.studentId)});
+  const monthlyRemaining=Math.max(0,FREE_MONTHLY_LIMIT-used);
+  return { unlimited: false, limit: FREE_MONTHLY_LIMIT, used, monthlyRemaining, purchasedCredits, remaining:monthlyRemaining+purchasedCredits, resetsAt:end };
 };
 
 // A contracted assessment is independent of the student's monthly personal
@@ -60,4 +72,4 @@ function simulationAttemptAccess({plan,quota,count=0,simulation,entitlement}){
    blockedReason,
  };
 }
-module.exports = { normalizePlan, canAccessPlan, canRepeatSimulation, monthWindow, getQuota, simulationAttemptAccess };
+module.exports = { normalizePlan, canAccessPlan, canRepeatSimulation, monthWindow, getQuota, consumePurchasedCredit, simulationAttemptAccess };

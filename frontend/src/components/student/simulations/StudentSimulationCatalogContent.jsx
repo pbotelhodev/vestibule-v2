@@ -98,7 +98,7 @@ const StudentSimulationCatalogContent = ({ student, simulations = [], quota, cou
         </div>
       </section>
 
-      {currentPlan === "free" && (hasQuotaBlockedPersonal || hash === "#tentativas-extras") && <FreeAttemptOptions quota={quota} />}
+      {currentPlan === "free" && (hasQuotaBlockedPersonal || hash === "#tentativas-extras") && <FreeAttemptOptions quota={quota} student={student} onPurchase={list.reload} />}
       {quota?.plan === "free" && (
         <section className="flex flex-col gap-3 rounded-xl border border-violet-100 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -106,9 +106,9 @@ const StudentSimulationCatalogContent = ({ student, simulations = [], quota, cou
             <p className="mt-1 text-xs text-slate-500">{quota.remaining === 0 ? "Confira opções de tentativa extra ou aguarde a renovação." : "Use suas duas tentativas Free em simulados pessoais disponíveis no plano."}</p>
           </div>
           <div className="w-full shrink-0 sm:w-56">
-            <div className="flex justify-between gap-2 text-xs font-semibold text-violet-700"><span>{quota.used} de {quota.limit} utilizadas</span><span>{quota.remaining} restantes</span></div>
+            <div className="flex justify-between gap-2 text-xs font-semibold text-violet-700"><span>{quota.used} de {quota.limit} utilizadas</span><span>{quota.monthlyRemaining??quota.remaining} restantes</span></div>
             <div className="mt-2 h-2 overflow-hidden rounded-full bg-violet-100"><div className="h-full rounded-full bg-violet-600" style={{ width: `${Math.min(100, (quota.used / quota.limit) * 100)}%` }} /></div>
-            {quota.resetsAt && <p className="mt-1.5 text-right text-[11px] text-slate-500">Renova em {new Date(quota.resetsAt).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}</p>}
+            {quota.purchasedCredits>0&&<p className="mt-1.5 text-right text-xs font-semibold text-emerald-700">+{quota.purchasedCredits} {quota.purchasedCredits===1?"tentativa extra":"tentativas extras"}</p>}{quota.resetsAt && <p className="mt-1.5 text-right text-[11px] text-slate-500">Renova em {new Date(quota.resetsAt).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}</p>}
           </div>
         </section>
       )}
