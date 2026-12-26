@@ -10,7 +10,7 @@ const hash=value=>createHash("sha256").update(value).digest("hex");
 const fingerprint=row=>hash(row.passwordHash+"\0"+row.email+"\0"+row.accountScope);
 const generate=()=>randomBytes(32).toString("hex");
 const validToken=token=>typeof token==="string"&&/^[a-f0-9]{64}$/.test(token);
-const eligible={role:"STUDENT",status:"ACTIVE",deletedAt:null,staffAccess:{is:null},passwordHash:{not:null},NOT:{email:{endsWith:"@staff.vestibule.invalid"}}};
+const eligible={role:"STUDENT",status:"ACTIVE",deletedAt:null,OR:[{staffAccess:{is:null}},{accountScope:PERSONAL,studentType:"INDIVIDUAL"}],passwordHash:{not:null},NOT:{email:{endsWith:"@staff.vestibule.invalid"}}};
 const select={id:true,email:true,accountScope:true,passwordHash:true,emailVerifiedAt:true,status:true,role:true,studentType:true,institutionCode:true};
 const ttl=purpose=>purpose==="RESET"?30*60*1000:24*60*60*1000;
 const accepted={accepted:true};

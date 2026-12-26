@@ -7,7 +7,7 @@ function fixture(){
  const personal={id:"person",email,passwordHash,accountScope:"PERSONAL",role:"STUDENT",status:"ACTIVE",deletedAt:null,studentType:"INDIVIDUAL",emailVerifiedAt:null};
  const school={id:"other",email,passwordHash,accountScope:"SCHOOL:school",role:"STUDENT",status:"ACTIVE",deletedAt:null,studentType:"INSTITUTIONAL",institutionCode:"schoolcode",emailVerifiedAt:null};
  const people=[personal,school],rows=[],messages=[],removed=[];
- const matches=(where,row)=>Object.entries(where).every(([key,value])=>key==="expiresAt"?row.expiresAt>value.gt:key==="passwordHash"&&typeof value==="object"?!!row.passwordHash:key==="email"&&typeof value==="object"?row.email===value.equals:key==="NOT"||key==="staffAccess"?true:row[key]===value);
+ const matches=(where,row)=>Object.entries(where).every(([key,value])=>key==="expiresAt"?row.expiresAt>value.gt:key==="passwordHash"&&typeof value==="object"?!!row.passwordHash:key==="email"&&typeof value==="object"?row.email===value.equals:key==="OR"?value.some(condition=>matches(condition,row)):key==="NOT"?!row.email?.endsWith(value.email.endsWith):key==="staffAccess"?row.staffAccess==null:row[key]===value);
  const db={
   $transaction:async fn=>fn(db),student:{findMany:async()=>[{id:"school",name:"School",status:"ACTIVE",deletedAt:null,institutionCode:"schoolcode"}],findFirst:async({where})=>people.find(p=>matches(where,p))||null,updateMany:async({where,data})=>{const p=people.find(p=>matches(where,p));if(!p)return {count:0};Object.assign(p,data);return {count:1};}},
   institutionMembershipRequest:{findFirst:async({where})=>where.studentId===school.id&&where.institutionId==="school"&&where.status==="APPROVED"?{id:"membership"}:null},
@@ -52,4 +52,19 @@ test("failed send invalidates reset link and does not change password; expired a
  f.personal.passwordHash=bcrypt.hashSync("OutOfBand123",4);
  await assert.rejects(service.confirmReset(f.db,null,{token:f.messages[0].token,newPassword:"Changed1234",confirmPassword:"Changed1234"}),/inválido/);
  assert.ok(await bcrypt.compare("OutOfBand123",f.personal.passwordHash));
+});
+
+test("legacy individual student may verify and reset only the student credential, not staff identity",async()=>{
+ const f=fixture();f.personal.staffAccess={passwordHash:"separate-staff-secret"};
+ await service.requestVerification(f.db,f.personal,null,f.mailer);
+ await service.confirmVerification(f.db,null,{token:f.messages[0].token});
+ assert.ok(f.personal.emailVerifiedAt);assert.equal(f.personal.staffAccess.passwordHash,"separate-staff-secret");
+ await service.requestReset(f.db,null,{email:f.personal.email},f.mailer);
+ await service.confirmReset(f.db,null,{token:f.messages[1].token,newPassword:"Changed1234",confirmPassword:"Changed1234"});
+ assert.ok(await bcrypt.compare("Changed1234",f.personal.passwordHash));assert.equal(f.personal.staffAccess.passwordHash,"separate-staff-secret");
+});
+test("school staff-backed and synthetic internal accounts cannot get student tokens",async()=>{
+ const f=fixture();f.school.staffAccess={};await assert.rejects(service.requestVerification(f.db,f.school,"schoolcode",f.mailer),{status:403});
+ f.personal.staffAccess={};f.personal.email="internal@staff.vestibule.invalid";await assert.rejects(service.requestVerification(f.db,f.personal,null,f.mailer),{status:403});
+ assert.equal(f.messages.length,0);
 });

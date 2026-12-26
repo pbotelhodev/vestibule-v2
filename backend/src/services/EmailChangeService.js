@@ -26,7 +26,7 @@ async function contextCode(db,student){
  if(!school)throw invalid();
  return school.institutionCode;
 }
-const targetWhere={role:"STUDENT",status:"ACTIVE",deletedAt:null,staffAccess:{is:null},passwordHash:{not:null},NOT:{email:{endsWith:"@staff.vestibule.invalid"}}};
+const targetWhere={role:"STUDENT",status:"ACTIVE",deletedAt:null,OR:[{staffAccess:{is:null}},{accountScope:PERSONAL,studentType:"INDIVIDUAL"}],passwordHash:{not:null},NOT:{email:{endsWith:"@staff.vestibule.invalid"}}};
 const select={id:true,email:true,passwordHash:true,accountScope:true,role:true,status:true,studentType:true,institutionCode:true};
 const expiry=()=>new Date(Date.now()+30*60*1000);
 async function transaction(db,fn){
