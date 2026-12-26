@@ -99,16 +99,6 @@ export default function FreeAttemptOptions({ showAd = false, quota, student, onP
         <Link to="/planos" state={{view:"pro"}} className="inline-flex shrink-0 items-center gap-1 text-sm font-bold text-violet-700 hover:underline">Conhecer Pro <ArrowRight className="size-4"/></Link>
       </div>
       <div className={"grid flex-1 items-stretch gap-2.5 "+(showAd?"grid-cols-1":"sm:grid-cols-2")}>
-        <div className="@container min-w-0 rounded-xl border border-violet-100 bg-violet-50/55 p-3 sm:px-4">
-          <div className="grid h-full min-h-[48px] grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 @md:grid-cols-[auto_minmax(0,1fr)_auto]">
-            <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-white text-violet-700 ring-1 ring-violet-100"><CirclePlay className="size-6"/></span>
-            <div className="min-w-0">
-              <h3 className="text-sm font-bold text-blue-950">Ver anúncio de 1 min</h3>
-              <p className="mt-1 text-xs leading-5 text-slate-600">Ganhe uma tentativa extra de simulado.</p>
-            </div>
-            <button type="button" disabled aria-label="Ver anúncio de um minuto" title="Anúncio indisponível" className="col-span-2 min-h-11 w-full cursor-not-allowed rounded-xl border border-violet-100 bg-white px-4 py-2 text-xs font-semibold text-slate-500 @md:col-span-1 @md:w-44">Indisponível</button>
-          </div>
-        </div>
         <div className="@container min-w-0 rounded-xl border border-violet-200 bg-white p-3 sm:px-4">
           <div className="grid h-full min-h-[48px] grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 @md:grid-cols-[auto_minmax(0,1fr)_auto]">
             <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-violet-100 text-violet-700"><CreditCard className="size-6"/></span>
@@ -117,6 +107,16 @@ export default function FreeAttemptOptions({ showAd = false, quota, student, onP
               <p className="mt-1 flex flex-wrap items-baseline gap-x-2 text-xs text-slate-600"><strong className="text-lg font-extrabold leading-none tracking-tight text-violet-800">R$ 5,00</strong><span>Pix ou cartão à vista</span></p>
             </div>
             <button type="button" onClick={()=>{setNotice("");setPurchaseOpen(true);}} className={buyButton} aria-label={pendingId?"Acompanhar pagamento de tentativa":"Comprar uma tentativa por cinco reais"}>{pendingId?"Acompanhar pagamento":"Comprar tentativa"} <ArrowRight size={15}/></button>
+          </div>
+        </div>
+        <div className="@container min-w-0 rounded-xl border border-violet-100 bg-violet-50/55 p-3 sm:px-4">
+          <div className="grid h-full min-h-[48px] grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 @md:grid-cols-[auto_minmax(0,1fr)_auto]">
+            <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-white text-violet-700 ring-1 ring-violet-100"><CirclePlay className="size-6"/></span>
+            <div className="min-w-0">
+              <h3 className="text-sm font-bold text-blue-950">Ver anúncio de 1 min</h3>
+              <p className="mt-1 text-xs leading-5 text-slate-600">Ganhe uma tentativa extra de simulado.</p>
+            </div>
+            <button type="button" disabled aria-label="Ver anúncio de um minuto" title="Anúncio indisponível" className="col-span-2 min-h-11 w-full cursor-not-allowed rounded-xl border border-violet-100 bg-white px-4 py-2 text-xs font-semibold text-slate-500 @md:col-span-1 @md:w-44">Indisponível</button>
           </div>
         </div>
       </div>
