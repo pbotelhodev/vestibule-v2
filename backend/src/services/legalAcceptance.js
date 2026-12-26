@@ -1,4 +1,4 @@
-const LEGAL_VERSION = "2026-12-25.2";
+const LEGAL_VERSION = "2026-12-25.3";
 
 // Explicit, version-specific acceptance (including Free contextual ad model and minimum age declaration).
 // This record is not verification of age or permission for personalized advertising.
