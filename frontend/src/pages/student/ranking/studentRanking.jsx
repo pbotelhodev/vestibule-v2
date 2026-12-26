@@ -45,12 +45,12 @@ export default function StudentRanking() {
   const rank = typeof data?.myRank === "object" ? data?.myRank?.rank : data?.myRank;
 
   return <div className="mx-auto w-full max-w-450 space-y-4 pb-10 md:space-y-5">
-    <header className="student-editorial-header flex min-w-0 flex-col gap-5 rounded-2xl border p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-6 lg:p-8">
+    <header className="flex min-w-0 flex-col items-start gap-4 px-1 py-2 sm:flex-row sm:items-center sm:justify-between sm:py-3">
       <div className="min-w-0">
-        <h1 className="text-3xl font-bold leading-tight student-editorial-title sm:text-4xl">Ranking de estudantes</h1>
-        <p className="mt-3 max-w-2xl text-sm leading-6 student-editorial-copy sm:text-base">Acompanhe sua classificação e compare sua média de acertos com a comunidade.</p>
+        <h1 className="text-2xl font-bold leading-tight text-slate-900 sm:text-3xl">Ranking de estudantes</h1>
+        <p className="mt-1.5 text-sm leading-relaxed text-slate-600">Veja sua posição e compare sua média de acertos no mês.</p>
       </div>
-      <Link to="/student/simulados" className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-bold text-white shadow-sm sm:self-center ${theme.button}`}>Explorar simulados <ArrowRight className="size-4" /></Link>
+      <Link to="/student/simulados" className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 ${theme.button}`}>Explorar simulados <ArrowRight className="size-4" aria-hidden="true" /></Link>
     </header>
     {reward && <section aria-label="Premiação mensal" className="flex flex-col gap-3 rounded-2xl border border-amber-200 bg-linear-to-r from-amber-50 via-white to-amber-50/50 p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5">
       <div className="flex min-w-0 items-start gap-3">
