@@ -37,7 +37,7 @@ async function getOwn(db,actor,env=process.env){
 }
 async function saveOwn(db,actor,input,env=process.env){
  const environment=scope(actor,env);if(!input||Object.keys(input).some(k=>k!=="cpf"&&k!=="consent")||input.consent!==true)throw fail("Confirme que deseja salvar o CPF para próximas compras.");
- const cpf=normalizedCpf(input.cpf);if(environment==="sandbox"&&cpf!=="24971563792")throw fail("No ambiente de testes, use exclusivamente o CPF fictício 249.715.637-92.");
+ const cpf=normalizedCpf(input.cpf);
  const data={ciphertext:encrypt(cpf,actor.id,environment,env),last4:cpf.slice(-4)};
  await db.studentBillingDocument.upsert({where:where(actor,environment),create:{studentId:actor.id,environment,...data},update:data});
  return getOwn(db,actor,env);

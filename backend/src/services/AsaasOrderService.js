@@ -40,7 +40,7 @@ function normalize(body){
   if(!cpfCnpj||payerName.length<3||payerName.length>150||/[<>\p{Cc}]/u.test(payerName))throw fail("Informe o nome e CPF/CNPJ válidos do pagador.");
  }
  const sandboxCard=body.sandboxCard==null?null:normalizeSandboxCard(body.sandboxCard,paymentMethod);
- if(sandboxCard&&cpfCnpj!=="24971563792")throw fail("Use exclusivamente o CPF fictício de homologação no cartão de teste.");
+ if(sandboxCard&&cpfCnpj?.length!==11)throw fail("Informe um CPF válido.");
  const code=typeof body.code==="string"?body.code.trim().toUpperCase():null;
  return {plan,billing,paymentMethod,idempotencyKey,cpfCnpj,payerName,code,sandboxCard};
 }
@@ -79,7 +79,9 @@ async function createOrder(db,user,body,{env=process.env,api=undefined,now=new D
  if(typeof useSavedCpf!=="boolean"||typeof saveBillingCpf!=="boolean"||useSavedCpf&&saveBillingCpf)throw fail("Preferência de CPF inválida.");
  if(useSavedCpf){if(raw.cpfCnpj)throw fail("Selecione somente um CPF.");raw.cpfCnpj=await billingDocs.getForPayment(db,user,env);}
  const input=normalize(raw);
- if(input.cpfCnpj&&input.cpfCnpj!=="24971563792")throw fail("Use o CPF fictício de homologação: 249.715.637-92.");
+ if(input.cpfCnpj&&input.cpfCnpj.length!==11)throw fail("Informe um CPF válido.");
+ // Sandbox provider always receives the approved sample document, never the account CPF.
+ const providerCpf="24971563792";
  if(!cfg.enabled||input.paymentMethod==="pix_automatic"&&!cfg.pixAutomatic)throw fail("Forma de pagamento indisponível no sandbox.",503);
  api=api||client(env);
  // Hash normalized non-PII order parameters; CPF/CNPJ never persists in our DB.
@@ -104,7 +106,7 @@ async function createOrder(db,user,body,{env=process.env,api=undefined,now=new D
   // Direct Pix needs a dedicated customer with notifications disabled.
   let customerId=null;
   if(input.paymentMethod!=="card"||input.sandboxCard){
-   const customer=await api.post("/customers",{name:"Vestibule Sandbox QA",cpfCnpj:input.cpfCnpj,notificationDisabled:true,externalReference:order.id});
+   const customer=await api.post("/customers",{name:"Vestibule Sandbox QA",cpfCnpj:providerCpf,notificationDisabled:true,externalReference:order.id});
    customerId=providerId(customer.id);
    await db.asaasOrder.update({where:{id:order.id},data:{customerId}});
   }
@@ -112,7 +114,7 @@ async function createOrder(db,user,body,{env=process.env,api=undefined,now=new D
   if(input.paymentMethod==="card"&&input.sandboxCard){
    // Official sandbox sample data only; never send real card or identity data.
    const customerCard={holderName:"Vestibule Sandbox QA",...input.sandboxCard};
-   const holderInfo={name:"Vestibule Sandbox QA",email:"vestibule-qa@example.invalid",cpfCnpj:input.cpfCnpj,postalCode:"89223005",addressNumber:"277",phone:"4738010919",mobilePhone:"47998781877"};
+   const holderInfo={name:"Vestibule Sandbox QA",email:"vestibule-qa@example.invalid",cpfCnpj:providerCpf,postalCode:"89223005",addressNumber:"277",phone:"4738010919",mobilePhone:"47998781877"};
    const common={customer:customerId,billingType:"CREDIT_CARD",value,description,externalReference:order.id,creditCard:customerCard,creditCardHolderInfo:holderInfo,remoteIp:"203.0.113.10"};
    if(order.recurring){
     const sub=await api.post("/subscriptions",{...common,cycle:"MONTHLY",nextDueDate:currentDate(now)});

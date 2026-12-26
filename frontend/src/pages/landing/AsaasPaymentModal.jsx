@@ -27,7 +27,7 @@ export default function AsaasPaymentModal({open,onClose,plan,method,pricing,mode
  const billing=pricing.annual?"annual":"monthly",paymentMethod=method==="card"?"card":billing==="monthly"&&autoPix&&config?.pixAutomatic?"pix_automatic":"pix",recurring=billing==="monthly"&&paymentMethod!=="pix",annualUpgrade=mode==="upgrade"&&pricing.annual;
  const estimate=annualUpgrade?upgradeQuote?.totalDue:null;
  const document=digitsOnly(taxId),matchedMethod=config?.enabled&&(paymentMethod==="card"?config.card:paymentMethod==="pix_automatic"?config.pixAutomatic:config.pix);
- const validCard=["4539656048392220","5263837253278275","4444444444444444","5184019740373151","4916561358240741"].includes(digitsOnly(cardNumber))&&/^(0[1-9]|1[0-2])$/.test(expiryMonth)&&/^20\d{2}$/.test(expiryYear)&&/^\d{3}$/.test(ccv)&&(document==="24971563792"||useSavedCpf&&savedDocument?.saved);
+ const validCard=["4539656048392220","5263837253278275","4444444444444444","5184019740373151","4916561358240741"].includes(digitsOnly(cardNumber))&&/^(0[1-9]|1[0-2])$/.test(expiryMonth)&&/^20\d{2}$/.test(expiryYear)&&/^\d{3}$/.test(ccv)&&(document.length===11&&!/^([0-9])\1+$/.test(document)||useSavedCpf&&savedDocument?.saved);
  const createAllowed=ordersReady&&!configError&&matchedMethod&&(!annualUpgrade||upgradeQuote?.confirmed);
  const orderAmount=Number.isSafeInteger(order?.amountCents)?order.amountCents/100:null;
  const displayTotal=orderAmount??(annualUpgrade?estimate:pricing.total);
@@ -58,7 +58,7 @@ export default function AsaasPaymentModal({open,onClose,plan,method,pricing,mode
  async function create(event){
   event.preventDefault();if(inflight.current||!createAllowed||orderPending||confirmed(order))return;
   if(payerName.trim().length<3){setError("Informe o nome completo do pagador.");return;}
-  if(!(useSavedCpf&&savedDocument?.saved||document==="24971563792")){setError("Para homologar, use o CPF de teste informado. Não utilize um CPF real.");return;}
+  if(!(useSavedCpf&&savedDocument?.saved||document.length===11&&!/^([0-9])\1+$/.test(document))){setError("Informe um CPF válido.");return;}
   if(paymentMethod==="card"&&!validCard){setError("Confira o número do cartão de teste, validade e CVV. Não utilize um cartão real.");return;}
   if(recurring&&!consent){setError("Confirme a autorização de renovação mensal.");return;}
   inflight.current=true;setBusy(true);setError("");
@@ -83,7 +83,7 @@ export default function AsaasPaymentModal({open,onClose,plan,method,pricing,mode
    </div><button type="button" aria-label="Fechar pagamento" onClick={onClose} className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-white hover:bg-white/10"><X size={21}/></button>
   </header>
   <div className="space-y-4 p-5">
-   {config?.enabled&&config.environment==="sandbox"&&<p className="text-xs text-slate-500">Ambiente de teste · sem cobrança real. Não use dados reais.</p>}
+   {config?.enabled&&config.environment==="sandbox"&&<p className="text-xs text-slate-500">Ambiente de teste · sem cobrança real. Utilize apenas cartões de teste.</p>}
    {pricing.couponDiscount>0&&<p className="text-sm font-semibold text-teal-800">Cupom {pricing.couponCode}: desconto de {money(pricing.couponDiscount)} incluído.</p>}
    {annualUpgrade&&!upgradeQuote?.confirmed&&<p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">O crédito depende do pagamento anterior. Aguarde a confirmação do valor antes de criar a cobrança.</p>}
    {mode==="renew"&&<p className="text-xs leading-5 text-slate-600">A renovação anual acrescenta 12 meses ao fim do período já pago.</p>}

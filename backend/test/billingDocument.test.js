@@ -7,10 +7,10 @@ const user={id:"a",accountScope:"PERSONAL",role:"STUDENT",status:"ACTIVE"};
 test("CPF is consented, encrypted, masked, scoped and removable",async()=>{
  const rows=new Map(),k=x=>x.studentId+"|"+x.environment;
  const db={studentBillingDocument:{findUnique:async q=>rows.get(k(q.where.studentId_environment)),upsert:async q=>rows.set(k(q.create),q.create),deleteMany:async q=>rows.delete(k(q.where))}};
- await assert.rejects(()=>b.saveOwn(db,user,{cpf:"24971563792"},env),{status:400});
- const saved=await b.saveOwn(db,user,{cpf:"24971563792",consent:true},env);
- assert.equal(saved.maskedCpf,"***.***.*37-92");assert.ok(!JSON.stringify([...rows.values()]).includes("24971563792"));
- assert.equal(await b.getForPayment(db,user,env),"24971563792");
+ await assert.rejects(()=>b.saveOwn(db,user,{cpf:"52998224725"},env),{status:400});
+ const saved=await b.saveOwn(db,user,{cpf:"52998224725",consent:true},env);
+ assert.equal(saved.maskedCpf,"***.***.*47-25");assert.ok(!JSON.stringify([...rows.values()]).includes("52998224725"));
+ assert.equal(await b.getForPayment(db,user,env),"52998224725");
  assert.equal((await b.getOwn(db,{...user,id:"b"},env)).saved,false);
  assert.equal((await b.getOwn(db,user,{...env,ASAAS_ENV:"production"})).saved,false);
  await assert.rejects(()=>b.getForPayment(db,user,{...env,BILLING_CPF_KEY:Buffer.alloc(32,8).toString("base64")}),{status:409});

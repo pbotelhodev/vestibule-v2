@@ -218,7 +218,8 @@ test("sandbox card is fictitious only; direct monthly and annual card do not use
  for(const billing of ["annual","monthly"]){
   const f=fixture(),calls=[];
   const api={post:async(path,body)=>{calls.push([path,body]);if(path==="/customers")return {id:"cus_fixture"};if(path==="/payments")return {id:"pay_fixture"};if(path==="/subscriptions")return {id:"sub_fixture",status:"ACTIVE"};throw Error("unexpected");}};
-  const order=await svc.createOrder(f.db,user,{...input,billing,paymentMethod:"card",sandboxCard:card,consentRecurring:true},{env,api,now});
+  const order=await svc.createOrder(f.db,user,{...input,cpfCnpj:"52998224725",billing,paymentMethod:"card",sandboxCard:card,consentRecurring:true},{env,api,now});
+  assert.equal(calls[0][1].cpfCnpj,"24971563792");assert.equal(calls[1][1].creditCardHolderInfo.cpfCnpj,"24971563792");assert.ok(!JSON.stringify(calls).includes("52998224725"));
   assert.equal(order.hostedUrl,null);assert.equal(calls[1][0],billing==="monthly"?"/subscriptions":"/payments");assert.equal(calls[1][1].billingType,"CREDIT_CARD");
   assert.ok(!JSON.stringify(f.order).includes(card.number));assert.equal(order.amountCents,billing==="monthly"?2490:24900);
  }
