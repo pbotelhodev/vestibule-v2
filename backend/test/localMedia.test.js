@@ -173,3 +173,11 @@ test("question bank previews only images from approved same-school questions in 
  profile.moduleIds.push("questoes");available=false;
  assert.equal(await canReadMedia(db,teacher,meta,"source"),false);
 });
+test("explicitly removing an individual student's avatar records opt-out, school and staff retain null",async()=>{
+ const data=[];
+ const db={student:{update:async({data:row})=>data.push(row)},staffAccess:{update:async({data:row})=>data.push(row)}};
+ assert.deepEqual(await clearMedia(db,{scope:"student",id:"personal",student:{accountScope:"PERSONAL"}},"avatar"),{url:null});
+ assert.deepEqual(await clearMedia(db,{scope:"student",id:"school",student:{accountScope:"SCHOOL:abc"}},"avatar"),{url:null});
+ assert.deepEqual(await clearMedia(db,{scope:"staff",id:"staff"},"avatar"),{url:null});
+ assert.deepEqual(data,[{avatarUrl:""},{avatarUrl:null},{avatarUrl:null}]);
+});

@@ -4,6 +4,7 @@ const bcrypt=require("bcrypt");
 const {legalAcceptance}=require("./legalAcceptance");
 const {blockedAccountError}=require("./AccountAccessSupportService");
 const phone=require("./PhoneVerificationService");
+const {googlePicture,importGoogleAvatar}=require("./GoogleAvatarService");
 const {PERSONAL,emailWhere}=require("./StudentAccountScopes");
 const fail=(message,status=400)=>Object.assign(new Error(message),{status,statusCode:status});
 const random=()=>crypto.randomBytes(32).toString("base64url");
@@ -51,7 +52,7 @@ async function verifyIdToken(idToken,c,nonce,fetcher=fetch){
   if(!Number.isFinite(payload.exp)||!Number.isFinite(payload.iat)||payload.iat>Date.now()/1000+5||payload.nonce!==nonce||payload.email_verified!==true||typeof payload.sub!=="string"||!payload.sub||payload.sub.length>255)throw Error();
   const email=String(payload.email||"").trim().toLowerCase();
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254||email.endsWith("@staff.vestibule.invalid")||(!email.endsWith("@gmail.com")&&!payload.hd))throw fail("Use uma conta Gmail ou Google Workspace com e-mail confirmado.",403);
-  return {sub:payload.sub,email,name:String(payload.name||email.split("@")[0]).replace(/[\p{Cc}\p{Cf}]/gu,"").trim().slice(0,120)};
+  return {sub:payload.sub,email,picture:googlePicture(payload.picture),name:String(payload.name||email.split("@")[0]).replace(/[\p{Cc}\p{Cf}]/gu,"").trim().slice(0,120)};
  }catch(e){if(e.status)throw e;throw fail("Identidade Google inválida.",401);}
 }
 const active=row=>row&&row.role==="STUDENT"&&row.accountScope===PERSONAL&&!row.deletedAt&&row.status==="ACTIVE";
@@ -77,7 +78,7 @@ async function exchange(db,input,c=config(),fetcher=fetch){
  if(!response.ok)throw fail("O Google não confirmou a autenticação. Tente novamente.",401);
  const data=await response.json(),identity=await verifyIdToken(data.id_token,c,state.nonce,fetcher);
  const account=await find(db,identity);
- if(account.linked)return require("./UserService").createStudentSession(account.linked);
+ if(account.linked){await importGoogleAvatar(db,account.linked,identity,fetcher);return require("./UserService").createStudentSession(account.linked);}
  return {flow:account.existing?"link":"signup",email:identity.email,name:identity.name,proof:sign({identity,challenge:state.challenge,flow:account.existing?"link":"signup"},c,"proof")};
 }
 async function complete(db,input,c=config()){
@@ -109,6 +110,7 @@ async function complete(db,input,c=config()){
   },{isolationLevel:"Serializable"});
  }catch(e){if(["P2002","P2034"].includes(e.code))throw fail("A conta mudou. Entre novamente.",409);throw e;}
  await phone.revokeNotification(displaced);
+ await importGoogleAvatar(db,row,identity);
  return require("./UserService").createStudentSession(row);
 }
 module.exports={config,start,exchange,complete,verifyIdToken,challenge,find};

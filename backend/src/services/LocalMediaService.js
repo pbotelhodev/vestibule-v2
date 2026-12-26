@@ -133,7 +133,18 @@ function createMediaStore({root=defaultRoot}={}){
   if(buffer.length!==meta.size)throw missing();
   return buffer;
  }
- return {root,write,lookup,read};
+ // Remove only a newly written, unreferenced file with matching ownership.
+ async function discard(saved){
+  const id=parseReference(saved?.url);
+  if(!id||saved?.meta?.id!==id)return false;
+  const meta=await lookup(id);
+  if(meta.ownerId!==saved.meta.ownerId||meta.kind!==saved.meta.kind||meta.scope!==saved.meta.scope||meta.tenantId!==saved.meta.tenantId||meta.relatedId!==saved.meta.relatedId)return false;
+  const dir=await safeDirectory(bucket(meta)),metadataDir=await safeDirectory(["metadata"]);
+  await fs.unlink(path.join(metadataDir,id+".json"));
+  await fs.unlink(path.join(dir,id+"."+meta.ext));
+  return true;
+ }
+ return {root,write,lookup,read,discard};
 }
 const defaultStore=createMediaStore();
 async function validateMediaReference(url,{kind,scope,tenantId,ownerId}={},store=defaultStore){

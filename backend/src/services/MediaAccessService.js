@@ -1,6 +1,7 @@
 const {hasStaffRole}=require("./staffRoles");
 const {simulationImageUrls,defaultStore}=require("./LocalMediaService");
 const {simulationSource}=require("./institutionContract");
+const {PERSONAL}=require("./StudentAccountScopes");
 const fail=(message,status=403)=>Object.assign(new Error(message),{status,statusCode:status});
 const hidden=()=>fail("Imagem não encontrada.",404);
 const currentRef=(row,key,url)=>row?.[key]===url;
@@ -59,7 +60,8 @@ async function clearMedia(db,actor,kind){
   await db.institutionProfile.updateMany({where:{institutionId:actor.tenantId},data:{logoUrl:null}});
  }else if(kind==="avatar"){
   if(actor.scope==="institution"&&actor.member?.isMaster===true)throw fail("A foto do master é a logo da instituição. Edite em Identidade visual.");
-  if(actor.scope==="student")await db.student.update({where:{id:actor.id},data:{avatarUrl:null},select:{id:true}});
+  // Empty string records an explicit opt-out from importing Google avatars. School accounts retain null.
+  if(actor.scope==="student")await db.student.update({where:{id:actor.id},data:{avatarUrl:actor.student?.accountScope===PERSONAL?"":null},select:{id:true}});
   else if(actor.scope==="staff")await db.staffAccess.update({where:{studentId:actor.id},data:{avatarUrl:null},select:{studentId:true}});
   else if(actor.scope==="institution")await db.institutionTeamMember.updateMany({where:{id:actor.id,institutionId:actor.tenantId},data:{avatarUrl:null}});
   else throw fail("Sem permissão.");

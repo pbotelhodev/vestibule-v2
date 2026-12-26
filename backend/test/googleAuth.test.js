@@ -33,3 +33,8 @@ test("email match requires a link; never authenticates school or staff identitie
  const linked={student:{findUnique:async()=>({...person,googleId:"google"})}};
  assert.equal((await google.find(linked,id)).linked.id,"student");
 });
+test("avatar claim is retained only from the verified Google ID token and approved CDN",async()=>{
+ const picture="https://lh3.googleusercontent.com/a/verified=s96-c";
+ assert.equal((await google.verifyIdToken(token({picture}),c,"nonce",fetcher)).picture,picture);
+ assert.equal((await google.verifyIdToken(token({picture:"https://evil.example/a"}),c,"nonce",fetcher)).picture,null);
+});
