@@ -8,6 +8,7 @@ const id=v=>typeof v==="string"&&/^[a-zA-Z0-9_-]{1,160}$/.test(v)?v:null;
 const eventId=v=>typeof v==="string"&&/^[a-zA-Z0-9_.:&-]{1,240}$/.test(v);
 const cents=v=>typeof v==="number"&&Number.isFinite(v)?Math.round(v*100):null;
 const confirmed=new Set(["CONFIRMED","RECEIVED"]);
+const netOf=p=>{const net=cents(p.netValue),gross=cents(p.value);return net!==null&&gross!==null&&net>=0&&net<=gross?net:null;};
 const financialEvents=new Set(["PAYMENT_CONFIRMED","PAYMENT_RECEIVED","PAYMENT_REFUNDED","PAYMENT_DELETED","PAYMENT_OVERDUE","PAYMENT_CREATED","PAYMENT_UPDATED","PAYMENT_CHARGEBACK_REQUESTED","PAYMENT_CHARGEBACK_DISPUTE","PAYMENT_PARTIALLY_REFUNDED","PAYMENT_REFUND_IN_PROGRESS"]);
 const ref=paymentId=>"asaas-sandbox:"+paymentId;
 const periodSnapshot=student=>({planActive:student.planActive,planExpiresAt:student.planExpiresAt?.toISOString?.()??null,planStartedAt:student.planStartedAt?.toISOString?.()??null,planPaidCents:student.planPaidCents??null});
@@ -51,7 +52,8 @@ async function verifiedInstallment(order,api){
  if(!Array.isArray(payments)||payments.length!==count||list.hasMore||new Set(payments.map(p=>p.id)).size!==count||payments.some(p=>!id(p.id)||p.installment!==group||p.customer!==order.customerId||p.billingType!=="CREDIT_CARD"||p.externalReference&&p.externalReference!==order.id||cents(p.value)==null||cents(p.value)<=0)||payments.reduce((sum,p)=>sum+cents(p.value),0)!==order.amountCents)throw fail("Parcelamento exige validação de valor e referências.",409);
  const states=payments.map(p=>p.status);
  const status=states.every(s=>confirmed.has(s))?"CONFIRMED":states.every(s=>s==="REFUNDED")?"REFUNDED":states.every(s=>["CANCELED","DELETED"].includes(s))?"CANCELED":states.some(s=>["REFUNDED","PARTIALLY_REFUNDED","REFUND_REQUESTED","REFUND_IN_PROGRESS","CHARGEBACK_REQUESTED","CHARGEBACK_DISPUTE"].includes(s))?"PARTIALLY_REFUNDED":"PENDING";
- return {id:group,customer:order.customerId,installment:group,externalReference:order.id,billingType:"CREDIT_CARD",value:order.amountCents/100,status,aggregate:true};
+ const nets=payments.map(netOf),known=nets.every(n=>n!==null);
+ return {id:group,customer:order.customerId,installment:group,externalReference:order.id,billingType:"CREDIT_CARD",value:order.amountCents/100,status,aggregate:true,...(known?{netValue:nets.reduce((a,n)=>a+n,0)/100,receivedNetCents:payments.reduce((a,p,i)=>a+(p.status==="RECEIVED"?nets[i]:0),0)}:{})};
 }
 async function applyPayment(tx,order,payment,now,env){
  if(!allowlisted(order.accountId,env))throw fail("Conta fora da homologação.",403);
@@ -60,9 +62,12 @@ async function applyPayment(tx,order,payment,now,env){
  if(previous&&previous.orderId!==order.id)throw fail("Pagamento já vinculado a outro pedido.",409);
  if(!previous&&!order.recurring&&await tx.asaasPayment.findFirst({where:{orderId:order.id,status:"CONFIRMED"},select:{id:true}}))throw fail("Já existe uma cobrança confirmada para este pedido.",409);
  const paymentRef=ref(payment.id);
- const invoiceData={paymentRef,accountId:order.accountId,description:"Vestibule "+order.plan+" (SANDBOX)",amountCents:order.amountCents,paymentMethod:order.paymentMethod,billing:order.billing};
+ const gatewayNetCents=netOf(payment);
+ const gatewayReceivedCents=payment.aggregate?payment.receivedNetCents:payment.status==="RECEIVED"?gatewayNetCents:0;
+ const invoiceData={paymentRef,accountId:order.accountId,description:"Vestibule "+order.plan+" (SANDBOX)",amountCents:order.amountCents,paymentMethod:order.paymentMethod,billing:order.billing,...(gatewayNetCents!==null&&Number.isSafeInteger(gatewayReceivedCents)?{gatewayNetCents,gatewayReceivedCents}:{})};
  if(confirmed.has(payment.status)){
-  if(previous?.status==="CONFIRMED"||previous?.status==="REFUNDED")return;
+  if(previous?.status==="REFUNDED")return;
+  if(previous?.status==="CONFIRMED"){await writeVerifiedInvoice(tx,{...invoiceData,status:"CONFIRMED",paidAt:previous.paidAt??now});return;}
   // Commit invoice, commission and entitlement in one serializable transaction.
   const student=await tx.student.findUnique({where:{id:order.accountId}});userAllowed(student,env);
   if(effectivePlan(student,now)==="premium"&&order.plan==="PRO")throw fail("Pagamento exige análise: Premium vigente.",409);

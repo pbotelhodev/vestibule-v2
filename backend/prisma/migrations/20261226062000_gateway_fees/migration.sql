@@ -1,0 +1,2 @@
+ALTER TABLE "BillingInvoice" ADD COLUMN "gatewayNetCents" INTEGER, ADD COLUMN "gatewayReceivedCents" INTEGER;
+ALTER TABLE "BillingInvoice" ADD CONSTRAINT "BillingInvoice_gateway_amounts_check" CHECK (("gatewayNetCents" IS NULL OR ("gatewayNetCents" BETWEEN 0 AND "amountCents")) AND ("gatewayReceivedCents" IS NULL OR ("gatewayNetCents" IS NOT NULL AND "gatewayReceivedCents" BETWEEN 0 AND "gatewayNetCents")));

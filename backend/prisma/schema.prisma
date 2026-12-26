@@ -575,6 +575,8 @@ model BillingInvoice {
   refundRequest RefundRequest?
   description String
   amountCents Int
+  gatewayNetCents Int?
+  gatewayReceivedCents Int?
   paymentMethod String?
   billing String?
   status BillingInvoiceStatus @default(PENDING)

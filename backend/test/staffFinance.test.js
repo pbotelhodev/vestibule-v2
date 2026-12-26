@@ -119,3 +119,11 @@ test("commission recovery requires an actually paid refunded commission and conf
   assert.equal(db.coupon.recoveryRef,"TEST-RETURN");assert.equal(db.audit[0].action,"COMMISSION_RECOVERED");
   await assert.rejects(recoverCommission(db,admin,"coupon",payload,now),{status:409});
 });
+test("verified gateway net and received amounts are recorded and late events do not erase credits",async()=>{
+ const db=fakeDb();
+ const payment={...input,status:"CONFIRMED",paidAt:now,gatewayNetCents:2240,gatewayReceivedCents:0};
+ const row=await writeVerifiedInvoice(db,payment);assert.equal(row.gatewayNetCents,2240);assert.equal(row.gatewayReceivedCents,0);assert.equal(row.amountCents,2365);
+ const later=await writeVerifiedInvoice(db,{...payment,gatewayReceivedCents:2240});assert.equal(later.gatewayReceivedCents,2240);
+ const repeated=await writeVerifiedInvoice(db,payment);assert.equal(repeated.gatewayReceivedCents,2240);
+ const invalid=await writeVerifiedInvoice(db,{...payment,gatewayNetCents:99999,gatewayReceivedCents:0});assert.equal(invalid.gatewayNetCents,2240);
+});

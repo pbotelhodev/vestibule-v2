@@ -15,13 +15,15 @@ async function writeVerifiedInvoice(tx,input){
   const {paymentRef,accountId,description,amountCents,status,paymentMethod=null,billing=null}=input||{};
   if(!validId(paymentRef)||!validId(accountId)||!validId(description,180)||!Number.isSafeInteger(amountCents)||amountCents<=0||amountCents>2147483647||!statuses.includes(status)||(paymentMethod!==null&&!methods.includes(paymentMethod))||(billing!==null&&!["monthly","annual","one_time"].includes(billing)))throw fail("Dados da cobrança inválidos.");
   const dueAt=date(input.dueAt),paidAt=date(input.paidAt),refundedAt=date(input.refundedAt);
+  const net=input.gatewayNetCents,credited=input.gatewayReceivedCents;
+  const gateway=Number.isSafeInteger(net)&&net>=0&&net<=amountCents&&Number.isSafeInteger(credited)&&credited>=0&&credited<=net?{gatewayNetCents:net,gatewayReceivedCents:credited}:{};
   if((["CONFIRMED","REFUNDED"].includes(status))!==Boolean(paidAt)|| (status==="REFUNDED"&&!refundedAt)|| (status!=="REFUNDED"&&refundedAt)|| (refundedAt&&+refundedAt<+paidAt))throw fail("Datas da cobrança inconsistentes.");
   const prior=await tx.billingInvoice.findUnique({where:{paymentRef}});
-  if(!prior)return tx.billingInvoice.create({data:{paymentRef,accountId,description,amountCents,status,paymentMethod,billing,dueAt,paidAt,refundedAt}});
+  if(!prior)return tx.billingInvoice.create({data:{paymentRef,accountId,description,amountCents,status,paymentMethod,billing,dueAt,paidAt,refundedAt,...gateway}});
   if(prior.accountId!==accountId||prior.amountCents!==amountCents)throw fail("Referência já associada a outra cobrança.",409);
-  if(prior.status===status)return prior;
+  if(prior.status===status){if(status==="CONFIRMED"&&gateway.gatewayNetCents!=null){const gatewayReceivedCents=Math.min(net,Math.max(prior.gatewayReceivedCents??0,credited));if(prior.gatewayNetCents!==net||prior.gatewayReceivedCents!==gatewayReceivedCents)return tx.billingInvoice.update({where:{paymentRef},data:{gatewayNetCents:net,gatewayReceivedCents}});}return prior;}
   if(prior.status==="REFUNDED"||prior.status==="CANCELED"||(prior.status==="CONFIRMED"&&status!=="REFUNDED"))return prior; // late duplicate/out-of-order event
-  return tx.billingInvoice.update({where:{paymentRef},data:{status,paidAt:prior.paidAt??paidAt,refundedAt,dueAt:prior.dueAt??dueAt,paymentMethod:prior.paymentMethod??paymentMethod}});
+  return tx.billingInvoice.update({where:{paymentRef},data:{status,paidAt:prior.paidAt??paidAt,refundedAt,dueAt:prior.dueAt??dueAt,paymentMethod:prior.paymentMethod??paymentMethod,...(status==="CONFIRMED"?gateway:{})}});
 }
 async function recordVerifiedInvoice(db,input){
   for(let n=0;n<4;n++){
@@ -134,11 +136,13 @@ async function financeReport(db,staff,query={},now=new Date()){
   if(p.search)where.AND=[{OR:isCommission?[{promoCode:contains},{seller:{is:{username:contains}}},{buyer:{is:{name:contains}}}]:[{description:contains},{paymentRef:contains},{account:{is:{name:contains}}},{account:{is:{email:contains}}}]}];
   const gross=db.billingInvoice.aggregate({where:{status:{in:["CONFIRMED","REFUNDED"]}},_sum:{amountCents:true},_count:{_all:true}});
   const agg=where=>db.billingInvoice.aggregate({where,_sum:{amountCents:true},_count:{_all:true}});
+  const gatewayAgg=where=>db.billingInvoice.aggregate({where:{...where,gatewayNetCents:{not:null}},_sum:{amountCents:true,gatewayNetCents:true,gatewayReceivedCents:true},_count:{_all:true}});
+  const gatewaySummary=(known,total)=>({count:known._count._all,unknownCount:Math.max(0,total._count._all-known._count._all),grossCents:amount(known,"amountCents"),feeCents:amount(known,"amountCents")-amount(known,"gatewayNetCents"),netCents:amount(known,"gatewayNetCents"),creditedCents:amount(known,"gatewayReceivedCents"),toReceiveCents:Math.max(0,amount(known,"gatewayNetCents")-amount(known,"gatewayReceivedCents"))});
   const comm=where=>db.couponRedemption.aggregate({where,_sum:{commissionCents:true},_count:{_all:true}});
-  const selectInvoice={id:true,description:true,amountCents:true,status:true,paymentMethod:true,billing:true,dueAt:true,paidAt:true,refundedAt:true,createdAt:true,updatedAt:true,account:{select:{name:true,email:true,role:true}}};
+  const selectInvoice={id:true,description:true,amountCents:true,gatewayNetCents:true,gatewayReceivedCents:true,status:true,paymentMethod:true,billing:true,dueAt:true,paidAt:true,refundedAt:true,createdAt:true,updatedAt:true,account:{select:{name:true,email:true,role:true}}};
   const selectCommission={id:true,promoCode:true,paidCents:true,commissionCents:true,billing:true,paymentMethod:true,createdAt:true,settledAt:true,settlementRef:true,recoveredAt:true,recoveryRef:true,status:true,seller:{select:{username:true,student:{select:{name:true}}}},buyer:{select:{name:true}}};
   const table=isCommission?db.couponRedemption:db.billingInvoice;
-  const [g,net,month,pend,late,ref,unpaid,paid,claw,returned,pro,premium,unknown,expired,institutions,items,total]=await db.$transaction([
+  const [g,net,month,pend,late,ref,unpaid,paid,claw,returned,pro,premium,unknown,expired,institutions,items,total,gatewayHistory,gatewayMonth]=await db.$transaction([
     gross,agg(received),agg({...received,paidAt:{gte:monthStart(now)}}),agg(pending),agg(overdue),agg(refunds),
     comm(owed),comm(settled),comm(reversed),comm(recovered),
     db.student.count({where:{...active,planActive:"PRO",planExpiresAt:{gt:now}}}),
@@ -147,8 +151,8 @@ async function financeReport(db,staff,query={},now=new Date()){
     db.student.count({where:{...active,planExpiresAt:{lte:now}}}),
     db.institutionProfile.count({where:{planStatus:"ACTIVE",institution:{is:{status:"ACTIVE"}},OR:[{planEndsAt:null},{planEndsAt:{gt:now}}]}}),
     table.findMany({where,select:isCommission?selectCommission:selectInvoice,skip:p.skip,take:p.pageSize,orderBy:[{createdAt:"desc"},{id:"desc"}]}),
-    table.count({where})
+    table.count({where}),gatewayAgg(received),gatewayAgg({...received,paidAt:{gte:monthStart(now)}})
   ],{isolationLevel:"RepeatableRead"});
-  return {asOf:now,totals:{gross:summary(g,"amountCents"),received:summary(net,"amountCents"),month:summary(month,"amountCents"),pending:summary(pend,"amountCents"),overdue:summary(late,"amountCents"),refunds:summary(ref,"amountCents"),commissionDue:summary(unpaid,"commissionCents"),commissionSettled:summary(paid,"commissionCents"),commissionReversed:summary(claw,"commissionCents"),commissionRecovered:summary(returned,"commissionCents"),subscriptions:{pro,premium,unknown,expired,institutions}},items,total,page:p.page,pageSize:p.pageSize,view:p.view};
+  return {asOf:now,totals:{gross:summary(g,"amountCents"),received:summary(net,"amountCents"),gateway:gatewaySummary(gatewayHistory,net),gatewayMonth:gatewaySummary(gatewayMonth,month),month:summary(month,"amountCents"),pending:summary(pend,"amountCents"),overdue:summary(late,"amountCents"),refunds:summary(ref,"amountCents"),commissionDue:summary(unpaid,"commissionCents"),commissionSettled:summary(paid,"commissionCents"),commissionReversed:summary(claw,"commissionCents"),commissionRecovered:summary(returned,"commissionCents"),subscriptions:{pro,premium,unknown,expired,institutions}},items,total,page:p.page,pageSize:p.pageSize,view:p.view};
 }
 module.exports={writeVerifiedInvoice,recordVerifiedInvoice,financeReport,settleCommission,reconcileInvoice,recoverCommission,movementDetails,monthStart};

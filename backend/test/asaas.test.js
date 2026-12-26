@@ -231,12 +231,12 @@ test("annual card installments: validate 1-10, reconcile the entire group once, 
  assert.throws(()=>svc.normalize({...request,billing:"monthly",consentRecurring:true}),{status:400});
  assert.throws(()=>svc.normalize({...input,installmentCount:10}),{status:400});
  const f=fixture();let state="PENDING",wrong=false;let posted;
- const api={post:async(path,body)=>{if(path==="/customers")return {id:"cus_fixture"};posted=body;return {id:"pay_1",installment:"inst_fixture"};},get:async(path)=>{const rows=Array.from({length:10},(_,i)=>({id:"pay_"+(i+1),installment:"inst_fixture",customer:"cus_fixture",externalReference:f.order.id,billingType:"CREDIT_CARD",value:wrong&&i===0?25:24.9,status:state}));if(path.startsWith("/installments/"))return {data:rows,hasMore:false};return rows.find(p=>path.endsWith("/"+p.id));}};
+ const api={post:async(path,body)=>{if(path==="/customers")return {id:"cus_fixture"};posted=body;return {id:"pay_1",installment:"inst_fixture"};},get:async(path)=>{const rows=Array.from({length:10},(_,i)=>({id:"pay_"+(i+1),installment:"inst_fixture",customer:"cus_fixture",externalReference:f.order.id,billingType:"CREDIT_CARD",value:wrong&&i===0?25:24.9,netValue:23.7,status:state}));if(path.startsWith("/installments/"))return {data:rows,hasMore:false};return rows.find(p=>path.endsWith("/"+p.id));}};
  const order=await svc.createOrder(f.db,user,request,{env,api,now});
  assert.equal(order.installmentCount,10);assert.equal(posted.totalValue,249);assert.equal(posted.installmentCount,10);assert.equal(posted.value,undefined);
  const event=i=>({id:"evt_install_"+i,event:"PAYMENT_CONFIRMED",payment:{id:"pay_"+i}});
  await wh.webhook(f.db,event(1),{env,api,now});assert.equal(f.student.planActive,"FREE");assert.equal(f.invoices.size,1);
  wrong=true;await assert.rejects(()=>wh.webhook(f.db,event(2),{env,api,now}),{status:409});wrong=false;
- state="CONFIRMED";await wh.webhook(f.db,event(2),{env,api,now});await wh.webhook(f.db,event(3),{env,api,now});assert.equal(f.student.planActive,"PRO");assert.equal(f.calls.length,1);assert.equal(f.invoices.size,1);assert.equal(f.invoices.get("asaas-sandbox:inst_fixture").amountCents,24900);
+ state="CONFIRMED";await wh.webhook(f.db,event(2),{env,api,now});await wh.webhook(f.db,event(3),{env,api,now});assert.equal(f.student.planActive,"PRO");assert.equal(f.calls.length,1);assert.equal(f.invoices.size,1);assert.equal(f.invoices.get("asaas-sandbox:inst_fixture").amountCents,24900);assert.equal(f.invoices.get("asaas-sandbox:inst_fixture").gatewayNetCents,23700);assert.equal(f.invoices.get("asaas-sandbox:inst_fixture").gatewayReceivedCents,0);
  state="REFUNDED";await wh.webhook(f.db,{...event(4),event:"PAYMENT_REFUNDED"},{env,api,now});assert.equal(f.student.planActive,"FREE");assert.equal(f.invoices.get("asaas-sandbox:inst_fixture").status,"REFUNDED");
 });
