@@ -54,6 +54,8 @@ export default function Checkout() {
   const [requestedCoupon,setRequestedCoupon] = useState(()=>referralFromSearch(search)||readPendingCoupon());
   const [couponResult,setCouponResult] = useState(null);
   const [couponAttempt,setCouponAttempt] = useState(0);
+  const [fireworks,setFireworks]=useState(false);
+  const celebrated=useRef(new Set());
   const activePlan = status === "ready" ? String(student?.planActive || "").toLowerCase() : "";
   const mode = subscriptionMode(activePlan, plan);
   const renewing = mode === "renew";
@@ -77,6 +79,7 @@ export default function Checkout() {
   const upgradeQuote = annualUpgrade ? premiumUpgradeQuote(student, pricing.total, billing) : null;
   const path = checkoutPath(plan, billing, method);
   const changeSelection = (nextBilling, nextMethod) => {
+    setFireworks(false);
     const next=new URLSearchParams(search);next.set("billing",renewing?"annual":nextBilling);next.set("method",nextMethod);next.delete("order");
     if(requestedCoupon)next.set("cupom",requestedCoupon);else next.delete("cupom");
     setSearch(next,{replace:true});
@@ -118,11 +121,12 @@ export default function Checkout() {
   useEffect(()=>{
     if(status!=="ready" || !shouldCheckCoupon || !["pro","premium"].includes(plan)) return;
     let active=true;
-    requestCheckoutCoupon(plan,billing,requestedCoupon,method).then(quote=>{if(active)setCouponResult({key:couponKey,quote})}).catch(error=>{if(active)setCouponResult({key:couponKey,error:error.response?.data?.message || "Não foi possível conferir o cupom. Tente novamente."})});
+    requestCheckoutCoupon(plan,billing,requestedCoupon,method).then(quote=>{if(active){setCouponResult({key:couponKey,quote});if(requestedCoupon&&quote?.code===requestedCoupon&&quote.couponDiscountCents>0&&!quote.retained){const mark="vestibule:coupon-celebrated:"+student.id+":"+quote.code;let already=celebrated.current.has(mark);try{already=already||sessionStorage.getItem(mark)==="1";if(!already)sessionStorage.setItem(mark,"1");}catch{/* storage unavailable */}if(!already){celebrated.current.add(mark);setFireworks(true);}}}}).catch(error=>{if(active)setCouponResult({key:couponKey,error:error.response?.data?.message || "Não foi possível conferir o cupom. Tente novamente."})});
     return ()=>{active=false};
-  },[status,plan,billing,method,requestedCoupon,couponKey,shouldCheckCoupon]);
+  },[status,plan,billing,method,requestedCoupon,couponKey,shouldCheckCoupon,student?.id]);
+  useEffect(()=>{if(!fireworks)return;const timer=window.setTimeout(()=>setFireworks(false),2000);return()=>window.clearTimeout(timer);},[fireworks]);
   const applyCoupon = () => {const code=normalizePromoCode(couponInput);if(!code)return;setPaymentNotice(false);setRequestedCoupon(code);setCouponInput(code);persistCoupon(code);const next=new URLSearchParams(search);next.delete("cupom");setSearch(next,{replace:true});setCouponAttempt(n=>n+1)};
-  const removeCoupon = () => {setPaymentNotice(false);setRequestedCoupon("");setCouponInput("");setCouponResult(null);persistCoupon("");const next=new URLSearchParams(search);next.delete("cupom");setSearch(next,{replace:true});};
+  const removeCoupon = () => {const mark="vestibule:coupon-celebrated:"+student?.id+":"+requestedCoupon;celebrated.current.delete(mark);try{sessionStorage.removeItem(mark)}catch{/* storage unavailable */}setFireworks(false);setPaymentNotice(false);setRequestedCoupon("");setCouponInput("");setCouponResult(null);persistCoupon("");const next=new URLSearchParams(search);next.delete("cupom");setSearch(next,{replace:true});};
 
   if (!theme || !selectedPlan || !path) return <Navigate to={referralPlansPath(requestedCoupon)} replace />;
 
@@ -291,9 +295,9 @@ export default function Checkout() {
                 {requestedCoupon&&status==="guest"&&<button type="button" onClick={focusAccount} className="mt-2 inline-block text-xs font-semibold text-[#9DEBDD] underline">Entrar e validar cupom</button>}
               </div>
               {requestedCoupon&&!pricing.couponDiscount&&!couponCurrent?.error&&status==="guest"&&<div className="mt-3 rounded-xl border border-white/20 bg-white/10 p-3 text-xs leading-5 text-teal-50"><Sparkles className="mr-1 inline size-4 text-[#9DEBDD]"/> Indicação recebida! Seu cupom está pronto para ser validado ao entrar.</div>}
-              {pricing.couponDiscount>0 && <div role="status" className="coupon-success mt-4 rounded-2xl border border-[#9DEBDD]/45 bg-[#9DEBDD]/15 p-4 text-teal-50"><div className="flex items-center gap-2 text-sm font-bold text-[#9DEBDD]"><Sparkles className="size-5 shrink-0"/> Você desbloqueou 5% de desconto!</div><p className="mt-2 text-xs leading-5 text-teal-50/90">Cupom <strong className="break-all">{pricing.couponCode}</strong> aplicado. Você economiza <strong>{money(pricing.couponDiscount)}</strong> {pricing.annual?"nesta assinatura anual":"nesta mensalidade"}.</p></div>}
+              {pricing.couponDiscount>0 && <div role="status" className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-l-2 border-[#9DEBDD]/70 pl-3 py-1 text-xs text-teal-50/90"><span>5% de desconto aplicado</span><strong className="text-[#9DEBDD]">Economia de {money(pricing.couponDiscount)}</strong></div>}
               <div className={"relative mt-4 lg:mt-3 "+(pricing.couponDiscount>0?"coupon-price":"")} aria-live="polite">
-                {pricing.couponDiscount>0&&<span key={pricing.couponCode} aria-hidden="true" className="coupon-fireworks"><Rocket/><Sparkles/><Rocket/><Sparkles/><Rocket/></span>}
+                {fireworks&&pricing.couponDiscount>0&&<span key={pricing.couponCode} aria-hidden="true" className="coupon-fireworks"><Rocket/><Sparkles/><Rocket/><Sparkles/><Rocket/></span>}
                 {annualUpgrade && upgradeQuote ? <>
                   <p className="text-xs font-semibold text-teal-50/75">Premium anual</p>
                   {upgradeQuote.totalDue < basePricing.total && <p className="mt-2 text-lg font-semibold tracking-tight text-teal-50/65"><span className="text-xs font-medium">Preço anual sem cupom ou saldo </span><del className="decoration-2">{money(basePricing.total)}</del></p>}

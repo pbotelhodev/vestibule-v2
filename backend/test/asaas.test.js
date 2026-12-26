@@ -282,3 +282,52 @@ test("annual Premium upgrade validates remaining Pro credit before creating the 
  const wrong=fixture(pro), disabledApi={post:async()=>assert.fail("stale or incorrect upgrade quote must never reach gateway")};
  await assert.rejects(()=>svc.createOrder(wrong.db,pro,{...input,plan:"premium",expectedAmountCents:44900},{env,api:disabledApi,now}),{status:409});
 });
+
+
+test("saved card token is encrypted, hidden until confirmation and reused only with account reauthentication",async()=>{
+ const bcrypt=require("bcrypt"),cards=require("../src/services/SavedPaymentCardService");
+ const secureEnv={...env,BILLING_CPF_KEY:Buffer.alloc(32,9).toString("base64")};
+ const account={...user,passwordHash:bcrypt.hashSync("correct-password",4)};
+ const f=fixture(account),stored=new Map();
+ const model=source=>({
+  create:async({data})=>{stored.set(data.id,data);return data;},
+  findFirst:async({where})=>{const row=[...stored.values()].find(r=>r.studentId===where.studentId&&r.environment===where.environment&&(!where.id||where.id===r.id)&&source().status==="CONFIRMED"&&source().accountId===where.sourceOrder.accountId);return row?{...row,sourceOrder:{customerId:source().customerId}}:null;},
+  deleteMany:async({where})=>{for(const [key,row] of stored)if(row.studentId===where.studentId&&row.environment===where.environment)stored.delete(key);}
+ });
+ f.db.savedPaymentCard=model(()=>f.order);
+ const fakeToken="fixture_token_1234567890",card={number:"4539656048392220",expiryMonth:"12",expiryYear:"2035",ccv:"123"};
+ const apiCalls=[];
+ const api={post:async(path,body)=>{apiCalls.push([path,body]);if(path==="/customers")return {id:"cus_saved"};if(path==="/creditCard/tokenizeCreditCard")return {creditCardToken:fakeToken};if(path==="/payments")return {id:"pay_saved"};throw Error("Unexpected request");}};
+ const order=await svc.createOrder(f.db,account,{...input,paymentMethod:"card",sandboxCard:card,saveCard:true},{env:secureEnv,api,now});
+ assert.equal(apiCalls[2][1].creditCardToken,fakeToken);assert.equal(apiCalls[2][1].creditCard,undefined);
+ assert.equal((await cards.getOwn(f.db,account,secureEnv)).card,null);
+ const raw=[...stored.values()][0];assert.ok(raw.ciphertext);assert.ok(!JSON.stringify(raw).includes(fakeToken));assert.ok(!JSON.stringify(raw).includes(card.number));assert.equal(raw.ccv,undefined);
+ await wh.webhook(f.db,{id:"evt_save",event:"PAYMENT_CONFIRMED",payment:{id:"pay_saved"}},{env:secureEnv,api:{get:async()=>({id:"pay_saved",customer:"cus_saved",billingType:"CREDIT_CARD",value:249,externalReference:order.id,status:"CONFIRMED"})},now});
+ assert.deepEqual((await cards.getOwn(f.db,account,secureEnv)).card,{id:order.id,brand:"Visa",last4:"2220"});
+ const g=fixture(account);g.db.savedPaymentCard=model(()=>f.order);
+ const subsequent={...input,plan:"premium",paymentMethod:"card",savedCardId:order.id,savedCardVerification:"wrong",installmentCount:2};
+ await assert.rejects(()=>svc.createOrder(g.db,account,subsequent,{env:secureEnv,api:{post:async()=>assert.fail("Incorrect password charged")},now,sessionId:"session-a"}),{status:403});
+ const reusedCalls=[];
+ const next=await svc.createOrder(g.db,account,{...subsequent,savedCardVerification:"correct-password"},{env:secureEnv,api:{post:async(path,body)=>{reusedCalls.push([path,body]);return {id:"pay_reused",installment:"grp_reused"};}},now,sessionId:"session-a"});
+ assert.equal(next.installmentCount,2);assert.equal(reusedCalls.length,1);assert.equal(reusedCalls[0][0],"/payments");assert.equal(reusedCalls[0][1].customer,"cus_saved");assert.equal(reusedCalls[0][1].creditCardToken,fakeToken);assert.equal(reusedCalls[0][1].creditCard,undefined);
+ const other={...account,id:"other"};assert.equal((await cards.getOwn(g.db,other,{...secureEnv,ASAAS_SANDBOX_TEST_ACCOUNT_IDS:"student,other"})).card,null);
+ await cards.removeOwn(g.db,account,secureEnv);assert.equal((await cards.getOwn(g.db,account,secureEnv)).card,null);
+});
+
+
+test("Google saved-card verification sends a one-time email code tied to the current session and card",async()=>{
+ const v=require("../src/services/SavedCardVerificationService"),secureEnv={...env,BILLING_CPF_KEY:Buffer.alloc(32,11).toString("base64")};
+ const account={...user,email:"fixture@example.invalid",emailVerifiedAt:now,passwordHash:null};
+ let row=null,mail=null;
+ const db={student:{findUnique:async()=>account},savedPaymentCard:{findFirst:async()=>({id:"card-fixture",brand:"Visa",last4:"2220"})},$transaction:fn=>fn(db),studentEmailToken:{
+  findUnique:async()=>row,upsert:async({create})=>{row={id:"code-fixture",...create,updatedAt:now};return row;},
+  updateMany:async({where,data})=>{if(!row||row.consumedAt||where.fingerprint!==row.fingerprint||where.tokenHash!==row.tokenHash||where.email!==row.email||+row.expiresAt<=+where.expiresAt.gt)return {count:0};row={...row,...data};return {count:1};}
+ }};
+ assert.equal(await v.method(db,account),"email");
+ await v.requestCode(db,account,"session-a","card-fixture",{env:secureEnv,mailer:async m=>{mail=m;},now});
+ const code=mail.text.match(/\b\d{6}\b/)[0];assert.ok(code);assert.notEqual(row.tokenHash,code);assert.ok(!JSON.stringify(row).includes(mail.text));
+ await assert.rejects(()=>v.verify(db,account,"session-b","card-fixture",code,secureEnv,now),{status:403});
+ await assert.rejects(()=>v.verify(db,account,"session-a","different-card",code,secureEnv,now),{status:403});
+ await v.verify(db,account,"session-a","card-fixture",code,secureEnv,now);
+ await assert.rejects(()=>v.verify(db,account,"session-a","card-fixture",code,secureEnv,now),{status:403});
+});

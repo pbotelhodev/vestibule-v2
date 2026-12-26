@@ -60,6 +60,7 @@ enum StudentType {
 
 model Student {
   billingDocuments StudentBillingDocument[]
+  savedPaymentCards SavedPaymentCard[]
   personalAddress StudentAddress?
   id                String        @id @default(uuid())
   name              String
@@ -959,7 +960,7 @@ model AsaasOrder {
   recurring Boolean
   status String @default("CREATING")
   recurrenceStatus String?
-  customerId String? @unique
+  customerId String?
   installmentCount Int @default(1)
   providerInstallmentId String? @unique
   providerPaymentId String? @unique
@@ -973,6 +974,8 @@ model AsaasOrder {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   payments AsaasPayment[]
+  savedCard SavedPaymentCard?
+  @@index([customerId])
   @@unique([accountId,requestKey])
   @@index([accountId,createdAt])
 }
@@ -1095,4 +1098,18 @@ model AdvertiserCampaign {
   @@index([status, expiresAt])
   @@index([email, createdAt])
   @@index([createdAt])
+}
+
+model SavedPaymentCard {
+  id String @id
+  studentId String
+  environment String
+  customerId String
+  ciphertext String
+  last4 String
+  brand String
+  createdAt DateTime @default(now())
+  student Student @relation(fields:[studentId],references:[id],onDelete:Cascade)
+  sourceOrder AsaasOrder @relation(fields:[id],references:[id],onDelete:Cascade)
+  @@index([studentId,environment,createdAt])
 }
