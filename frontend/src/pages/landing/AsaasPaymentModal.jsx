@@ -14,7 +14,7 @@ const statusOf=order=>String(order?.status||"").toUpperCase();
 const confirmed=order=>["PAID","CONFIRMED","RECEIVED","COMPLETED"].includes(statusOf(order));
 const ended=order=>["CANCELED","CANCELLED","EXPIRED","REFUNDED","FAILED","DECLINED"].includes(statusOf(order));
 const pending=order=>Boolean(order?.id)&&!confirmed(order)&&!ended(order);
-const errorText=error=>{const message=error.response?.data?.message;if(typeof message!=="string"||/asaas|sandbox|provedor/i.test(message))return "Não foi possível concluir o pagamento. Confira o status e tente novamente.";return message;};
+const errorText=error=>{const message=error.response?.data?.message;if(typeof message!=="string"||/asaas|sandbox|provedor|fict[ií]ci|homologa|simula[cç]|cart[ãa]o de teste/i.test(message))return "Não foi possível concluir o pagamento. Confira o status e tente novamente.";return message;};
 const fmtTaxId=value=>{const d=digitsOnly(value).slice(0,11);return d.replace(/^(\d{3})(\d)/,"$1.$2").replace(/^(\d{3}\.\d{3})(\d)/,"$1.$2").replace(/(\d{3})(\d{1,2})$/,(m,l,r)=>d.length>9?l+"-"+r:m);};
 const qrSource=image=>{const value=String(image||"").replace(/^data:image\/png;base64,/,"");return value.length<=300000&&/^[A-Za-z0-9+/=]+$/.test(value)?"data:image/png;base64,"+value:"";};
 function currentOrders(result){return Array.isArray(result)?result:Array.isArray(result?.items)?result.items:Array.isArray(result?.orders)?result.orders:[];}
@@ -83,7 +83,7 @@ export default function AsaasPaymentModal({open,onClose,plan,method,pricing,mode
   event.preventDefault();if(inflight.current||!createAllowed||orderPending||confirmed(order))return;
   if(payerName.trim().length<3){setError("Informe o nome completo do pagador.");return;}
   if(!(useSavedCpf&&savedDocument?.saved||document.length===11&&!/^([0-9])\1+$/.test(document))){setError("Informe um CPF válido.");return;}
-  if(paymentMethod==="card"&&!validCard){setError("Confira o número do cartão, validade e CVV. Use somente o cartão autorizado para a simulação.");return;}
+  if(paymentMethod==="card"&&!validCard){setError("Confira o número do cartão, a validade e o CVV. Cartão não aceito.");return;}
   if(recurring&&!consent){setError("Confirme a autorização de renovação mensal.");return;}
   if(previousRecurrence&&!window.confirm("Para substituir a assinatura, a renovação automática anterior será cancelada antes de gerar o novo pedido. O período já pago será preservado. Continuar?"))return;
   inflight.current=true;setBusy(true);setError("");
@@ -109,7 +109,6 @@ export default function AsaasPaymentModal({open,onClose,plan,method,pricing,mode
    </div><button type="button" aria-label="Fechar pagamento" onClick={onClose} className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-white hover:bg-white/10"><X size={21}/></button>
   </header>
   <div className="space-y-4 p-5">
-   {config?.environment==="sandbox"&&(config.enabled||order)&&<p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900"><strong>Ambiente de simulação.</strong> Não há cobrança real. Utilize somente cartões fictícios autorizados.</p>}
    {pricing.couponDiscount>0&&<p className="text-sm font-semibold text-teal-800">Cupom {pricing.couponCode}: desconto de {money(pricing.couponDiscount)} incluído.</p>}
    {annualUpgrade&&!upgradeQuote?.confirmed&&<p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">O crédito depende do histórico de pagamentos. Se o saldo não for validado, por exemplo após renovações antecipadas, procure o suporte antes de gerar uma cobrança.</p>}
    {mode==="renew"&&billing==="annual"&&<p className="text-xs leading-5 text-slate-600">A renovação anual acrescenta 12 meses ao fim do período já pago.</p>}
