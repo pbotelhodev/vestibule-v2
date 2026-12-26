@@ -1,4 +1,4 @@
-const MODULE_PRICES = Object.freeze({simulados:0,provas:0,relatorios:200,questoes:100,redacao:400});
+const MODULE_PRICES = Object.freeze({simulados:0,provas:0,relatorios:200,questoes:200,redacao:200});
 const BASE_PRICE = 700;
 const SECOND_EVALUATION_PRICE = 300;
 const ANNUAL_DISCOUNT = 10;

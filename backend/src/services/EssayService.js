@@ -27,8 +27,8 @@ async function studentScope(db,identity,tenant,school){
 }
 function pagination(q={}){const page=Math.max(1,Math.min(100000,parseInt(q.page,10)||1)),pageSize=[30,50,100].includes(Number(q.pageSize))?Number(q.pageSize):30;return {page,pageSize,skip:(page-1)*pageSize};}
 const summarySelect={id:true,themeId:true,themeTitle:true,status:true,score:true,reviewSource:true,submittedAt:true,reviewedAt:true,updatedAt:true,createdAt:true};
-async function list(db,identity,tenant,school,q){const scope=await studentScope(db,identity,tenant,school),{page,pageSize,skip}=pagination(q);const [items,total]=await db.$transaction([db.essaySubmission.findMany({where:scope,select:summarySelect,orderBy:[{updatedAt:"desc"},{id:"asc"}],skip,take:pageSize}),db.essaySubmission.count({where:scope})]);return {items,total,page,pageSize,themes,criteria,aiAvailable:aiReady()};}
-async function read(db,identity,tenant,school,id){const scope=await studentScope(db,identity,tenant,school);const item=await db.essaySubmission.findFirst({where:{...scope,id}});if(!item)throw fail("Redação não encontrada.",404);return {item,criteria,aiAvailable:aiReady()};}
+async function list(db,identity,tenant,school,q){const scope=await studentScope(db,identity,tenant,school),{page,pageSize,skip}=pagination(q);const [items,total]=await db.$transaction([db.essaySubmission.findMany({where:scope,select:summarySelect,orderBy:[{updatedAt:"desc"},{id:"asc"}],skip,take:pageSize}),db.essaySubmission.count({where:scope})]);return {items,total,page,pageSize,themes,criteria,aiAvailable:!school&&aiReady()};}
+async function read(db,identity,tenant,school,id){const scope=await studentScope(db,identity,tenant,school);const item=await db.essaySubmission.findFirst({where:{...scope,id}});if(!item)throw fail("Redação não encontrada.",404);return {item,criteria,aiAvailable:!school&&aiReady()};}
 async function save(db,identity,tenant,school,input){
  const {clientKey,themeId,body,submit=false}=input||{};
  const theme=themes.find(t=>t.id===themeId);
@@ -64,6 +64,7 @@ async function provider(item){
  const result=await r.json();return normalizedFeedback(JSON.parse(result.choices[0].message.content));
 }
 async function correctAI(db,identity,tenant,school,id,input,run=provider){
+ if(school)throw fail("A correção das redações escolares é realizada pela equipe pedagógica.",403);
  if(input?.consent!==true)throw fail("É necessário autorizar o envio do texto ao provedor de correção.");
  if(!aiReady())throw fail("A correção automática ainda não está disponível.",503);
  const scope=await studentScope(db,identity,tenant,school);

@@ -40,6 +40,12 @@ test("AI disabled or consent absent refuses to call provider",async()=>{
  assert.equal(called,0);
 });
 
+test("school AI correction is forbidden even with consent",async()=>{
+ let called=0;
+ await assert.rejects(()=>svc.correctAI({},profile,"school-a",true,"row",{consent:true},()=>called++),{status:403});
+ assert.equal(called,0);
+});
+
 test("school scope requires approved membership, active essay module and correct tenant",async()=>{
  const school={id:"school-a",name:"School",role:"INSTITUTION",institutionCode:"school-a",status:"ACTIVE",deletedAt:null};
  const student={...profile,studentType:"INSTITUTIONAL",institutionCode:"school-a",accountScope:"SCHOOL:school-a"};

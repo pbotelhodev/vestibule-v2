@@ -20,7 +20,7 @@ export function EssayWorkspace({school=false}){
  const endpoint=school?"/student/school/essays":"/student/essays";
  const list=useInfiniteList({api,path:endpoint,errorText});
  const [selected,setSelected]=useState(null),[body,setBody]=useState(""),[busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[error,setError]=useState(""),[consent,setConsent]=useState(false);
- const themes=list.data?.themes||[],aiAvailable=list.data?.aiAvailable===true;
+ const themes=list.data?.themes||[],aiAvailable=!school&&list.data?.aiAvailable===true;
  useEffect(()=>{if(!selected?.id||selected.status!=="REVIEWING")return;const timer=setInterval(async()=>{try{const r=await api.get(endpoint+"/"+selected.id);setSelected(r.data.item);}catch{/* keep current data */}},8000);return()=>clearInterval(timer);},[endpoint,selected?.id,selected?.status]);
  const choose=theme=>{setSelected({themeId:theme.id,themeTitle:theme.title,clientKey:crypto.randomUUID(),status:"DRAFT"});setBody("");setError("");setNotice("");setConsent(false);};
  async function open(id){setBusy(true);setError("");setNotice("");try{const r=await api.get(endpoint+"/"+id);setSelected(r.data.item);setBody(r.data.item.body);setConsent(false);}catch(e){setError(errorText(e));}finally{setBusy(false);}}

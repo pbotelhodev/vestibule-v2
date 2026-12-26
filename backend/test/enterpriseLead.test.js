@@ -16,8 +16,8 @@ test("lead normalizes inputs and prices annual quote in integer cents", () => {
   assert.equal(lead.whatsapp,"+5538999990000");
   assert.equal(lead.studentCount,100);
   assert.deepEqual(lead.moduleIds,["simulados","redacao"]);
-  assert.equal(lead.monthlyTotalCents,110000);
-  assert.equal(lead.totalCents,1188000);
+  assert.equal(lead.monthlyTotalCents,90000);
+  assert.equal(lead.totalCents,972000);
   assert.equal(lead.annualDiscountPercent,10);
   assert.equal(lead.status,undefined);
 });
@@ -34,8 +34,8 @@ test("base only monthly quote allows omitted optional fields",()=>{
 
 test("all five module prices are authoritative and integer safe for maximum",()=>{
   const lead=normalizeLead({...fixture,studentCount:100000,moduleIds:["simulados","provas","relatorios","questoes","redacao"]});
-  assert.equal(lead.pricePerStudentCents,1700);
-  assert.equal(lead.totalCents,1836000000);
+  assert.equal(lead.pricePerStudentCents,1600);
+  assert.equal(lead.totalCents,1728000000);
 });
 
 test("invalid contact, quantities, cycles, unknown or repeated modules are rejected before persistence",async()=>{
@@ -62,14 +62,14 @@ test("valid lead is persisted only once and receipt exposes only own contact and
     calls++;
     assert.deepEqual(q.select,{id:true});
     assert.equal(q.data.city,"Montes Claros");
-    assert.equal(q.data.totalCents,1188000);
+    assert.equal(q.data.totalCents,972000);
     return {id:"fixture-receipt"};
   }}},fixture);
   assert.equal(calls,1);
   assert.equal(result.receiptId,"fixture-receipt");
   assert.deepEqual(result.contact,{representativeName:"Responsável de Teste",email:"teste@example.invalid",whatsapp:"+5538999990000"});
-  assert.equal(result.pricing.total,11880);
-  assert.equal(result.pricing.monthlyTotal,1100);
+  assert.equal(result.pricing.total,9720);
+  assert.equal(result.pricing.monthlyTotal,900);
   assert.deepEqual(Object.keys(result),["receiptId","contact","pricing"]);
 });
 
@@ -111,10 +111,15 @@ test("one assessment modality is required and included; both add three reais",()
   const both=normalizeLead({...fixture,moduleIds:["simulados","provas"],billingCycle:"monthly"});
   assert.equal(both.pricePerStudentCents,1000);
   assert.equal(both.modulePricePerStudentCents,300);
+  for(const addon of ["redacao","questoes"]){
+    const quote=normalizeLead({...fixture,moduleIds:["simulados",addon],billingCycle:"monthly"});
+    assert.equal(quote.pricePerStudentCents,900);
+    assert.equal(quote.modulePricePerStudentCents,200);
+  }
   const result=normalizeLead({...fixture,moduleIds:["simulados","provas","relatorios","questoes","redacao"],billingCycle:"annual"});
-  assert.equal(result.pricePerStudentCents,1700);
-  assert.equal(result.monthlyTotalCents,170000);
-  assert.equal(result.totalCents,1836000);
+  assert.equal(result.pricePerStudentCents,1600);
+  assert.equal(result.monthlyTotalCents,160000);
+  assert.equal(result.totalCents,1728000);
 });
 test("structured school address and standard representative role are saved without granting access", async()=>{
  const address={zipCode:"39400-001",street:"Rua Exemplo",number:"10",city:"Montes Claros",state:"MG"};

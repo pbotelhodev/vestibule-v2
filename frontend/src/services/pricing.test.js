@@ -8,7 +8,7 @@ test("individual plan prices consistently match commercial pricing", () => {
   assert.match(planPrice("pro"), /24,90/);
   assert.match(planPrice("premium"), /44,90/);
 });
-test("institutional pricing includes one evaluation modality for R$7, both R$10 and complete R$17", () => {
+test("institutional pricing includes one evaluation modality for R$7, both R$10 and complete R$16", () => {
   assert.equal(enterpriseRate([]), 7);
   assert.deepEqual(enterpriseDefaultModules, ["simulados"]);
   assert.equal(enterpriseRate(enterpriseDefaultModules), 7);
@@ -16,9 +16,12 @@ test("institutional pricing includes one evaluation modality for R$7, both R$10 
   assert.equal(enterpriseRate(["provas"]), 7);
   assert.equal(enterpriseRate(["simulados", "relatorios"]), 9);
   assert.equal(enterpriseRate(["simulados","provas"]), 10);
-  assert.equal(enterpriseRate(enterpriseServices.map(module => module.id)), 17);
+  assert.equal(enterpriseRate(["simulados", "redacao"]), 9);
+  assert.equal(enterpriseRate(["provas", "questoes"]), 9);
+  assert.equal(enterpriseRate(["simulados", "questoes", "redacao"]), 11);
+  assert.equal(enterpriseRate(enterpriseServices.map(module => module.id)), 16);
   assert.equal(enterpriseRate(["simulados", "simulados", "unknown"]), 7);
-  assert.equal(annualEnterpriseRate(17), 15.3);
+  assert.equal(annualEnterpriseRate(16), 14.4);
 });
 
 test("annual individual subscriptions apply the discount to the full year in cents", () => {
