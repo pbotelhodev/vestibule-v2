@@ -955,6 +955,8 @@ model AsaasOrder {
   amountCents Int
   listCents Int
   creditCents Int @default(0)
+  premiumReplacementTerm String?
+  premiumReplacementConsumedAt DateTime?
   sellerId String?
   promoCode String?
   recurring Boolean

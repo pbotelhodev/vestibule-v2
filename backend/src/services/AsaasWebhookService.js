@@ -2,7 +2,7 @@ const {client,allowlisted,fail}=require("./AsaasClient");
 const {writeVerifiedInvoice}=require("./StaffFinanceService");
 const {recordConfirmedRedemption}=require("./StaffCommissionService");
 const {effectivePlan}=require("./subscriptionPeriod");
-const {addMonths,userAllowed,cancelPixSubscription}=require("./AsaasOrderService");
+const {addMonths,userAllowed,cancelPixSubscription,premiumTermFingerprint}=require("./AsaasOrderService");
 const id=v=>typeof v==="string"&&/^[a-zA-Z0-9_-]{1,160}$/.test(v)?v:null;
 // Asaas event IDs include ampersands (e.g. evt_<hash>&<sequence>); never use them in URL paths.
 const eventId=v=>typeof v==="string"&&/^[a-zA-Z0-9_.:&-]{1,240}$/.test(v);
@@ -70,7 +70,8 @@ async function applyPayment(tx,order,payment,now,env){
   if(previous?.status==="CONFIRMED"){await writeVerifiedInvoice(tx,{...invoiceData,status:"CONFIRMED",paidAt:previous.paidAt??now});return;}
   // Commit invoice, commission and entitlement in one serializable transaction.
   const student=await tx.student.findUnique({where:{id:order.accountId}});userAllowed(student,env);
-  if(effectivePlan(student,now)==="premium"&&order.plan==="PRO")throw fail("Pagamento exige análise: Premium vigente.",409);
+  const replacingPremium=effectivePlan(student,now)==="premium"&&order.plan==="PRO";
+  if(replacingPremium&&(!order.premiumReplacementTerm||order.premiumReplacementConsumedAt||order.premiumReplacementTerm!==premiumTermFingerprint(student)))throw fail("Pagamento exige análise: o Premium vigente não corresponde à troca autorizada.",409);
   const snapshot=periodSnapshot(student);
   const same=effectivePlan(student,now)===order.plan.toLowerCase();
   const start=new Date(now);
@@ -86,7 +87,7 @@ async function applyPayment(tx,order,payment,now,env){
   const data={orderId:order.id,amountCents:order.amountCents,status:"CONFIRMED",paidAt:invoice.paidAt??start,termStart:invoice.paidAt??start,termEnd:end,previousTerm:snapshot};
   await tx.asaasPayment.upsert({where:{id:payment.id},create:{id:payment.id,...data},update:data});
   await tx.student.update({where:{id:order.accountId},data:{planActive:order.plan,planStartedAt:data.termStart,planExpiresAt:end,planPaidCents:order.amountCents}});
-  await tx.asaasOrder.update({where:{id:order.id},data:{status:"CONFIRMED",qrPayload:null,qrImage:null,...(id(payment.subscription)&&order.recurring?{providerSubscriptionId:payment.subscription}:{})}});
+  await tx.asaasOrder.update({where:{id:order.id},data:{status:"CONFIRMED",qrPayload:null,qrImage:null,...(order.premiumReplacementTerm&&!order.premiumReplacementConsumedAt?{premiumReplacementConsumedAt:now}:{}),...(id(payment.subscription)&&order.recurring?{providerSubscriptionId:payment.subscription}:{})}});
   return;
  }
  if(payment.status==="REFUNDED"){

@@ -7,6 +7,8 @@ const billingDocs=require("./StudentBillingDocumentService");
 const savedCards=require("./SavedPaymentCardService");
 const cardVerification=require("./SavedCardVerificationService");
 const plans={pro:2490,premium:4490};
+// Consent applies to this exact Premium term, not to future purchases/renewals.
+const premiumTermFingerprint=student=>createHash("sha256").update(JSON.stringify([student.id,student.planActive,student.planStartedAt?new Date(student.planStartedAt).toISOString():null,student.planExpiresAt?new Date(student.planExpiresAt).toISOString():null,student.planPaidCents??null])).digest("hex");
 const safeId=v=>typeof v==="string"&&/^[a-zA-Z0-9_-]{1,160}$/.test(v);
 const currentDate=now=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(now);
 const addMonths=(date,n)=>{const d=new Date(date),day=d.getUTCDate();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+n);const last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();d.setUTCDate(Math.min(day,last));return d;};
@@ -27,8 +29,10 @@ function normalizeSandboxCard(card,method){
  return {number,expiryMonth,expiryYear,ccv};
 }
 function normalize(body){
- if(!body||typeof body!=="object"||Array.isArray(body)||Object.keys(body).some(k=>!["plan","billing","paymentMethod","code","idempotencyKey","cpfCnpj","payerName","consentRecurring","sandboxCard","installmentCount","expectedAmountCents","savedCardId","saveCard"].includes(k)))throw fail("Dados inválidos.");
+ if(!body||typeof body!=="object"||Array.isArray(body)||Object.keys(body).some(k=>!["plan","billing","paymentMethod","code","idempotencyKey","cpfCnpj","payerName","consentRecurring","sandboxCard","installmentCount","expectedAmountCents","savedCardId","saveCard","replacePremium"].includes(k)))throw fail("Dados inválidos.");
  const {plan,billing,paymentMethod,idempotencyKey}=body;
+ const replacePremium=body.replacePremium??false;
+ if(typeof replacePremium!=="boolean"||replacePremium&&plan!=="pro")throw fail("Confirmação de troca de plano inválida.");
  const expectedAmountCents=body.expectedAmountCents??null;
  if(expectedAmountCents!==null&&(!Number.isSafeInteger(expectedAmountCents)||expectedAmountCents<=0||expectedAmountCents>44900))throw fail("Valor informado inválido.");
  const savedCardId=body.savedCardId??null,saveCard=body.saveCard??false;
@@ -47,7 +51,7 @@ function normalize(body){
  const sandboxCard=body.sandboxCard==null?null:normalizeSandboxCard(body.sandboxCard,paymentMethod);
  if((sandboxCard||savedCardId)&&cpfCnpj?.length!==11)throw fail("Informe um CPF válido.");
  const code=typeof body.code==="string"?body.code.trim().toUpperCase():null;
- return {plan,billing,paymentMethod,idempotencyKey,cpfCnpj,payerName,code,sandboxCard,installmentCount,expectedAmountCents,savedCardId,saveCard};
+ return {plan,billing,paymentMethod,idempotencyKey,cpfCnpj,payerName,code,sandboxCard,installmentCount,expectedAmountCents,savedCardId,saveCard,replacePremium};
 }
 function userAllowed(user,env){
  if(user?.accountScope!=="PERSONAL"||user.role!=="STUDENT"||user.status!=="ACTIVE"||!allowlisted(user.id,env))throw fail("Use uma conta de teste autorizada no sandbox.",403);
@@ -85,7 +89,7 @@ async function createOrder(db,user,body,{env=process.env,api=undefined,now=new D
  if(!cfg.enabled||input.paymentMethod==="pix_automatic"&&!cfg.pixAutomatic)throw fail("Forma de pagamento indisponível no sandbox.",503);
  api=api||client(env);
  // Hash normalized non-PII order parameters; CPF/CNPJ never persists in our DB.
- const hash=createHash("sha256").update(JSON.stringify([input.plan,input.billing,input.paymentMethod,input.code,...(input.installmentCount>1?[input.installmentCount]:[]),...(input.savedCardId?[input.savedCardId]:[]),...(input.saveCard?["save-card"]:[])])).digest("hex");
+ const hash=createHash("sha256").update(JSON.stringify([input.plan,input.billing,input.paymentMethod,input.code,...(input.installmentCount>1?[input.installmentCount]:[]),...(input.savedCardId?[input.savedCardId]:[]),...(input.saveCard?["save-card"]:[]),...(input.replacePremium?["replace-premium"]:[])])).digest("hex");
  let order,storedCard=null;
  try{order=await db.$transaction(async tx=>{
   const previous=await tx.asaasOrder.findUnique({where:{accountId_requestKey:{accountId:user.id,requestKey:input.idempotencyKey}}});
@@ -94,13 +98,14 @@ async function createOrder(db,user,body,{env=process.env,api=undefined,now=new D
   if(active)throw fail("Já existe um pedido ou recorrência. Consulte ou cancele antes de criar outro.",409);
   const student=await tx.student.findUnique({where:{id:user.id}});userAllowed(student,env);
 
-  if(input.plan==="pro"&&effectivePlan(student,now)==="premium")throw fail("Seu plano Premium ainda está vigente.",409);
+  const replacingPremium=input.plan==="pro"&&effectivePlan(student,now)==="premium";
+  if(replacingPremium&&!input.replacePremium)throw fail("Confirme que deseja substituir o Premium vigente pelo Pro.",409);
   const cost=await price(tx,input,student,now);
   // Respect the price that the student reviewed; a late coupon or upgrade-credit change requires reconfirmation.
   if(input.expectedAmountCents!==null&&input.expectedAmountCents!==cost.amountCents)throw fail("O valor da assinatura foi atualizado. Volte e confira o total antes de tentar novamente.",409);
   if(input.savedCardId){storedCard=await savedCards.getForPayment(tx,student,input.savedCardId,env);await cardVerification.verify(tx,student,sessionId,input.savedCardId,savedCardVerification,env,now);}
   if(saveBillingCpf){if(!input.cpfCnpj||input.cpfCnpj.length!==11)throw fail("Apenas CPF pode ser salvo.");await billingDocs.saveOwn(tx,user,{cpf:input.cpfCnpj,consent:true},env);}
-  return tx.asaasOrder.create({data:{id:randomBytes(16).toString("hex"),accountId:user.id,requestKey:input.idempotencyKey,requestHash:hash,plan:input.plan.toUpperCase(),billing:input.billing,paymentMethod:input.paymentMethod,installmentCount:input.installmentCount,...cost,recurring:input.billing==="monthly"&&input.paymentMethod!=="pix",recurrenceStatus:input.billing==="monthly"&&input.paymentMethod!=="pix"?"PENDING":null}});
+  return tx.asaasOrder.create({data:{id:randomBytes(16).toString("hex"),accountId:user.id,requestKey:input.idempotencyKey,requestHash:hash,plan:input.plan.toUpperCase(),billing:input.billing,paymentMethod:input.paymentMethod,installmentCount:input.installmentCount,...cost,...(replacingPremium?{premiumReplacementTerm:premiumTermFingerprint(student)}:{}),recurring:input.billing==="monthly"&&input.paymentMethod!=="pix",recurrenceStatus:input.billing==="monthly"&&input.paymentMethod!=="pix"?"PENDING":null}});
  },{isolationLevel:"Serializable"});}catch(e){if(["P2002","P2034"].includes(e.code))throw fail("Pedido em processamento. Consulte o status.",409);throw e;}
  if(order.existing)return orderPublic(order);
  let patch={status:"OPEN"},paymentAttempted=false;
@@ -190,4 +195,4 @@ async function cancelOrder(db,user,id,{env=process.env,api=undefined}={}){
   },{isolationLevel:"Serializable"});}catch(e){if(e.code!=="P2034"||n===2)throw e;}
  }
 }
-module.exports={normalize,price,createOrder,listOrders,lookupOrder,cancelOrder,orderPublic,addMonths,userAllowed,cancelPixSubscription};
+module.exports={premiumTermFingerprint,normalize,price,createOrder,listOrders,lookupOrder,cancelOrder,orderPublic,addMonths,userAllowed,cancelPixSubscription};

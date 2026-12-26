@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { checkoutPath, checkoutPresentation, subscriptionMode, checkoutAuthPath, checkoutReturnFrom, postAuthDestination, shouldPreserveCheckout, checkoutAccountGaps, isCheckoutPhoneValid, sandboxPaymentAllowed } from "./checkout.js";
+import { checkoutPath, checkoutPresentation, subscriptionMode, resumeCheckoutOrder, checkoutAuthPath, checkoutReturnFrom, postAuthDestination, shouldPreserveCheckout, checkoutAccountGaps, isCheckoutPhoneValid, sandboxPaymentAllowed } from "./checkout.js";
 
 test("checkout requires explicit sandbox authorization and method availability", () => {
   const cfg={environment:"sandbox",enabled:true,pix:true,card:true,pixAutomatic:false};
@@ -72,4 +72,17 @@ test("Asaas callback returns to the same order through sign-in but validates its
   assert.equal(postAuthDestination(path),path);
   assert.equal(shouldPreserveCheckout(path+"&order=0123456789abcdef0123456789abcdef"),false);
   assert.equal(shouldPreserveCheckout("/checkout/pro?order=evil"),false);
+});
+
+
+test("fresh checkout ignores old receipts, resumes unresolved orders and preserves explicit callback separately",()=>{
+ const receipt={id:"paid-1",status:"CONFIRMED",plan:"pro",billing:"annual",paymentMethod:"card"};
+ const secondReceipt={...receipt,id:"paid-2",status:"RECEIVED"};
+ assert.equal(resumeCheckoutOrder([receipt,secondReceipt],"Pro","annual","card"),null);
+ const open={...receipt,id:"open-1",status:"OPEN"};
+ const review={...receipt,id:"review-1",status:"REVIEW",plan:"premium"};
+ assert.deepEqual(resumeCheckoutOrder([receipt,review,open],"Pro","annual","card"),open);
+ assert.deepEqual(resumeCheckoutOrder([receipt,review],"Pro","annual","card"),review);
+ assert.equal(resumeCheckoutOrder([receipt,{...open,status:"FAILED"},{...review,status:"REFUNDED"}],"Pro","annual","card"),null);
+ assert.equal(shouldPreserveCheckout("/checkout/pro?order=0123456789abcdef0123456789abcdef"),true);
 });

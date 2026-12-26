@@ -49,7 +49,7 @@ export default function Checkout() {
   const switchAccount=async()=>{setStatus("loading");try{await logoutStudent();}catch{/* local session cleared by logoutStudent */}finally{setRetry(n=>n+1);}};
   const [paymentNotice, setPaymentNotice] = useState(false);
   const returnOrderId=/^[a-f0-9]{32}$/.test(search.get("order")||"")?search.get("order"):null;
-  const closePayment=()=>{setPaymentNotice(false);if(returnOrderId){const next=new URLSearchParams(search);next.delete("order");setSearch(next,{replace:true});}};
+  const closePayment=(settled=false)=>{setPaymentNotice(false);if(returnOrderId){const next=new URLSearchParams(search);next.delete("order");setSearch(next,{replace:true});}if(settled){setStatus("loading");setRetry(n=>n+1);}};
   const [couponInput,setCouponInput] = useState(()=>referralFromSearch(search)||readPendingCoupon());
   const [requestedCoupon,setRequestedCoupon] = useState(()=>referralFromSearch(search)||readPendingCoupon());
   const [couponResult,setCouponResult] = useState(null);
@@ -150,7 +150,7 @@ export default function Checkout() {
       setContactError(error.response?.data?.message || "Não foi possível salvar seus dados. Tente novamente.");
     } finally { setSavingContact(false); }
   };
-  const actionLabel = renewing ? "Renovar por mais um ano" : upgrading ? "Ver upgrade para Premium" : premiumToPro ? "Premium em vigência" : "Assinar " + selectedPlan.name;
+  const actionLabel = renewing ? "Renovar por mais um ano" : upgrading ? "Ver upgrade para Premium" : premiumToPro ? "Trocar para Pro" : "Assinar " + selectedPlan.name;
   const Icon = selectedPlan.Icon;
 
   return (
@@ -226,7 +226,7 @@ export default function Checkout() {
               </div>
             </section>}
             {renewing && <p className="mt-4 text-sm leading-6 text-teal-800">Seu próximo ano começa após o término do período contratado, sem perder os dias restantes.</p>}
-            {premiumToPro && <div className="mt-4 rounded-xl border border-teal-100 bg-teal-50 p-4 text-sm leading-6 text-teal-900"><p className="font-semibold">Seu Premium continua ativo até o fim do período já pago.</p><p>Você poderá contratar o Pro quando o período vigente terminar, sem perder os benefícios atuais.</p>{expiry && <p className="mt-1 font-medium">Vigência atual até {expiry.date}.</p>}</div>}
+            {premiumToPro && <div className="mt-4 rounded-xl border border-teal-100 bg-teal-50 p-4 text-sm leading-6 text-teal-900"><p className="font-semibold">Você já tem o Premium.</p><p>Ao confirmar a compra do Pro, o Premium será substituído e você perderá o período restante e seus benefícios exclusivos. Não haverá crédito ou reembolso automático.</p>{expiry && <p className="mt-1 font-medium">Vigência atual até {expiry.date}.</p>}</div>}
             <div className="my-5 border-t border-slate-200 lg:my-2.5"/>
             <fieldset className="min-w-0">
               <legend className="text-xl font-bold tracking-tight text-[#102b3b]">Periodicidade</legend>
@@ -260,7 +260,7 @@ export default function Checkout() {
               </div>
               <p className="mt-4 flex items-start gap-2 text-xs leading-5 text-slate-500 lg:mt-2"><LockKeyhole className="mt-0.5 size-3.5 shrink-0"/> Pagamento protegido. Seu acesso será liberado após a confirmação.</p>
             </fieldset>
-            {plan==="pro"&&<div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-200 bg-teal-50/70 p-4"><div className="min-w-0 flex-1 text-left"><p className="text-sm font-bold text-[#073D3B]">Vá ainda mais longe com o Premium</p><p className="mt-1 text-xs leading-5 text-slate-600">{aiAvailable?"Correção de redação com IA, revisão inteligente e liberdade para refazer simulados.":"Revisão inteligente, liberdade para refazer simulados e prática de redação."}</p></div><Link to={withReferral(checkoutPath("premium",billing,method),requestedCoupon)} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1 rounded-lg bg-[#087E76] px-3 text-xs font-bold text-white hover:bg-[#076961]">Ver Premium <ArrowRight className="size-3.5"/></Link></div>}
+            {plan==="pro"&&!premiumToPro&&<div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-200 bg-teal-50/70 p-4"><div className="min-w-0 flex-1 text-left"><p className="text-sm font-bold text-[#073D3B]">Vá ainda mais longe com o Premium</p><p className="mt-1 text-xs leading-5 text-slate-600">{aiAvailable?"Correção de redação com IA, revisão inteligente e liberdade para refazer simulados.":"Revisão inteligente, liberdade para refazer simulados e prática de redação."}</p></div><Link to={withReferral(checkoutPath("premium",billing,method),requestedCoupon)} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1 rounded-lg bg-[#087E76] px-3 text-xs font-bold text-white hover:bg-[#076961]">Ver Premium <ArrowRight className="size-3.5"/></Link></div>}
             </section>
           </div>
           <aside className="relative isolate flex min-w-0 flex-col overflow-hidden rounded-3xl lg:sticky lg:top-5 bg-[#073D3B] p-5 text-white sm:p-6 lg:p-5 xl:p-6">
@@ -317,9 +317,9 @@ export default function Checkout() {
               </div>}
               {status === "guest" ? <button type="button" onClick={focusAccount} className={summaryAction}>Entrar ou criar conta <ArrowRight className="size-4"/></button> :
 
-              <button type="button" disabled={!accountComplete || savingContact || couponPending || Boolean(couponCurrent?.error) || premiumToPro || !paymentAllowed} onClick={()=>setPaymentNotice(true)} className={summaryAction}>{status==="ready"&&!availability?"Verificando disponibilidade…":status==="ready"&&!paymentAllowed?"Pagamento indisponível":status==="ready"&&!accountComplete?"Complete seus dados":actionLabel}<ArrowRight className="size-4"/></button>}
+              <button type="button" disabled={!accountComplete || savingContact || couponPending || Boolean(couponCurrent?.error) || !paymentAllowed} onClick={()=>setPaymentNotice(true)} className={summaryAction}>{status==="ready"&&!availability?"Verificando disponibilidade…":status==="ready"&&!paymentAllowed?"Pagamento indisponível":status==="ready"&&!accountComplete?"Complete seus dados":actionLabel}<ArrowRight className="size-4"/></button>}
 
-              <p className="mt-3 text-center text-xs leading-5 text-teal-50/70 lg:mt-2">{renewing ? "A extensão só será registrada após confirmar o pagamento e o período vigente." : premiumToPro ? "Nenhuma nova cobrança será realizada antes do fim do Premium vigente." : "Seu plano só será ativado após a confirmação do pagamento."}</p>
+              <p className="mt-3 text-center text-xs leading-5 text-teal-50/70 lg:mt-2">{renewing ? "A extensão só será registrada após confirmar o pagamento e o período vigente." : premiumToPro ? "O Premium será substituído somente após a confirmação do pagamento." : "Seu plano só será ativado após a confirmação do pagamento."}</p>
             </div>
           </aside>
         </div>

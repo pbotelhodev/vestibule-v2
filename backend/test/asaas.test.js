@@ -331,3 +331,28 @@ test("Google saved-card verification sends a one-time email code tied to the cur
  await v.verify(db,account,"session-a","card-fixture",code,secureEnv,now);
  await assert.rejects(()=>v.verify(db,account,"session-a","card-fixture",code,secureEnv,now),{status:403});
 });
+
+
+test("a Premium subscriber may buy Pro with explicit consent; replacement occurs only after confirmation",async()=>{
+ const premium={...user,planActive:"PREMIUM",planStartedAt:now,planExpiresAt:new Date("2028-01-01T12:00:00Z"),planPaidCents:44900};
+ const f=fixture(premium),api=mockPix();
+ await assert.rejects(()=>svc.createOrder(f.db,premium,input,{env,api,now}),{status:409});assert.equal(api.calls.length,0);
+ const order=await svc.createOrder(f.db,premium,{...input,replacePremium:true,expectedAmountCents:24900},{env,api,now});
+ assert.equal(order.amountCents,24900);assert.equal(f.student.planActive,"PREMIUM");assert.ok(f.order.premiumReplacementTerm);
+ const p={id:"pay_fixture",customer:"cus_fixture",billingType:"PIX",value:249,externalReference:order.id,status:"PENDING"};
+ await wh.applyPayment(f.db,f.order,p,now,env);assert.equal(f.student.planActive,"PREMIUM");
+ await wh.applyPayment(f.db,f.order,{...p,status:"CONFIRMED"},now,env);
+ assert.equal(f.student.planActive,"PRO");assert.equal(f.student.planExpiresAt.toISOString(),"2028-01-01T12:00:00.000Z");assert.ok(f.order.premiumReplacementConsumedAt);
+ await wh.applyPayment(f.db,f.order,{...p,status:"CONFIRMED"},now,env);assert.equal(f.invoices.size,1);
+});
+test("a new Premium term or previously consumed consent cannot be downgraded by a delayed charge",async()=>{
+ const premium={...user,planActive:"PREMIUM",planStartedAt:now,planExpiresAt:new Date("2028-01-01T12:00:00Z"),planPaidCents:44900};
+ const f=fixture(premium);
+ const order=await svc.createOrder(f.db,premium,{...input,replacePremium:true},{env,api:mockPix(),now});
+ const p={id:"pay_fixture",customer:"cus_fixture",billingType:"PIX",value:249,externalReference:order.id,status:"CONFIRMED"};
+ await f.db.student.update({data:{planExpiresAt:new Date("2029-01-01T12:00:00Z")}});
+ await assert.rejects(()=>wh.applyPayment(f.db,f.order,p,now,env),{status:409});assert.equal(f.student.planActive,"PREMIUM");assert.equal(f.invoices.size,0);
+ await f.db.student.update({data:{planExpiresAt:premium.planExpiresAt}});
+ await f.db.asaasOrder.update({data:{premiumReplacementConsumedAt:now}});
+ await assert.rejects(()=>wh.applyPayment(f.db,f.order,p,now,env),{status:409});assert.equal(f.student.planActive,"PREMIUM");
+});

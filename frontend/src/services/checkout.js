@@ -2,6 +2,14 @@ import { digitsOnly } from "./formatters.js";
 // Sandbox checkout is never a production payment path. Future live support must
 // explicitly implement and verify a separate gateway flow.
 export const sandboxPaymentAllowed = (config, method) => config?.environment === "sandbox" && config?.enabled === true && (method === "pix" ? config.pix === true : method === "card" ? config.card === true : method === "pix_automatic" ? config.pixAutomatic === true : false);
+// A new checkout can resume an unresolved payment, but never a previous receipt.
+export const paymentOrderStatus = order => String(order?.status || "").toUpperCase();
+export const paymentOrderConfirmed = order => ["PAID","CONFIRMED","RECEIVED","COMPLETED"].includes(paymentOrderStatus(order));
+export const paymentOrderEnded = order => ["CANCELED","CANCELLED","EXPIRED","REFUNDED","FAILED","DECLINED"].includes(paymentOrderStatus(order));
+export const paymentOrderPending = order => Boolean(order?.id) && !paymentOrderConfirmed(order) && !paymentOrderEnded(order);
+export function resumeCheckoutOrder(list,plan,billing,method) {
+  return list.find(item=>paymentOrderPending(item)&&item.plan===plan.toLowerCase()&&item.billing===billing&&item.paymentMethod===method) || list.find(paymentOrderPending) || null;
+}
 export const checkoutPath = (plan, billing, method, intent) => {
   if (!["pro", "premium"].includes(plan)) return null;
   const base = "/checkout/" + plan;
