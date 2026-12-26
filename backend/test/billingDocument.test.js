@@ -16,17 +16,35 @@ test("CPF is consented, encrypted, masked, scoped and removable",async()=>{
  await assert.rejects(()=>b.getForPayment(db,user,{...env,BILLING_CPF_KEY:Buffer.alloc(32,8).toString("base64")}),{status:409});
  assert.equal((await b.removeOwn(db,user,env)).saved,false);
 });
-test("early stacked Pro renewals require manual credit validation before charging an upgrade",async()=>{
- const time=new Date("2027-01-20T12:00:00.000Z");
- const student={id:"a",planActive:"PRO",planStartedAt:new Date("2027-01-15T12:00:00.000Z"),planExpiresAt:new Date("2028-02-01T12:00:00.000Z"),planPaidCents:24900};
- const db={asaasPayment:{findFirst:async({where})=>{
+test("early monthly plus annual Pro renewals use both actual paid amounts",async()=>{
+ const first={planActive:"PRO",planStartedAt:"2027-01-01T12:00:00.000Z",planExpiresAt:"2027-02-01T12:00:00.000Z",planPaidCents:2365};
+ const student={id:"a",planActive:"PRO",planStartedAt:new Date("2027-01-15T12:00:00.000Z"),planExpiresAt:new Date("2028-02-01T12:00:00.000Z"),planPaidCents:23655};
+ const rows=[
+  {term:first,status:"CONFIRMED",order:{status:"CONFIRMED",billing:"monthly"},previousTerm:{planActive:"FREE"}},
+  {term:student,status:"CONFIRMED",order:{status:"CONFIRMED",billing:"annual"},previousTerm:first}
+ ];
+ const db={asaasPayment:{findMany:async({where})=>{
   assert.equal(where.order.accountId,"a");
-  return {previousTerm:{planActive:"PRO",planExpiresAt:"2027-02-01T12:00:00.000Z",planPaidCents:2490}};
+  return rows.filter(r=>+new Date(r.term.planStartedAt)===+where.termStart&&+new Date(r.term.planExpiresAt)===+where.termEnd&&r.term.planPaidCents===where.amountCents);
  }}};
- assert.equal(await resolveUpgradeCredit(db,student,time),null);
- const single={...student,planExpiresAt:new Date("2028-01-15T12:00:00.000Z")};
- assert.ok(await resolveUpgradeCredit({asaasPayment:{findFirst:async()=>({previousTerm:{planActive:"FREE",planExpiresAt:null}})}},single,time)>0);
+ const time=new Date("2027-01-20T12:00:00.000Z");
+ assert.equal(await resolveUpgradeCredit(db,student,time),23655+Math.round(2365*12/31));
+ assert.equal(await resolveUpgradeCredit(db,student,new Date("2027-02-01T12:00:00.000Z")),23655);
+ assert.equal(await resolveUpgradeCredit(db,student,new Date("2027-08-01T12:00:00.000Z")),Math.round(23655*184/365));
+ rows[0].status="REFUNDED";assert.equal(await resolveUpgradeCredit(db,student,time),null);
+ rows[0].status="CONFIRMED";rows[0].order.status="REVIEW";assert.equal(await resolveUpgradeCredit(db,student,time),null);
+ rows.shift();assert.equal(await resolveUpgradeCredit(db,student,time),null);
+ rows.length=0;assert.equal(await resolveUpgradeCredit(db,student,time),null);
 });
+test("single verified Pro payment gets only unused credit",async()=>{
+ const student={id:"a",planActive:"PRO",planStartedAt:new Date("2027-01-01T12:00:00Z"),planExpiresAt:new Date("2028-01-01T12:00:00Z"),planPaidCents:24900};
+ const row={status:"CONFIRMED",order:{status:"CONFIRMED",billing:"annual"},previousTerm:{planActive:"FREE"}};
+ const db={asaasPayment:{findMany:async()=>[row]}},time=new Date("2027-01-01T12:00:00Z");
+ assert.equal(await resolveUpgradeCredit(db,student,time),24900);
+ row.status="REFUNDED";assert.equal(await resolveUpgradeCredit(db,student,time),null);
+ row.status="CONFIRMED";assert.equal(await resolveUpgradeCredit({asaasPayment:{findMany:async()=>[row,row]}},student,time),null);
+});
+
 test("manual Pro has zero credit only without confirmed invoices",async()=>{
  const student={id:"a",planActive:"PRO",planExpiresAt:null,planStartedAt:null,planPaidCents:null};
  assert.equal(await resolveUpgradeCredit({billingInvoice:{count:async()=>0}},student),0);
