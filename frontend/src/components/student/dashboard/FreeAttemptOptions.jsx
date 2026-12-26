@@ -88,7 +88,7 @@ export default function FreeAttemptOptions({ showAd = false, quota, student, onP
     else if(details?.orderId===pendingId)setPendingId(null);
   }
   const purchased=quota?.purchasedCredits??0;
-  return <section id="tentativas-extras" ref={sectionRef} tabIndex={-1} aria-label="Opções de tentativas extras" className={"grid min-w-0 grid-cols-1 scroll-mt-5 gap-3 outline-none focus-visible:ring-2 focus-visible:ring-violet-400 "+(showAd?"items-stretch rounded-2xl border border-violet-100 bg-white p-3 shadow-sm xl:grid-cols-[minmax(0,clamp(390px,38%,530px))_minmax(0,1fr)]":"")}>
+  return <section id="tentativas-extras" ref={sectionRef} tabIndex={-1} aria-label="Opções de tentativas extras" className={"grid min-w-0 grid-cols-1 scroll-mt-5 gap-3 outline-none focus-visible:ring-2 focus-visible:ring-violet-400 "+(showAd?"items-stretch rounded-2xl border border-violet-100 bg-white p-3 shadow-sm xl:grid-cols-[minmax(0,clamp(420px,46%,680px))_minmax(0,1fr)]":"")}>
     {showAd && <DashboardAd />}
     <article className={"flex min-w-0 flex-col gap-3 rounded-2xl "+(showAd?"p-1 sm:p-2":"border border-violet-100 bg-white p-4 shadow-sm sm:p-5")}>
       <div className="flex flex-wrap items-start justify-between gap-2">
