@@ -1,3 +1,4 @@
+const {PERSONAL_MAX_QUESTIONS}=require("./simulationLimits");
 const fail=message=>Object.assign(new Error(message),{statusCode:400});
 const maxImage=600*1024,maxTotal=3*1024*1024;
 function rasterDataUrl(value,label){
@@ -15,14 +16,14 @@ const textValue=(v,label,max)=>{
  if(typeof v!=="string"||v.trim().length>max||/[\x00-\x08\x0B\x0C\x0E-\x1F]/.test(v))throw fail(label+" inválido.");
  return v.trim()||null;
 };
-function normalizeReferences(value,questionCount,imageUrl){
+function normalizeReferences(value,questionCount,imageUrl,maxQuestions=PERSONAL_MAX_QUESTIONS){
  if(!Array.isArray(value)||value.length>40)throw fail("Informe até 40 notas de referência.");
  let total=0;
  const refs=value.map((note,i)=>{
   const label="Nota "+(i+1);
   if(!note||typeof note!=="object"||Array.isArray(note)||Object.keys(note).some(k=>!["title","text","imageUrl","imageAlt","from","to"].includes(k)))throw fail(label+" inválida.");
   const {from,to}=note;
-  if(!Number.isInteger(from)||from<1||from>180||to!==null&&(!Number.isInteger(to)||to<from||to>180))throw fail(label+": selecione um intervalo válido.");
+  if(!Number.isInteger(from)||from<1||from>maxQuestions||to!==null&&(!Number.isInteger(to)||to<from||to>maxQuestions))throw fail(label+": selecione um intervalo válido.");
   if(questionCount!=null&&(from>questionCount||(to!==null&&to>questionCount)))throw fail(label+": o intervalo ultrapassa as questões cadastradas.");
   const title=textValue(note.title,label+": título",120),text=textValue(note.text,label+": texto",30000),alt=textValue(note.imageAlt,label+": descrição da imagem",500);
   const raw=typeof note.imageUrl==="string"?note.imageUrl.trim():note.imageUrl;
@@ -33,6 +34,6 @@ function normalizeReferences(value,questionCount,imageUrl){
   return {from,to,title,text,imageUrl:url,imageAlt:alt};
  });
  if(total>maxTotal)throw fail("As imagens de referência somadas não podem ultrapassar 3 MB.");
- return refs.sort((a,b)=>a.from-b.from||(a.to??181)-(b.to??181));
+ return refs.sort((a,b)=>a.from-b.from||(a.to??(maxQuestions+1))-(b.to??(maxQuestions+1)));
 }
 module.exports={normalizeReferences,rasterDataUrl};

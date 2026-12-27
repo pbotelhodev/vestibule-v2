@@ -92,3 +92,13 @@ test("question bank requires contract, school ownership and teacher subject, cop
  assert.equal(result.total,1);assert.equal(result.items[0].sourceSimulationId,"source");assert.equal(result.items[0].references.length,1);assert.equal(result.items[0].references[0].text,"current");
  assert.equal(result.items[0].alternatives[0].isCorrect,true);
 });
+
+test("institutional 180 question limit remains unchanged on creation and updates",async()=>{
+ const base=fixture(),questions=Array.from({length:180},(_,i)=>({...base.questions[0],statement:"Institution fixture "+(i+1)}));
+ const db=fakeDb();
+ await assert.rejects(()=>schoolExams.createSimulation(db,actor(teacher),{...base,questions:[...questions,questions[0]]}),{statusCode:400});
+ const created=await schoolExams.createSimulation(db,actor(teacher),{...base,questions});
+ assert.equal(created.simulation.questions.length,180);
+ await assert.rejects(()=>schoolExams.updateSimulation(db,actor(teacher),created.simulation.id,{questions:[...questions,questions[0]]}),{statusCode:400});
+ await assert.rejects(()=>schoolExams.updateSimulation(db,actor(teacher),created.simulation.id,{references:[{from:181,to:null,text:"Outside limit"}]}),{statusCode:400});
+});

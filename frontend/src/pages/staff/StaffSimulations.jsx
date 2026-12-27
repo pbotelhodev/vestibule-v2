@@ -145,8 +145,8 @@ function validate(form, published) {
   const time = Number(form.timePerQuestionsSecond);
   if (!Number.isInteger(time) || time < 1 || time > 3600)
     return "Informe um tempo inteiro entre 1 e 3.600 segundos por questão.";
-  if (form.questions.length > 180)
-    return "O simulado pode ter até 180 questões.";
+  if (form.questions.length > 250)
+    return "O simulado pode ter até 250 questões.";
   if (published && !form.questions.length)
     return "Adicione pelo menos uma questão antes de enviar ou publicar.";
   const noteError=validateNotes(form.references||[],form.questions.length);
@@ -1226,7 +1226,7 @@ const noticeBanner = notice && (
               {!showPreview && !locked && (
                 <button
                   type="button"
-                  disabled={saving || form.questions.length >= 180}
+                  disabled={saving || form.questions.length >= 250}
                   onClick={() =>
                     update("questions", [
                       ...form.questions,

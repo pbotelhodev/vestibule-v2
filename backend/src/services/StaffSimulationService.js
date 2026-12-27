@@ -2,6 +2,7 @@ const { randomUUID } = require("node:crypto");
 const { isIP } = require("node:net");
 const { hasStaffRole } = require("./staffRoles");
 const {normalizeReferences}=require("./simulationReferences");
+const {PERSONAL_MAX_QUESTIONS}=require("./simulationLimits");
 const tri=require("./enemTri");
 const {isMediaReference,validateSimulationMedia}=require("./LocalMediaService");
 
@@ -37,8 +38,8 @@ const image = (value,label) => {
   if(url.protocol!=="https:"||url.username||url.password||!host.includes(".")||host==="localhost"||host.endsWith(".localhost")||host.endsWith(".local")||host.endsWith(".internal")||isIP(host)||url.port&&url.port!=="443") throw bad(label+" deve ser uma URL HTTPS pública sem credenciais.");
   return url.href;
 };
-function normalizeQuestions(input) {
-  if(!Array.isArray(input)||input.length>180)throw bad("Informe até 180 questões.");
+function normalizeQuestions(input,maxQuestions=PERSONAL_MAX_QUESTIONS) {
+  if(!Array.isArray(input)||input.length>maxQuestions)throw bad("Informe até "+maxQuestions+" questões.");
   const questions=input.map((q,i)=>{
     const label="Questão "+(i+1);
     object(q,label);
@@ -57,7 +58,7 @@ function normalizeQuestions(input) {
   if(questions.some(q=>q.enemItemRef)&&questions.some(q=>q.alternatives.length!==5))throw bad("A TRI exige uma prova ENEM com cinco alternativas em todas as questões.");
   return questions;
 }
-function normalizeSimulation(input,partial=false) {
+function normalizeSimulation(input,partial=false,maxQuestions=PERSONAL_MAX_QUESTIONS) {
   object(input,"Simulado");
   if(Object.keys(input).some(k=>!keys.has(k)))throw bad("Campo de simulado não permitido.");
   const data={};
@@ -74,9 +75,9 @@ function normalizeSimulation(input,partial=false) {
   if(own(input,"enemYear")){if(input.enemYear!==null&&!tri.isEnemYear(input.enemYear))throw bad("Edição ENEM indisponível.");data.enemYear=input.enemYear;}
   if(own(input,"published"))data.published=boolean(input.published,"Publicação");
   else if(!partial)data.published=false;
-  if(own(input,"questions"))data.questions=normalizeQuestions(input.questions);
+  if(own(input,"questions"))data.questions=normalizeQuestions(input.questions,maxQuestions);
   else if(!partial)data.questions=[];
-  if(own(input,"references"))data.references=normalizeReferences(input.references,data.questions?.length,image);
+  if(own(input,"references"))data.references=normalizeReferences(input.references,data.questions?.length,image,maxQuestions);
   else if(!partial)data.references=[];
   if(!Object.keys(data).length)throw bad("Informe ao menos um campo.");
   if(!partial&&data.questions)tri.validateTriExam(data.enemYear??null,data.questions,data.requiredPlan);
@@ -129,8 +130,8 @@ async function getSimulation(db,id) {
   if(!simulation||simulation.ownerInstitutionId||simulation.deletedAt)throw bad("Simulado não encontrado.",404);
   return {simulation};
 }
-function validateComplete(questions,action) {
-  const validated=normalizeQuestions(questions);
+function validateComplete(questions,action,maxQuestions=PERSONAL_MAX_QUESTIONS) {
+  const validated=normalizeQuestions(questions,maxQuestions);
   if(!validated.length)throw bad("Não é possível "+action+" sem questões válidas.");
   return validated;
 }
@@ -268,5 +269,5 @@ async function purgeSimulation(db,id,staff) {
     return {deleted:true,id};
   },true);
 }
-const normalizeSimulationReferences=(notes,questionCount)=>normalizeReferences(notes,questionCount,image);
+const normalizeSimulationReferences=(notes,questionCount,maxQuestions=PERSONAL_MAX_QUESTIONS)=>normalizeReferences(notes,questionCount,image,maxQuestions);
 module.exports={archiveSimulation,restoreSimulation,purgeSimulation,normalizeSimulation,normalizeQuestions,normalizeSimulationReferences,validateComplete,listSimulations,getSimulation,createSimulation,updateSimulation,submitSimulation,approveSimulation,rejectSimulation};
