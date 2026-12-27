@@ -765,9 +765,9 @@ const StudentSimulationContent = ({ simulation, student, schoolMode=false, submi
                           <div className="inline-flex max-w-full flex-col items-center gap-2">
                             <MediaImage
                               simulationId={simulation?.publicId||simulation?.id}
-                              src={question?.imageUrl}
+                              src={question?.imageUrl} expandable caption={question?.imageCaption}
                               alt={question?.imageAlt || "Imagem da questão"}
-                              className={question?.imageCaption?.startsWith("Caderno oficial do ENEM")?"w-full max-w-[50rem] max-h-none rounded-md object-contain":"max-h-60 max-w-full rounded-md object-contain"}
+                              className={question?.imageCaption?.startsWith("Caderno oficial do ENEM")?"w-full max-w-[50rem] max-h-none rounded-md object-contain":"max-h-[min(65dvh,38rem)] max-w-full rounded-md object-contain"}
                             />
 
                             {question?.imageCaption && (

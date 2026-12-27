@@ -1,0 +1,25 @@
+/* Opt-in exam figures only. Other MediaImage users (avatars, editors, staff)
+   retain their original dimensions, layout and behaviour. */
+.exam-image-preview { max-width:100%; min-width:0; width:fit-content; }
+.exam-image-trigger { display:flex; flex-direction:column; align-items:center; gap:.4rem; max-width:100%; border-radius:.6rem; cursor:zoom-in; }
+.exam-image-trigger:disabled { cursor:default; }
+.exam-image-trigger:focus-visible,.exam-image-tool:focus-visible,.exam-image-viewport:focus-visible { outline:2px solid #0f766e; outline-offset:3px; }
+.exam-image-trigger > img { display:block; max-width:100%; }
+.exam-image-action { display:inline-flex; align-items:center; gap:.35rem; min-height:2.5rem; padding:.3rem .7rem; border-radius:.45rem; color:#0f766e; font-size:.75rem; font-weight:650; background:#f0fdfa; }
+.exam-image-trigger:hover:not(:disabled) .exam-image-action { background:#ccfbf1; }
+.exam-image-dialog { position:fixed; inset:0; margin:auto; padding:0; border:0; border-radius:.95rem; width:min(96vw,78rem); height:min(94dvh,56rem); max-width:100%; max-height:100%; background:white; color:#334155; box-shadow:0 16px 70px #02061759; overflow:hidden; }
+.exam-image-dialog::backdrop { background:rgba(2,6,23,.75); }
+.exam-image-panel { display:flex; flex-direction:column; height:100%; min-height:0; }
+.exam-image-header { display:flex; gap:.75rem; align-items:center; padding:.65rem .9rem; border-bottom:1px solid #e2e8f0; }
+.exam-image-toolbar { display:flex; flex-wrap:wrap; gap:.35rem; align-items:center; padding:.4rem .8rem; border-bottom:1px solid #e2e8f0; background:#f8fafc; }
+.exam-image-tool { display:inline-flex; align-items:center; justify-content:center; min-width:2.5rem; min-height:2.5rem; color:#334155; border:1px solid #cbd5e1; border-radius:.45rem; background:white; cursor:pointer; }
+.exam-image-tool:disabled { color:#94a3b8; cursor:default; }
+.exam-image-tool[aria-pressed=true] { background:#ecfdf5; border-color:#0f766e; color:#115e59; }
+.exam-image-tool:hover:not(:disabled) { border-color:#0f766e; color:#0f766e; }
+.exam-image-percent { min-width:3.25rem; text-align:center; font-size:.8rem; font-weight:650; font-variant-numeric:tabular-nums; }
+.exam-image-text-tool { padding:.25rem .6rem; font-size:.75rem; font-weight:650; }
+.exam-image-viewport { flex:1; min-height:0; min-width:0; overflow:auto; overscroll-behavior:contain; touch-action:pan-x pan-y pinch-zoom; background:#e2e8f0; }
+.exam-image-stage { display:flex; align-items:center; justify-content:center; width:100%; height:100%; padding:12px; box-sizing:border-box; }
+.exam-image-full { display:block; flex:none; max-width:none!important; max-height:none!important; object-fit:contain; background:white; }
+.exam-image-caption { flex:none; padding:.45rem .9rem; margin:0; border-top:1px solid #e2e8f0; color:#475569; font-size:.75rem; max-height:18dvh; overflow:auto; overflow-wrap:anywhere; }
+@media(max-width:480px) { .exam-image-dialog { width:100vw; height:100dvh; border-radius:0; } .exam-image-header { padding:.5rem; } .exam-image-toolbar { padding:.4rem; gap:.3rem; } }
