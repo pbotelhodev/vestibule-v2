@@ -39,6 +39,9 @@ const areaIcons = {
   ciencias_natureza: Atom,
   "ciencias-humanas": Globe2,
   "ciencias-natureza": Atom,
+  filosofia: BookOpenText,
+  sociologia: Globe2,
+  tecnologia: Calculator,
   geral: BookOpenCheck,
 };
 
@@ -60,6 +63,9 @@ const subjectLabel = {
   ciencias_natureza: "Ciências da Natureza",
   "ciencias-humanas": "Ciências Humanas",
   "ciencias-natureza": "Ciências da Natureza",
+  filosofia: "Filosofia",
+  sociologia: "Sociologia",
+  tecnologia: "Tecnologia",
   geral: "Geral",
 };
 
@@ -81,6 +87,9 @@ const subjectIconColor = {
   ciencias_natureza: "text-green-600",
   "ciencias-humanas": "text-blue-600",
   "ciencias-natureza": "text-green-600",
+  filosofia: "text-fuchsia-600",
+  sociologia: "text-sky-600",
+  tecnologia: "text-blue-600",
   geral: "text-slate-500",
 };
 

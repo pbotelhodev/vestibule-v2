@@ -2,6 +2,7 @@ const {effectivePlan}=require("./subscriptionPeriod");
 const {institutionSimulationPolicy,schoolOnlyPolicy,personalOnlyPolicy,simulationScopeWhere,simulationEntitlement}=require("./institutionContract");
 const {getQuota,simulationAttemptAccess}=require("./attemptQuota");
 const db=require("../db/prisma");
+const {subjects,subjectWhere,mixedCatalogRows,recentOrder}=require("./personalCatalogOrder");
 
 const scopeFor=policy=>({published:true,reviewStatus:"APPROVED",deletedAt:null,...simulationScopeWhere(policy)});
 const linkageSelect=policy=>policy.mode==="OWN"&&policy.institutionId?
@@ -36,14 +37,18 @@ async function findPersonalCatalogPage(database=db,student,query={}) {
  const eligiblePlans=plan==='premium'?['FREE','PRO','PREMIUM']:plan==='pro'?['FREE','PRO']:['FREE'];
  const available=quota.remaining===0?{id:{in:[]}}:{AND:[notDone,{requiredPlan:{in:eligiblePlans}}]};
  const locked=quota.remaining===0?notDone:{AND:[notDone,{requiredPlan:{notIn:eligiblePlans}}]};
- const subjects=['GERAL','MATEMATICA','PORTUGUES','FISICA','QUIMICA','BIOLOGIA','FILOSOFIA','SOCIOLOGIA','TECNOLOGIA','INGLES','ESPANHOL','HISTORIA','GEOGRAFIA'];
  const normalized=value=>String(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
  const words=String(query.search||'').trim().slice(0,120).split(/\s+/).filter(Boolean);
  const search=words.map(term=>({OR:[...['title','description','publicId'].map(field=>({[field]:{contains:term,mode:'insensitive'}})),{subject:{in:subjects.filter(v=>v.includes(normalized(term)))}}]}));
- const base=scopeFor(policy),where={AND:[base,...search,...(query.status==='done'?[done]:query.status==='available'?[available]:query.status==='locked'?[locked]:[])]};
- const [rows,total,all,availableCount,doneCount,lockedCount]=await Promise.all([
-  database.simulation.findMany({where,skip:(page-1)*pageSize,take:pageSize,orderBy:[{reviewedAt:{sort:'desc',nulls:'last'}},{createdAt:'desc'},{id:'asc'}],select:{id:true,publicId:true,title:true,description:true,published:true,ownerInstitutionId:true,createdAt:true,updatedAt:true,timePerQuestionsSecond:true,totalTimeSeconds:true,requiredPlan:true,subject:true,enemYear:true,_count:{select:{questions:true,attempts:{where:attemptWhere}}}}}),
-  database.simulation.count({where}),database.simulation.count({where:base}),database.simulation.count({where:{AND:[base,available]}}),database.simulation.count({where:{AND:[base,done]}}),database.simulation.count({where:{AND:[base,locked]}})
+ const selectedSubject=subjectWhere(query.subject);
+ const base=scopeFor(policy),where={AND:[base,...search,...(selectedSubject?[selectedSubject]:[]),...(query.status==='done'?[done]:query.status==='available'?[available]:query.status==='locked'?[locked]:[])]};
+ const skip=(page-1)*pageSize;
+ const select={id:true,publicId:true,title:true,description:true,published:true,ownerInstitutionId:true,createdAt:true,updatedAt:true,timePerQuestionsSecond:true,totalTimeSeconds:true,requiredPlan:true,subject:true,enemYear:true,_count:{select:{questions:true,attempts:{where:attemptWhere}}}};
+ const sortedRows=query.sort==='recent'||selectedSubject
+  ?Promise.all([database.simulation.findMany({where,skip,take:pageSize,orderBy:recentOrder,select}),database.simulation.count({where})]).then(([rows,total])=>({rows,total}))
+  :mixedCatalogRows(database.simulation,where,select,skip,pageSize);
+ const [{rows,total},all,availableCount,doneCount,lockedCount]=await Promise.all([
+  sortedRows,database.simulation.count({where:base}),database.simulation.count({where:{AND:[base,available]}}),database.simulation.count({where:{AND:[base,done]}}),database.simulation.count({where:{AND:[base,locked]}})
  ]);
  const items=rows.map(({_count,ownerInstitutionId,...row})=>{const access=simulationAttemptAccess({plan,quota,count:_count.attempts,simulation:{...row,ownerInstitutionId},entitlement:{allowed:true,institutionId:null}});return {...row,...access,questionCount:_count.questions,attemptsUsed:_count.attempts,alreadyDone:_count.attempts>0,attemptPlan:plan,monthlyBlocked:access.blockedReason==='FREE_LIMIT'};});
  return {items,total,page,pageSize,counts:{all,available:availableCount,done:doneCount,locked:lockedCount},quota:{...quota,plan}};

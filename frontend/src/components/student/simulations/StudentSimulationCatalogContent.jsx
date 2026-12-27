@@ -16,7 +16,15 @@ import { planThemesSimulation } from "../../../services/simulations/planTheme";
 import SimulationCard from "./SimulationCard";
 
 
-const StudentSimulationCatalogContent = ({ student, simulations = [], quota, counts = {all:0,available:0,done:0,locked:0}, list, query, setQuery, activeFilter, setActiveFilter }) => {
+const catalogSubjects=[
+  ["all","Todas as matérias"],["ENEM","ENEM"],["BIOLOGIA","Biologia"],["ESPANHOL","Espanhol"],
+  ["FILOSOFIA","Filosofia"],["FISICA","Física"],["GEOGRAFIA","Geografia"],["HISTORIA","História"],
+  ["INGLES","Inglês"],["MATEMATICA","Matemática"],["PORTUGUES","Português"],["QUIMICA","Química"],
+  ["SOCIOLOGIA","Sociologia"],["TECNOLOGIA","Tecnologia"],["GERAL","Geral"],
+];
+const selectClass="h-10 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 sm:w-auto";
+
+const StudentSimulationCatalogContent = ({ student, simulations = [], quota, counts = {all:0,available:0,done:0,locked:0}, list, query, setQuery, activeFilter, setActiveFilter, subject, setSubject, sort, setSort }) => {
   const navigate = useNavigate();
   const { hash } = useLocation();
   const planKey = quota?.plan ?? simulations.find(s => s.attemptPlan)?.attemptPlan ?? student?.planActive?.toLowerCase() ?? "free";
@@ -32,7 +40,7 @@ const StudentSimulationCatalogContent = ({ student, simulations = [], quota, cou
     ...(currentPlan !== "premium" ? [{ id: "locked", label: "Bloqueados" }] : []),
   ];
   const visibleSimulations = simulations;
-  const resetSearch = () => { setQuery(""); setActiveFilter("all"); };
+  const resetSearch = () => { setQuery(""); setActiveFilter("all"); setSubject("all"); setSort("mixed"); };
   const hasInstitutional = simulations.some(simulation=>simulation.institutional===true);
   const hasQuotaBlockedPersonal = simulations.some(simulation=>!simulation.institutional&&simulation.monthlyBlocked);
 
@@ -161,7 +169,24 @@ const StudentSimulationCatalogContent = ({ student, simulations = [], quota, cou
           </div>
         </div>
 
-        <div className="flex items-center justify-end pt-3"><InfinitePageSize list={list}/></div>
+        <div className="flex flex-wrap items-end justify-between gap-3 pt-4">
+          <div className="grid w-full grid-cols-1 gap-3 min-[390px]:grid-cols-2 sm:flex sm:w-auto sm:items-end">
+            <label className="flex min-w-0 flex-col gap-1.5 text-xs font-semibold text-slate-500">
+              Matéria
+              <select className={selectClass} value={subject} onChange={(event)=>setSubject(event.target.value)}>
+                {catalogSubjects.map(([id,label])=><option key={id} value={id}>{label}</option>)}
+              </select>
+            </label>
+            <label className="flex min-w-0 flex-col gap-1.5 text-xs font-semibold text-slate-500">
+              Ordenar por
+              <select className={selectClass} value={sort} onChange={(event)=>setSort(event.target.value)}>
+                <option value="mixed">Variados</option>
+                <option value="recent">Mais recentes</option>
+              </select>
+            </label>
+          </div>
+          <InfinitePageSize list={list}/>
+        </div>
         <p className="mt-3 text-xs font-medium text-slate-500" role="status" aria-live="polite">{list.total} {list.total === 1 ? "simulado encontrado" : "simulados encontrados"}</p>
         <div className="mt-4">
           {list.loading ? <CardSkeleton layout="catalog" count={4}/> : list.error ? <div role="alert" className="text-sm text-rose-700">{list.error} <button type="button" className="underline" onClick={list.retry}>Tentar novamente</button></div> : visibleSimulations.length > 0 ? (

@@ -7,8 +7,9 @@ import {useInfiniteList} from "../../../services/useInfiniteList";
 const StudentSimulationCatalog=()=>{
   const {student}=useOutletContext();
   const [query,setQuery]=useState(''),[search,setSearch]=useState(''),[status,setStatus]=useState('all');
+  const [subject,setSubject]=useState('all'),[sort,setSort]=useState('mixed');
   useEffect(()=>{const timer=setTimeout(()=>setSearch(query.trim()),250);return()=>clearTimeout(timer);},[query]);
-  const list=useInfiniteList({api,path:'/simulations',params:{search,status},errorText:e=>e.response?.data?.error||'Não foi possível carregar os simulados.'});
-  return <StudentSimulationCatalogContent student={student} simulations={list.items||[]} quota={list.data?.quota} counts={list.data?.counts} list={list} query={query} setQuery={setQuery} activeFilter={status} setActiveFilter={setStatus}/>;
+  const list=useInfiniteList({api,path:'/simulations',params:{search,status,subject,sort},errorText:e=>e.response?.data?.error||'Não foi possível carregar os simulados.'});
+  return <StudentSimulationCatalogContent student={student} simulations={list.items||[]} quota={list.data?.quota} counts={list.data?.counts} list={list} query={query} setQuery={setQuery} activeFilter={status} setActiveFilter={setStatus} subject={subject} setSubject={setSubject} sort={sort} setSort={setSort}/>;
 };
 export default StudentSimulationCatalog;
