@@ -9,7 +9,7 @@ const button="inline-flex min-h-9 cursor-pointer items-center justify-center gap
 export const normalizeEditorNotes=notes=>(Array.isArray(notes)?notes:[]).map(note=>({...note,key:globalThis.crypto?.randomUUID?.()??Math.random().toString(),title:note.title??"",text:note.text??"",imageUrl:note.imageUrl??"",imageAlt:note.imageAlt??""}));
 export const serializeReferenceNotes=notes=>notes.map(({from,to,title,text,imageUrl,imageAlt})=>({from:Number(from),to:to==null||to===""?null:Number(to),title:title.trim()||null,text:text.trim()||null,imageUrl:imageUrl.trim()||null,imageAlt:imageAlt.trim()||null}));
 export function validateNotes(notes,count){
- if(notes.length>40)return "Cadastre até 40 notas de referência.";
+ if(notes.length>60)return "Cadastre até 60 notas de referência.";
  for(const [index,n] of notes.entries()){
   if(!Number.isInteger(Number(n.from))||Number(n.from)<1||Number(n.from)>count||(n.to!=null&&n.to!==""&&(!Number.isInteger(Number(n.to))||Number(n.to)<Number(n.from)||Number(n.to)>count)))return "Nota "+(index+1)+": confira o intervalo de questões.";
   if(!n.text.trim()&&!n.imageUrl.trim())return "Nota "+(index+1)+": adicione texto ou imagem.";
@@ -34,7 +34,7 @@ export default function SimulationReferencesEditor({notes,count,preview,disabled
  const add=()=>onChange([...notes,...normalizeEditorNotes([{from:notes.length?Math.min(count,(notes.at(-1).to??(count-1))+1):1,to:null,title:"",text:"",imageUrl:"",imageAlt:""}])]);
  if(preview)return null;
  return <section className="min-w-0 rounded-2xl border border-slate-200 bg-[#f5f9f8] p-4 sm:p-5">
- <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-semibold text-[#17332f]">Notas de referência <span className="text-sm font-normal text-slate-500">({notes.length})</span></h2><p className="mt-1 text-xs leading-relaxed text-slate-500">Associe texto, imagem ou ambos às posições das questões. As notas não contam como questões.</p></div><button type="button" className={button+" !border-teal-200 !text-teal-800"} disabled={disabled||notes.length>=40||!count} onClick={add}><Plus className="size-4"/>Adicionar nota</button></div>
+ <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-semibold text-[#17332f]">Notas de referência <span className="text-sm font-normal text-slate-500">({notes.length})</span></h2><p className="mt-1 text-xs leading-relaxed text-slate-500">Associe texto, imagem ou ambos às posições das questões. As notas não contam como questões.</p></div><button type="button" className={button+" !border-teal-200 !text-teal-800"} disabled={disabled||notes.length>=60||!count} onClick={add}><Plus className="size-4"/>Adicionar nota</button></div>
  {!count?<p className="mt-3 text-xs text-slate-500">Cadastre a primeira questão para definir o intervalo da nota.</p>:null}
  {notes.length>0&&<div className="mt-4 space-y-3">{notes.map((note,i)=><NoteEditor key={note.key} note={note} index={i} count={count} disabled={disabled} api={api} context={context} endpoint={endpoint} onChange={next=>onChange(notes.map((n,j)=>j===i?next:n))} onRemove={()=>onChange(notes.filter((_,j)=>j!==i))}/>)}</div>}
  </section>;

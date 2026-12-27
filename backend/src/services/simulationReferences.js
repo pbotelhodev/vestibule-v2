@@ -17,7 +17,8 @@ const textValue=(v,label,max)=>{
  return v.trim()||null;
 };
 function normalizeReferences(value,questionCount,imageUrl,maxQuestions=PERSONAL_MAX_QUESTIONS){
- if(!Array.isArray(value)||value.length>40)throw fail("Informe até 40 notas de referência.");
+ const maxNotes=maxQuestions===PERSONAL_MAX_QUESTIONS?60:40;
+ if(!Array.isArray(value)||value.length>maxNotes)throw fail("Informe até "+maxNotes+" notas de referência.");
  let total=0;
  const refs=value.map((note,i)=>{
   const label="Nota "+(i+1);

@@ -244,19 +244,20 @@ test("mixed A-D and A-E preserve exact answer counts, letters and keys; legacy 2
  const wrong=make(4);wrong.alternatives[3].letter="E";
  assert.throws(()=>normalizeSimulation({...input,questions:[wrong]}),{statusCode:400});
 });
-test("personal staff can create, submit, approve and reference 250 questions; 251 rejected",async()=>{
- const base=fixture(),questions=Array.from({length:250},(_,i)=>({...base.questions[0],statement:"Official fixture item "+(i+1)}));
- const references=[{from:249,to:250,title:"Reference",text:"Shared context"}];
+test("personal staff can create, submit, approve and reference 300 questions; 301 rejected",async()=>{
+ const base=fixture(),questions=Array.from({length:300},(_,i)=>({...base.questions[0],statement:"Official fixture item "+(i+1)}));
+ const references=Array.from({length:60},(_,i)=>({from:i*5+1,to:i*5+5,title:"Reference "+(i+1),text:"Shared context"}));
  const input={...base,questions,references,totalTimeSeconds:18000,published:false};
  const normalized=normalizeSimulation(input);
- assert.equal(normalized.questions.length,250);assert.equal(normalized.questions[249].order,250);
- assert.equal(normalized.references[0].to,250);assert.equal(normalized.totalTimeSeconds,18000);
+ assert.equal(normalized.questions.length,300);assert.equal(normalized.questions[299].order,300);
+ assert.equal(normalized.references.length,60);assert.equal(normalized.references[59].to,300);assert.equal(normalized.totalTimeSeconds,18000);
  assert.throws(()=>normalizeSimulation({...input,questions:[...questions,questions[0]]}),{statusCode:400});
- assert.throws(()=>normalizeSimulation({...input,references:[{...references[0],to:251}]}),{statusCode:400});
+ assert.throws(()=>normalizeSimulation({...input,references:[{...references[0],to:301}]}),{statusCode:400});
+ assert.throws(()=>normalizeSimulation({...input,references:[...references,references[0]]}),{statusCode:400});
  const db=fakeDb(),created=await createSimulation(db,input,multi);
- assert.equal(created.simulation.questions.length,250);
+ assert.equal(created.simulation.questions.length,300);
  const submitted=await submitSimulation(db,created.simulation.id,multi);
  assert.equal(submitted.simulation.reviewStatus,"PENDING");
  const approved=await approveSimulation(db,created.simulation.id,admin);
- assert.equal(approved.simulation.questions.length,250);assert.equal(approved.simulation.published,true);
+ assert.equal(approved.simulation.questions.length,300);assert.equal(approved.simulation.published,true);
 });

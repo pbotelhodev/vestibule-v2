@@ -99,6 +99,10 @@ test("institutional 180 question limit remains unchanged on creation and updates
  await assert.rejects(()=>schoolExams.createSimulation(db,actor(teacher),{...base,questions:[...questions,questions[0]]}),{statusCode:400});
  const created=await schoolExams.createSimulation(db,actor(teacher),{...base,questions});
  assert.equal(created.simulation.questions.length,180);
+ const refs=Array.from({length:40},(_,i)=>({from:i+1,to:i+1,text:"Reference "+(i+1)}));
+ await assert.rejects(()=>schoolExams.updateSimulation(db,actor(teacher),created.simulation.id,{references:[...refs,refs[0]]}),{statusCode:400});
+ const updated=await schoolExams.updateSimulation(db,actor(teacher),created.simulation.id,{references:refs});
+ assert.equal(updated.simulation.references.length,40);
  await assert.rejects(()=>schoolExams.updateSimulation(db,actor(teacher),created.simulation.id,{questions:[...questions,questions[0]]}),{statusCode:400});
  await assert.rejects(()=>schoolExams.updateSimulation(db,actor(teacher),created.simulation.id,{references:[{from:181,to:null,text:"Outside limit"}]}),{statusCode:400});
 });
