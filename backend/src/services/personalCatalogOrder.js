@@ -60,19 +60,24 @@ function mixedPageSlots(groups,skip,take){
  }
  const buckets=[...totals.values()].sort((a,b)=>bucketId(a.key,a.plan).localeCompare(bucketId(b.key,b.plan),'en'));
  const size=buckets.reduce((sum,b)=>sum+b.count,0),slots=[];
+ const unseenPlans=new Set(buckets.map(b=>b.plan).filter(Boolean));
  let lastKey,lastPlan,planStreak=0;
  for(let position=0;position<Math.min(size,skip+take);position++){
   const remaining=buckets.filter(b=>b.next<b.count);
   const hasAlternative=remaining.some(b=>b.key!==lastKey);
-  let pick,alternatePlan;
+  let pick,alternatePlan,unseen;
   for(const b of remaining){
    if(hasAlternative&&b.key===lastKey)continue;
    if(!pick||before(b,pick))pick=b;
+   if(unseenPlans.has(b.plan)&&(!unseen||before(b,unseen)))unseen=b;
    if(b.plan&&b.plan!==lastPlan&&(!alternatePlan||before(b,alternatePlan)))alternatePlan=b;
   }
-  if(pick.plan&&pick.plan===lastPlan&&alternatePlan&&score(alternatePlan)-score(pick)<=(planStreak>=3?4:2)/size)pick=alternatePlan;
+  // Give each plan a visible representative early, then return to weighted
+  // distribution; subject alternation still wins over plan priority.
+  if(unseen)pick=unseen;
+  else if(pick.plan&&pick.plan===lastPlan&&alternatePlan&&score(alternatePlan)-score(pick)<=(planStreak>=3?4:2)/size)pick=alternatePlan;
   if(position>=skip)slots.push({key:pick.key,...(pick.plan?{plan:pick.plan}:{}),index:pick.next});
-  pick.next++;lastKey=pick.key;
+  pick.next++;lastKey=pick.key;unseenPlans.delete(pick.plan);
   planStreak=pick.plan===lastPlan?planStreak+1:1;lastPlan=pick.plan;
  }
  return {slots,total:size};

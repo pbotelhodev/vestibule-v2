@@ -143,3 +143,22 @@ test('subject and plan filters combine in the database and preserve access; lega
  const recentLegacy=await findSimulationCatalog(db,student,{personalOnly:true,sort:'recent'});
  assert.deepEqual(recentLegacy.map(row=>row.id),rows.map(row=>row.id));
 });
+test('large catalog exposes all three plans in the first six cards without consecutive ENEM',()=>{
+ const groups=[
+  {subject:'GERAL',enemYear:2026,requiredPlan:'PRO',_count:{_all:6}},
+  {subject:'GERAL',enemYear:2024,requiredPlan:'PREMIUM',_count:{_all:39}},
+  {subject:'MATEMATICA',enemYear:null,requiredPlan:'FREE',_count:{_all:500}},
+  {subject:'HISTORIA',enemYear:null,requiredPlan:'FREE',_count:{_all:400}},
+  {subject:'BIOLOGIA',enemYear:null,requiredPlan:'FREE',_count:{_all:300}},
+  {subject:'PORTUGUES',enemYear:null,requiredPlan:'FREE',_count:{_all:300}},
+ ];
+ const first=mixedPageSlots(groups,0,30);
+ assert.deepEqual(new Set(first.slots.slice(0,6).map(row=>row.plan)),new Set(['FREE','PRO','PREMIUM']));
+ assert.ok(first.slots.slice(1).every((slot,i)=>slot.key!==first.slots[i].key));
+ const whole=mixedPageSlots(groups,0,1545);
+ assert.equal(whole.total,1545);
+ assert.equal(whole.slots.filter(slot=>slot.plan==='PRO').length,6);
+ assert.ok(whole.slots.slice(30).some(slot=>slot.plan==='PRO'));
+ assert.ok(whole.slots.slice(30).some(slot=>slot.plan==='PREMIUM'));
+ assert.deepEqual(mixedPageSlots(groups,30,30).slots,whole.slots.slice(30,60));
+});
