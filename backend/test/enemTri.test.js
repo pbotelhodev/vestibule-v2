@@ -2,13 +2,13 @@ const test=require("node:test"),assert=require("node:assert/strict");
 const t=require("../src/services/enemTri");
 const staff=require("../src/services/StaffSimulationService");
 test("official INEP data contains all verified years and correctly separates foreign-language variants",()=>{
- assert.deepEqual(t.years,[2020,2021,2022,2023,2024,2025]);
+ assert.deepEqual(t.years,[2017,2018,2019,2020,2021,2022,2023,2024,2025]);
  const en=t.findItem("2024:1395:1:0"),es=t.findItem("2024:1395:1:1");
  assert.equal(en.id,"61929");assert.equal(en.a,5.00865);assert.equal(en.correct,"C");assert.equal(en.language,"Inglês");
  assert.equal(es.language,"Espanhol");assert.notEqual(es.id,en.id);
  assert.equal(t.findItem("2024:1395:1:-"),null);assert.equal(t.findItem("../manifest"),null);
  assert.ok(t.proofOptions(2025).length>100);assert.ok(t.proofItems(2024,"1395").length>=45);
- assert.throws(()=>t.proofOptions(2019),{statusCode:400});
+ assert.throws(()=>t.proofOptions(2016),{statusCode:400});
 });
 const mt=t.proofOptions(2024).find(p=>p.area==="MT"),items=t.proofItems(2024,mt.code);
 const row=(item,correct)=>({ref:item.ref,correct,correctLetter:item.correct});

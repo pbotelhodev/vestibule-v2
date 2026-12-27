@@ -3,6 +3,36 @@
   "format": 1,
   "years": [
     {
+      "year": 2017,
+      "source": "https://download.inep.gov.br/microdados/microdados_enem_2017.zip",
+      "entry": "ITENS_PROVA_2017.csv",
+      "sha256": "bd6a258576b65be0b64ba5cee3fc8c4576e008af7672c90c4c79f3abeb6e2e0f",
+      "valid": 1850,
+      "excluded": 0,
+      "ambiguous": 0,
+      "proofs": 40
+    },
+    {
+      "year": 2018,
+      "source": "https://download.inep.gov.br/microdados/microdados_enem_2018.zip",
+      "entry": "ITENS_PROVA_2018.csv",
+      "sha256": "b521f22e9cd60067943df84e188e25a590d766750c1fbed4b29b2ca32d230626",
+      "valid": 1836,
+      "excluded": 14,
+      "ambiguous": 0,
+      "proofs": 40
+    },
+    {
+      "year": 2019,
+      "source": "https://download.inep.gov.br/microdados/microdados_enem_2019.zip",
+      "entry": "ITENS_PROVA_2019.csv",
+      "sha256": "360fbd34557a4e9889b969c8e80e8fe139f109677bde5e6082e750a4fa227efc",
+      "valid": 1907,
+      "excluded": 38,
+      "ambiguous": 0,
+      "proofs": 42
+    },
+    {
       "year": 2020,
       "source": "https://download.inep.gov.br/microdados/microdados_enem_2020.zip",
       "entry": "ITENS_PROVA_2020.csv",
