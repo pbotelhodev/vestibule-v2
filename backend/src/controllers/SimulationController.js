@@ -4,7 +4,7 @@ const { findSimulationCatalog, findPersonalCatalogPage, findSimulationExam } = r
 
 const listSimulations = async (req, res) => {
   try {
-    const listedSimulations = req.query.pageSize ? await findPersonalCatalogPage(undefined,req.user,req.query) : await findSimulationCatalog(undefined,req.user,{personalOnly:true});
+    const listedSimulations = req.query.pageSize ? await findPersonalCatalogPage(undefined,req.user,req.query) : await findSimulationCatalog(undefined,req.user,{personalOnly:true,subject:req.query.subject,plan:req.query.plan,sort:req.query.sort});
     return res.status(200).json(listedSimulations);
   } catch (error) {
     return res.status(500).json({

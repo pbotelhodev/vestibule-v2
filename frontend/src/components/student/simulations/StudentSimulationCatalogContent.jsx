@@ -17,14 +17,15 @@ import SimulationCard from "./SimulationCard";
 
 
 const catalogSubjects=[
-  ["all","Todas as matérias"],["ENEM","ENEM"],["BIOLOGIA","Biologia"],["ESPANHOL","Espanhol"],
+  ["all","Todas as matérias"],["ENEM","ENEM"],["ARTE","Arte"],["BIOLOGIA","Biologia"],
+  ["EDUCACAO_FISICA","Educação Física"],["ENSINO_RELIGIOSO","Ensino Religioso"],["ESPANHOL","Espanhol"],
   ["FILOSOFIA","Filosofia"],["FISICA","Física"],["GEOGRAFIA","Geografia"],["HISTORIA","História"],
-  ["INGLES","Inglês"],["MATEMATICA","Matemática"],["PORTUGUES","Português"],["QUIMICA","Química"],
+  ["INGLES","Inglês"],["MATEMATICA","Matemática"],["PORTUGUES","Português"],["PROJETO_DE_VIDA","Projeto de Vida"],["QUIMICA","Química"],
   ["SOCIOLOGIA","Sociologia"],["TECNOLOGIA","Tecnologia"],["GERAL","Geral"],
 ];
 const selectClass="h-10 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 sm:w-auto";
 
-const StudentSimulationCatalogContent = ({ student, simulations = [], quota, counts = {all:0,available:0,done:0,locked:0}, list, query, setQuery, activeFilter, setActiveFilter, subject, setSubject, sort, setSort }) => {
+const StudentSimulationCatalogContent = ({ student, simulations = [], quota, counts = {all:0,available:0,done:0,locked:0}, list, query, setQuery, activeFilter, setActiveFilter, subject, setSubject, sort, setSort, planFilter, setPlanFilter }) => {
   const navigate = useNavigate();
   const { hash } = useLocation();
   const planKey = quota?.plan ?? simulations.find(s => s.attemptPlan)?.attemptPlan ?? student?.planActive?.toLowerCase() ?? "free";
@@ -40,7 +41,7 @@ const StudentSimulationCatalogContent = ({ student, simulations = [], quota, cou
     ...(currentPlan !== "premium" ? [{ id: "locked", label: "Bloqueados" }] : []),
   ];
   const visibleSimulations = simulations;
-  const resetSearch = () => { setQuery(""); setActiveFilter("all"); setSubject("all"); setSort("mixed"); };
+  const resetSearch = () => { setQuery(""); setActiveFilter("all"); setSubject("all"); setSort("mixed"); setPlanFilter("all"); };
   const hasInstitutional = simulations.some(simulation=>simulation.institutional===true);
   const hasQuotaBlockedPersonal = simulations.some(simulation=>!simulation.institutional&&simulation.monthlyBlocked);
 
@@ -170,11 +171,20 @@ const StudentSimulationCatalogContent = ({ student, simulations = [], quota, cou
         </div>
 
         <div className="flex flex-wrap items-end justify-between gap-3 pt-4">
-          <div className="grid w-full grid-cols-1 gap-3 min-[390px]:grid-cols-2 sm:flex sm:w-auto sm:items-end">
+          <div className="grid w-full grid-cols-1 gap-3 min-[390px]:grid-cols-2 sm:flex sm:w-auto sm:flex-wrap sm:items-end">
             <label className="flex min-w-0 flex-col gap-1.5 text-xs font-semibold text-slate-500">
               Matéria
               <select className={selectClass} value={subject} onChange={(event)=>setSubject(event.target.value)}>
                 {catalogSubjects.map(([id,label])=><option key={id} value={id}>{label}</option>)}
+              </select>
+            </label>
+            <label className="flex min-w-0 flex-col gap-1.5 text-xs font-semibold text-slate-500">
+              Plano
+              <select className={selectClass} value={planFilter} onChange={(event)=>setPlanFilter(event.target.value)}>
+                <option value="all">Todos os planos</option>
+                <option value="FREE">Free</option>
+                <option value="PRO">Pro</option>
+                <option value="PREMIUM">Premium</option>
               </select>
             </label>
             <label className="flex min-w-0 flex-col gap-1.5 text-xs font-semibold text-slate-500">

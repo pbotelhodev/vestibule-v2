@@ -1,53 +1,112 @@
 const subjects=['GERAL','MATEMATICA','PORTUGUES','FISICA','QUIMICA','BIOLOGIA','FILOSOFIA','SOCIOLOGIA','TECNOLOGIA','INGLES','ESPANHOL','HISTORIA','GEOGRAFIA'];
 const recentOrder=[{reviewedAt:{sort:'desc',nulls:'last'}},{createdAt:'desc'},{id:'asc'}];
+const virtualSubjects=Object.freeze({
+ ARTE:'Arte:',EDUCACAO_FISICA:'Educação Física:',ENSINO_RELIGIOSO:'Ensino Religioso:',PROJETO_DE_VIDA:'Projeto de vida:',
+});
+const virtualTitle=key=>({title:{startsWith:virtualSubjects[key],mode:'insensitive'}});
 function subjectWhere(value){
  const key=typeof value==='string'?value.toUpperCase():'';
  if(key==='ENEM')return {enemYear:{not:null}};
+ if(Object.hasOwn(virtualSubjects,key))return {subject:'GERAL',enemYear:null,...virtualTitle(key)};
+ if(key==='GERAL')return {subject:key,enemYear:null,NOT:{OR:Object.keys(virtualSubjects).map(virtualTitle)}};
  if(subjects.includes(key))return {subject:key,enemYear:null};
  return null;
 }
-function category(row){return row.enemYear==null?row.subject:'ENEM';}
+function catalogSubject(row){
+ if(row.enemYear!=null)return 'ENEM';
+ if(row.subject==='GERAL'){
+  const title=String(row.title||'').toLocaleLowerCase('pt-BR');
+  return Object.keys(virtualSubjects).find(key=>title.startsWith(virtualSubjects[key].toLocaleLowerCase('pt-BR'))) || 'GERAL';
+ }
+ return row.subject;
+}
+function category(row){return row.categoryKey||catalogSubject(row);}
 
-// Spread each category through the whole catalog, proportionate to its size.
-// Comparing exact rational midpoints avoids unstable floating-point ties. The
-// key is an additional deterministic tie-break; recency orders rows within a
-// category, with ID breaking identical timestamps.
+const plans=['FREE','PRO','PREMIUM'];
+function planWhere(value){
+ const key=typeof value==='string'?value.toUpperCase():'';
+ return plans.includes(key)?{requiredPlan:key}:null;
+}
+const bucketId=(key,plan)=>key+':'+(plan||'');
+
+// Only non-ENEM GERAL needs extra counts. Treat independently named areas as
+// virtual categories without changing any stored Subject enum or exam.
+async function splitGeneralGroup(simulation,where,groups){
+ const generals=groups.filter(row=>row.subject==='GERAL'&&row.enemYear==null&&row._count._all);
+ if(!generals.length)return groups;
+ const resolved=await Promise.all(generals.map(async general=>{
+  const plan=planWhere(general.requiredPlan);
+  const counts=await Promise.all(Object.keys(virtualSubjects).map(async key=>({
+   categoryKey:key,requiredPlan:general.requiredPlan,_count:{_all:await simulation.count({where:{AND:[where,subjectWhere(key),...(plan?[plan]:[])]}})}
+  })));
+  const remaining=Math.max(0,general._count._all-counts.reduce((sum,row)=>sum+row._count._all,0));
+  return [{...general,_count:{_all:remaining}},...counts];
+ }));
+ return [...groups.filter(row=>!generals.includes(row)),...resolved.flat()];
+}
+
+// Spread category/plan buckets proportionately across the entire catalog.
+// Prefer a different subject on each card, then a different plan if its
+// weighted position is close. This distributes scarce plans instead of
+// exhausting them at the beginning; dates only order rows within a bucket.
+const score=b=>(2*b.next+1)/(2*b.count);
+const before=(a,b)=>(2*a.next+1)*b.count<(2*b.next+1)*a.count;
 function mixedPageSlots(groups,skip,take){
  const totals=new Map();
  for(const row of groups){
-  const key=category(row),count=Number(row._count._all);
-  if(count>0)totals.set(key,(totals.get(key)||0)+count);
+  const key=category(row),plan=row.requiredPlan||null,count=Number(row._count._all),id=bucketId(key,plan);
+  if(count<=0)continue;
+  const bucket=totals.get(id)||{key,plan,count:0,next:0};bucket.count+=count;totals.set(id,bucket);
  }
- const buckets=[...totals].map(([key,count])=>({key,count,next:0})).sort((a,b)=>a.key.localeCompare(b.key,'en'));
+ const buckets=[...totals.values()].sort((a,b)=>bucketId(a.key,a.plan).localeCompare(bucketId(b.key,b.plan),'en'));
  const size=buckets.reduce((sum,b)=>sum+b.count,0),slots=[];
- let lastKey;
+ let lastKey,lastPlan,planStreak=0;
  for(let position=0;position<Math.min(size,skip+take);position++){
-  let pick;
-  const hasAlternative=buckets.some(b=>b.key!==lastKey&&b.next<b.count);
-  for(const b of buckets){
-   if(b.next>=b.count||(hasAlternative&&b.key===lastKey))continue;
-   if(!pick||(2*b.next+1)*pick.count<(2*pick.next+1)*b.count)pick=b;
+  const remaining=buckets.filter(b=>b.next<b.count);
+  const hasAlternative=remaining.some(b=>b.key!==lastKey);
+  let pick,alternatePlan;
+  for(const b of remaining){
+   if(hasAlternative&&b.key===lastKey)continue;
+   if(!pick||before(b,pick))pick=b;
+   if(b.plan&&b.plan!==lastPlan&&(!alternatePlan||before(b,alternatePlan)))alternatePlan=b;
   }
-  if(position>=skip)slots.push({key:pick.key,index:pick.next});
+  if(pick.plan&&pick.plan===lastPlan&&alternatePlan&&score(alternatePlan)-score(pick)<=(planStreak>=3?4:2)/size)pick=alternatePlan;
+  if(position>=skip)slots.push({key:pick.key,...(pick.plan?{plan:pick.plan}:{}),index:pick.next});
   pick.next++;lastKey=pick.key;
+  planStreak=pick.plan===lastPlan?planStreak+1:1;lastPlan=pick.plan;
  }
  return {slots,total:size};
 }
 async function mixedCatalogRows(simulation,where,select,skip,take){
- const groups=await simulation.groupBy({by:['subject','enemYear'],where,_count:{_all:true}});
+ const groups=await splitGeneralGroup(simulation,where,await simulation.groupBy({by:['subject','enemYear','requiredPlan'],where,_count:{_all:true}}));
  const {slots,total}=mixedPageSlots(groups,skip,take);
  const slices=new Map();
- for(const slot of slots){
-  let slice=slices.get(slot.key);
-  if(!slice)slices.set(slot.key,slice={start:slot.index,size:0,rows:[]});
+ for(const {key,plan,index} of slots){
+  const id=bucketId(key,plan);
+  let slice=slices.get(id);
+  if(!slice)slices.set(id,slice={key,plan,start:index,size:0,rows:[]});
   slice.size++;
  }
  // Counts determine which slices we actually need, so no extra exam rows or
  // question content are loaded even for a very large catalog.
- await Promise.all([...slices].map(async ([key,slice])=>{
-  slice.rows=await simulation.findMany({where:{AND:[where,subjectWhere(key)]},skip:slice.start,take:slice.size,orderBy:recentOrder,select});
+ await Promise.all([...slices.values()].map(async slice=>{
+  const filter=planWhere(slice.plan);
+  slice.rows=await simulation.findMany({where:{AND:[where,subjectWhere(slice.key),...(filter?[filter]:[])]},skip:slice.start,take:slice.size,orderBy:recentOrder,select});
  }));
- return {rows:slots.map(({key,index})=>{const slice=slices.get(key);return slice.rows[index-slice.start]}).filter(Boolean),total};
+ return {rows:slots.map(({key,plan,index})=>{const slice=slices.get(bucketId(key,plan));return slice.rows[index-slice.start]}).filter(Boolean),total};
 }
 
-module.exports={subjects,subjectWhere,recentOrder,mixedPageSlots,mixedCatalogRows};
+// Compatibility for old clients requesting the complete array. They already
+// request all rows; apply precisely the same mixed order without another query.
+function mixedRowsInMemory(rows){
+ const buckets=new Map();
+ for(const row of rows){
+  const key=catalogSubject(row),plan=row.requiredPlan||null,id=bucketId(key,plan);
+  let bucket=buckets.get(id);
+  if(!bucket)buckets.set(id,bucket={categoryKey:key,requiredPlan:plan,rows:[],_count:{_all:0}});
+  bucket.rows.push(row);bucket._count._all++;
+ }
+ return mixedPageSlots([...buckets.values()],0,rows.length).slots.map(({key,plan,index})=>buckets.get(bucketId(key,plan)).rows[index]);
+}
+
+module.exports={subjects,virtualSubjects,subjectWhere,planWhere,catalogSubject,recentOrder,mixedPageSlots,mixedCatalogRows,mixedRowsInMemory};

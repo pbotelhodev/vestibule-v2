@@ -2,7 +2,7 @@ const {effectivePlan}=require("./subscriptionPeriod");
 const {institutionSimulationPolicy,schoolOnlyPolicy,personalOnlyPolicy,simulationScopeWhere,simulationEntitlement}=require("./institutionContract");
 const {getQuota,simulationAttemptAccess}=require("./attemptQuota");
 const db=require("../db/prisma");
-const {subjects,subjectWhere,mixedCatalogRows,recentOrder}=require("./personalCatalogOrder");
+const {subjects,subjectWhere,planWhere,catalogSubject,mixedCatalogRows,mixedRowsInMemory,recentOrder}=require("./personalCatalogOrder");
 
 const scopeFor=policy=>({published:true,reviewStatus:"APPROVED",deletedAt:null,...simulationScopeWhere(policy)});
 const linkageSelect=policy=>policy.mode==="OWN"&&policy.institutionId?
@@ -16,8 +16,9 @@ const publicExam=async(database,policy,row)=>{
 };
 const findSimulationCatalog=async(database=db,student,options={})=>{
  const policy=await (options.schoolOnly?schoolOnlyPolicy:options.personalOnly?personalOnlyPolicy:institutionSimulationPolicy)(database,student);
+ const filters=options.personalOnly?[subjectWhere(options.subject),planWhere(options.plan)].filter(Boolean):[];
  const simulations=await database.simulation.findMany({
-   where:scopeFor(policy),
+   where:filters.length?{AND:[scopeFor(policy),...filters]}:scopeFor(policy),
    orderBy:[{reviewedAt:{sort:"desc",nulls:"last"}},{createdAt:"desc"},{id:"asc"}],
    select:{
      id:true,publicId:true,title:true,description:true,published:true,ownerInstitutionId:true,
@@ -25,7 +26,8 @@ const findSimulationCatalog=async(database=db,student,options={})=>{
      questions:{select:{id:true}},...linkageSelect(policy)
    }
  });
- return Promise.all(simulations.map(row=>publicExam(database,policy,row)));
+ const ordered=options.personalOnly&&options.sort!=='recent'?mixedRowsInMemory(simulations):simulations;
+ return Promise.all(ordered.map(row=>publicExam(database,policy,options.personalOnly?{...row,catalogSubject:catalogSubject(row)}:row)));
 };
 // Server-backed catalog: a filtered slice and aggregate counts, not an all-record response.
 async function findPersonalCatalogPage(database=db,student,query={}) {
@@ -40,17 +42,17 @@ async function findPersonalCatalogPage(database=db,student,query={}) {
  const normalized=value=>String(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
  const words=String(query.search||'').trim().slice(0,120).split(/\s+/).filter(Boolean);
  const search=words.map(term=>({OR:[...['title','description','publicId'].map(field=>({[field]:{contains:term,mode:'insensitive'}})),{subject:{in:subjects.filter(v=>v.includes(normalized(term)))}}]}));
- const selectedSubject=subjectWhere(query.subject);
- const base=scopeFor(policy),where={AND:[base,...search,...(selectedSubject?[selectedSubject]:[]),...(query.status==='done'?[done]:query.status==='available'?[available]:query.status==='locked'?[locked]:[])]};
+ const selectedSubject=subjectWhere(query.subject),selectedPlan=planWhere(query.plan);
+ const base=scopeFor(policy),where={AND:[base,...search,...(selectedSubject?[selectedSubject]:[]),...(selectedPlan?[selectedPlan]:[]),...(query.status==='done'?[done]:query.status==='available'?[available]:query.status==='locked'?[locked]:[])]};
  const skip=(page-1)*pageSize;
  const select={id:true,publicId:true,title:true,description:true,published:true,ownerInstitutionId:true,createdAt:true,updatedAt:true,timePerQuestionsSecond:true,totalTimeSeconds:true,requiredPlan:true,subject:true,enemYear:true,_count:{select:{questions:true,attempts:{where:attemptWhere}}}};
- const sortedRows=query.sort==='recent'||selectedSubject
+ const sortedRows=query.sort==='recent'||(selectedSubject&&selectedPlan)
   ?Promise.all([database.simulation.findMany({where,skip,take:pageSize,orderBy:recentOrder,select}),database.simulation.count({where})]).then(([rows,total])=>({rows,total}))
   :mixedCatalogRows(database.simulation,where,select,skip,pageSize);
  const [{rows,total},all,availableCount,doneCount,lockedCount]=await Promise.all([
   sortedRows,database.simulation.count({where:base}),database.simulation.count({where:{AND:[base,available]}}),database.simulation.count({where:{AND:[base,done]}}),database.simulation.count({where:{AND:[base,locked]}})
  ]);
- const items=rows.map(({_count,ownerInstitutionId,...row})=>{const access=simulationAttemptAccess({plan,quota,count:_count.attempts,simulation:{...row,ownerInstitutionId},entitlement:{allowed:true,institutionId:null}});return {...row,...access,questionCount:_count.questions,attemptsUsed:_count.attempts,alreadyDone:_count.attempts>0,attemptPlan:plan,monthlyBlocked:access.blockedReason==='FREE_LIMIT'};});
+ const items=rows.map(({_count,ownerInstitutionId,...row})=>{const access=simulationAttemptAccess({plan,quota,count:_count.attempts,simulation:{...row,ownerInstitutionId},entitlement:{allowed:true,institutionId:null}});return {...row,catalogSubject:catalogSubject(row),...access,questionCount:_count.questions,attemptsUsed:_count.attempts,alreadyDone:_count.attempts>0,attemptPlan:plan,monthlyBlocked:access.blockedReason==='FREE_LIMIT'};});
  return {items,total,page,pageSize,counts:{all,available:availableCount,done:doneCount,locked:lockedCount},quota:{...quota,plan}};
 }
 const findSimulationExam=async(publicId,student,database=db,options={})=>{

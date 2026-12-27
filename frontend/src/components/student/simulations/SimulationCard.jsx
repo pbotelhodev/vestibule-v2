@@ -42,6 +42,10 @@ const areaIcons = {
   filosofia: BookOpenText,
   sociologia: Globe2,
   tecnologia: Calculator,
+  arte: Palette,
+  educacao_fisica: Atom,
+  ensino_religioso: LibraryBig,
+  projeto_de_vida: BookOpenCheck,
   geral: BookOpenCheck,
 };
 
@@ -66,6 +70,10 @@ const subjectLabel = {
   filosofia: "Filosofia",
   sociologia: "Sociologia",
   tecnologia: "Tecnologia",
+  arte: "Arte",
+  educacao_fisica: "Educação Física",
+  ensino_religioso: "Ensino Religioso",
+  projeto_de_vida: "Projeto de Vida",
   geral: "Geral",
 };
 
@@ -90,6 +98,10 @@ const subjectIconColor = {
   filosofia: "text-fuchsia-600",
   sociologia: "text-sky-600",
   tecnologia: "text-blue-600",
+  arte: "text-pink-600",
+  educacao_fisica: "text-emerald-600",
+  ensino_religioso: "text-amber-600",
+  projeto_de_vida: "text-blue-600",
   geral: "text-slate-500",
 };
 
@@ -143,7 +155,7 @@ const SimulationCard = ({ simulation, studentPlan, preview = false }) => {
 
   const requiredPlan = simulation.requiredPlan?.toLowerCase() || "free";
 
-  const subject = simulation.subject?.toLowerCase() || "geral";
+  const subject = (simulation.enemYear ? simulation.subject : simulation.catalogSubject || simulation.subject)?.toLowerCase() || "geral";
 
   const finalStatus = getSimulationStatus(simulation, studentPlanKey);
 
