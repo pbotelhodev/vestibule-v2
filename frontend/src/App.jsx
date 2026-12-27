@@ -4,29 +4,30 @@ import { Routes, Route, Navigate,useLocation } from "react-router-dom";
 import RouteScroll from "./components/ui/RouteScroll";
 import GuestOnly from "./components/ui/GuestOnly";
 import {currentTenantCode} from "./services/institutionHost";
-import ExternalRedirect from "./components/ui/ExternalRedirect";
-import InstitutionEntry from "./pages/institution/InstitutionEntry";
-import InstitutionTenantLogin from "./pages/institution/InstitutionTenantLogin";
-import InstitutionSessionBridge from "./pages/institution/InstitutionSessionBridge";
-import SchoolStudentPortal from "./pages/institution/SchoolStudentPortal";
-import InstitutionTenantShell from "./pages/institution/InstitutionTenantShell";
+
+const InstitutionEntry=lazy(()=>import("./pages/institution/InstitutionEntry"));
+const InstitutionTenantLogin=lazy(()=>import("./pages/institution/InstitutionTenantLogin"));
+const InstitutionSessionBridge=lazy(()=>import("./pages/institution/InstitutionSessionBridge"));
+const SchoolStudentPortal=lazy(()=>import("./pages/institution/SchoolStudentPortal"));
+const InstitutionTenantShell=lazy(()=>import("./pages/institution/InstitutionTenantShell"));
 
 /* Landing Page */
 import LandingHome from "./pages/landing/LandingHome";
-import { SupportPage, TermsAndPrivacyPage, AboutPage, ContactPage } from "./pages/landing/PublicPages";
+const publicPage=name=>lazy(()=>import('./pages/landing/PublicPages').then(module=>({default:module[name]})));
+const SupportPage=publicPage('SupportPage'),TermsAndPrivacyPage=publicPage('TermsAndPrivacyPage'),AboutPage=publicPage('AboutPage'),ContactPage=publicPage('ContactPage');
 import ErrorPage from "./pages/landing/ErrorPage";
-import LoginPage from "./pages/landing/Login";
-import SigUpPage from "./pages/landing/SignUp";
-import ForgetPass from "./pages/landing/ForgetPass";
-import InstitutionMemberEmailConfirm from "./pages/institution/InstitutionMemberEmailConfirm";
-import EmailChange from "./pages/landing/EmailChange";
-import Enterprise from "./pages/landing/Enterprise";
-import Advertise from "./pages/landing/Advertise";
-import Plans from "./pages/landing/Plans";
-import AffiliateProgram from "./pages/landing/AffiliateProgram";
-import Checkout from "./pages/landing/Checkout";
-import StaffPanel from "./pages/staff/StaffPanel";
-import StaffLogin from "./pages/staff/StaffLogin";
+const LoginPage=lazy(()=>import("./pages/landing/Login"));
+const SigUpPage=lazy(()=>import("./pages/landing/SignUp"));
+const ForgetPass=lazy(()=>import("./pages/landing/ForgetPass"));
+const InstitutionMemberEmailConfirm=lazy(()=>import("./pages/institution/InstitutionMemberEmailConfirm"));
+const EmailChange=lazy(()=>import("./pages/landing/EmailChange"));
+const Enterprise=lazy(()=>import("./pages/landing/Enterprise"));
+const Advertise=lazy(()=>import("./pages/landing/Advertise"));
+const Plans=lazy(()=>import("./pages/landing/Plans"));
+const AffiliateProgram=lazy(()=>import("./pages/landing/AffiliateProgram"));
+const Checkout=lazy(()=>import("./pages/landing/Checkout"));
+const StaffPanel=lazy(()=>import("./pages/staff/StaffPanel"));
+const StaffLogin=lazy(()=>import("./pages/staff/StaffLogin"));
 
 const InstitutionPortal=lazy(()=>import("./pages/institution/InstitutionPortal"));
 /* Sobre */
@@ -34,21 +35,21 @@ const InstitutionPortal=lazy(()=>import("./pages/institution/InstitutionPortal")
 /* Termos e Privacidade */
 
 /* ============= Student ============= */
-import StudentPanel from "./pages/student/StudentPanel";
+const StudentPanel=lazy(()=>import("./pages/student/StudentPanel"));
 //Dashboard
-import StudentDashboard from "./pages/student/dashboard/StudentDashboard";
-import StudentRelatorio from "./pages/student/dashboard/StudentReport.jsx";
+const StudentDashboard=lazy(()=>import("./pages/student/dashboard/StudentDashboard"));
+const StudentRelatorio=lazy(()=>import("./pages/student/dashboard/StudentReport.jsx"));
 //Performance
-import StudentPerformance from "./pages/student/performance/StudentPerformance";
+const StudentPerformance=lazy(()=>import("./pages/student/performance/StudentPerformance"));
 //Profile
-import StudentProfile from "./pages/student/profile/StudentProfile.jsx";
+const StudentProfile=lazy(()=>import("./pages/student/profile/StudentProfile.jsx"));
 //Ranking
-import StudentRanking from "./pages/student/ranking/studentRanking.jsx";
-import StudentEssays from "./pages/student/special/studentEssays";
+const StudentRanking=lazy(()=>import("./pages/student/ranking/studentRanking.jsx"));
+const StudentEssays=lazy(()=>import("./pages/student/special/studentEssays"));
 //Simulations
-import StudentSimulationExam from "./pages/student/simulations/StudentSimulationExam.jsx";
-import StudentSimulationCatalog from "./pages/student/simulations/StudentSimulationCatalog.jsx";
-import StudentSimulationResult from "./pages/student/simulations/StudentSimulationResult";
+const StudentSimulationExam=lazy(()=>import("./pages/student/simulations/StudentSimulationExam.jsx"));
+const StudentSimulationCatalog=lazy(()=>import("./pages/student/simulations/StudentSimulationCatalog.jsx"));
+const StudentSimulationResult=lazy(()=>import("./pages/student/simulations/StudentSimulationResult"));
 
 /* ============= Teacher ============= */
 
@@ -56,24 +57,26 @@ import StudentSimulationResult from "./pages/student/simulations/StudentSimulati
 
 /* ============= Instituition ============= */
 
+const page=(Component,props,inline=false)=><Suspense fallback={<Loading inline={inline}/>}><Component {...props}/></Suspense>;
+
 function TenantLoginRedirect(){const location=useLocation();return <Navigate to={{pathname:"/login",search:location.search,hash:location.hash}} state={location.state} replace/>;}
 
 export default function App() {
   const tenant=currentTenantCode();
-  if(tenant)return <InstitutionTenantShell code={tenant}><RouteScroll/><Routes>
+  if(tenant)return <Suspense fallback={<Loading/>}><InstitutionTenantShell code={tenant}><RouteScroll/><Routes>
     <Route path="/" element={<TenantLoginRedirect/>}/>
-    <Route path="/login" element={<InstitutionTenantLogin/>}/>
+    <Route path="/login" element={page(InstitutionTenantLogin)}/>
     <Route path="/instituicao/login" element={<TenantLoginRedirect/>}/>
-    <Route element={<GuestOnly/>}><Route path="/signup" element={<SigUpPage/>}/></Route>
-    <Route path="/credenciais/recuperar" element={<ForgetPass/>}/>
-    <Route path="/credenciais/trocar-email" element={<EmailChange/>}/>
-    <Route path="/credenciais/trocar-email-institucional" element={<InstitutionMemberEmailConfirm/>}/>
-    <Route path="/aluno/*" element={<SchoolStudentPortal/>}/>
+    <Route element={<GuestOnly/>}><Route path="/signup" element={page(SigUpPage)}/></Route>
+    <Route path="/credenciais/recuperar" element={page(ForgetPass)}/>
+    <Route path="/credenciais/trocar-email" element={page(EmailChange)}/>
+    <Route path="/credenciais/trocar-email-institucional" element={page(InstitutionMemberEmailConfirm)}/>
+    <Route path="/aluno/*" element={page(SchoolStudentPortal)}/>
 
-    <Route path="/instituicao/*" element={<Suspense fallback={<Loading/>}><InstitutionPortal/></Suspense>}/>
+    <Route path="/instituicao/*" element={page(InstitutionPortal)}/>
     <Route path="/student/*" element={<Navigate to="/aluno" replace/>}/>
     <Route path="*" element={<Navigate to="/" replace/>}/>
-  </Routes></InstitutionTenantShell>;
+  </Routes></InstitutionTenantShell></Suspense>;
   const routes=(
     <>
     <RouteScroll />
@@ -81,65 +84,65 @@ export default function App() {
       {/* Landing Page */}
       <Route path="/" element={<LandingHome />} />
       <Route element={<GuestOnly />}>
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/signup" element={<SigUpPage />} />
+        <Route path="/login" element={page(LoginPage)} />
+        <Route path="/signup" element={page(SigUpPage)} />
       </Route>
-      <Route path="/acesso-institucional" element={<InstitutionSessionBridge/>}/>
-      <Route path="/credenciais/recuperar" element={<ForgetPass />} />
-      <Route path="/credenciais/trocar-email" element={<EmailChange />} />
-      <Route path="/planos" element={<Plans />} />
-      <Route path="/divulgadores" element={<AffiliateProgram />} />
-      <Route path="/checkout/:plan" element={<Checkout />} />
-      <Route path="/anunciar" element={<Advertise />} />
-      <Route path="/enterprise" element={<Enterprise />} />
+      <Route path="/acesso-institucional" element={page(InstitutionSessionBridge)}/>
+      <Route path="/credenciais/recuperar" element={page(ForgetPass)} />
+      <Route path="/credenciais/trocar-email" element={page(EmailChange)} />
+      <Route path="/planos" element={page(Plans)} />
+      <Route path="/divulgadores" element={page(AffiliateProgram)} />
+      <Route path="/checkout/:plan" element={page(Checkout)} />
+      <Route path="/anunciar" element={page(Advertise)} />
+      <Route path="/enterprise" element={page(Enterprise)} />
       <Route path="/portal" element={<Navigate to="/student/dashboard" replace />} />
       <Route path="/faq" element={<Navigate to="/#perguntas" replace />} />
-      <Route path="/ajuda" element={<SupportPage/>}/>
-      <Route path="/termos-e-privacidade" element={<TermsAndPrivacyPage/>}/>
-      <Route path="/sobre" element={<AboutPage/>}/>
-      <Route path="/contato" element={<ContactPage/>}/>
+      <Route path="/ajuda" element={page(SupportPage)}/>
+      <Route path="/termos-e-privacidade" element={page(TermsAndPrivacyPage)}/>
+      <Route path="/sobre" element={page(AboutPage)}/>
+      <Route path="/contato" element={page(ContactPage)}/>
 
       {/* ============= Student ============= */}
-      <Route path="/encontrar-escola" element={<InstitutionEntry path="/signup"/>}/>
-      <Route path="/aluno/*" element={<InstitutionEntry path="/aluno"/>}/>
-      <Route path="/student" element={<StudentPanel />}>
+      <Route path="/encontrar-escola" element={page(InstitutionEntry,{path:"/signup"})}/>
+      <Route path="/aluno/*" element={page(InstitutionEntry,{path:"/aluno"})}/>
+      <Route path="/student" element={page(StudentPanel)}>
         {/* Dashboard */}
         <Route index element={<Navigate to="/student/dashboard" replace />} />
-        <Route path="dashboard" element={<StudentDashboard />}>
-          <Route path="relatorio" element={<StudentRelatorio />} />
+        <Route path="dashboard" element={page(StudentDashboard,undefined,true)}>
+          <Route path="relatorio" element={page(StudentRelatorio,undefined,true)} />
         </Route>
 
         {/* Simulados */}
-        <Route path="simulados" element={<StudentSimulationCatalog />} />
+        <Route path="simulados" element={page(StudentSimulationCatalog,undefined,true)} />
         <Route
           path="simulados/:simulationId"
-          element={<StudentSimulationExam />}
+          element={page(StudentSimulationExam,undefined,true)}
         />
         <Route
           path="simulados/:simulationId/resultado"
-          element={<StudentSimulationResult />}
+          element={page(StudentSimulationResult,undefined,true)}
         />
         <Route
           path="simulados/:simulationId/:attemptId"
-          element={<StudentSimulationResult />}
+          element={page(StudentSimulationResult,undefined,true)}
         />
 
         {/* Performance */}
-        <Route path="desempenho" element={<StudentPerformance />} />
+        <Route path="desempenho" element={page(StudentPerformance,undefined,true)} />
 
         {/* Perfil */}
-        <Route path="perfil" element={<StudentProfile />} />
+        <Route path="perfil" element={page(StudentProfile,undefined,true)} />
 
         {/* Ranking */}
-        <Route path="ranking" element={<StudentRanking />} />
-        <Route path="redação" element={<StudentEssays />} />
+        <Route path="ranking" element={page(StudentRanking,undefined,true)} />
+        <Route path="redação" element={page(StudentEssays,undefined,true)} />
         <Route path="*" element={<ErrorPage inPanel />} />
       </Route>
 
-      <Route path="/instituicao/login" element={<InstitutionEntry path="/login"/>} />
-      <Route path="/instituicao/*" element={<InstitutionEntry path="/login"/>} />
-      <Route path="/staff/login" element={<StaffLogin />} />
-      <Route path="/staff" element={<StaffPanel />} />
+      <Route path="/instituicao/login" element={page(InstitutionEntry,{path:"/login"})} />
+      <Route path="/instituicao/*" element={page(InstitutionEntry,{path:"/login"})} />
+      <Route path="/staff/login" element={page(StaffLogin)} />
+      <Route path="/staff" element={page(StaffPanel)} />
       <Route path="/admin" element={<Navigate to="/staff" replace />} />
 
       {/* ============= Teacher ============= */}

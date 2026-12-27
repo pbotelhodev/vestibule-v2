@@ -1,6 +1,5 @@
 export const normalizePromoCode = value => typeof value === "string" ? value.trim().toUpperCase() : "";
-export async function requestCheckoutCoupon(plan,billing,code,method) {
-  const {default:api}=await import("./api.js");
+export async function requestCheckoutCoupon(plan,billing,code,method,api) {
   const response=await api.post("/checkout/quote",{plan,billing,code:normalizePromoCode(code),paymentMethod:method==="card"?"card":"pix"});
   return response.data;
 }

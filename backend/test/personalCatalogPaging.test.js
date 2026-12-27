@@ -162,3 +162,15 @@ test('large catalog exposes all three plans in the first six cards without conse
  assert.ok(whole.slots.slice(30).some(slot=>slot.plan==='PREMIUM'));
  assert.deepEqual(mixedPageSlots(groups,30,30).slots,whole.slots.slice(30,60));
 });
+test("dashboard summary avoids all question ID arrays, keeps legacy response and mixed ordering",async()=>{
+ const {findSimulationCatalog}=require("../src/services/SimulationService");
+ const rows=[{id:"a",publicId:"a",title:"A",subject:"MATEMATICA",requiredPlan:"FREE",ownerInstitutionId:null,enemYear:null,questions:[{id:"q"}]},{id:"b",publicId:"b",title:"B",subject:"GERAL",requiredPlan:"PRO",ownerInstitutionId:null,enemYear:2024,questions:[{id:"r"}]}];
+ const selects=[];
+ const db={simulation:{findMany:async({select})=>{selects.push(select);return rows.map(r=>Object.fromEntries(Object.entries(r).filter(([key])=>select[key])));}}};
+ const student={id:"qa",planActive:"FREE"};
+ const legacy=await findSimulationCatalog(db,student,{personalOnly:true});
+ const summary=await findSimulationCatalog(db,student,{personalOnly:true,summary:true});
+ assert.equal(selects[0].questions.select.id,true);
+ assert.equal(selects[1].questions,undefined);
+ assert.deepEqual(summary,legacy.map(({questions,...row})=>row));
+});

@@ -5,7 +5,7 @@ import api from "../api";
 ====================================================== */
 
 export const getSimulations = async () => {
-  const response = await api.get("/simulations");
+  const response = await api.get("/simulations", { params: { summary: 1 } });
 
   return response.data;
 };

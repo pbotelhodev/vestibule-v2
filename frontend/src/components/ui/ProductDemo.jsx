@@ -76,7 +76,7 @@ export default function ProductDemo(){
         {Object.keys(captions).filter(frame=>visible||frame===picture||frame===previousPicture).map(frame=><img
           key={frame} className={"pd-real-screen"+(frame===picture?" pd-screen-active":frame===previousPicture?" pd-screen-previous":"")}
           src={urlFor(mode,frame)} alt={frame===picture?captions[frame]:""} aria-hidden={frame!==picture}
-          width={device.sourceWidth} height={device.sourceHeight} decoding="async" draggable="false"/>)}
+          width={device.sourceWidth} height={device.sourceHeight} loading={visible?"eager":"lazy"} decoding="async" draggable="false"/>)}
         <div aria-hidden="true" className={"pd-pointer"+(showPointer?" pd-pointer-show":"")+(stage.click?" pd-pointer-click":"")+(mode==="mobile"?" pd-touch":"")} style={{left:pointerCoords[0]+"%",top:pointerCoords[1]+"%"}}>{mode==="mobile"?<i/>:<MousePointer2 size={23} fill="#073d3b" stroke="#fff" strokeWidth={1.6}/>}<b key={step}/></div>
       </div>
     </div>

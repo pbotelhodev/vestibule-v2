@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {individualBilling,premiumUpgradeQuote} from "./pricing.js";
-import {applyCheckoutCoupon} from "./checkoutCoupon.js";
+import {applyCheckoutCoupon,requestCheckoutCoupon} from "./checkoutCoupon.js";
 const quote={plan:"premium",billing:"annual",listTotalCents:44900,percent:5,couponDiscountCents:2245,discountedTotalCents:42655,code:"SELLER"};
 test("annual list total and discount render, then credit applies to discounted total",()=>{
   const base=individualBilling("premium","annual");
@@ -17,4 +17,11 @@ test("mismatched, missing, or malformed quotes never change price",()=>{
   assert.equal(applyCheckoutCoupon(base,quote,"premium","monthly"),base);
   assert.equal(applyCheckoutCoupon(base,{...quote,couponDiscountCents:4000},"premium","annual"),base);
   assert.equal(applyCheckoutCoupon(base,null,"premium","annual"),base);
+});
+
+test("coupon quote uses checkout API without dynamically re-importing the shared client",async()=>{
+ const response={quote:"ok"},requests=[];
+ const client={post:async(...args)=>{requests.push(args);return {data:response}}};
+ assert.deepEqual(await requestCheckoutCoupon("pro","monthly"," code ","card",client),response);
+ assert.deepEqual(requests,[["/checkout/quote",{plan:"pro",billing:"monthly",code:"CODE",paymentMethod:"card"}]]);
 });

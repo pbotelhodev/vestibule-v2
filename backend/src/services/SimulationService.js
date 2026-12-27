@@ -23,7 +23,7 @@ const findSimulationCatalog=async(database=db,student,options={})=>{
    select:{
      id:true,publicId:true,title:true,description:true,published:true,ownerInstitutionId:true,
      createdAt:true,updatedAt:true,timePerQuestionsSecond:true,totalTimeSeconds:true,requiredPlan:true,subject:true,enemYear:true,
-     questions:{select:{id:true}},...linkageSelect(policy)
+     ...(options.personalOnly&&options.summary ? {} : {questions:{select:{id:true}}}),...linkageSelect(policy)
    }
  });
  const ordered=options.personalOnly&&options.sort!=='recent'?mixedRowsInMemory(simulations):simulations;
