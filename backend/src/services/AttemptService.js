@@ -395,7 +395,7 @@ const analyzePerformance = (correction) => {
    CONSULTAR E CORRIGIR TENTATIVA
 ====================================================== */
 
-const {estimateTri}=require("./enemTri");
+const {estimateTri,canUseTriForSimulation}=require("./enemTri");
 const getAttemptResult = async (
   publicId,
   attemptId,
@@ -611,7 +611,7 @@ const getAttemptResult = async (
       durationFormatted,
     },
 
-    tri: !options.schoolOnly&&!attempt.institutionId?estimateTri(attempt.simulation.enemYear,attempt.simulation.questions.map((q,i)=>({ref:q.enemItemRef,correct:correction[i].status==="correct",correctLetter:correction[i].correctAnswer?.letter})),access.plan!=="free"):null,
+    tri: !options.schoolOnly&&!attempt.institutionId&&["pro","premium"].includes(access.plan)&&canUseTriForSimulation(attempt.simulation)?estimateTri(attempt.simulation.enemYear,attempt.simulation.questions.map((q,i)=>({ref:q.enemItemRef,correct:correction[i].status==="correct",correctLetter:correction[i].correctAnswer?.letter})),true):null,
     correction,
     analysis: filteredAnalysis,
   };

@@ -77,7 +77,7 @@ const findSimulationExam=async(publicId,student,database=db,options={})=>{
     orderBy:{order:"asc"},
     select:{
      id:true,subject:true,topic:true,imageUrl:true,imageCaption:true,imageAlt:true,order:true,statement:true,statementAfterImage:true,
-     alternatives:{orderBy:{letter:"asc"},select:{id:true,text:true,imageUrl:true,imageCaption:true}}
+     alternatives:{orderBy:{letter:"asc"},select:{id:true,letter:true,text:true,imageUrl:true,imageCaption:true}}
     }
    }
   }

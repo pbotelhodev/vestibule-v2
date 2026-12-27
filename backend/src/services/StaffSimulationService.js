@@ -39,7 +39,7 @@ const image = (value,label) => {
 };
 function normalizeQuestions(input) {
   if(!Array.isArray(input)||input.length>180)throw bad("Informe até 180 questões.");
-  return input.map((q,i)=>{
+  const questions=input.map((q,i)=>{
     const label="Questão "+(i+1);
     object(q,label);
     if(own(q,"order")&&q.order!==i+1)throw bad(label+": ordem inválida.");
@@ -54,6 +54,8 @@ function normalizeQuestions(input) {
     if(alternatives.filter(a=>a.isCorrect).length!==1)throw bad(label+": marque exatamente uma alternativa correta.");
     return {order:i+1,...(q.enemItemRef?{enemItemRef:tri.normalizeRef(q.enemItemRef,alternatives,label)}:{}),statement:string(q.statement,label+": enunciado",30000),subject:enumeration(q.subject,SUBJECTS,label+": matéria"),topic:string(q.topic,label+": assunto",200),imageUrl:image(q.imageUrl,label+": imagem"),imageCaption:string(q.imageCaption,label+": legenda",500,true),imageAlt:string(q.imageAlt,label+": descrição da imagem",500,true),statementAfterImage:string(q.statementAfterImage,label+": complemento",30000,true),alternatives};
   });
+  if(questions.some(q=>q.enemItemRef)&&questions.some(q=>q.alternatives.length!==5))throw bad("A TRI exige uma prova ENEM com cinco alternativas em todas as questões.");
+  return questions;
 }
 function normalizeSimulation(input,partial=false) {
   object(input,"Simulado");
@@ -77,6 +79,7 @@ function normalizeSimulation(input,partial=false) {
   if(own(input,"references"))data.references=normalizeReferences(input.references,data.questions?.length,image);
   else if(!partial)data.references=[];
   if(!Object.keys(data).length)throw bad("Informe ao menos um campo.");
+  if(!partial&&data.questions)tri.validateTriExam(data.enemYear??null,data.questions,data.requiredPlan);
   if(data.published===true&&data.questions?.length===0)throw bad("Não é possível publicar sem questões válidas.");
   return data;
 }
@@ -135,7 +138,7 @@ async function createSimulation(db,input,staff) {
   const actorStudentId=guard(staff);
   if(input?.published===true&&!isAdmin(staff))throw bad("O colaborador precisa enviar o simulado para aprovação.",403);
   const {questions,...data}=normalizeSimulation(input);
-  tri.validateTriExam(data.enemYear??null,questions);
+  tri.validateTriExam(data.enemYear??null,questions,data.requiredPlan);
   await validateSimulationMedia({questions,references:data.references},null);
   const approval=data.published===true;
   const review=approval?{...reviewDraft(),reviewStatus:"APPROVED",published:true,reviewedAt:new Date(),reviewedBy:actorStudentId}:reviewDraft();
@@ -173,7 +176,7 @@ async function updateSimulation(db,id,input,staff) {
     if(previous._count.attempts>0&&substantive)throw bad("O simulado já possui tentativas. Edite somente título, descrição ou publicação.",409);
     if(previous.published&&substantive&&data.published===undefined)throw bad("Confirme a publicação das alterações ou despublique o simulado antes de editar o conteúdo.",409);
 
-    tri.validateTriExam(own(data,"enemYear")?data.enemYear:previous.enemYear,questions??previous.questions);
+    tri.validateTriExam(own(data,"enemYear")?data.enemYear:previous.enemYear,questions??previous.questions,data.requiredPlan??previous.requiredPlan);
     if(questions!==undefined||own(data,"references")){
       const notes=normalizeReferences(data.references??previous.references??[],(questions??previous.questions).length,image);
       if(own(data,"references"))data.references=notes;
@@ -202,7 +205,7 @@ async function submitSimulation(db,id,staff) {
   return withLockedSimulation(db,id,async(tx,previous,previousStatus)=>{
     if(!["DRAFT","REJECTED"].includes(previousStatus)||previous.published)throw bad("Apenas rascunhos ou simulados devolvidos podem ser enviados para aprovação.",409);
     validateComplete(previous.questions,"enviar para aprovação");
-    tri.validateTriExam(previous.enemYear,previous.questions);
+    tri.validateTriExam(previous.enemYear,previous.questions,previous.requiredPlan);
     normalizeReferences(previous.references??[],previous.questions.length,image);
     await validateSimulationMedia(previous,null);
     const simulation=await tx.simulation.update({where:{id},data:{reviewStatus:"PENDING",published:false,submittedAt:new Date(),submittedBy:actorStudentId,reviewedAt:null,reviewedBy:null,rejectionReason:null},include:detailInclude});
@@ -215,7 +218,7 @@ async function approveSimulation(db,id,staff) {
   return withLockedSimulation(db,id,async(tx,previous,previousStatus)=>{
     if(previousStatus!=="PENDING"||previous.published)throw bad("Apenas simulados aguardando análise podem ser aprovados.",409);
     validateComplete(previous.questions,"aprovar");
-    tri.validateTriExam(previous.enemYear,previous.questions);
+    tri.validateTriExam(previous.enemYear,previous.questions,previous.requiredPlan);
     normalizeReferences(previous.references??[],previous.questions.length,image);
     await validateSimulationMedia(previous,null);
     const simulation=await tx.simulation.update({where:{id},data:{reviewStatus:"APPROVED",published:true,reviewedAt:new Date(),reviewedBy:actorStudentId,rejectionReason:null},include:detailInclude});

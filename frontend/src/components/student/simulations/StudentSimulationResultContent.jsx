@@ -268,7 +268,7 @@ const StudentSimulationResultContent = ({
           </div>
         </div>
       </header>
-      <TriResult tri={result?.tri} detail={isPro} color={plan==="premium"?"#087E76":plan==="pro"?"#1D4ED8":"#6D28D9"}/>
+      {isPro&&<TriResult tri={result?.tri} detail color={plan==="premium"?"#087E76":"#1D4ED8"}/>}
       <StudentAttemptRemoval key={attemptId} attemptId={attemptId}/>
 
       {/* ======================================================

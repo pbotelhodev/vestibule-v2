@@ -67,7 +67,6 @@ const StudentSimulationContent = ({ simulation, student, schoolMode=false, submi
       ? Object.values(review).filter((value) => value === true).length
       : 0;
 
-  const alternativeIndex = ["A", "B", "C", "D", "E"];
 
   const hours = Math.floor(remainingSeconds / 3600);
   const minutes = Math.floor((remainingSeconds % 3600) / 60);
@@ -814,7 +813,7 @@ const StudentSimulationContent = ({ simulation, student, schoolMode=false, submi
                                   : "border-slate-300 bg-white text-slate-600 group-hover:border-slate-400"
                               }`}
                             >
-                              {alternativeIndex[index]}
+                              {alternative.letter || String.fromCharCode(65 + index)}
                             </span>
 
                             <span className="min-w-0 flex-1 pt-0.5 2xl:pt-1">

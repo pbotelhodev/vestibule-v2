@@ -14,7 +14,7 @@ const getStudentResults = async (student) => {
       orderBy: [{registeredAt:"desc"},{id:"desc"}],
       select: {
         id: true, startedAt: true, finishedAt: true, registeredAt: true,
-        simulation: { select: { publicId: true, title: true, enemYear:true } },
+        simulation: { select: { publicId: true, title: true, enemYear:true, requiredPlan:true, questions:{select:{enemItemRef:true,_count:{select:{alternatives:true}}}} } },
         answers: { select: { alternative: { select: { isCorrect: true } }, question: { select: { id:true, subject:true, topic:true, enemItemRef:true } } } },
       },
     }),
@@ -29,7 +29,7 @@ const getStudentResults = async (student) => {
     quota, completedAttempts: summary.attempts, averageHitRate: summary.averageHitRate,
     totalQuestions: summary.totalQuestions, totalAnswered:summary.totalAnswered, totalCorrect:summary.totalCorrect, durationSeconds:summary.durationSeconds,
     simulationsHistory,
-    triByArea:summarizeTri(attempts,plan!=="free"),
+    triByArea:plan==="free"?[]:summarizeTri(attempts,true),
     monthly: plan === "free" ? null : summarizeMonthly(attempts,now),
     subjectsPerformance: plan === "free" ? [] : subjectsPerformance(attempts),
     recommendations: plan === "premium" ? recommendations(attempts) : [],

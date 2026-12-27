@@ -28,17 +28,29 @@ test("official gabarito, edition, caderno and duplicates validated",()=>{
  const item=items[0],alternatives="ABCDE".split("").map(letter=>({letter,text:letter,isCorrect:letter===item.correct}));
  assert.equal(t.normalizeRef(item.ref,alternatives,"Questão"),item.ref);
  assert.throws(()=>t.normalizeRef(item.ref,alternatives.map(a=>({...a,isCorrect:a.letter!==item.correct})),"Questão"),{statusCode:400});
- assert.throws(()=>t.validateTriExam(2023,[{enemItemRef:item.ref}]),{statusCode:400});
- assert.throws(()=>t.validateTriExam(2024,[{enemItemRef:item.ref},{enemItemRef:item.ref}]),{statusCode:400});
- assert.doesNotThrow(()=>t.validateTriExam(2024,items.slice(0,2).map(i=>({enemItemRef:i.ref}))));
- const normalized=staff.normalizeSimulation({title:"ENEM",subject:"GERAL",requiredPlan:"FREE",timePerQuestionsSecond:100,enemYear:2024,questions:[{statement:"Questão de teste",subject:"MATEMATICA",topic:"Funções",enemItemRef:item.ref,alternatives}]});
+ const q=i=>({enemItemRef:i.ref,alternatives:"ABCDE".split("").map(letter=>({letter,isCorrect:letter===i.correct}))});
+ assert.throws(()=>t.validateTriExam(2023,[q(item)],"PRO"),{statusCode:400});
+ assert.throws(()=>t.validateTriExam(2024,[q(item),q(item)],"PRO"),{statusCode:400});
+ assert.doesNotThrow(()=>t.validateTriExam(2024,items.slice(0,2).map(q),"PRO"));
+ const normalized=staff.normalizeSimulation({title:"ENEM",subject:"GERAL",requiredPlan:"PRO",timePerQuestionsSecond:100,enemYear:2024,questions:[{statement:"Questão de teste",subject:"MATEMATICA",topic:"Funções",enemItemRef:item.ref,alternatives}]});
  assert.equal(normalized.questions[0].enemItemRef,item.ref);assert.equal(normalized.enemYear,2024);
 });
-test("history has basic estimate for Free and paid detail only for paid plan",()=>{
- const make=(id,correct)=>({id,finishedAt:new Date(),simulation:{enemYear:2024},answers:items.slice(0,10).map(i=>({question:{enemItemRef:i.ref},alternative:{isCorrect:correct}}))});
+test("history excludes Free and only eligible all-five official exams show paid TRI",()=>{
+ const make=(id,correct)=>({id,finishedAt:new Date(),simulation:{enemYear:2024,requiredPlan:"PRO",questions:items.slice(0,10).map(i=>({enemItemRef:i.ref,_count:{alternatives:5}}))},answers:items.slice(0,10).map(i=>({question:{enemItemRef:i.ref},alternative:{isCorrect:correct}}))});
  const basic=t.summarizeTri([make("latest",true),make("earlier",false)],false);
- assert.equal(basic.length,1);assert.equal(basic[0].history,undefined);
+ assert.deepEqual(basic,[]);
  const paid=t.summarizeTri([make("latest",true),make("earlier",false)],true);
  assert.equal(paid[0].history.length,2);assert.equal(paid[0].latest.attemptId,"latest");
  assert.equal(paid[0].history[0].attemptId,"earlier");
+});
+ 
+test("TRI refuses Free, non-ENEM and mixed alternative counts",()=>{
+ const item=items[0],question={enemItemRef:item.ref,alternatives:"ABCDE".split("").map(letter=>({letter,isCorrect:letter===item.correct}))};
+ for(const plan of ["FREE",undefined])assert.throws(()=>t.validateTriExam(2024,[question],plan),{statusCode:400});
+ assert.throws(()=>t.validateTriExam(null,[question],"PRO"),{statusCode:400});
+ assert.throws(()=>t.validateTriExam(2024,[question,{alternatives:question.alternatives.slice(0,4)}],"PREMIUM"),{statusCode:400});
+ assert.equal(t.canUseTriForSimulation({enemYear:2024,requiredPlan:"FREE",questions:[question]}),false);
+ assert.equal(t.canUseTriForSimulation({enemYear:null,requiredPlan:"PRO",questions:[question]}),false);
+ assert.equal(t.canUseTriForSimulation({enemYear:2024,requiredPlan:"PRO",questions:[question,{alternatives:question.alternatives.slice(0,4)}]}),false);
+ assert.equal(t.canUseTriForSimulation({enemYear:2024,requiredPlan:"PREMIUM",questions:[question]}),true);
 });

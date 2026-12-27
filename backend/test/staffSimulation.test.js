@@ -228,3 +228,19 @@ test("trash listing is admin-only and active listing filters deletedAt",async()=
  await listSimulations(db,{},content);await listSimulations(db,{reviewStatus:"TRASH"},admin);
  assert.deepEqual(calls,[{ownerInstitutionId:null,deletedAt:null},{ownerInstitutionId:null,deletedAt:{not:null}}]);
 });
+
+test("mixed A-D and A-E preserve exact answer counts, letters and keys; legacy 2-8 remains valid",async()=>{
+ const input=fixture();
+ const make=n=>({...input.questions[0],alternatives:Array.from({length:n},(_,i)=>({text:String(i),letter:String.fromCharCode(65+i),isCorrect:i===n-1}))});
+ input.questions=[make(4),make(5)];
+ const normalized=normalizeSimulation(input);
+ assert.deepEqual(normalized.questions.map(q=>q.alternatives.map(a=>a.letter).join("")),["ABCD","ABCDE"]);
+ assert.deepEqual(normalized.questions.map(q=>q.alternatives.find(a=>a.isCorrect).letter),["D","E"]);
+ const db=fakeDb();const {simulation}=await createSimulation(db,input,admin);
+ assert.equal(simulation.published,true);
+ assert.deepEqual(simulation.questions.map(q=>q.alternatives.length),[4,5]);
+ for(const n of [2,3,6,7,8])assert.equal(normalizeSimulation({...input,questions:[make(n)]}).questions[0].alternatives.length,n);
+ for(const n of [1,9])assert.throws(()=>normalizeSimulation({...input,questions:[make(n)]}),{statusCode:400});
+ const wrong=make(4);wrong.alternatives[3].letter="E";
+ assert.throws(()=>normalizeSimulation({...input,questions:[wrong]}),{statusCode:400});
+});

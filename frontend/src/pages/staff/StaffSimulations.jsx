@@ -151,6 +151,7 @@ function validate(form, published) {
     return "Adicione pelo menos uma questão antes de enviar ou publicar.";
   const noteError=validateNotes(form.references||[],form.questions.length);
   if(noteError)return noteError;
+  if(form.questions.some(q=>q.enemItemRef)&&(![2020,2021,2022,2023,2024,2025].includes(Number(form.enemYear))||form.requiredPlan==="FREE"||form.questions.some(q=>q.alternatives.length!==5)))return "A TRI oficial exige ENEM, plano Pro ou Premium e cinco alternativas em todas as questões. Desvincule os itens TRI para usar quatro alternativas.";
   for (const [index, q] of form.questions.entries()) {
     if (!clean(q.statement) || !clean(q.topic))
       return "Questão " + (index + 1) + ": informe enunciado e assunto.";
@@ -326,6 +327,7 @@ function QuestionEditor({
   question,
   index,
   enemYear,
+  allowTriLink,
   disabled,
   onChange,
   onRemove,
@@ -426,7 +428,7 @@ function QuestionEditor({
               />
             </Field>
           </div>
-          {enemYear>=2020&&enemYear<=2025&&<EnemItemPicker key={enemYear+":"+question.key} year={enemYear} question={question} disabled={disabled} onChange={onChange}/>}
+          {enemYear>=2020&&enemYear<=2025&&(allowTriLink?<EnemItemPicker key={enemYear+":"+question.key} year={enemYear} question={question} disabled={disabled} onChange={onChange}/>:question.enemItemRef?<div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"><span>A TRI exige plano Pro ou Premium e cinco alternativas na prova inteira.</span>{!disabled&&<button type="button" className={secondary} onClick={()=>update("enemItemRef",null)}>Desvincular TRI</button>}</div>:null)}
           <Field label="Enunciado">
             <textarea
               rows={4}
@@ -503,7 +505,7 @@ function QuestionEditor({
                   ])
                 }
               >
-                <Plus className="size-4" /> Alternativa
+                <Plus className="size-4" /> {question.alternatives.length === 4 ? "Adicionar E" : "Alternativa"}
               </button>
             )}
           </div>
@@ -545,7 +547,7 @@ function QuestionEditor({
                       )}
                     </span>
                   </label>
-                  {!disabled && question.alternatives.length > 2 && (
+                  {!disabled && !question.enemItemRef && question.alternatives.length > 2 && (
                     <button
                       type="button"
                       aria-label={
@@ -1160,7 +1162,7 @@ const noticeBanner = notice && (
                       className={inputClass + " resize-y"}
                     />
                   </Field>
-                  <Field label="Origem da prova" hint="A TRI é calculada apenas nas questões ENEM vinculadas a parâmetros oficiais.">
+                  <Field label="Origem da prova" hint="A TRI exige plano Pro ou Premium, ENEM com parâmetros oficiais e cinco alternativas em todas as questões.">
                     <Select value={form.enemYear?String(form.enemYear):"other"} disabled={locked||saving} options={{other:"Outro vestibular, concurso ou simulado próprio",...Object.fromEntries(Array.from({length:27},(_,i)=>[i+2000,"ENEM "+(i+2000)]))}} onChange={v=>{setForm(old=>({...old,enemYear:v==="other"?null:Number(v),questions:old.questions.map(q=>({...q,enemItemRef:null,enemProofHint:""}))}));setChanged(true);}}/>
                   </Field>
                   <Field label="Matéria">
@@ -1261,6 +1263,7 @@ const noticeBanner = notice && (
                       key={q.key}
                       question={q}
                       enemYear={form.enemYear}
+                      allowTriLink={form.requiredPlan!=="FREE"&&form.questions.every(item=>item.alternatives.length===5)}
                       index={i}
                       total={form.questions.length}
                       disabled={locked || saving}

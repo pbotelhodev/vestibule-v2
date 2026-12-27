@@ -178,13 +178,13 @@ export default function StudentPerformance() {
   return <div className="relative mx-auto flex w-full max-w-450 flex-col gap-4 px-3 py-3 sm:px-5 sm:py-4 lg:px-6 xl:gap-5 xl:px-6 xl:py-5 2xl:px-8 2xl:py-7 min-[2200px]:max-w-495 min-[2200px]:px-10">
     <header className="student-editorial-header flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-5 sm:p-6"><div><p className="text-xs font-semibold student-editorial-accent">Análise de estudos · {theme.name}</p><h1 className="mt-2 text-3xl font-extrabold student-editorial-title">Seu desempenho</h1><p className="mt-1 text-sm student-editorial-copy">Cada questão respondida mostra um pouco mais da sua evolução.</p></div><Link to={simulationsPath} className={`inline-flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-bold text-white ${theme.button}`}>Explorar simulados <ArrowRight className="size-4" /></Link></header>
     {error ? <div className={card}><h2 className={heading}>Não conseguimos carregar os resultados.</h2><p className="mt-1 text-sm text-slate-600">Tente novamente em instantes.</p><button className="mt-4 flex items-center gap-2 text-sm font-bold" style={{color:theme.dark}} onClick={() => {setError(false);setRevision(n=>n+1);}}><RefreshCw className="size-4" /> Tentar novamente</button></div> : !data ? <CardSkeleton layout="performance" /> : <>
-      <TriPerformance series={data.triByArea||[]} detail={rank>=planRank.pro} color={theme.dark}/>
+      {rank>=planRank.pro&&<TriPerformance series={data.triByArea||[]} detail color={theme.dark}/>}
       <section className={sideGrid.replace("items-start", "items-stretch")}><SubjectsSection subjects={subjects} data={data} theme={theme} paid={rank >= planRank.pro}/><Summary subjects={subjects} data={data} theme={theme} paid={rank >= planRank.pro}/></section>
       <section className={rank >= planRank.pro ? sideGrid.replace("items-start", "items-stretch") : ""}><History list={historyList} theme={theme} paid={rank >= planRank.pro}/>{rank >= planRank.pro && <MonthlySection monthly={data.monthly} theme={theme}/>}</section>
       {rank === planRank.premium && <Recommendations recommendations={recommendations} theme={theme}/>}
       {rank === planRank.free && <Upgrade to="pro" />}
       {rank === planRank.pro && <Upgrade to="premium" />}
-      <p className="text-xs leading-relaxed text-slate-500"><strong>Sobre suas métricas:</strong> O percentual de acertos e a estimativa TRI são métricas distintas. A TRI é calculada apenas para itens ENEM vinculados aos parâmetros oficiais.</p>
+      <p className="text-xs leading-relaxed text-slate-500"><strong>Sobre suas métricas:</strong> {rank>=planRank.pro ? "O percentual de acertos e a estimativa TRI são métricas distintas. A TRI é calculada apenas em provas ENEM de cinco alternativas vinculadas aos parâmetros oficiais." : "O percentual de acertos é calculado a partir de suas respostas. A estimativa TRI é exclusiva dos planos Pro e Premium."}</p>
     </>}
   </div>;
 }

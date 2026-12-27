@@ -28,13 +28,18 @@ function normalizeRef(ref,alternatives,label){
  if(alternatives.length!==5||alternatives.find(a=>a.isCorrect)?.letter!==item.correct)throw err(label+": confira as cinco alternativas e o gabarito oficial ("+item.correct+").");
  return item.ref;
 }
-function validateTriExam(year,questions){
+function validateTriExam(year,questions,requiredPlan){
  if(year!=null&&!isEnemYear(year))throw err("Edição ENEM sem parâmetros oficiais disponíveis.");
+ if((questions??[]).some(q=>q.enemItemRef)){
+  if(!["PRO","PREMIUM"].includes(requiredPlan))throw err("A TRI oficial está disponível somente em simulados Pro ou Premium.");
+  if(questions.some(q=>q.alternatives?.length!==5))throw err("A TRI exige uma prova ENEM com cinco alternativas em todas as questões.");
+ }
  const seen=new Set(),proofs=new Map(),positions=new Set(),languages=new Set();
  for(const q of questions??[]){
   if(!q.enemItemRef)continue;
   const item=findItem(q.enemItemRef);
   if(!item||item.year!==year)throw err("Vincule as questões à edição ENEM selecionada.");
+  normalizeRef(q.enemItemRef,q.alternatives,"Questão oficial");
   const key=item.area+":"+item.id,pos=item.area+":"+item.position;
   if(seen.has(key)||positions.has(pos))throw err("Uma mesma questão ou posição oficial não pode ser vinculada duas vezes.");
   if(proofs.has(item.area)&&proofs.get(item.area)!==item.code)throw err("Use um único caderno oficial por área do conhecimento.");
@@ -82,15 +87,23 @@ function estimateTri(year,answers,details=false){
  });
  return {year,areas,minimumItems:10,method:"INEP-3PL-EAP-v1"};
 }
+// The exam must be an officially linked, five-option, paid ENEM exam.
+// Historical rows with missing metadata or a different count never yield TRI.
+function canUseTriForSimulation(simulation){
+ const qs=simulation?.questions;
+ return years.includes(simulation?.enemYear)&&["PRO","PREMIUM"].includes(simulation?.requiredPlan)&&Array.isArray(qs)&&qs.some(q=>q.enemItemRef)&&qs.every(q=>(q.alternatives?.length??q._count?.alternatives)===5);
+}
 function fromAttempt(attempt,details=false){
+ if(!details||!canUseTriForSimulation(attempt.simulation))return null;
  return estimateTri(attempt.simulation?.enemYear,(attempt.answers??[]).map(a=>({ref:a.question?.enemItemRef,correct:a.alternative?.isCorrect===true})),details);
 }
 function summarizeTri(attempts,details=false){
+ if(!details)return [];
  const byArea=new Map();
  const limit=details?10:1;
  let evaluated=0;
  for(const attempt of attempts){
-  if(!years.includes(attempt.simulation?.enemYear))continue;
+  if(!canUseTriForSimulation(attempt.simulation))continue;
   if(++evaluated>100||byArea.size===4&&[...byArea.values()].every(list=>list.length>=limit))break;
   const tri=fromAttempt(attempt,details);
   for(const area of tri?.areas??[]){
@@ -101,4 +114,4 @@ function summarizeTri(attempts,details=false){
  }
  return [...byArea.values()].map(list=>({latest:list[0],...(details?{history:list.slice().reverse()}: {})}));
 }
-module.exports={years,isEnemYear,areaLabels,findItem,proofOptions,proofItems,normalizeRef,validateTriExam,eap,estimateTri,fromAttempt,summarizeTri};
+module.exports={years,isEnemYear,areaLabels,findItem,proofOptions,proofItems,normalizeRef,validateTriExam,canUseTriForSimulation,eap,estimateTri,fromAttempt,summarizeTri};
