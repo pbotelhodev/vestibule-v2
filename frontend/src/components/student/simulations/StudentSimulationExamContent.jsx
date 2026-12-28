@@ -21,6 +21,68 @@ import { timePerQuestions } from "../../../services/simulations/timePerQuestions
 
 import { setAttemptExam } from "../../../services/simulations/serviceSimulations";
 
+function ExamAlternative({alternative,letter,isSelected,onSelect,theme,simulationId}){
+  const [zoomTarget,setZoomTarget]=useState(null);
+  return (
+    <div
+      data-exam-alternative={letter}
+      className="mt-5 space-y-1 sm:mt-7 sm:space-y-2 2xl:mt-8"
+    >
+      <button
+        onClick={onSelect}
+        type="button" aria-pressed={isSelected}
+        className={`group flex min-h-12 w-full cursor-pointer items-start gap-3 rounded-lg border px-2 py-3 text-left transition-colors sm:gap-4 sm:px-3 lg:px-4 2xl:gap-5 2xl:py-3.5 ${
+          isSelected
+            ? theme.selectedAlternative
+            : "border-transparent hover:border-slate-200 hover:bg-slate-50"
+        }`}
+      >
+        <span
+          className={`grid size-8 shrink-0 place-items-center rounded-full border text-xs font-semibold transition-colors 2xl:size-9 2xl:text-sm ${
+            isSelected
+              ? theme.selectedLetter
+              : "border-slate-300 bg-white text-slate-600 group-hover:border-slate-400"
+          }`}
+        >
+          {letter}
+        </span>
+
+        <span className="min-w-0 flex-1 pt-0.5 2xl:pt-1">
+          {alternative?.imageUrl && (
+            <figure className="my-5 inline-flex max-w-full flex-col items-start gap-2 sm:my-7 2xl:my-8">
+              {/* Imagem da alternativa caso exista */}
+              <MediaImage
+                simulationId={simulationId}
+                expandable externalTrigger triggerTarget={zoomTarget}
+                zoomLabel={"Ampliar alternativa "+letter} caption={alternative.imageCaption}
+                src={alternative.imageUrl}
+                alt={
+                  alternative?.imageAlt ||
+                  "Imagem da alternativa "+letter
+                }
+                className="max-h-[min(45dvh,28rem)] max-w-full rounded-md object-contain"
+              />
+
+              {/* Caso exista uma legenda da foto da alternativa */}
+              {alternative?.imageCaption && (
+                <figcaption className="max-w-full text-left text-xs leading-4 italic text-slate-500 sm:text-xs">
+                  {alternative.imageCaption}
+                </figcaption>
+              )}
+            </figure>
+          )}
+
+          <span className="block whitespace-pre-wrap wrap-break-word text-sm leading-7 text-slate-700 sm:text-[15px] 2xl:text-base 2xl:leading-8 min-[1920px]:text-[17px]">
+            {/* Texto da alternativa */}
+            {alternative?.text}
+          </span>
+        </span>
+      </button>
+      {alternative.imageUrl&&<div ref={setZoomTarget} className="ml-12 sm:ml-15 2xl:ml-16"/>}
+    </div>
+  );
+}
+
 const StudentSimulationContent = ({ simulation, student, schoolMode=false, submitAttempt=setAttemptExam, basePath="/student" }) => {
   const serverRun=schoolMode&&simulation?.attemptStartedAt&&simulation?.deadlineAt;
   const [instructions, setInstructions] = useState(!serverRun);
@@ -788,67 +850,17 @@ const StudentSimulationContent = ({ simulation, student, schoolMode=false, submi
                     </div>
 
                     {/* Alternativas */}
-                    {question?.alternatives?.map((alternative, index) => {
-                      const isSelected =
-                        answers[question.id] === alternative.id;
-                      return (
-                        <div
-                          key={alternative.id}
-                          className="mt-5 space-y-1 sm:mt-7 sm:space-y-2 2xl:mt-8"
-                        >
-                          <button
-                            onClick={() =>
-                              handleSelectAnswer(question?.id, alternative.id)
-                            }
-                            type="button"
-                            className={`group flex min-h-12 w-full cursor-pointer items-start gap-3 rounded-lg border px-2 py-3 text-left transition-colors sm:gap-4 sm:px-3 lg:px-4 2xl:gap-5 2xl:py-3.5 ${
-                              isSelected
-                                ? theme.selectedAlternative
-                                : "border-transparent hover:border-slate-200 hover:bg-slate-50"
-                            }`}
-                          >
-                            <span
-                              className={`grid size-8 shrink-0 place-items-center rounded-full border text-xs font-semibold transition-colors 2xl:size-9 2xl:text-sm ${
-                                isSelected
-                                  ? theme.selectedLetter
-                                  : "border-slate-300 bg-white text-slate-600 group-hover:border-slate-400"
-                              }`}
-                            >
-                              {alternativeIndex[index]}
-                            </span>
-
-                            <span className="min-w-0 flex-1 pt-0.5 2xl:pt-1">
-                              {alternative?.imageUrl && (
-                                <figure className="my-5 inline-flex max-w-full flex-col items-start gap-2 sm:my-7 2xl:my-8">
-                                  {/* Imagem da alternativa caso exista */}
-                                  <MediaImage
-                                    simulationId={simulation?.publicId||simulation?.id}
-                                    src={alternative.imageUrl}
-                                    alt={
-                                      alternative?.imageAlt ||
-                                      "Imagem da alternativa"
-                                    }
-                                    className="max-h-30 max-w-full rounded-md object-contain sm:max-h-40 2xl:max-h-50"
-                                  />
-
-                                  {/* Caso exista uma legenda da foto da alternativa */}
-                                  {alternative?.imageCaption && (
-                                    <figcaption className="max-w-full text-left text-xs leading-4 italic text-slate-500 sm:text-xs">
-                                      {alternative.imageCaption}
-                                    </figcaption>
-                                  )}
-                                </figure>
-                              )}
-
-                              <span className="block whitespace-pre-wrap wrap-break-word text-sm leading-7 text-slate-700 sm:text-[15px] 2xl:text-base 2xl:leading-8 min-[1920px]:text-[17px]">
-                                {/* Texto da alternativa */}
-                                {alternative?.text}
-                              </span>
-                            </span>
-                          </button>
-                        </div>
-                      );
-                    })}
+                    {question?.alternatives?.map((alternative, index) => (
+                      <ExamAlternative
+                        key={alternative.id}
+                        alternative={alternative}
+                        letter={alternativeIndex[index]}
+                        isSelected={answers[question.id]===alternative.id}
+                        onSelect={()=>handleSelectAnswer(question?.id,alternative.id)}
+                        theme={theme}
+                        simulationId={simulation?.publicId||simulation?.id}
+                      />
+                    ))}
                   </article>
                 );
               })}

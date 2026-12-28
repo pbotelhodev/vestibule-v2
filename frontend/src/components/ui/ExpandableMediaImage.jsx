@@ -1,4 +1,5 @@
 import {useEffect,useId,useLayoutEffect,useRef,useState} from "react";
+import {createPortal} from "react-dom";
 import {Maximize2,Minus,Plus,X} from "lucide-react";
 import {fitImageScale,nextImageScale} from "../../services/examImageZoom";
 import "./ExamImageViewer.css";
@@ -50,17 +51,30 @@ function ImageViewer({src,alt,caption,dimensions,onClose,trigger}){
  </dialog>;
 }
 
-/** Opt-in only for figures in student questions. Reuses the same authorized image URL. */
-export default function ExpandableMediaImage({src,alt,caption,className="",loading="lazy",onError,onLoad,...props}){
+/** Opt-in only for figures in student questions. Reuses the same authorized image URL.
+ * An answer image stays inside the answer button, while its independent zoom
+ * control is rendered into a sibling DOM target. No nested interactive controls. */
+export default function ExpandableMediaImage({src,alt,caption,className="",loading="lazy",onError,onLoad,externalTrigger=false,triggerTarget,zoomLabel,...props}){
  const trigger=useRef(null);
  const [dimensions,setDimensions]=useState(null),[expanded,setExpanded]=useState(false);
+ const image=<img {...props} src={src} alt={alt} className={className} loading={loading} referrerPolicy="no-referrer" draggable={false}
+    onLoad={e=>{setDimensions({width:e.currentTarget.naturalWidth,height:e.currentTarget.naturalHeight});onLoad?.(e);}} onError={onError}/>;
+ const viewer=expanded&&dimensions&&<ImageViewer src={src} alt={alt} caption={caption} dimensions={dimensions} trigger={trigger} onClose={()=>setExpanded(false)}/>;
+ if(externalTrigger){
+  return <>{image}{triggerTarget&&createPortal(
+   <div className="exam-image-external-control" onClick={e=>e.stopPropagation()} onKeyDown={e=>e.stopPropagation()}>
+    <button ref={trigger} type="button" className="exam-image-action exam-image-external-trigger"
+     aria-label={zoomLabel||"Ampliar imagem"} disabled={!dimensions} onClick={()=>setExpanded(true)}>
+     <Maximize2 size={14} aria-hidden="true"/> Ampliar
+    </button>{viewer}
+   </div>,triggerTarget)}</>;
+ }
  return <div className="exam-image-preview">
   <button ref={trigger} type="button" className="exam-image-trigger" aria-label={"Ampliar imagem"+(alt?": "+alt:"")} disabled={!dimensions}
    onClick={()=>setExpanded(true)}>
-   <img {...props} src={src} alt={alt} className={className} loading={loading} referrerPolicy="no-referrer" draggable={false}
-    onLoad={e=>{setDimensions({width:e.currentTarget.naturalWidth,height:e.currentTarget.naturalHeight});onLoad?.(e);}} onError={onError}/>
+   {image}
    <span className="exam-image-action"><Maximize2 size={14} aria-hidden="true"/> Ampliar imagem</span>
   </button>
-  {expanded&&dimensions&&<ImageViewer src={src} alt={alt} caption={caption} dimensions={dimensions} trigger={trigger} onClose={()=>setExpanded(false)}/>}
+  {viewer}
  </div>;
 }
