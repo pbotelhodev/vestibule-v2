@@ -7,7 +7,7 @@ const isSafeSource=src=>typeof src==="string"&&(/^(?:https:\/\/[^\s]+|\/(?:asset
 const allowedMimes=new Set(["image/png","image/jpeg","image/webp"]);
 
 /** Opaque local references never become img URLs until the API authorizes a blob. */
-export default function MediaImage({src,api,context="student",simulationId,rankingAvatar=false,alt="",fallback,loading="lazy",onError,className="",expandable=false,caption,...props}){
+export default function MediaImage({src,api,context="student",simulationId,rankingAvatar=false,alt="",fallback,loading="lazy",onError,className="",expandable=false,caption,externalTrigger=false,triggerTarget,zoomLabel,...props}){
  const match=typeof src==="string"?src.match(mediaRef):null;
  const id=match?.[1];
  const client=api||(context==="staff"?staffApi:context==="student"?studentApi:null);
@@ -40,6 +40,6 @@ export default function MediaImage({src,api,context="student",simulationId,ranki
   </span>;
  }
  const failImage=event=>{setFailed(errorKey);onError?.(event);};
- if(expandable&&!rankingAvatar)return <ExpandableMediaImage key={resolved} {...props} src={resolved} alt={alt} caption={caption} loading={loading} className={className} onError={failImage}/>;
+ if(expandable&&!rankingAvatar)return <ExpandableMediaImage key={resolved} {...props} src={resolved} alt={alt} caption={caption} externalTrigger={externalTrigger} triggerTarget={triggerTarget} zoomLabel={zoomLabel} loading={loading} className={className} onError={failImage}/>;
  return <img {...props} src={resolved} alt={alt} className={className} loading={loading} referrerPolicy="no-referrer" onError={failImage}/>;
 }

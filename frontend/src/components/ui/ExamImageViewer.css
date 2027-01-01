@@ -23,3 +23,8 @@
 .exam-image-full { display:block; flex:none; max-width:none!important; max-height:none!important; object-fit:contain; background:white; }
 .exam-image-caption { flex:none; padding:.45rem .9rem; margin:0; border-top:1px solid #e2e8f0; color:#475569; font-size:.75rem; max-height:18dvh; overflow:auto; overflow-wrap:anywhere; }
 @media(max-width:480px) { .exam-image-dialog { width:100vw; height:100dvh; border-radius:0; } .exam-image-header { padding:.5rem; } .exam-image-toolbar { padding:.4rem; gap:.3rem; } }
+.exam-image-external-control { display:flex; align-items:center; width:fit-content; max-width:100%; }
+.exam-image-external-trigger { border:1px solid #99f6e4; cursor:zoom-in; }
+.exam-image-external-trigger:disabled { opacity:.55; cursor:default; }
+.exam-image-external-trigger:hover:not(:disabled) { background:#ccfbf1; }
+.exam-image-external-trigger:focus-visible { outline:2px solid #0f766e; outline-offset:3px; }
