@@ -10,10 +10,10 @@ async function liveWrite(db,actor,work){
  try{return await db.$transaction(async tx=>{const live=await contextFor(tx,actor.member.id,actor.institution.id);guard(live,true);return work(tx,live.institution.id);},{isolationLevel:"Serializable"});}
  catch(e){if(["P2002","P2034"].includes(e.code))throw fail("Já existe uma turma com este nome ou houve uma alteração simultânea. Atualize e tente novamente.",409);throw e;}
 }
-const classSelect={id:true,name:true,archivedAt:true,_count:{select:{enrollments:true}}};
+const classSelect=institutionId=>({id:true,name:true,archivedAt:true,_count:{select:{enrollments:{where:{student:{role:"STUDENT",status:"ACTIVE",deletedAt:null,accountScope:"SCHOOL:"+institutionId,studentType:"INSTITUTIONAL",membershipApplications:{some:{institutionId,status:"APPROVED"}}}}}}}});
 async function listClasses(db,actor){
  guard(actor);
- return {items:await db.institutionClass.findMany({where:{institutionId:actor.institution.id,archivedAt:null},select:classSelect,orderBy:[{name:"asc"},{id:"asc"}],take:500})};
+ return {items:await db.institutionClass.findMany({where:{institutionId:actor.institution.id,archivedAt:null},select:classSelect(actor.institution.id),orderBy:[{name:"asc"},{id:"asc"}],take:500})};
 }
 async function createClass(db,actor,body){
  const name=typeof body?.name==="string"?body.name.trim().replace(/\s+/g," "):"";
@@ -21,7 +21,7 @@ async function createClass(db,actor,body){
  return liveWrite(db,actor,async(tx,institutionId)=>{
   if(await tx.institutionClass.findFirst({where:{institutionId,name:{equals:name,mode:"insensitive"}}}))throw fail("Já existe uma turma com este nome.",409);
   if(await tx.institutionClass.count({where:{institutionId,archivedAt:null}})>=500)throw fail("Limite de turmas alcançado.");
-  return {item:await tx.institutionClass.create({data:{institutionId,name},select:classSelect})};
+  return {item:await tx.institutionClass.create({data:{institutionId,name},select:classSelect(institutionId)})};
  });
 }
 const approvedWhere=(institutionId,studentId)=>({id:studentId,role:"STUDENT",status:"ACTIVE",deletedAt:null,accountScope:"SCHOOL:"+institutionId,membershipApplications:{some:{institutionId,status:"APPROVED"}}});

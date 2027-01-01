@@ -1,4 +1,5 @@
 const bcrypt=require("bcrypt");
+const {randomBytes}=require("node:crypto");
 const {hasStaffRole}=require("./staffRoles");
 const {SUBJECTS,fail,pick,normalizeEmail,assertPassword,memberSelect,publicMember,contextFor,resolveSchool}=require("./InstitutionPortalAuthService");
 const {roleFields}=require("./institutionJobTitle");
@@ -177,23 +178,102 @@ async function listStudents(db,actor,query={}){
   const [rows,total]=await Promise.all([tx.student.findMany({where,select:studentSelect,skip:p.skip,take:p.take,orderBy:[{name:"asc"},{id:"asc"}]}),tx.student.count({where})]);
   const ids=rows.map(s=>s.id),counts=reportsEnabled(ctx)&&ids.length?await tx.attempt.groupBy({by:["studentId"],where:{studentId:{in:ids},institutionId:ctx.institution.id,deletedAt:null,simulation:subjectScope(ctx)},_count:{_all:true}}):[];
   const countById=new Map(counts.map(x=>[x.studentId,x._count._all]));
-  return paginate(rows.map(row=>({...visibleStudent(row,isManager),...(reportsEnabled(ctx)?{attemptCount:countById.get(row.id)||0}:{})})),total,p);
+  const enrollments=ids.length?await tx.institutionClassEnrollment.findMany({where:{studentId:{in:ids},institutionClass:{institutionId:ctx.institution.id,archivedAt:null}},select:{studentId:true,institutionClass:{select:{name:true}}}}):[];
+  const classesByStudent=new Map();
+  for(const enrollment of enrollments){const names=classesByStudent.get(enrollment.studentId)||[];names.push(enrollment.institutionClass.name);classesByStudent.set(enrollment.studentId,names);}
+  return paginate(rows.map(row=>({...visibleStudent(row,isManager),classes:(classesByStudent.get(row.id)||[]).sort((a,b)=>a.localeCompare(b,"pt-BR")),...(reportsEnabled(ctx)?{attemptCount:countById.get(row.id)||0}:{})})),total,p);
  });
 }
+function studentFields(body){
+ return {name:textValue(body.name,"o nome",120,true),nickname:nicknameValue(body.nickname),email:normalizeEmail(body.email),phone:phoneValue(body.phone)};
+}
+async function createStudentRecord(tx,ctx,fields,passwordHash,classId){
+ const duplicate=await tx.student.findFirst({where:{email:{equals:fields.email,mode:"insensitive"},accountScope:"SCHOOL:"+ctx.institution.id},select:{id:true}});
+ if(duplicate)throw fail("Não é possível cadastrar este e-mail. Se o aluno já tem uma conta, peça que solicite o vínculo pelo próprio perfil.",409);
+ if(classId&&!await tx.institutionClass.findFirst({where:{id:classId,institutionId:ctx.institution.id,archivedAt:null},select:{id:true}}))throw fail("Selecione uma turma ativa desta instituição.",403);
+ const item=await tx.student.create({data:{...fields,passwordHash,role:"STUDENT",status:"ACTIVE",accountScope:"SCHOOL:"+ctx.institution.id,authProvider:"LOCAL",studentType:"INSTITUTIONAL",institutionCode:ctx.institution.institutionCode,planActive:"FREE"},select:studentSelect});
+ const membership=await tx.institutionMembershipRequest.create({data:{studentId:item.id,institutionId:ctx.institution.id,status:"APPROVED",reviewedAt:new Date(),reviewedBy:ctx.member.id,reason:"Cadastro inicial pela instituição."},select:{id:true,status:true}});
+ if(classId)await tx.institutionClassEnrollment.create({data:{classId,studentId:item.id}});
+ await audit(tx,ctx,"CREATE_PORTAL_STUDENT","STUDENT",item.id,{membershipId:membership.id,classId:classId||null});
+ return {item,membership};
+}
 async function createStudent(db,actor,input){
- const body=pick(input,["name","nickname","email","phone","password"],{requireFields:true});
+ const body=pick(input,["name","nickname","email","phone","password","classId"],{requireFields:true});
  assertManager({member:actor});
- const name=textValue(body.name,"o nome",120,true),nickname=nicknameValue(body.nickname),email=normalizeEmail(body.email),phone=phoneValue(body.phone);
+ const fields=studentFields(body),classId=body.classId||null;
+ if(body.classId!=null&&body.classId!==""&&!validId(body.classId))throw fail("Turma inválida.");
  const passwordHash=await bcrypt.hash(assertPassword(body.password),12);
  return transaction(db,async tx=>{
   const ctx=await live(tx,actor);assertManager(ctx);assertEnrollmentAllowed(ctx);
-  const duplicate=await tx.student.findFirst({where:{email:{equals:email,mode:"insensitive"},accountScope:"SCHOOL:"+ctx.institution.id},select:{id:true}});
-  if(duplicate)throw fail("Não é possível cadastrar este e-mail. Se o aluno já tem uma conta, peça que solicite o vínculo pelo próprio perfil.",409);
-  const item=await tx.student.create({data:{name,nickname,email,phone,passwordHash,role:"STUDENT",status:"ACTIVE",accountScope:"SCHOOL:"+ctx.institution.id,authProvider:"LOCAL",studentType:"INSTITUTIONAL",institutionCode:ctx.institution.institutionCode,planActive:"FREE"},select:studentSelect});
-  const membership=await tx.institutionMembershipRequest.create({data:{studentId:item.id,institutionId:ctx.institution.id,status:"APPROVED",reviewedAt:new Date(),reviewedBy:ctx.member.id,reason:"Cadastro inicial pela instituição."},select:{id:true,status:true}});
-  await audit(tx,ctx,"CREATE_PORTAL_STUDENT","STUDENT",item.id,{membershipId:membership.id});
-  return {item,membership};
+  return createStudentRecord(tx,ctx,fields,passwordHash,classId);
  });
+}
+const IMPORT_MAX_ROWS=500,IMPORT_BATCH_SIZE=10;
+function importRows(input,max){
+ const body=pick(input,["rows"],{requireFields:true});
+ if(!Array.isArray(body.rows)||body.rows.length<1||body.rows.length>max)throw fail("Envie entre 1 e "+max+" linhas.");
+ const seen=new Set();
+ for(const row of body.rows){
+  pick(row,["line","name","nickname","email","phone","className"],{requireFields:true});
+  if(!Number.isSafeInteger(row.line)||row.line<2||row.line>10000||seen.has(row.line))throw fail("Numeração de linhas inválida.");
+  seen.add(row.line);
+ }
+ return body.rows;
+}
+const normalizedClass=value=>value.trim().replace(/\s+/g," ").toLocaleLowerCase("pt-BR");
+async function validateImportRows(tx,ctx,rows){
+ const classes=await tx.institutionClass.findMany({where:{institutionId:ctx.institution.id,archivedAt:null},select:{id:true,name:true}});
+ const classByName=new Map(classes.map(c=>[normalizedClass(c.name),c]));
+ const repeated=new Map();
+ for(const row of rows){
+  if(typeof row.email==="string"){const email=row.email.trim().toLowerCase();repeated.set(email,(repeated.get(email)||0)+1);}
+ }
+ const validated=rows.map(row=>{
+  try{
+   const fields=studentFields(row);
+   if(repeated.get(fields.email)>1)throw fail("E-mail repetido na planilha.");
+   if(row.className!=null&&typeof row.className!=="string")throw fail("Turma inválida.");
+   const className=row.className?textValue(row.className,"a turma",100):null;
+   const found=className?classByName.get(normalizedClass(className)):null;
+   if(className&&!found)throw fail("Turma não encontrada entre as turmas ativas desta instituição.");
+   return {line:row.line,fields,classId:found?.id||null,className:found?.name||null};
+  }catch(error){if(error.status)return {line:row.line,error:error.message};throw error;}
+ });
+ const emails=validated.filter(row=>!row.error).map(row=>row.fields.email);
+ const duplicates=emails.length?await tx.student.findMany({where:{accountScope:"SCHOOL:"+ctx.institution.id,email:{in:emails,mode:"insensitive"}},select:{email:true}}):[];
+ const existing=new Set(duplicates.map(row=>row.email.toLowerCase()));
+ return validated.map(row=>!row.error&&existing.has(row.fields.email)?{line:row.line,error:"E-mail já cadastrado nesta instituição."}:row);
+}
+async function previewStudentImport(db,actor,input){
+ const rows=importRows(input,IMPORT_MAX_ROWS);assertManager({member:actor});
+ return readTx(db,async tx=>{
+  const ctx=await live(tx,actor);assertManager(ctx);assertEnrollmentAllowed(ctx);
+  const checked=await validateImportRows(tx,ctx,rows);
+  const billableStudents=await tx.student.count({where:billableStudentWhere(ctx.institution)});
+  const valid=checked.filter(row=>!row.error).length;
+  return {rows:checked.map(row=>({line:row.line,valid:!row.error,error:row.error||null,className:row.className||null})),valid,invalid:checked.length-valid,billableStudents,projectedStudents:billableStudents+valid,forecastStudents:ctx.contract.seatLimit??null,maxBatchSize:IMPORT_BATCH_SIZE};
+ });
+}
+async function importStudentBatch(db,actor,input){
+ const rows=importRows(input,IMPORT_BATCH_SIZE);assertManager({member:actor});
+ const checked=await readTx(db,async tx=>{const ctx=await live(tx,actor);assertManager(ctx);assertEnrollmentAllowed(ctx);return validateImportRows(tx,ctx,rows);});
+ const results=[];
+ for(const row of checked){
+  if(row.error){results.push({line:row.line,status:"invalid",error:row.error});continue;}
+  const initialPassword="Vb_"+randomBytes(18).toString("base64url");
+  try{
+   const passwordHash=await bcrypt.hash(initialPassword,12);
+   const {item}=await transaction(db,async tx=>{
+    const ctx=await live(tx,actor);assertManager(ctx);assertEnrollmentAllowed(ctx);
+    return createStudentRecord(tx,ctx,row.fields,passwordHash,row.classId);
+   });
+   results.push({line:row.line,status:"created",name:item.name,email:item.email,initialPassword});
+  }catch(error){
+   // Do not expose database error details or credentials. Each row is atomic.
+   results.push({line:row.line,status:error.status?"invalid":"unconfirmed",error:error.status?error.message:"Não foi possível confirmar o cadastro. Confira a lista de estudantes antes de tentar novamente."});
+  }
+ }
+ return {results};
 }
 async function listMemberships(db,actor,query={}){
  const p=pageQuery(query),status=query.status??"PENDING";
@@ -310,4 +390,4 @@ async function setPlatformMemberCredentials(db,staff,institutionId,id,input){
   return {item:publicMember(item),...(temporary?temporary.secret:{})};
  });
 }
-module.exports={overview,listTeam,teamMemberDetail,updateOwnProfile,createTeamMember,updateTeamMember,listStudents,createStudent,listMemberships,reviewMembership,unlinkStudent,changeStudentStatus,studentDetail,getPlatformMemberCredentials,setPlatformMemberCredentials,subjectsValue,institutionStudentWhere};
+module.exports={overview,listTeam,teamMemberDetail,updateOwnProfile,createTeamMember,updateTeamMember,listStudents,createStudent,previewStudentImport,importStudentBatch,listMemberships,reviewMembership,unlinkStudent,changeStudentStatus,studentDetail,getPlatformMemberCredentials,setPlatformMemberCredentials,subjectsValue,institutionStudentWhere};

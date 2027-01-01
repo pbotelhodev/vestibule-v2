@@ -9,7 +9,7 @@ const people=require("../src/services/InstitutionPeopleService");
 const {requireInstitutionRole}=require("../src/middlewares/institutionIdentity");
 
 process.env.JWT_SECRET="institution-portal-test-secret-with-more-than-32-bytes";
-const matches=(field,value)=>typeof value==="object"&&value&&"equals"in value?String(field).toLowerCase()===String(value.equals).toLowerCase():typeof value==="object"&&value&&"not"in value?field!==value.not:field===value;
+const matches=(field,value)=>typeof value==="object"&&value&&"in"in value?value.in.some(x=>String(field).toLowerCase()===String(x).toLowerCase()):typeof value==="object"&&value&&"equals"in value?String(field).toLowerCase()===String(value.equals).toLowerCase():typeof value==="object"&&value&&"not"in value?field!==value.not:field===value;
 function fixture(){
  const schools=[{id:"school-a",name:"Alpha",email:"a@example.invalid",institutionCode:"alpha",role:"INSTITUTION",status:"ACTIVE",deletedAt:null},{id:"school-b",name:"Beta",email:"b@example.invalid",institutionCode:"beta",role:"INSTITUTION",status:"ACTIVE",deletedAt:null}];
  const passwordHash=bcrypt.hashSync("TestPassword123",4);
@@ -17,6 +17,8 @@ function fixture(){
  const profile={institutionId:"school-a",planStatus:"ACTIVE",seatLimit:4,planStartsAt:new Date(Date.now()-86400000),planEndsAt:new Date(Date.now()+86400000),pricePerStudentCents:1700,billingCycle:"monthly",moduleIds:["simulados","simulados_proprios","relatorios"],brandColor:"teal",logoUrl:"/school-logo"};
  const students=[{id:"student-a",role:"STUDENT",name:"Student Alpha",email:"student-a@example.invalid",phone:"31999999999",status:"ACTIVE",statusReason:null,deletedAt:null,studentType:"INSTITUTIONAL",accountScope:"SCHOOL:school-a",institutionCode:"alpha",planActive:"PREMIUM"},{id:"student-b",role:"STUDENT",name:"Student Beta",email:"student-b@example.invalid",status:"ACTIVE",deletedAt:null,studentType:"INSTITUTIONAL",accountScope:"SCHOOL:school-b",institutionCode:"beta"},{id:"applicant",role:"STUDENT",name:"Applicant",email:"applicant@example.invalid",status:"ACTIVE",deletedAt:null,studentType:"INDIVIDUAL",accountScope:"SCHOOL:school-a",institutionCode:null}];
  const memberships=[{id:"approved-a",institutionId:"school-a",studentId:"student-a",status:"APPROVED"},{id:"approved-b",institutionId:"school-b",studentId:"student-b",status:"APPROVED"},{id:"request-a",institutionId:"school-a",studentId:"applicant",status:"PENDING"},{id:"request-b",institutionId:"school-b",studentId:"applicant",status:"PENDING"}];
+ const classes=[{id:"class-a",institutionId:"school-a",name:"3º A",archivedAt:null},{id:"class-archived",institutionId:"school-a",name:"Antiga",archivedAt:new Date()},{id:"class-b",institutionId:"school-b",name:"Beta",archivedAt:null}];
+ const enrollments=[];
  let sessions=[],audits=[],calls=[],counter=0;
  const filterMembers=where=>members.filter(x=>Object.entries(where).every(([k,v])=>matches(x[k],v)));
  const filterStudents=where=>students.filter(x=>{
@@ -39,6 +41,8 @@ function fixture(){
     create:async({data})=>{const row={id:"created-"+(++counter),deletedAt:null,...data};students.push(row);return Object.fromEntries(Object.entries(row).filter(([k])=>k!=="passwordHash"));},
     updateMany:async({where,data})=>{const rows=filterStudents(where);rows.forEach(row=>Object.assign(row,data));return {count:rows.length};}
   },
+  institutionClass:{findMany:async({where})=>classes.filter(c=>Object.entries(where).every(([k,v])=>matches(c[k],v))),findFirst:async({where})=>classes.find(c=>Object.entries(where).every(([k,v])=>matches(c[k],v)))||null},
+  institutionClassEnrollment:{create:async({data})=>{enrollments.push(data);return data;},findMany:async({where})=>enrollments.filter(e=>where.studentId.in.includes(e.studentId)&&classes.some(c=>c.id===e.classId&&c.institutionId===where.institutionClass.institutionId&&!c.archivedAt)).map(e=>({...e,institutionClass:classes.find(c=>c.id===e.classId)}))},
   studentSession:{deleteMany:async({where})=>{calls.push(["studentSession.deleteMany",where]);return {count:1};}},
   studentLoginGrant:{deleteMany:async({where})=>{calls.push(["studentLoginGrant.deleteMany",where]);return {count:1};}},
   institutionTeamMember:{
@@ -65,7 +69,7 @@ function fixture(){
   staffAudit:{create:async({data})=>{audits.push(data);return data;}},
   staffAccess:{findUnique:async()=>({studentId:"platform-admin",role:"ADMIN",roles:["ADMIN"],active:true,removedAt:null,student:{status:"ACTIVE"}})}
  };
- return {db,schools,members,students,memberships,profile,admin:members[0],manager:members[1],teacher:members[2],calls,audits,get sessions(){return sessions}};
+ return {db,schools,members,students,memberships,classes,enrollments,profile,admin:members[0],manager:members[1],teacher:members[2],calls,audits,get sessions(){return sessions}};
 }
 test("institution JWT is audience-separated, sessions store hashes and use live tenant/role/active state",async()=>{
  const f=fixture();
@@ -223,4 +227,64 @@ test("manager can deactivate and reactivate an approved school student without l
  await assert.rejects(people.changeStudentStatus(f.db,f.manager,school.id,{status:"ACTIVE",expectedStatus:"SUSPENDED"}),{status:403});
  school.status="DELETED";school.deletedAt=new Date();
  await assert.rejects(people.changeStudentStatus(f.db,f.manager,school.id,{status:"ACTIVE",expectedStatus:"SUSPENDED"}),{status:404});
+});
+
+test("new student can be assigned to an existing active class atomically, cross-tenant and archived class denied",async()=>{
+ const f=fixture(),data={name:"Aluno Modelo",email:"individual@example.invalid",password:"Password123"};
+ for(const classId of ["class-b","class-archived","missing"])await assert.rejects(people.createStudent(f.db,f.manager,{...data,classId}),{status:403});
+ assert.equal(f.students.some(s=>s.email===data.email),false);
+ const {item}=await people.createStudent(f.db,f.manager,{...data,classId:"class-a"});
+ assert.deepEqual(f.enrollments,[{classId:"class-a",studentId:item.id}]);assert.deepEqual((await people.listStudents(f.db,f.manager)).items.find(s=>s.id===item.id).classes,["3º A"]);
+ assert.ok(f.audits.some(a=>a.targetId===item.id&&a.details.classId==="class-a"));
+});
+test("CSV preview is read-only, validates 120 rows, duplicate names and same-tenant email only, preserves forecast as projection",async()=>{
+ const f=fixture();const rows=Array.from({length:120},(_,i)=>({line:i+2,name:"Aluno "+i,email:"test-"+i+"@example.invalid",className:"3º a"}));
+ rows[1].email=rows[0].email;rows[2].email="student-a@example.invalid";rows[3].email="student-b@example.invalid";rows[4].className="Beta";rows[5].className="Antiga";rows[6].email="invalid";rows[7].phone="123";
+ const before=f.students.length;let result=await people.previewStudentImport(f.db,f.manager,{rows});
+ assert.equal(result.valid,113);assert.equal(result.invalid,7);assert.equal(result.projectedStudents,114);assert.equal(result.forecastStudents,4);assert.equal(f.students.length,before);assert.equal(f.enrollments.length,0);
+ assert.equal(result.rows[3].valid,true);assert.equal(result.rows[3].className,"3º A");
+ for(const i of [0,1,2,4,5,6,7])assert.equal(result.rows[i].valid,false);
+ assert.ok(!JSON.stringify(result).includes("student-b@example.invalid"));
+ await assert.rejects(people.previewStudentImport(f.db,f.teacher,{rows}),{status:403});
+ f.profile.planStatus="SUSPENDED";await assert.rejects(people.previewStudentImport(f.db,f.manager,{rows}),{status:403});
+});
+test("bulk import validates each row again, returns only new one-time random credentials with tenant isolation and audit",async()=>{
+ const f=fixture();const rows=[
+ {line:2,name:"Aluno Um",email:"new1@example.invalid",className:"3º A"},
+ {line:3,name:"Aluno Dois",email:"new2@example.invalid"},
+ {line:4,name:"Duplicado",email:"student-a@example.invalid"},
+ {line:5,name:"Turma alheia",email:"new3@example.invalid",className:"Beta"},
+ ];
+ const before=f.students.length;const result=await people.importStudentBatch(f.db,f.manager,{rows});
+ assert.deepEqual(result.results.map(r=>r.status),["created","created","invalid","invalid"]);assert.equal(f.students.length,before+2);
+ const [a,b]=result.results;assert.notEqual(a.initialPassword,b.initialPassword);assert.match(a.initialPassword,/^Vb_[A-Za-z0-9_-]{24}$/);
+ const record=f.students.find(s=>s.email===a.email);assert.ok(await bcrypt.compare(a.initialPassword,record.passwordHash));assert.equal(record.accountScope,"SCHOOL:school-a");
+ assert.equal(f.enrollments[0].classId,"class-a");assert.equal(f.enrollments[0].studentId,record.id);
+ assert.ok(!JSON.stringify(f.audits).includes(a.initialPassword));assert.ok(!JSON.stringify(result).includes("passwordHash"));
+ assert.equal((await people.importStudentBatch(f.db,f.manager,{rows})).results.filter(r=>r.status==="created").length,0);
+ await assert.rejects(people.importStudentBatch(f.db,f.teacher,{rows}),{status:403});
+ await assert.rejects(people.importStudentBatch(f.db,f.manager,{rows:Array.from({length:11},(_,i)=>({...rows[0],line:i+2}))}),{status:400});
+ await assert.rejects(people.previewStudentImport(f.db,f.manager,{rows:[{...rows[0],password:"Forbidden123"}]}),{status:400});
+});
+test("Express student import routes enforce manager role and no-store using isolated fixtures",async()=>{
+ const f=fixture(),dbPath=require.resolve("../src/db/prisma"),old=require.cache[dbPath];
+ require.cache[dbPath]={id:dbPath,filename:dbPath,loaded:true,exports:f.db};
+ const router=require("../src/routes/InstitutionPeopleRoute");
+ const rows=[{line:2,name:"Aluno HTTP",email:"http-student@example.invalid",className:"3º A"}];
+ async function post(path,actor){
+  const route=router.stack.find(layer=>layer.route?.path===path&&layer.route.methods.post).route;
+  const req={member:actor,institution:f.schools[0],body:{rows}};
+  const res={code:200,headers:{},set(key,value){this.headers[key]=value;return this;},status(code){this.code=code;return this;},json(body){this.body=body;return this;}};
+  let allowed=false;
+  await route.stack[0].handle(req,res,()=>{allowed=true;});
+  // Rate limiting is shared with other institution mutations; invoke the actual terminal route handler.
+  if(allowed)await route.stack.at(-1).handle(req,res,error=>{throw error;});
+  return res;
+ }
+ try{
+  let res=await post("/students/import/preview",f.teacher);assert.equal(res.code,403);
+  res=await post("/students/import/preview",f.manager);assert.equal(res.code,200);assert.equal(res.headers["Cache-Control"],"no-store");assert.equal(res.body.valid,1);
+  res=await post("/students/import",f.teacher);assert.equal(res.code,403);
+  res=await post("/students/import",f.manager);assert.equal(res.code,201);assert.equal(res.headers["Cache-Control"],"no-store");assert.equal(res.body.results[0].status,"created");assert.equal(f.enrollments[0].classId,"class-a");
+ }finally{if(old)require.cache[dbPath]=old;else delete require.cache[dbPath];}
 });
