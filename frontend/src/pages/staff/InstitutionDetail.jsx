@@ -160,7 +160,8 @@ function ContractEditor({profile,path,staffRole,onClose,onSaved}) {
   const [seatLimit,setSeatLimit]=useState(profile?.seatLimit!=null?String(profile.seatLimit):""),[billingCycle,setBillingCycle]=useState(profile?.billingCycle||""),[pricing,setPricing]=useState(()=>pricingForm(profile)),[planStatus,setPlanStatus]=useState(profile?.planStatus||"NOT_CONFIGURED");
   const [startsAt,setStartsAt]=useState(dateInput(profile?.planStartsAt)),[endsAt,setEndsAt]=useState(dateInput(profile?.planEndsAt)),[moduleIds,setModuleIds]=useState(profile?.moduleIds||[]);
   const [busy,setBusy]=useState(false),[error,setError]=useState("");
-  const choices=staffRole==="ADMIN"?[...new Set([...planStatuses,profile?.planStatus].filter(Boolean))]:["NOT_CONFIGURED","PROPOSED"];
+  const existingActive=profile?.planStatus==="ACTIVE",annualTermLocked=existingActive&&profile?.billingCycle==="annual";
+  const choices=staffRole==="ADMIN"?[...new Set([...planStatuses,profile?.planStatus].filter(value=>value&&(value!=="ACTIVE"||existingActive)))]:["NOT_CONFIGURED","PROPOSED"];
   async function submit(event){
     event.preventDefault();if(busy)return;setError("");
     const seats=seatLimit===""?null:Number(seatLimit);
@@ -176,12 +177,13 @@ function ContractEditor({profile,path,staffRole,onClose,onSaved}) {
   }
   return <Dialog size="large" title={staffRole==="ADMIN"?"Editar registro de contrato":"Preparar proposta de contrato"} subtitle="Registre os recursos contratados e sua vigência. Isso não gera cobrança nem altera a assinatura individual." onClose={onClose} busy={busy}><form onSubmit={submit} className="p-5 sm:p-6">
     <div className="grid gap-4 sm:grid-cols-2">
+      {!existingActive&&<div className="rounded-xl border border-teal-100 bg-teal-50 p-3 text-xs leading-5 text-teal-900 sm:col-span-2">O cadastro de condições não libera os recursos pagos. Prepare a <Link to="/staff?view=renewals" className="font-bold underline">Primeira contratação em Renovações</Link>; a ativação depende do pagamento confirmado. O teste gratuito autorizado segue sua própria vigência.</div>}{annualTermLocked&&<p className="rounded-xl border border-teal-100 bg-teal-50 p-3 text-xs leading-5 text-teal-900 sm:col-span-2">A vigência anual registrada é preservada. Para o próximo período, use Renovações; a nova vigência depende do pagamento confirmado.</p>}
       <Label label="Situação contratual"><select className={input} value={planStatus} onChange={e=>setPlanStatus(e.target.value)}>{choices.map(value=><option key={value} value={value}>{statuses[value]||value}</option>)}</select></Label>
       <Label label="Modalidade"><select className={input} value={billingCycle} onChange={e=>setBillingCycle(e.target.value)}><option value="">Não definida</option><option value="monthly">Mensal</option><option value="annual">Anual</option></select></Label>
       <Label label="Previsão de alunos (sem limite)"><input className={input} type="number" min="1" max="100000" step="1" value={seatLimit} onChange={e=>setSeatLimit(e.target.value)} placeholder="100"/></Label>
       <ContractPricingFields value={pricing} onChange={setPricing} billingCycle={billingCycle} seatLimit={seatLimit===""?null:Number(seatLimit)} disabled={busy} required={planStatus==="ACTIVE"}/>
-      <Label label="Início"><input className={input} type="date" min="1900-01-01" max="2200-12-31" value={startsAt} onChange={e=>setStartsAt(e.target.value)}/></Label>
-      <Label label="Término"><input className={input} type="date" value={endsAt} min={startsAt||"1900-01-01"} max="2200-12-31" onChange={e=>setEndsAt(e.target.value)}/></Label>
+      <Label label="Início"><input className={input} type="date" min="1900-01-01" max="2200-12-31" disabled={annualTermLocked} value={startsAt} onChange={e=>setStartsAt(e.target.value)}/></Label>
+      <Label label="Término"><input className={input} type="date" disabled={annualTermLocked} value={endsAt} min={startsAt||"1900-01-01"} max="2200-12-31" onChange={e=>setEndsAt(e.target.value)}/></Label>
       <InstitutionContractModules value={moduleIds} onChange={setModuleIds} disabled={busy}/>
     </div>{error&&<Notice>{error}</Notice>}<Actions onClose={onClose} busy={busy}/>
   </form></Dialog>;

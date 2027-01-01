@@ -1,5 +1,5 @@
 export const renewalLabels={DRAFT:"Rascunho",SUBMITTED:"Aguardando aprovação",PROPOSED:"Proposta enviada",AWAITING_PAYMENT:"Aguardando pagamento",PAID_SCHEDULED:"Pago · início programado",ACTIVE:"Ativo",REJECTED:"Recusado",CANCELLED:"Cancelado",EXPIRED:"Encerrado"};
-export const renewalSourceLabels={TRIAL:"Teste encerrado",ANNUAL:"Contrato anual"};
+export const renewalSourceLabels={INITIAL:"Primeira contratação",TRIAL:"Teste encerrado",ANNUAL:"Contrato anual"};
 export const renewalDocumentLabels={CONTRACT:"Contrato",PAYMENT_INSTRUCTIONS:"Instruções de pagamento",PAYMENT_PROOF:"Comprovante de pagamento",RECEIPT:"Nota fiscal / recibo fornecido"};
 export const renewalMoney=value=>Number.isSafeInteger(value)?(value/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"}):"—";
 export const renewalDate=value=>value&&Number.isFinite(+new Date(value))?new Date(value).toLocaleDateString("pt-BR",{timeZone:"America/Sao_Paulo"}):"—";
