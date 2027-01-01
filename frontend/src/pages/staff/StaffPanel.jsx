@@ -28,6 +28,7 @@ import {
   Check,
   ChevronRight,
   CircleHelp,
+  MessageSquareText,
   ClipboardList,
   Copy,
   FileText,
@@ -64,6 +65,7 @@ import StaffAffiliateApplications from "./StaffAffiliateApplications";
 import PermanentDeleteButton from "./PermanentDeleteButton";
 import StudentUnlinkButton from "./StudentUnlinkButton";
 import SupportPage from "./SupportPage";
+import StaffResponses from "./StaffResponses";
 import InstitutionDetail from "./InstitutionDetail";
 import InstitutionApprovals from "./InstitutionApprovals";
 import StaffInstitutionRenewals from "./StaffInstitutionRenewals";
@@ -151,6 +153,7 @@ const groups = [
         Icon: CircleHelp,
         roles: ["ADMIN", "SALES"],
       },
+      {id:"responses",label:"Respostas prontas",Icon:MessageSquareText,roles:["ADMIN"]},
       {
         id: "advertising",
         label: "Publicidade",
@@ -2087,6 +2090,7 @@ export default function StaffPanel() {
         )}
       </>
     ),
+    responses: effectiveRole==="ADMIN"?<StaffResponses key={staff?.id||staff?.studentId} staffId={staff?.id||staff?.studentId}/>:null,
     support: <SupportPage key={params.get("queue")||"all"} initialQueue={params.get("queue")==="essays"?"ESSAYS":undefined}/>,
     essays:<StaffEssays onSupport={()=>setParams({view:"support",queue:"essays"})}/>,
     collaborators: <StaffCollaborators key="all" />,
