@@ -378,3 +378,13 @@ test("all active personal accounts may purchase when sandbox-wide access is conf
   await assert.rejects(()=>svc.createOrder(fixture(actor).db,actor,input,{env:wide,api:mockPix(),now}),{status:403});
  }
 });
+
+
+test("failed webhook events cannot starve later queue entries",async()=>{
+ const rows=Array.from({length:30},(_,i)=>({id:"evt-poison-"+i,event:"queued:"+JSON.stringify({id:"evt-poison-"+i,event:"PAYMENT_RECEIVED",payment:{id:"pay_poison_"+i}}),processedAt:new Date("2026-01-01")}));
+ const validEvent={id:"evt-new-valid",event:"queued:"+JSON.stringify({id:"evt-new-valid",event:"UNRELATED_EVENT"}),processedAt:new Date("2026-02-01")};rows.push(validEvent);
+ const db={asaasWebhookEvent:{findMany:async q=>rows.filter(r=>r.event.startsWith(q.where.event.startsWith)).sort((a,b)=>+a.processedAt-+b.processedAt).slice(0,q.take),findUnique:async q=>rows.find(r=>r.id===q.where.id)||null,updateMany:async q=>{const r=rows.find(r=>r.id===q.where.id&&r.event===q.where.event);if(!r)return {count:0};Object.assign(r,q.data);return {count:1}},update:async q=>{const r=rows.find(r=>r.id===q.where.id);Object.assign(r,q.data);return r}},$transaction:fn=>fn(db)};
+ const api={get:async()=>{throw Object.assign(Error("fixture mismatch"),{status:409});}};
+ await wh.drainWebhookQueue(db,{api,env});assert.ok(validEvent.event.startsWith("queued:"));assert.equal(rows.filter(r=>r.event.startsWith("queued:")).length,31);
+ await wh.drainWebhookQueue(db,{api,env});assert.equal(validEvent.event,"UNRELATED_EVENT");assert.equal(rows.filter(r=>r.event.startsWith("queued:")).length,30);
+});

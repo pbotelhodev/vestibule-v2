@@ -245,7 +245,13 @@ async function drainWebhookQueue(db,options={}){
   const rows=await db.asaasWebhookEvent.findMany({where:{event:{startsWith:QUEUE}},take:30,orderBy:{processedAt:"asc"}});
   for(const row of rows){
    try{await webhook(db,JSON.parse(row.event.slice(QUEUE.length)),{...options,queued:true});}
-   catch(error){console.error("Conciliação Asaas sandbox pendente:",error.code||error.status||error.name);}
+   catch(error){
+    console.error("Conciliação Asaas sandbox pendente:",error.code||error.status||error.name);
+    // Retain the event and retry on a future pass, but move this attempt
+    // behind unprocessed work so a permanent mismatch cannot starve payments.
+    try{await db.asaasWebhookEvent.updateMany({where:{id:row.id,event:row.event},data:{processedAt:new Date()}});}
+    catch(rotationError){console.error("Fila Asaas sandbox pendente:",rotationError.code||rotationError.name);}
+   }
   }
  }finally{working=false;}
 }
