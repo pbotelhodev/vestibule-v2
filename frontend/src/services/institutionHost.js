@@ -16,6 +16,10 @@ export function institutionPageUrl(code,path="/",location=globalThis.location,de
  const canonical=path==="/"||path==="/instituicao/login"?"/login":path;
  return (local?"http://"+slug+".localhost:"+(location.port||"5173"):"https://"+slug+".vestibule.com.br")+canonical;
 }
+// Backend recognizes institutional dev origins exclusively on port 5173.
+export function institutionLoginDisclosureUrl(code,location=globalThis.location){
+ return institutionPageUrl(code,"/login",{hostname:location?.hostname,port:"5173"},true);
+}
 export function mainSiteUrl(path="/",location=globalThis.location,dev=import.meta.env?.DEV){
  const local=dev&&(["localhost","127.0.0.1","[::1]"].includes(location?.hostname)||location?.hostname?.endsWith(".localhost"));
  return (local?"http://localhost:"+(location.port||"5173"):"https://vestibule.com.br")+path;

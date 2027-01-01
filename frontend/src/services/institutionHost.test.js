@@ -36,3 +36,10 @@ test("one school login URL preserves Google grant and explicit logout query",()=
  assert.equal(institutionLoginCanonicalUrl("https://colegiofoco.vestibule.com.br/instituicao"),null);
  assert.equal(institutionLoginCanonicalUrl("https://colegiofoco.vestibule.com.br/login"),null);
 });
+
+test("temporary institutional access link uses canonical login without secrets or arbitrary ports",async()=>{
+ const {institutionLoginDisclosureUrl}=await import("./institutionHost.js");
+ assert.equal(institutionLoginDisclosureUrl("school-code",{hostname:"localhost",port:"5191"}),"http://school-code.localhost:5173/login");
+ assert.equal(institutionLoginDisclosureUrl("school-code",{hostname:"vestibule.com.br"}),"https://school-code.vestibule.com.br/login");
+ assert.equal(institutionLoginDisclosureUrl("bad.example",{hostname:"localhost"}),null);
+});

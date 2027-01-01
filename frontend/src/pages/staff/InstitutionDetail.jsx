@@ -268,12 +268,12 @@ function Simulations({path,revision,onChanged,staffRole}) {
     {removal&&<Dialog size="compact" title="Desvincular simulado?" subtitle="A associação será removida; o simulado original e as tentativas existentes serão preservados." onClose={()=>setRemoval(null)} busy={busy}><form className="p-5 sm:p-6" onSubmit={e=>{e.preventDefault();remove();}}><p className="font-semibold text-slate-900">{removal.title}</p>{error&&<Notice>{error}</Notice>}<Actions busy={busy} onClose={()=>setRemoval(null)}>Confirmar desvínculo</Actions></form></Dialog>}
   </section>;
 }
-function Team({path,revision,onChanged,staffRole}) {
+function Team({path,revision,onChanged,staffRole,institutionCode}) {
   const list=usePagedResource(path+"/team",revision);
   const [editor,setEditor]=useState(null),[credentials,setCredentials]=useState(null);
   return <section className={card}><SectionTitle title="Equipe institucional" subtitle="Professores, gestores e responsáveis administrativos. Configure o acesso após cadastrar o integrante." action={<button type="button" className={primary} onClick={()=>setEditor({create:true})}><Plus className="size-4"/>Cadastrar integrante</button>}/><SearchBar resource={list} placeholder="Nome ou e-mail"/>
     <div className="mt-5"><ResourceState resource={list} empty={<Empty Icon={Users} title={list.query?"Nenhum integrante encontrado":"Equipe ainda não cadastrada"} subtitle={list.query?"Tente outro termo de pesquisa.":"Cadastre os professores, gestores e administradores responsáveis pela instituição."} action={!list.query&&<button type="button" className={secondary} onClick={()=>setEditor({create:true})}><Plus className="size-4"/>Cadastrar integrante</button>}/>}>{items=><Table columns={["Pessoa","Função","Telefone","Situação","Ações"]} rows={items.map(item=><tr key={item.id}><td className={td}><p className="font-semibold text-slate-900">{item.name||"—"}</p><p className="mt-1 break-all text-xs text-slate-500">{item.email||"—"}</p></td><td className={td}>{item.isMaster?"Conta master":schoolJobLabels[item.jobTitle]||teamRoles[item.role]||item.role}</td><td className={td}>{item.phone||"—"}</td><td className={td}><Badge value={item.active} label={item.active?"Ativo":"Inativo"}/></td><td className={td}><div className="flex flex-wrap items-center gap-2">{!item.isMaster&&<button type="button" className={secondary} onClick={()=>setEditor(item)}><Pencil className="size-3.5"/>Editar</button>}{staffRole==="ADMIN"&&<button type="button" className={secondary} onClick={()=>setCredentials(item)}>Gerenciar acesso</button>}</div></td></tr>)}/>}</ResourceState></div>
-    {credentials&&<InstitutionCredentialsDialog key={credentials.id} path={path} member={credentials} onClose={()=>setCredentials(null)} onSaved={message=>{setCredentials(null);onChanged(message);}}/>}
+    {credentials&&<InstitutionCredentialsDialog key={credentials.id} path={path} member={credentials} institutionCode={institutionCode} onClose={()=>setCredentials(null)} onSaved={message=>{setCredentials(null);onChanged(message);}}/>}
     {editor&&<TeamEditor key={editor.id||"create"} item={editor.create?null:editor} path={path} onClose={()=>setEditor(null)} onSaved={message=>{setEditor(null);onChanged(message);}}/>}
   </section>;
 }
@@ -328,7 +328,7 @@ function InstitutionContent({institutionId,staffRole,onBack}) {
       {tab==="students"&&<Students path={path} revision={revision} staffRole={staffRole} institution={institution} onChanged={onChanged}/>}
       {tab==="membership"&&<InstitutionMembershipRequests path={path} revision={revision} staffRole={staffRole} onChanged={onChanged}/>}
       {tab==="simulations"&&<Simulations path={path} revision={revision} staffRole={staffRole} onChanged={onChanged}/>}
-      {tab==="team"&&<Team path={path} revision={revision} staffRole={staffRole} onChanged={onChanged}/>}
+      {tab==="team"&&<Team path={path} institutionCode={institution.institutionCode} revision={revision} staffRole={staffRole} onChanged={onChanged}/>}
       {tab==="plan"&&<><StaffInstitutionTrial profile={profile} staffRole={staffRole} institution={institution} path={path} onChanged={onChanged}/><Contract profile={profile} billing={detail.billing} staffRole={staffRole} onEdit={()=>setEditor("contract")}/></>}
       {editor==="contact"&&<ContactEditor profile={profile} path={path} onClose={()=>setEditor(null)} onSaved={saved}/>}
       {editor==="contract"&&<ContractEditor profile={profile} path={path} staffRole={staffRole} onClose={()=>setEditor(null)} onSaved={saved}/>}

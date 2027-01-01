@@ -5,7 +5,7 @@ import { KeyRound, LoaderCircle, ShieldCheck, X, Eye, EyeOff } from "lucide-reac
 import {staffApi as api} from "../../services/staffAuth";
 const subjects={GERAL:"Geral",MATEMATICA:"Matemática",PORTUGUES:"Português",FISICA:"Física",QUIMICA:"Química",BIOLOGIA:"Biologia",FILOSOFIA:"Filosofia",SOCIOLOGIA:"Sociologia",TECNOLOGIA:"Tecnologia",INGLES:"Inglês",ESPANHOL:"Espanhol",HISTORIA:"História",GEOGRAFIA:"Geografia"};
 const field="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-100";
-export default function InstitutionCredentialsDialog({path,member,onClose,onSaved}){
+export default function InstitutionCredentialsDialog({path,member,institutionCode,onClose,onSaved}){
  const [pendingTemporary,setPendingTemporary]=useState(Boolean(member.mustChangePassword)),[temporaryCredentials,setTemporaryCredentials]=useState(null);
  const endpoint=path+"/team/"+encodeURIComponent(member.id)+"/credentials";
  const [loaded,setLoaded]=useState(false),[hasCredentials,setHasCredentials]=useState(false),[password,setPassword]=useState(""),[confirmation,setConfirmation]=useState(""),[selected,setSelected]=useState(member.subjects||[]),[visible,setVisible]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState("");
@@ -15,7 +15,7 @@ export default function InstitutionCredentialsDialog({path,member,onClose,onSave
   if(busy||!loaded||!member.isMaster||!member.email||!member.active)return;
   if(!window.confirm("Gerar nova senha temporária? A senha anterior e as sessões da conta master perderão a validade."))return;
   setBusy(true);setError("");
-  try{const {data}=await api.post(endpoint,{temporary:true});if(!data?.temporaryPassword)throw new Error("O servidor não retornou a senha temporária.");setTemporaryCredentials({temporaryPassword:data.temporaryPassword,temporaryPasswordExpiresAt:data.temporaryPasswordExpiresAt});}
+  try{const {data}=await api.post(endpoint,{temporary:true});if(!data?.temporaryPassword)throw new Error("O servidor não retornou a senha temporária.");setTemporaryCredentials({temporaryPassword:data.temporaryPassword,temporaryPasswordExpiresAt:data.temporaryPasswordExpiresAt,institutionCode});}
   catch(e){setError(e.response?.data?.message||e.message||"Não foi possível gerar a senha.");}
   finally{setBusy(false);}
  }

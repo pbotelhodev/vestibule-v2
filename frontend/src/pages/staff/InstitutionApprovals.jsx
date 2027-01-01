@@ -189,7 +189,7 @@ export default function InstitutionApprovals({staffRole,historyOnly=false}){
    const {data:result}=await api.post("/staff/institution-approvals/"+encodeURIComponent(selectedId)+"/"+action,action==="reject"?{reason:trimmed}:addendum?{confirmContract:true,...parsedPricing.payload}:trialCreation&&trialDays>0?{trialDurationDays:trialDays}:{});
    const request=result?.request, expected=action==="approve"?"APPROVED":"REJECTED";
    if(request?.id!==selectedId||request.status!==expected){setActionError("O servidor não confirmou a decisão. Atualize o registro para verificar.");setDetailVersion(v=>v+1);refresh();return;}
-   if(result?.temporaryPassword){setTemporaryCredentials({temporaryPassword:result.temporaryPassword,temporaryPasswordExpiresAt:result.temporaryPasswordExpiresAt});setSelected(null);setNotice("Solicitação aprovada. Instituição cadastrada.");refresh();return;}
+   if(result?.temporaryPassword){setTemporaryCredentials({temporaryPassword:result.temporaryPassword,temporaryPasswordExpiresAt:result.temporaryPasswordExpiresAt,institutionCode:request.result?.item?.institutionCode??request.payload?.institutionCode});setSelected(null);setNotice("Solicitação aprovada. Instituição cadastrada.");refresh();return;}
    setDetail({key:detailKey,request,error:""});setSelected(request);setRejecting(false);setReason("");setNotice(action==="approve"?"Solicitação aprovada. Alterações aplicadas pelo servidor.":"Solicitação rejeitada. Nenhuma alteração proposta foi aplicada.");refresh();
   }catch(e){setActionError(errorText(e));if(e?.response?.status===409){setConflict(true);refresh();}}finally{setWorking("")}
  }
