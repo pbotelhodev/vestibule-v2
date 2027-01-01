@@ -49,12 +49,17 @@ test("institution support HTTP route isolates session, tenant and member with no
  const prismaPath=require.resolve("../src/db/prisma"),authPath=require.resolve("../src/services/InstitutionPortalAuthService"),identityPath=require.resolve("../src/middlewares/institutionIdentity"),routePath=require.resolve("../src/routes/InstitutionSupportRoute");
  const old=new Map([prismaPath,authPath,identityPath,routePath].map(p=>[p,require.cache[p]]));const auth=require(authPath);
  function replace(p,exports){const entry=new Module(p);entry.filename=p;entry.loaded=true;entry.exports=exports;require.cache[p]=entry;}
- replace(prismaPath,db);replace(authPath,{...auth,getInstitutionSession:async(_,token)=>{const id=token==="teacher.a.session"?"teacher-a":token==="teacher.b.session"?"teacher-b":null;if(!id)return null;const context=await auth.contextFor(db,id,"school-a");return context?{id:"session",...context}:null;}});delete require.cache[identityPath];delete require.cache[routePath];
+ replace(prismaPath,db);replace(authPath,{...auth,getInstitutionSession:async(_,token)=>{const id=({"teacher.a.session":"teacher-a","teacher.b.session":"teacher-b","admin.a.session":"admin","manager.a.session":"manager","disabled.a.session":"disabled"})[token]||null;if(!id)return null;const context=await auth.contextFor(db,id,"school-a");return context?{id:"session",...context}:null;}});delete require.cache[identityPath];delete require.cache[routePath];
  const app=express();app.use(express.json());app.use((req,res,next)=>{req.tenantCode=req.get("x-test-tenant")||null;next();});app.use("/api/institution/support",require(routePath));const server=app.listen(0,"127.0.0.1");
  try{await new Promise(r=>server.once("listening",r));const endpoint="http://127.0.0.1:"+server.address().port+"/api/institution/support";
  const headers={Authorization:"Bearer teacher.a.session","x-test-tenant":"escola-a","Content-Type":"application/json"};let response;try{response=await fetch(endpoint);}catch(e){if(e.cause?.code==="EACCES"){t.skip("Loopback denied by sandbox.");return;}throw e;}
  assert.equal(response.status,401);assert.equal((await fetch(endpoint,{headers:{...headers,"x-test-tenant":"wrong"}})).status,401);assert.equal((await fetch(endpoint,{headers:{Authorization:headers.Authorization}})).status,403);
- response=await fetch(endpoint,{method:"POST",headers,body:JSON.stringify({title:"Redação e revisão",description:"Teste HTTP"})});assert.equal(response.status,201);assert.equal(response.headers.get("cache-control"),"no-store");const item=(await response.json()).item;
+ const payload={title:"Redação e revisão",description:"Teste HTTP",clientRequestId:"test-request-1234567890"};response=await fetch(endpoint,{method:"POST",headers,body:JSON.stringify(payload)});assert.equal(response.status,201);assert.equal(response.headers.get("cache-control"),"no-store");const item=(await response.json()).item;
+ const replay=await fetch(endpoint,{method:"POST",headers,body:JSON.stringify(payload)});assert.equal(replay.status,201);assert.equal((await replay.json()).item.id,item.id);
+ assert.equal((await (await fetch(endpoint,{headers})).json()).total,1);
+ assert.equal((await fetch(endpoint,{method:"POST",headers,body:JSON.stringify({...payload,description:"Outro conteúdo"})})).status,409);
+ for(const kind of ["admin","manager"]){const roleHeaders={...headers,Authorization:"Bearer "+kind+".a.session"};const reply=await fetch(endpoint,{method:"POST",headers:roleHeaders,body:JSON.stringify({title:"Contrato e recursos institucionais",description:"Teste de papel",clientRequestId:payload.clientRequestId})});assert.equal(reply.status,201);assert.notEqual((await reply.json()).item.id,item.id);assert.equal((await (await fetch(endpoint,{headers:roleHeaders})).json()).total,1);}
+ assert.equal((await fetch(endpoint,{method:"POST",headers:{...headers,Authorization:"Bearer disabled.a.session"},body:JSON.stringify(payload)})).status,401);
  const other={...headers,Authorization:"Bearer teacher.b.session"};assert.equal((await (await fetch(endpoint,{headers:other})).json()).total,0);assert.equal((await fetch(endpoint+"/"+item.id+"/messages",{headers:other})).status,404);
  response=await fetch(endpoint+"/"+item.id+"/messages",{method:"POST",headers,body:JSON.stringify({body:"Resposta de teste"})});assert.equal(response.status,201);assert.equal((await response.json()).item.authorType,"INSTITUTION");assert.equal((await (await fetch(endpoint+"/"+item.id+"/messages",{headers})).json()).messages.length,1);
  assert.equal((await fetch(endpoint+"/refund",{method:"POST",headers,body:"{}"})).status,404);
@@ -78,4 +83,14 @@ test("institution evidence read authorizes titular and claimed staff only; unlin
   await assert.rejects(()=>readMedia(db,a,parseReference(orphan.url),null,store),{status:404});await assert.rejects(()=>readMedia(db,admin,parseReference(orphan.url),null,store),{status:404});
   tickets[0].status="RESOLVED";await assert.rejects(()=>readMedia(db,sales,id,null,store),{status:404});assert.ok(await readMedia(db,a,id,null,store));assert.ok(await readMedia(db,admin,id,null,store));
  }finally{const root=path.resolve(os.tmpdir()),target=path.resolve(tmp),relative=path.relative(root,target);assert.ok(relative.startsWith("institution-support-qa-")&&!relative.includes(path.sep));await fs.rm(target,{recursive:true,force:true});}
+});
+
+
+test("institution retries reuse one protocol/audit/evidence, keys scoped by actor and changed content rejected",async()=>{
+ const f=fixture(),a=actor("teacher-a"),b=actor("teacher-b"),body={title:"Redação",description:"Teste idempotente",attachments:[image],clientRequestId:"qa-request-1234567890"};
+ const first=await svc.createOwnTicket(f.db,a,body,f.store),second=await svc.createOwnTicket(f.db,a,body,f.store);
+ assert.equal(first.id,second.id);assert.equal(f.tickets.length,1);assert.equal(f.audits.length,1);assert.equal(f.writes.length,1);
+ await assert.rejects(()=>svc.createOwnTicket(f.db,a,{...body,description:"Outro assunto"},f.store),{status:409});
+ const other=await svc.createOwnTicket(f.db,b,body,f.store);assert.notEqual(other.id,first.id);assert.equal(f.tickets.length,2);
+ await assert.rejects(()=>svc.createOwnTicket(f.db,a,{...body,clientRequestId:"short"},f.store),{status:400});
 });

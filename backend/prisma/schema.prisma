@@ -156,6 +156,7 @@ model Simulation {
   closesAt DateTime?
   audienceClassId String?
   audienceClass InstitutionClass? @relation(fields:[audienceClassId], references:[id], onDelete:Restrict)
+  audienceClasses SimulationAudienceClass[]
   scheduledRuns InstitutionExamRun[]
   submittedAt DateTime?
   submittedBy String?
@@ -174,6 +175,7 @@ model Simulation {
   questions Question[] /* Aqui aviso que tem questoes que pertence a ela na tabela Question */
   institutions InstitutionSimulation[]
   @@index([reviewStatus, createdAt])
+  @@unique([id,ownerInstitutionId])
   @@index([ownerInstitutionId, reviewStatus])
 }
 
@@ -534,6 +536,8 @@ model SupportTicket {
   id String @id @default(uuid())
   source String @default("STAFF")
   subjectId String
+  clientRequestId String?
+  clientRequestHash String?
   title String
   description String
   attachments Json?
@@ -556,6 +560,7 @@ model SupportTicket {
   @@index([status, createdAt])
   @@index([subjectId])
   @@index([assigneeId, status])
+  @@unique([source, subjectId, createdBy, clientRequestId], map: "SupportTicket_client_request_key")
 }
 
 // Public support thread history. Author IDs remain immutable snapshots; they
@@ -985,8 +990,20 @@ model InstitutionClass {
   createdAt DateTime @default(now())
   enrollments InstitutionClassEnrollment[]
   simulations Simulation[]
+  simulationAudiences SimulationAudienceClass[]
+  @@unique([id,institutionId])
   @@unique([institutionId,name])
   @@index([institutionId,archivedAt])
+}
+
+model SimulationAudienceClass {
+  simulationId String
+  classId String
+  institutionId String
+  simulation Simulation @relation(fields:[simulationId,institutionId], references:[id,ownerInstitutionId], onDelete:Cascade)
+  institutionClass InstitutionClass @relation(fields:[classId,institutionId], references:[id,institutionId], onDelete:Restrict)
+  @@id([simulationId,classId])
+  @@index([classId,institutionId])
 }
 
 model InstitutionClassEnrollment {

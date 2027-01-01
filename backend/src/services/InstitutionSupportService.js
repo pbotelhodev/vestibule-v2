@@ -1,3 +1,4 @@
+const {createHash}=require("node:crypto");
 const {contextFor}=require("./InstitutionPortalAuthService");
 const {canonicalSupportTitle,institutionRoleAllowsTitle}=require("./supportCategories");
 const {normalizeAttachments,withEvidence,saveEvidence,checkTicketLimit,refs}=require("./SupportEvidenceService");
@@ -26,15 +27,37 @@ async function listOwnSupport(db,actor,query={}){
  const [items,total]=await Promise.all([db.supportTicket.findMany({where,select,skip:(page-1)*pageSize,take:pageSize,orderBy:[{updatedAt:"desc"},{id:"asc"}]}),db.supportTicket.count({where})]);
  return {items,total,page,pageSize};
 }
+// Retry a lost response without creating a second protocol. The key is scoped
+// to the authenticated author and school, and cannot be reused for another payload.
+const requestKey=value=>{if(value===undefined)return null;if(typeof value!=="string"||!/^[A-Za-z0-9_-]{20,100}$/.test(value))throw fail("Identificador de envio inválido.");return value;};
+const requestHash=(title,description,images)=>createHash("sha256").update(JSON.stringify([title,description,images.map(x=>x.dataUrl)])).digest("hex");
+async function existingTicket(tx,context,key,hash){
+ if(!key)return null;
+ const row=await tx.supportTicket.findFirst({where:{...own(context),clientRequestId:key},select:{...select,clientRequestHash:true}});
+ if(!row)return null;
+ if(row.clientRequestHash!==hash)throw fail("O identificador de envio já foi usado com outro conteúdo. Abra um novo chamado.",409);
+ const {clientRequestHash,...item}=row;return item;
+}
 async function createOwnTicket(db,actor,input,store){
- const body=fields(input,["title","description","attachments"]),title=canonicalSupportTitle(text(body.title,"Assunto",3,160)),description=text(body.description,"Descrição",3,2000),images=normalizeAttachments(body.attachments);
- return withEvidence(db,saved=>transact(db,async tx=>{
-  const context=await live(tx,actor);if(!institutionRoleAllowsTitle(context.role,title))throw fail("Assunto indisponível para sua função.",403);
-  if(await tx.supportTicket.count({where:{...own(context),status:{in:activeStatuses}}})>=5)throw fail("Você já possui cinco chamados em aberto. Aguarde o atendimento.",409);
-  let item=await tx.supportTicket.create({data:{...own(context),title,description,updatedBy:context.memberId},select});
-  if(images.length){const attachments=await saveEvidence(images,{store,actor:context.memberId,ticketId:item.id,scope:"institution",tenantId:context.tenantId,stage:"REQUEST"},saved);item=await tx.supportTicket.update({where:{id:item.id},data:{attachments},select});}
-  await audit(tx,context,"INSTITUTION_CREATE_SUPPORT_TICKET",item.id,{attachmentCount:refs(item.attachments).length});return item;
- }));
+ const body=fields(input,["title","description","attachments","clientRequestId"]),title=canonicalSupportTitle(text(body.title,"Assunto",3,160)),description=text(body.description,"Descrição",3,2000),images=normalizeAttachments(body.attachments),key=requestKey(body.clientRequestId);
+ const hash=key?requestHash(title,description,images):null;
+ try{
+  return await withEvidence(db,saved=>transact(db,async tx=>{
+   const context=await live(tx,actor);if(!institutionRoleAllowsTitle(context.role,title))throw fail("Assunto indisponível para sua função.",403);
+   const existing=await existingTicket(tx,context,key,hash);if(existing)return existing;
+   if(await tx.supportTicket.count({where:{...own(context),status:{in:activeStatuses}}})>=5)throw fail("Você já possui cinco chamados em aberto. Aguarde o atendimento.",409);
+   let item=await tx.supportTicket.create({data:{...own(context),title,description,updatedBy:context.memberId,...(key?{clientRequestId:key,clientRequestHash:hash}:{})},select});
+   if(images.length){const attachments=await saveEvidence(images,{store,actor:context.memberId,ticketId:item.id,scope:"institution",tenantId:context.tenantId,stage:"REQUEST"},saved);item=await tx.supportTicket.update({where:{id:item.id},data:{attachments},select});}
+   await audit(tx,context,"INSTITUTION_CREATE_SUPPORT_TICKET",item.id,{attachmentCount:refs(item.attachments).length});return item;
+  }));
+ }catch(error){
+  if(key&&(error.code==="P2002"||error.status===409)){
+   const context=await live(db,actor);
+   if(!institutionRoleAllowsTitle(context.role,title))throw fail("Assunto indisponível para sua função.",403);
+   const existing=await existingTicket(db,context,key,hash);if(existing)return existing;
+  }
+  throw error;
+ }
 }
 async function listOwnMessages(db,actor,id){
  const ticket=await authorizeInstitutionTicket(db,actor,id);const messages=await db.supportMessage.findMany({where:{ticketId:ticket.id},select:messageSelect,orderBy:[{createdAt:"asc"},{id:"asc"}]});
