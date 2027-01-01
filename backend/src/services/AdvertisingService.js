@@ -1,6 +1,8 @@
 const crypto = require("node:crypto");
 const fs = require("node:fs/promises");
 const path = require("node:path");
+const {isIP}=require("node:net");
+const {DEMO_CAMPAIGNS}=require("./advertisingDemoCatalog");
 const { constants } = require("node:fs");
 const { decodeImage } = require("./LocalMediaService");
 const { hasStaffRole } = require("./staffRoles");
@@ -23,6 +25,16 @@ function validId(id) {
   if (typeof id !== "string" || !ID.test(id)) throw missing();
   return id.toLowerCase();
 }
+function canonicalAdvertiserWebsite(value) {
+  if(!value)return null;
+  try{
+    const url=new URL(value),host=url.hostname.toLowerCase().replace(/\.$/,"");
+    if(url.protocol!=="https:"||url.username||url.password||url.port||!host.includes(".")||isIP(host)||host.startsWith("[")||/^[\d.]+$/.test(host)||/(?:^|\.)(?:localhost|local|internal|invalid|test|example|onion|home|lan)$/.test(host))throw Error();
+    if(!/^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(host))throw Error();
+    url.hostname=host;
+    return url.href;
+  }catch{throw fail("Informe um endereço público HTTPS válido.");}
+}
 function normalize(input, now = new Date()) {
   const fields = ["company","contactName","email","phone","website","title","description","dataUrl","consent","honey"];
   if (!input || typeof input !== "object" || Array.isArray(input) || Object.keys(input).some(k => !fields.includes(k)) || input.honey || input.consent !== true) throw fail("Preencha os dados e confirme as condições da campanha.");
@@ -30,14 +42,7 @@ function normalize(input, now = new Date()) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw fail("Informe um e-mail válido.");
   const phone = clean(input.phone, 8, 30, "Telefone").replace(/\D/g, "");
   if (phone.length < 10 || phone.length > 15) throw fail("Informe um telefone válido.");
-  let website = clean(input.website, 0, 300, "Site");
-  if (website) {
-    try {
-      const url = new URL(website);
-      if (url.protocol !== "https:" || url.username || url.password || url.port || !url.hostname.includes(".") || /^[\d.]+$/.test(url.hostname)) throw Error();
-      website = url.href;
-    } catch { throw fail("Informe um endereço de site HTTPS válido."); }
-  }
+  const website=canonicalAdvertiserWebsite(clean(input.website,0,300,"Site"));
   return { company:clean(input.company,2,120,"Empresa"), contactName:clean(input.contactName,2,120,"Responsável"), email, phone, website:website||null, title:clean(input.title,3,120,"Título"), description:clean(input.description,10,1500,"Descrição"), consentAt:now };
 }
 function decodeCreative(dataUrl) {
@@ -108,7 +113,7 @@ function createCreativeStore(root = path.resolve(__dirname,"../../storage")) {
     },
   };
 }
-const defaultStore=createCreativeStore();
+const defaultStore=createCreativeStore(process.env.VESTIBULE_ADVERTISING_STORAGE_ROOT||undefined);
 const publicSelect={id:true,title:true,status:true,reviewNote:true,startsAt:true,expiresAt:true,createdAt:true,updatedAt:true};
 const staffSelect={...publicSelect,company:true,contactName:true,email:true,phone:true,website:true,description:true,mediaType:true,mediaBytes:true,consentAt:true,reviewedBy:true,reviewedAt:true};
 const activeWhere=now=>({status:"APPROVED",startsAt:{lte:now},expiresAt:{gt:now}});
@@ -192,9 +197,10 @@ async function pick(db,student,now=new Date()) {
   const where=activeWhere(now);
   const total=await db.advertiserCampaign.count({where});
   if(!total)return null;
-  const [ad]=await db.advertiserCampaign.findMany({where,select:{id:true,title:true,company:true,mediaType:true},orderBy:{id:"asc"},skip:crypto.randomInt(total),take:1});
+  const [ad]=await db.advertiserCampaign.findMany({where,select:{id:true,title:true,company:true,mediaType:true,website:true},orderBy:{id:"asc"},skip:crypto.randomInt(total),take:1});
   if(!ad)return null;
-  return {id:ad.id,title:ad.title,company:ad.company,mediaType:ad.mediaType};
+  let website=null;try{website=canonicalAdvertiserWebsite(ad.website);}catch{/* Do not expose an unsafe legacy destination. */}
+  return {id:ad.id,title:ad.title,company:ad.company,mediaType:ad.mediaType,website,demo:DEMO_CAMPAIGNS.some(item=>item.id===ad.id)};
 }
 async function creative(db,id,{staff=null,store=defaultStore,now=new Date()}={}) {
   validId(id);
@@ -203,4 +209,4 @@ async function creative(db,id,{staff=null,store=defaultStore,now=new Date()}={})
   if(!row||!MIME_TYPES.includes(row.mediaType))throw missing();
   return {mime:row.mediaType,buffer:await store.read(id,row.mediaBytes)};
 }
-module.exports={MAX_MEDIA_BYTES,STATUSES,normalize,decodeCreative,createCreativeStore,submit,lookup,list,review,pick,creative,activeWhere};
+module.exports={MAX_MEDIA_BYTES,STATUSES,canonicalAdvertiserWebsite,normalize,decodeCreative,createCreativeStore,submit,lookup,list,review,pick,creative,activeWhere};

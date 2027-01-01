@@ -103,3 +103,49 @@ test("public submissions are limited per email; storage validates identity and b
    await disk.remove(id);await fs.rmdir(path.join(root,"advertising"));await fs.rmdir(root);
  }
 });
+const {resolveMode,loadAssets,applySeed,DEMO_IDENTITY,DEMO_CAMPAIGNS}=require("../scripts/seedAdvertisingDemos.cjs");
+test("safe public HTTPS destination is returned; private and malicious destinations never appear",async()=>{
+ const {db,store,campaigns}=fixture();
+ for(const website of ["https://127.0.0.1","https://example.local","https://school.internal","https://user:pass@example.com","javascript:alert(1)","https://[::1]"])assert.throws(()=>service.normalize({...request,website}),/HTTPS/);
+ const {id}=await service.submit(db,request,store,NOW);
+ await service.review(db,admin,id,{action:"APPROVE",days:2,confirmed:true},store,NOW);
+ const free={accountScope:"PERSONAL",planActive:"FREE"};
+ assert.equal((await service.pick(db,free,NOW)).website,"https://example.com.br/");
+ campaigns.get(id).website="http://127.0.0.1";assert.equal((await service.pick(db,free,NOW)).website,null);
+ assert.equal((await service.pick(db,free,NOW)).demo,false);
+ assert.deepEqual(Object.keys(await service.pick(db,free,NOW)).sort(),["company","demo","id","mediaType","title","website"]);
+});
+test("seed defaults to dry run and prelaunch requires exact local database, sandbox, admin and explicit guard",()=>{
+ assert.deepEqual(resolveMode([],{}),{dryRun:true});
+ const env={DATABASE_URL:"postgresql://fixture@localhost/vestibule_db",ASAAS_ENV:"sandbox",VESTIBULE_AD_DEMO_CONFIRM:"HOUSE_ADS_PRELAUNCH",VESTIBULE_AD_DEMO_ADMIN_STUDENT_ID:"director"};
+ const args=["--apply-prelaunch","--confirm-db=vestibule_db","--approve"];
+ assert.equal(resolveMode(args,env,env).database,"vestibule_db");
+ assert.equal(resolveMode(args,env,env).approve,true);
+ for(const bad of [{...env,ASAAS_ENV:"production"},{...env,VESTIBULE_AD_DEMO_CONFIRM:""},{...env,DATABASE_URL:"postgresql://fixture@remote.example/vestibule_db"},{...env,DATABASE_URL:"postgresql://fixture@localhost/other"},{...env,VESTIBULE_AD_DEMO_ADMIN_STUDENT_ID:""}])assert.throws(()=>resolveMode(args,bad,env));
+ assert.throws(()=>resolveMode(args,env,{...env,ASAAS_ENV:"production"}));
+ assert.throws(()=>resolveMode(args,env,{...env,DATABASE_URL:"postgresql://fixture@localhost/another"}));
+ assert.throws(()=>resolveMode(["--apply","--confirm-db=vestibule_db"],{...env,VESTIBULE_AD_DEMO_DATABASE_URL:env.DATABASE_URL,VESTIBULE_AD_DEMO_CONFIRM:"HOUSE_ADS_TEST"}));
+});
+test("three original 1280x720 assets seed once, are approved through audited admin flow, and preserve paused or third-party records",async()=>{
+ const assets=await loadAssets(),{db,store,campaigns,files,audit}=fixture();
+ assert.equal(assets.length,3);assert.equal(new Set(assets.map(a=>a.sha256)).size,3);
+ const before=await service.submit(db,request,store,NOW);
+ const first=await applySeed(db,store,assets,{adminId:admin.studentId,approve:true},NOW);
+ assert.equal(first.filter(x=>x.status==="APPROVED").length,3);assert.equal(campaigns.size,4);assert.equal(files.size,4);
+ assert.equal(campaigns.get(before.id).title,request.title);assert.equal(campaigns.get(before.id).status,"PENDING");
+ assert.equal(audit.filter(x=>x.action==="AD_CAMPAIGN_DEMO_SEED").length,3);
+ assert.equal(audit.filter(x=>x.action==="AD_CAMPAIGN_APPROVE").length,3);
+ for(const asset of assets){const row=campaigns.get(asset.id);assert.equal(row.email,DEMO_IDENTITY.email);assert.equal(row.website,asset.website);assert.equal(row.mediaBytes,asset.buffer.length);assert.equal(row.status,"APPROVED");}
+ const free={accountScope:"PERSONAL",planActive:"FREE"};
+ assert.equal((await service.pick(db,free,NOW)).demo,true);
+ const expiration=campaigns.get(DEMO_CAMPAIGNS[0].id).expiresAt;
+ const repeat=await applySeed(db,store,assets,{adminId:admin.studentId,approve:true},new Date(+NOW+3600000));
+ assert.equal(repeat.filter(x=>x.existing).length,3);assert.equal(campaigns.get(DEMO_CAMPAIGNS[0].id).expiresAt,expiration);
+ assert.equal(audit.length,6);
+ await service.review(db,admin,DEMO_CAMPAIGNS[0].id,{action:"PAUSE",note:"Teste de pausa."},store,NOW);
+ await applySeed(db,store,assets,{adminId:admin.studentId,approve:true},NOW);
+ assert.equal(campaigns.get(DEMO_CAMPAIGNS[0].id).status,"PAUSED");assert.equal(audit.length,7);
+ campaigns.set(DEMO_CAMPAIGNS[2].id,{...campaigns.get(DEMO_CAMPAIGNS[2].id),email:"third-party@example.com"});
+ await assert.rejects(()=>applySeed(db,store,assets,{adminId:admin.studentId,approve:true},NOW),/outro registro/);
+ assert.equal(campaigns.get(DEMO_CAMPAIGNS[2].id).email,"third-party@example.com");
+});

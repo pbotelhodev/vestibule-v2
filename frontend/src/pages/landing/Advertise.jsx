@@ -7,6 +7,7 @@ import Footer from "../../components/ui/Footer";
 import {usePageTitle} from "../../components/hooks/usePageTitle";
 import api from "../../services/api";
 import {formatPhone} from "../../services/formatters";
+import {adFileTypes,adMaxBytes,isAdRatio16by9,adDimensions,safeAdvertisingDestination} from "../../services/advertisingMedia";
 
 const field="mt-1.5 w-full min-h-11 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15";
 const primary="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#087E76] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50";
@@ -14,23 +15,24 @@ const secondary="inline-flex min-h-11 cursor-pointer items-center justify-center
 const blank={company:"",contactName:"",email:"",phone:"",website:"",title:"",description:"",consent:false,honey:""};
 const labels={PENDING:"Em análise",APPROVED:"Aprovada",PAUSED:"Pausada",REJECTED:"Recusada"};
 const errorText=e=>e?.response?.data?.message||"Não foi possível concluir a operação. Tente novamente.";
-const fileTypes=["image/png","image/jpeg","image/webp","video/mp4","video/webm"];
+const fileTypes=adFileTypes;
 const fileData=file=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error("Não foi possível ler o arquivo."));reader.readAsDataURL(file);});
 const dateText=value=>value?new Date(value).toLocaleDateString("pt-BR",{timeZone:"America/Sao_Paulo"}):"—";
 
 function Label({name,children}){return <label className="block min-w-0 text-sm font-semibold text-slate-700">{name}{children}</label>;}
-function Preview({file}){
+function Preview({file,onMetadata,onFileError}){
   const mediaRef=useRef(null);
   useEffect(()=>{const media=mediaRef.current;if(!file||!media)return;const src=URL.createObjectURL(file);media.src=src;return()=>{media.removeAttribute("src");URL.revokeObjectURL(src);};},[file]);
   return file?(file.type.startsWith("video/")
-    ?<video ref={mediaRef} controls playsInline muted preload="metadata" aria-label="Prévia do vídeo enviado" className="size-full object-contain bg-black"/>
-    :<img ref={mediaRef} className="size-full object-contain bg-slate-100" alt="Prévia do criativo enviado"/>):null;
+    ?<video ref={mediaRef} controls playsInline muted preload="metadata" aria-label="Prévia do vídeo enviado" onLoadedMetadata={e=>onMetadata(adDimensions(e))} onError={onFileError} className="size-full object-contain bg-black"/>
+    :<img ref={mediaRef} className="size-full object-contain bg-slate-100" alt="Prévia do criativo enviado" onLoad={e=>onMetadata(adDimensions(e))} onError={onFileError}/>):null;
 }
 function StatusCard({item}){
   const [now]=useState(Date.now);
   const expired=item.status==="APPROVED"&&Date.parse(item.expiresAt)<=now;
+  const scheduled=item.status==="APPROVED"&&Date.parse(item.startsAt)>now;
   return <div className="rounded-xl border border-teal-100 bg-teal-50/60 p-4">
-    <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-bold text-teal-950">{item.title}</h3><span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-teal-800">{expired?"Encerrada":labels[item.status]||item.status}</span></div>
+    <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-bold text-teal-950">{item.title}</h3><span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-teal-800">{expired?"Encerrada":scheduled?"Programada":item.status==="APPROVED"?"Em exibição":labels[item.status]||item.status}</span></div>
     <p className="mt-2 text-xs text-slate-600">Protocolo: <span className="break-all font-mono">{item.id}</span></p>
     {item.startsAt&&<p className="mt-2 text-sm text-slate-600">Período: {dateText(item.startsAt)} a {dateText(item.expiresAt)}</p>}
     {item.reviewNote&&<p className="mt-2 whitespace-pre-wrap break-words text-sm text-slate-700">{item.reviewNote}</p>}
@@ -38,22 +40,24 @@ function StatusCard({item}){
 }
 export default function Advertise(){
   usePageTitle("Anuncie no Vestibule");
-  const [form,setForm]=useState(blank),[file,setFile]=useState(null),[error,setError]=useState(""),[busy,setBusy]=useState(false),[receipt,setReceipt]=useState(null),[copied,setCopied]=useState(false);
+  const [form,setForm]=useState(blank),[file,setFile]=useState(null),[dimensions,setDimensions]=useState(null),[mediaError,setMediaError]=useState(false),[error,setError]=useState(""),[busy,setBusy]=useState(false),[receipt,setReceipt]=useState(null),[copied,setCopied]=useState(false);
   const [lookup,setLookup]=useState({id:"",secret:""}),[result,setResult]=useState(null),[statusError,setStatusError]=useState(""),[statusBusy,setStatusBusy]=useState(false);
   const change=(key,value)=>setForm(prev=>({...prev,[key]:value}));
   const choose=e=>{
-    setError("");const selected=e.target.files?.[0]||null;
-    if(selected&&(!fileTypes.includes(selected.type)||selected.size>(selected.type.startsWith("image/")?5:12)*1024*1024)){setFile(null);e.target.value="";setError("Escolha PNG, JPEG ou WebP até 5 MB, ou MP4/WebM até 12 MB.");return;}
+    setError("");setDimensions(null);setMediaError(false);const selected=e.target.files?.[0]||null;
+    if(selected&&(!fileTypes.includes(selected.type)||selected.size>adMaxBytes(selected.type))){setFile(null);e.target.value="";setError("Escolha PNG, JPEG ou WebP até 5 MB, ou MP4/WebM até 12 MB.");return;}
     setFile(selected);
   };
   async function submit(e){
     e.preventDefault();if(busy)return;setError("");
     if(!file){setError("Selecione o arquivo da campanha.");return;}
+    if(mediaError||!dimensions?.width||!dimensions?.height){setError("Aguarde a prévia do material carregar ou escolha um arquivo que possa ser reproduzido.");return;}
+    if(form.website.trim()&&!safeAdvertisingDestination(form.website)){setError("Informe um endereço público HTTPS válido ou deixe o site em branco.");return;}
     setBusy(true);
     try{
       const dataUrl=await fileData(file);
       const {data}=await api.post("/advertising",{...form,dataUrl});
-      setReceipt(data);setLookup({id:data.id,secret:data.secret});setResult(null);setForm(blank);setFile(null);
+      setReceipt(data);setLookup({id:data.id,secret:data.secret});setResult(null);setForm(blank);setFile(null);setDimensions(null);setMediaError(false);setCopied(false);
     }catch(e){setError(errorText(e));}finally{setBusy(false);}
   }
   async function consult(e){
@@ -90,11 +94,12 @@ export default function Advertise(){
             <Label name="Site da empresa (opcional)"><input type="url" className={field} placeholder="https://empresa.com.br" value={form.website} onChange={e=>change("website",e.target.value)} maxLength={300}/></Label>
             <Label name="Título da campanha"><input className={field} value={form.title} onChange={e=>change("title",e.target.value)} required minLength={3} maxLength={120}/></Label>
             <Label name="Sobre a campanha"><textarea rows={4} className={field+" resize-y"} value={form.description} onChange={e=>change("description",e.target.value)} required minLength={10} maxLength={1500} placeholder="Produto ou serviço, objetivo e público geral da campanha."/></Label>
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-4"><label className="flex cursor-pointer flex-wrap items-center gap-3"><UploadCloud className="size-7 shrink-0 text-teal-700"/><span className="min-w-0 flex-1"><strong className="block text-sm text-slate-800">Material publicitário</strong><span className="block text-xs text-slate-500">16:9 recomendado · imagem até 5 MB ou vídeo até 12 MB</span></span><input type="file" required accept={fileTypes.join(",")} onChange={choose} className="w-full min-w-0 text-xs text-slate-600 file:mr-2 file:cursor-pointer file:rounded-lg file:border-0 file:bg-white file:px-3 file:py-2 file:font-semibold file:text-teal-800"/></label>{file&&<div className="mt-3 aspect-video overflow-hidden rounded-xl"><Preview file={file}/></div>}</div>
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-4"><label className="flex cursor-pointer flex-wrap items-center gap-3"><UploadCloud className="size-7 shrink-0 text-teal-700"/><span className="min-w-0 flex-1"><strong className="block text-sm text-slate-800">Material publicitário</strong><span className="block text-xs text-slate-500">16:9 recomendado · imagem até 5 MB ou vídeo até 12 MB</span></span><input type="file" required accept={fileTypes.join(",")} onChange={choose} className="w-full min-w-0 text-xs text-slate-600 file:mr-2 file:cursor-pointer file:rounded-lg file:border-0 file:bg-white file:px-3 file:py-2 file:font-semibold file:text-teal-800"/></label>{file&&<div className="mt-3 aspect-video overflow-hidden rounded-xl"><Preview key={file?.name+"-"+file?.lastModified} file={file} onMetadata={setDimensions} onFileError={()=>{setMediaError(true);setDimensions(null);}}/></div>}</div>
+            {file&&<div aria-live="polite" className={"rounded-xl p-3 text-xs leading-5 "+(mediaError?"bg-rose-50 text-rose-800":dimensions&&!isAdRatio16by9(dimensions.width,dimensions.height)?"bg-amber-50 text-amber-900":"bg-teal-50 text-teal-900")}>{mediaError?"Não foi possível visualizar este arquivo. Escolha outro criativo.":dimensions?dimensions.width+" × "+dimensions.height+" px · "+(isAdRatio16by9(dimensions.width,dimensions.height)?"Formato recomendado 16:9.":"Fora de 16:9: será exibido sem esticar ou cortar, com possível espaço nas bordas."):"Preparando a prévia do material…"}</div>}
             <label className="absolute left-[-10000px]" aria-hidden="true">Não preencher<input tabIndex={-1} autoComplete="off" value={form.honey} onChange={e=>change("honey",e.target.value)}/></label>
             <label className="flex items-start gap-3 text-xs leading-5 text-slate-600"><input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-teal-700" required checked={form.consent} onChange={e=>change("consent",e.target.checked)}/><span>Confirmo os direitos de uso do material, sua adequação ao público a partir de 13 anos e autorizo a análise e possível publicação da peça. Li os <Link to="/termos-e-privacidade" className="font-bold text-teal-800 underline">termos e a política de privacidade</Link>.</span></label>
             {error&&<p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm font-medium text-rose-800">{error}</p>}
-            <button className={primary} disabled={busy}>{busy?"Enviando campanha...":"Enviar para aprovação"} <ArrowRight className="size-4"/>{busy&&<ActionSpinner label="Enviando solicitação"/>}</button>
+            <button className={primary} disabled={busy||Boolean(file&&(!dimensions||mediaError))}>{busy?"Enviando campanha...":"Enviar para aprovação"} <ArrowRight className="size-4"/>{busy&&<ActionSpinner label="Enviando solicitação"/>}</button>
           </form>}
         </article>
         <aside className="min-w-0 space-y-4">
