@@ -171,3 +171,32 @@ test("student can attach private images to refund request and commercial can exp
   assert.equal(state.messages.length,1);assert.equal(state.messages[0].attachments[0].stage,"APPEAL");assert.equal(state.row.status,"REQUESTED");
  }finally{assert.ok(root.startsWith(os.tmpdir()));await fs.rm(root,{recursive:true,force:true});}
 });
+
+test("one-step approval dispatches once after commit, requires confirmation, and preserves failure visibility",async()=>{
+ const run=async(failure=false)=>{
+  const {db,state}=fixture();
+  await svc.createOwnRefund(db,"student",{invoiceId:"invoice",reason:"Refund requested"},now);
+  await support.claimSupport(db,"sales","ticket","SALES");
+  await svc.submitRefund(db,sales,"ticket",{commercialNote:"Conferi solicitação.",customerRequest:"Pediu estorno",evidence:[],noEvidenceReason:"Cliente não possui imagens."});
+  state.row.invoice={...state.row.invoice,updatedAt:now};
+  const input={decision:"APPROVED",reason:"Pedido autorizado",confirmed:true,amountCents:2490,expectedUpdatedAt:now.toISOString()};
+  let sent=0;
+  const options={requestGateway:async(_db,actor,invoice,payload)=>{
+   sent++;
+   assert.equal(actor.studentId,"admin");assert.equal(invoice,"invoice");assert.equal(payload.amountCents,2490);assert.equal(payload.expectedUpdatedAt,now.toISOString());
+   assert.equal(state.row.status,"APPROVED");assert.equal(state.account.planActive,"FREE");
+   if(failure)throw Error("simulated provider timeout");
+   return {status:"PROCESSING",message:"Aguardando confirmação"};
+  }};
+  await assert.rejects(svc.decideAndDispatchRefund(db,sales,"ticket",input,options),{status:403});
+  await assert.rejects(svc.decideAndDispatchRefund(db,admin,"ticket",{...input,confirmed:false},options),{status:400});
+  await assert.rejects(svc.decideAndDispatchRefund(db,admin,"ticket",{...input,amountCents:1},options),{status:409});
+  await assert.rejects(svc.decideAndDispatchRefund(db,admin,"ticket",{...input,expectedUpdatedAt:new Date(+now-1).toISOString()},options),{status:409});
+  assert.equal(sent,0);assert.equal(state.row.status,"PENDING_APPROVAL");
+  const result=await svc.decideAndDispatchRefund(db,admin,"ticket",input,options);
+  assert.equal(result.financial.status,failure?"UNCONFIRMED":"PROCESSING");assert.equal(sent,1);assert.equal(state.row.invoice.status,"CONFIRMED");
+  assert.equal(state.audit.at(-1).action,"SUPPORT_REFUND_DISPATCH_RESULT");
+  await assert.rejects(svc.decideAndDispatchRefund(db,admin,"ticket",input,options),{status:409});assert.equal(sent,1);
+ };
+ await run();await run(true);
+});

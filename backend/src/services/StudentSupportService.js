@@ -2,7 +2,7 @@ const {hasStaffRole}=require("./staffRoles");
 const {canonicalSupportTitle,schoolAllowsTitle,entries:supportCategories}=require("./supportCategories");
 const {normalizeAttachments,saveEvidence,checkTicketLimit,withEvidence,refs,getSupportEvidenceStore}=require("./SupportEvidenceService");
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
-const publicInvoice={id:true,description:true,billing:true,amountCents:true,paidAt:true,status:true,refundedAt:true};
+const publicInvoice={id:true,description:true,billing:true,amountCents:true,paidAt:true,status:true,refundedAt:true,updatedAt:true};
 const refundSummary={id:true,status:true,createdAt:true,submittedAt:true,reviewedAt:true,appealedAt:true,planCancellationStatus:true,planCanceledAt:true,invoice:{select:publicInvoice}};
 const publicRefund={...refundSummary,decisionReason:true,appealReason:true,previousDecisionReason:true,previousReviewedAt:true};
 const studentTicket={id:true,title:true,description:true,attachments:true,studentResponse:true,source:true,status:true,priority:true,createdAt:true,updatedAt:true,refundRequest:{select:publicRefund}};
@@ -187,17 +187,18 @@ async function cancelPlanForRefund(transaction,invoice,now=new Date()){
  if(result.count!==1)throw fail("A assinatura foi alterada simultaneamente. Atualize e tente novamente.",409);
  return {status:"CANCELED",before:{planActive:account.planActive,planStartedAt:account.planStartedAt?.toISOString?.()??null,planExpiresAt:account.planExpiresAt?.toISOString?.()??null,planPaidCents:account.planPaidCents}};
 }
-async function decideRefund(db,staff,ticketId,input){
+async function decideRefund(db,staff,ticketId,input,confirmation=null){
  id(ticketId);
  const body=fields(input,["decision","reason"]);
  if(!["APPROVED","REJECTED"].includes(body.decision))throw fail("Decisão inválida.");
  const decisionReason=text(body.reason,"Motivo da decisão",3,2000);
  return tx(db,async transaction=>{
   await assertStaff(transaction,staff,"ADMIN");
-  const row=await transaction.refundRequest.findUnique({where:{ticketId},select:{id:true,status:true,submittedBy:true,invoice:{select:{id:true,status:true,accountId:true,billing:true,paidAt:true,amountCents:true}},ticket:{select:{subjectId:true}}}});
+  const row=await transaction.refundRequest.findUnique({where:{ticketId},select:{id:true,status:true,submittedBy:true,invoice:{select:{id:true,status:true,accountId:true,billing:true,paidAt:true,amountCents:true,updatedAt:true}},ticket:{select:{subjectId:true}}}});
   if(!row)throw fail("Solicitação não encontrada.",404);
   if(row.status!=="PENDING_APPROVAL"||!row.submittedBy)throw fail("Aguarde o encaminhamento da análise.",409);
   if(body.decision==="APPROVED"&&(row.invoice.status!=="CONFIRMED"||row.invoice.accountId!==row.ticket.subjectId))throw fail("Pagamento não está mais disponível para estorno.",409);
+  if(body.decision==="APPROVED"&&confirmation&&(row.invoice.amountCents!==confirmation.amountCents||+new Date(row.invoice.updatedAt)!==+new Date(confirmation.expectedUpdatedAt)))throw fail("A cobrança mudou. Atualize antes de aprovar.",409);
   const now=new Date();
   const cancellation=body.decision==="APPROVED"?await cancelPlanForRefund(transaction,row.invoice,now):null;
   const result=await transaction.refundRequest.updateMany({where:{id:row.id,status:"PENDING_APPROVAL"},data:{status:body.decision,decisionReason,reviewedBy:staff.studentId,reviewedAt:now,planCancellationStatus:cancellation?.status??null,planCanceledAt:cancellation?.status==="CANCELED"?now:null}});
@@ -208,4 +209,19 @@ async function decideRefund(db,staff,ticketId,input){
   return transaction.refundRequest.findUnique({where:{id:row.id},select:publicRefund});
  });
 }
-module.exports={listOwnSchoolSupport,assertOwnSchoolSupportTicket,createOwnSchoolTicket,listOwnSupport,createOwnTicket,createOwnRefund,contestOwnRefund,refundDetail,submitRefund,decideRefund,cancelPlanForRefund,refundSummary,eligibleInvoice,normalizeEvidence};
+// The gateway owns duplicate prevention and verified financial reconciliation.
+async function decideAndDispatchRefund(db,staff,ticketId,input,{requestGateway=require("./StaffGatewayRefundService").requestRefund}={}){
+ const body=fields(input,["decision","reason","confirmed","amountCents","expectedUpdatedAt"]);
+ if(body.decision==="REJECTED")return {item:await decideRefund(db,staff,ticketId,{decision:body.decision,reason:body.reason})};
+ if(body.decision!=="APPROVED"||body.confirmed!==true||!Number.isSafeInteger(body.amountCents)||body.amountCents<=0||typeof body.expectedUpdatedAt!=="string"||!Number.isFinite(+new Date(body.expectedUpdatedAt)))throw fail("Confirme a devolução integral e o valor atualizado.");
+ const item=await decideRefund(db,staff,ticketId,{decision:body.decision,reason:body.reason},body);
+ let financial;
+ try{
+  financial=await requestGateway(db,staff,item.invoice.id,{confirmed:true,amountCents:body.amountCents,expectedUpdatedAt:body.expectedUpdatedAt,reason:item.decisionReason.trim().slice(0,300)});
+ }catch{
+  financial={status:"UNCONFIRMED",message:"A aprovação foi registrada. A devolução ainda não foi confirmada. Confira a situação no financeiro antes de outra operação."};
+ }
+ try{await db.staffAudit.create({data:{actorStudentId:staff.studentId,action:"SUPPORT_REFUND_DISPATCH_RESULT",targetType:"BillingInvoice",targetId:item.invoice.id,details:{status:financial.status,ticketId}}});}catch{}
+ return {item,financial};
+}
+module.exports={decideAndDispatchRefund,listOwnSchoolSupport,assertOwnSchoolSupportTicket,createOwnSchoolTicket,listOwnSupport,createOwnTicket,createOwnRefund,contestOwnRefund,refundDetail,submitRefund,decideRefund,cancelPlanForRefund,refundSummary,eligibleInvoice,normalizeEvidence};

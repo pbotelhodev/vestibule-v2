@@ -9,6 +9,7 @@ import {
 import { staffApi as api } from "../../services/staffAuth";
 import { Link } from "react-router-dom";
 import FinanceMovement from "./FinanceMovement";
+import { ticketProtocol } from "../../services/ticketProtocol";
 import CommissionWallet from "./CommissionWallet";
 
 const money = (value) =>
@@ -40,7 +41,7 @@ const tones = {
 const tabs = [
   ["all", "Todas"], ["received", "Recebimentos"],
   ["pending", "A vencer"], ["overdue", "Inadimplência"],
-  ["refunds", "Reembolsos"], ["canceled", "Canceladas"], ["commissions", "Comissões a pagar"],
+  ["refunds", "Reembolsos"], ["refund_pending", "Estornos pendentes"], ["canceled", "Canceladas"], ["commissions", "Comissões a pagar"],
   ["settled", "Comissões pagas"], ["reversed", "Comissões a recuperar"], ["recovered", "Comissões recuperadas"],
 ];
 const commissionViews = ["commissions", "settled", "reversed", "recovered"];
@@ -56,13 +57,14 @@ const viewInfo = {
   pending: ["Cobranças a vencer", "Pagamentos pendentes que ainda não passaram do vencimento."],
   overdue: ["Inadimplência", "Cobranças pendentes com vencimento ultrapassado."],
   refunds: ["Reembolsos registrados", "Valores cuja devolução financeira já foi confirmada. Pedidos de estorno são analisados em Chamados."],
+  refund_pending: ["Estornos pendentes", "Solicitações aprovadas que aguardam envio ou confirmação do gateway. Esses valores ainda não foram devolvidos."],
   canceled: ["Cobranças canceladas", "Cobranças encerradas que não serão mais recebidas."],
   commissions: ["Comissões abertas", "Comissões confirmadas ainda não conciliadas. O saldo disponível para repasse é calculado após o fechamento mensal."],
   settled: ["Comissões pagas", "Comissões conciliadas, com a data e a referência do repasse realizado."],
   reversed: ["Comissões a recuperar", "Comissões já pagas de compras estornadas, a descontar no próximo repasse."],
   recovered: ["Comissões recuperadas", "Comissões estornadas já compensadas ou devolvidas."],
 };
-const viewTotalKeys = {received:"received",pending:"pending",overdue:"overdue",refunds:"refunds",commissions:"commissionDue",settled:"commissionSettled",reversed:"commissionReversed",recovered:"commissionRecovered"};
+const viewTotalKeys = {received:"received",pending:"pending",overdue:"overdue",refunds:"refunds",refund_pending:"refundPending",commissions:"commissionDue",settled:"commissionSettled",reversed:"commissionReversed",recovered:"commissionRecovered"};
 const btn = "inline-flex cursor-pointer min-h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800 focus-visible:outline-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-40";
 const primary = "inline-flex cursor-pointer min-h-11 items-center justify-center gap-2 rounded-xl bg-[#087E76] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#06655f] focus-visible:outline-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50";
 const field = "min-h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 outline-none transition placeholder:font-normal placeholder:text-slate-400 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15 disabled:bg-slate-50 disabled:text-slate-500";
@@ -196,6 +198,7 @@ function FinanceOverview({ totals: t, asOf, view, onSelect }) {
           <FinanceTile label="A receber" value={t.pending.amountCents} count={t.pending.count} detail="cobranças não vencidas" tone="text-[#17332f]" selected={view === "pending"} onClick={() => onSelect("pending")} />
           <FinanceTile label="Inadimplência" value={t.overdue.amountCents} count={t.overdue.count} detail="cobranças vencidas" tone="text-amber-700" selected={view === "overdue"} onClick={() => onSelect("overdue")} />
           <FinanceTile label="Reembolsos" value={t.refunds.amountCents} count={t.refunds.count} detail="pagamentos estornados" tone="text-rose-700" selected={view === "refunds"} onClick={() => onSelect("refunds")} />
+          {t.refundPending&&<FinanceTile label="Estornos pendentes" value={t.refundPending.amountCents} count={t.refundPending.count} detail="aprovados, não conciliados" tone="text-amber-700" selected={view === "refund_pending"} onClick={() => onSelect("refund_pending")} />}
           <FinanceTile label="Comissões abertas (bruto)" value={t.commissionDue.amountCents} count={t.commissionDue.count} detail="registros antes do fechamento" tone="text-teal-800" selected={view === "commissions"} onClick={() => onSelect("commissions")} />
         </div>
         <div className={panel + " mt-3 flex flex-wrap items-center justify-between gap-4 px-5 py-4"}>
@@ -267,7 +270,7 @@ function MovementTable({ data, commission, onManage }) {
                   <td className={td}><button type="button" className="cursor-pointer rounded text-left font-semibold text-[#17332f] hover:underline focus-visible:outline-2 focus-visible:outline-teal-700" aria-label={"Detalhes da cobrança de "+(row.account?.name || "cliente")}>{row.account?.name || "—"}</button><p className="mt-1 max-w-56 break-all text-xs text-slate-500">{row.account?.email || "—"}</p></td>
                   <td className={td}><p className="font-medium">{row.description}</p><p className="mt-1 text-xs text-slate-500">{methods[row.paymentMethod] || "Forma não registrada"}</p></td>
                   <td className={td + " whitespace-nowrap font-semibold tabular-nums text-[#17332f]"}>{money(row.amountCents)}{row.gatewayNetCents!=null?<><p className="mt-1 text-[11px] font-medium text-rose-700">Tarifa: {money(row.amountCents-row.gatewayNetCents)}</p><p className="mt-0.5 text-xs font-semibold text-teal-700">Líquido: {money(row.gatewayNetCents)}</p></>:row.status==="CONFIRMED"?<p className="mt-1 text-[11px] font-normal text-slate-500">Tarifa a confirmar</p>:null}</td>
-                  <td className={td}><span className={"whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold " + (tones[status] || "bg-slate-100 text-slate-600")}>{states[status] || status}</span></td>
+                  <td className={td}><span className={"whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold " + (tones[status] || "bg-slate-100 text-slate-600")}>{states[status] || status}</span>{row.financialRefundStatus&&<p className="mt-1 text-xs font-semibold text-amber-800">{({NOT_SENT:"Aprovado · ainda não enviado",NOT_REQUESTED:"Aprovado · ainda não enviado",PROCESSING:"Estorno em processamento",UNCONFIRMED:"Estorno exige conferência",REVIEW:"Estorno exige conferência"})[row.financialRefundStatus]||"Aguardando confirmação"}</p>}{row.financialRefundStatus&&row.refundRequest?.ticketId&&<p className="mt-1 text-xs text-slate-500">Protocolo {ticketProtocol(row.refundRequest.ticketId)}</p>}</td>
                   <td className={td + " whitespace-nowrap text-xs"}>{date(row.refundedAt || row.paidAt || row.dueAt || row.createdAt)}<p className="mt-1 text-xs text-slate-500">{row.refundedAt ? "Estorno" : row.paidAt ? "Pagamento" : row.dueAt ? "Vencimento" : "Criação"}</p></td>
                 </>}
               </tr>
@@ -285,6 +288,7 @@ const blankMessages = {
   pending: "Nenhuma cobrança a vencer neste filtro.",
   overdue: "Nenhuma cobrança vencida neste filtro.",
   refunds: "Nenhum reembolso neste filtro.",
+  refund_pending: "Nenhum estorno aprovado aguardando confirmação.",
   commissions: "Nenhuma comissão a pagar neste filtro.",
   settled: "Nenhuma comissão conciliada neste filtro.",
   canceled: "Nenhuma cobrança cancelada neste filtro.",

@@ -127,3 +127,14 @@ test("verified gateway net and received amounts are recorded and late events do 
  const repeated=await writeVerifiedInvoice(db,payment);assert.equal(repeated.gatewayReceivedCents,2240);
  const invalid=await writeVerifiedInvoice(db,{...payment,gatewayNetCents:99999,gatewayReceivedCents:0});assert.equal(invalid.gatewayNetCents,2240);
 });
+
+test("approved refunds awaiting gateway appear in a separate list and never count as refunded",async()=>{
+ const pending={id:"approved",status:"CONFIRMED",amountCents:42410,refundRequest:{status:"APPROVED",ticketId:"ticket"}};
+ const sum=q=>Promise.resolve({_count:{_all:q.where.refundRequest?1:0},_sum:{amountCents:q.where.refundRequest?42410:0}});
+ const db={billingInvoice:{aggregate:sum,findMany:async({where})=>{assert.equal(where.refundRequest.is.status,"APPROVED");return [{...pending}]},count:async()=>1},couponRedemption:{aggregate:()=>Promise.resolve({_count:{_all:0},_sum:{}})},student:{count:async()=>0},institutionProfile:{count:async()=>0},staffAudit:{findMany:async()=>[]},$transaction:ops=>Promise.all(ops)};
+ let report=await financeReport(db,admin,{view:"refund_pending"},now);
+ assert.equal(report.totals.refunds.amountCents,0);assert.equal(report.totals.refundPending.amountCents,42410);assert.equal(report.items[0].financialRefundStatus,"NOT_SENT");
+ db.staffAudit.findMany=async()=>[{targetId:"approved",action:"SUPPORT_REFUND_DISPATCH_RESULT",details:{status:"PROCESSING"}}];
+ report=await financeReport(db,admin,{view:"refund_pending"},now);
+ assert.equal(report.items[0].financialRefundStatus,"PROCESSING");assert.equal(report.totals.refunds.amountCents,0);
+});
