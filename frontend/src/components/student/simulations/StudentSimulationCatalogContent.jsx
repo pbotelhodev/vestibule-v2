@@ -25,7 +25,7 @@ const catalogSubjects=[
 ];
 const selectClass="h-10 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 sm:w-auto";
 
-const StudentSimulationCatalogContent = ({ student, simulations = [], quota, counts = {all:0,available:0,done:0,locked:0}, list, query, setQuery, activeFilter, setActiveFilter, subject, setSubject, sort, setSort, planFilter, setPlanFilter }) => {
+const StudentSimulationCatalogContent = ({ student, simulations = [], quota, counts = {all:0,available:0,done:0,locked:0}, list, query, setQuery, activeFilter, setActiveFilter, subject, setSubject, sort, setSort, planFilter, setPlanFilter, examType, setExamType }) => {
   const navigate = useNavigate();
   const { hash } = useLocation();
   const planKey = quota?.plan ?? simulations.find(s => s.attemptPlan)?.attemptPlan ?? student?.planActive?.toLowerCase() ?? "free";
@@ -41,7 +41,7 @@ const StudentSimulationCatalogContent = ({ student, simulations = [], quota, cou
     ...(currentPlan !== "premium" ? [{ id: "locked", label: "Bloqueados" }] : []),
   ];
   const visibleSimulations = simulations;
-  const resetSearch = () => { setQuery(""); setActiveFilter("all"); setSubject("all"); setSort("mixed"); setPlanFilter("all"); };
+  const resetSearch = () => { setQuery(""); setActiveFilter("all"); setSubject("all"); setSort("mixed"); setPlanFilter("all"); setExamType("all"); };
   const hasInstitutional = simulations.some(simulation=>simulation.institutional===true);
   const hasQuotaBlockedPersonal = simulations.some(simulation=>!simulation.institutional&&simulation.monthlyBlocked);
 
@@ -174,6 +174,14 @@ const StudentSimulationCatalogContent = ({ student, simulations = [], quota, cou
         <div className="flex flex-wrap items-end justify-between gap-3 pt-4">
           <div className="grid w-full grid-cols-1 gap-3 min-[390px]:grid-cols-2 sm:flex sm:w-auto sm:flex-wrap sm:items-end">
             <label className="flex min-w-0 flex-col gap-1.5 text-xs font-semibold text-slate-500">
+              Tipo de prova
+              <select className={selectClass} value={examType} onChange={(event)=>setExamType(event.target.value)}>
+                <option value="all">Todos</option>
+                <option value="vestibulares">ENEM, vestibulares e treinos</option>
+                <option value="concursos">Concursos</option>
+              </select>
+            </label>
+            <label className="flex min-w-0 flex-col gap-1.5 text-xs font-semibold text-slate-500">
               Matéria
               <select className={selectClass} value={subject} onChange={(event)=>setSubject(event.target.value)}>
                 {catalogSubjects.map(([id,label])=><option key={id} value={id}>{label}</option>)}
@@ -227,9 +235,9 @@ const StudentSimulationCatalogContent = ({ student, simulations = [], quota, cou
               </h3>
 
               <p className="mt-2 max-w-sm text-sm leading-6 text-slate-500">
-                {counts.all ? "Tente outro termo ou altere os filtros para encontrar a prova." : "Ainda não há simulados publicados no catálogo."}
+                {examType==="concursos"&&!counts.all ? "Ainda não há simulados de concursos publicados." : counts.all ? "Tente outro termo ou altere os filtros para encontrar a prova." : "Ainda não há simulados publicados no catálogo."}
               </p>
-              {counts.all > 0 && <button type="button" onClick={resetSearch} className={`mt-4 inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-semibold transition ${theme.filter}`}><X className="size-4" /> Limpar pesquisa e filtros</button>}
+              {(counts.all > 0 || examType!=="all") && <button type="button" onClick={resetSearch} className={`mt-4 inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-semibold transition ${theme.filter}`}><X className="size-4" /> Limpar pesquisa e filtros</button>}
             </div>
           )}
         </div>

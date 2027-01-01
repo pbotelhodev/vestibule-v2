@@ -173,4 +173,37 @@ test("dashboard summary avoids all question ID arrays, keeps legacy response and
  assert.equal(selects[0].questions.select.id,true);
  assert.equal(selects[1].questions,undefined);
  assert.deepEqual(summary,legacy.map(({questions,...row})=>row));
+});test('exam type is server-scoped for rows, count and mixed pagination, with explicit contest labels only',async()=>{
+ const {examTypeWhere}=require('../src/services/personalCatalogType');
+ const contest=examTypeWhere('concursos'),prep=examTypeWhere('vestibulares');
+ assert.equal(examTypeWhere('all'),null);assert.equal(examTypeWhere('unknown'),null);
+ assert.equal(contest.enemYear,null);assert.deepEqual(prep,{NOT:contest});
+ const rows=[
+  {id:'enem',title:'ENEM 2026',subject:'GERAL',enemYear:2026},
+  {id:'study',title:'Matemática financeira',subject:'MATEMATICA',enemYear:null},
+  {id:'vest',title:'FUVEST 2026',subject:'GERAL',enemYear:null},
+  {id:'public',title:'Concurso: Banco do Brasil',subject:'GERAL',enemYear:null},
+  {id:'second',title:'Concurso público: prefeitura',subject:'GERAL',enemYear:null},
+  {id:'archive',publicId:'a6cbce8d-be96-5605-a526-c947b6ee0d8d',title:'Câmara 2002',subject:'GERAL',enemYear:null},
+ ].map(r=>({...r,requiredPlan:'FREE',ownerInstitutionId:null,_count:{questions:10,attempts:0}}));
+ function matchType(r,w){
+  if(w===contest)return r.enemYear===null&&contest.OR.some(rule=>rule.publicId?rule.publicId.in.includes(r.publicId):r.title.toLowerCase().startsWith(rule.title.startsWith.toLowerCase()));
+  if(w?.NOT===contest)return !matchType(r,contest);
+  return w?.AND?.every(x=>matchType(r,x))??true;
+ }
+ const calls=[];const mock={asaasPayment:{count:async()=>0},attempt:{count:async()=>0},simulation:{
+  findMany:async q=>{calls.push(q);return rows.filter(r=>matchType(r,q.where)).slice(q.skip,q.skip+q.take);},
+  count:async q=>{calls.push(q);return rows.filter(r=>matchType(r,q.where)).length;},
+ }};
+ const student={id:'student',planActive:'FREE'};
+ for(const [type,ids] of [['all',['enem','study','vest','public','second','archive']],['concursos',['public','second','archive']],['vestibulares',['enem','study','vest']]]){
+  const result=await findPersonalCatalogPage(mock,student,{examType:type,pageSize:30,sort:'recent'});
+  assert.equal(result.total,ids.length);assert.equal(result.counts.all,ids.length);assert.deepEqual(result.items.map(r=>r.id),ids);
+ }
+ // Verify mixed aggregation inherits the category scope (not client-side filtering).
+ mock.simulation.groupBy=async({where})=>{assert.deepEqual(where.AND[0].AND[1],contest);return [{subject:'MATEMATICA',enemYear:null,requiredPlan:'FREE',_count:{_all:2}}]};
+ mock.simulation.findMany=async({where,skip,take})=>{assert.deepEqual(where.AND[0].AND[0].AND[1],contest);return rows.slice(3,5).slice(skip,skip+take)};
+ mock.simulation.count=async()=>2;
+ const mixed=await findPersonalCatalogPage(mock,student,{examType:'concursos',pageSize:30});
+ assert.equal(mixed.total,2);assert.deepEqual(mixed.items.map(r=>r.id),['public','second']);
 });

@@ -5,6 +5,7 @@ const {getQuota,simulationAttemptAccess}=require("./attemptQuota");
 const db=require("../db/prisma");
 const {subjects,subjectWhere,planWhere,catalogSubject,mixedCatalogRows,mixedRowsInMemory,recentOrder}=require("./personalCatalogOrder");
 
+const {examTypeWhere}=require("./personalCatalogType");
 const scopeFor=policy=>({published:true,reviewStatus:"APPROVED",deletedAt:null,...simulationScopeWhere(policy)});
 const studentScope=(policy,student)=>policy.institutionId?{...scopeFor(policy),AND:[audienceWhere(student.id,policy.institutionId)]}:scopeFor(policy);
 const linkageSelect=policy=>policy.mode==="OWN"&&policy.institutionId?
@@ -18,7 +19,7 @@ const publicExam=async(database,policy,row)=>{
 };
 const findSimulationCatalog=async(database=db,student,options={})=>{
  const policy=await (options.schoolOnly?schoolOnlyPolicy:options.personalOnly?personalOnlyPolicy:institutionSimulationPolicy)(database,student);
- const filters=options.personalOnly?[subjectWhere(options.subject),planWhere(options.plan)].filter(Boolean):[];
+ const filters=options.personalOnly?[subjectWhere(options.subject),planWhere(options.plan),examTypeWhere(options.examType)].filter(Boolean):[];
  const simulations=await database.simulation.findMany({
    where:filters.length?{AND:[studentScope(policy,student),...filters]}:studentScope(policy,student),
    orderBy:[{reviewedAt:{sort:"desc",nulls:"last"}},{createdAt:"desc"},{id:"asc"}],
@@ -45,7 +46,7 @@ async function findPersonalCatalogPage(database=db,student,query={}) {
  const words=String(query.search||'').trim().slice(0,120).split(/\s+/).filter(Boolean);
  const search=words.map(term=>({OR:[...['title','description','publicId'].map(field=>({[field]:{contains:term,mode:'insensitive'}})),{subject:{in:subjects.filter(v=>v.includes(normalized(term)))}}]}));
  const selectedSubject=subjectWhere(query.subject),selectedPlan=planWhere(query.plan);
- const base=scopeFor(policy),where={AND:[base,...search,...(selectedSubject?[selectedSubject]:[]),...(selectedPlan?[selectedPlan]:[]),...(query.status==='done'?[done]:query.status==='available'?[available]:query.status==='locked'?[locked]:[])]};
+ const scope=scopeFor(policy),selectedType=examTypeWhere(query.examType),base=selectedType?{AND:[scope,selectedType]}:scope,where={AND:[base,...search,...(selectedSubject?[selectedSubject]:[]),...(selectedPlan?[selectedPlan]:[]),...(query.status==='done'?[done]:query.status==='available'?[available]:query.status==='locked'?[locked]:[])]};
  const skip=(page-1)*pageSize;
  const select={id:true,publicId:true,title:true,description:true,published:true,ownerInstitutionId:true,createdAt:true,updatedAt:true,timePerQuestionsSecond:true,totalTimeSeconds:true,requiredPlan:true,subject:true,enemYear:true,_count:{select:{questions:true,attempts:{where:attemptWhere}}}};
  const sortedRows=query.sort==='recent'||(selectedSubject&&selectedPlan)
