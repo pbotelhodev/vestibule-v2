@@ -13,7 +13,7 @@ const token="x."+Buffer.from(JSON.stringify({exp:Math.floor(Date.now()/1000)+360
 const theme={id:"theme-qa",title:"Tema de treino QA",prompt:"Escreva um texto argumentativo original."};
 const features={aiConfigured:true,aiAvailable:true,aiProvider:"cloudflare"};
 const browser=await chromium.launch({executablePath:"C:/Program Files/Google/Chrome/Application/chrome.exe",headless:true,args:["--disable-gpu"]});
-async function run(width,height,filename){
+async function run(width,height,filename,numbered=false){
  const ctx=await browser.newContext({viewport:{width,height}});let writes=[],errors=[],external=[],ocrAssets=[];
  const item={id:"qa-essay",clientKey:"daily-qa",themeId:theme.id,themeTitle:theme.title,status:"DRAFT",body:"Texto original no editor.",updatedAt:new Date().toISOString()};
  await ctx.addInitScript(t=>{document.cookie="vestibule_consent=1.essential; path=/";sessionStorage.setItem("vestibule.session",t);},token);
@@ -43,10 +43,13 @@ async function run(width,height,filename){
   if(width<500)assert.ok(buttonBounds.width>=cardBounds.width-40,"Import button uses mobile card width");
   await page.getByRole("button",{name:"Importar texto de arquivo"}).click();
   const dialog=page.getByRole("dialog",{name:"Importar texto de arquivo"});
-  await dialog.getByLabel("Escolher arquivo de redação").setInputFiles(path.join(fixture,filename));
+  await dialog.getByLabel("Escolher arquivo de redação").setInputFiles(path.isAbsolute(filename)?filename:path.join(fixture,filename));
   const preview=dialog.getByRole("textbox",{name:/Texto para revisar/});await preview.waitFor();
   const read=await preview.inputValue();const normalized=read.toLocaleLowerCase("pt-BR");
-  assert.ok(normalized.includes("leitura")&&normalized.includes("sociedade"),"Real OCR result: "+read);
+  if(numbered){
+   assert.ok(normalized.includes("envelhecimento")&&normalized.includes("isolamento")&&normalized.includes("idosos"),"Numbered sheet retained body text: "+read);
+   assert.ok(!/^\s*\d{1,2}[.)|,/]*\s/m.test(read),"Printed margin numbers absent: "+read); await dialog.getByText("Numeração de linhas detectada na margem e ignorada.",{exact:false}).waitFor();
+  }else assert.ok(normalized.includes("leitura")&&normalized.includes("sociedade"),"Real OCR result: "+read);
   assert.equal(await editor.inputValue(),item.body);
   assert.equal(await dialog.getByRole("button",{name:"Usar texto no editor"}).isDisabled(),true);
   await preview.fill("os aluno leem.");
@@ -66,4 +69,4 @@ async function run(width,height,filename){
   console.log(JSON.stringify({width,filename,recognized:read.trim(),ocrAssets,externalBlocked:external.length,writes:writes.length}));
  }finally{await ctx.close();}
 }
-try{await run(1440,900,"printed.png");await run(390,844,"simulated-handprint.png");}finally{await browser.close();server.close();}
+try{await run(1440,900,"printed.png");await run(390,844,"simulated-handprint.png");if(process.env.ESSAY_NUMBERED_FIXTURE)await run(390,844,process.env.ESSAY_NUMBERED_FIXTURE,true);}finally{await browser.close();server.close();}
