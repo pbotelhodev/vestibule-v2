@@ -156,6 +156,8 @@ test("trial activation and annual term extension cannot bypass reconciled renewa
  const fixture=previous=>dbFor({institutionProfile:{findUnique:async()=>previous,upsert:async q=>({...previous,...q.update})},staffAudit:{create:async()=>{}}});
  const active={seatLimit:20,moduleIds:["simulados"],billingCycle:"annual",pricePerStudentCents:1000,planStatus:"ACTIVE",planStartsAt:"2027-01-01",planEndsAt:"2028-01-01"};
  await assert.rejects(()=>svc.updateProfile(fixture(expired),admin,"school",active),{status:409});
+ await assert.rejects(()=>svc.updateProfile(fixture(empty),admin,"school",active),{status:409});
+ await assert.rejects(()=>svc.updateProfile(fixture(empty),admin,"school",{planStatus:"ENDED"}),{status:409});
  const old={...active,planStartsAt:new Date("2027-01-01T13:30:00Z"),planEndsAt:new Date("2028-01-01T13:30:00Z")};
  await assert.rejects(()=>svc.updateProfile(fixture(old),admin,"school",{planEndsAt:"2029-01-01"}),{status:409});
  await assert.rejects(()=>svc.updateProfile(fixture(old),admin,"school",{planStatus:"PROPOSED"}),{status:409});

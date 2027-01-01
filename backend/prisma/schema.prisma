@@ -413,6 +413,7 @@ enum InstitutionTeamRole {
 
 model InstitutionProfile {
   renewals InstitutionRenewal[]
+  boletoCustomer InstitutionBoletoCustomer?
   address Json?
   institutionId String @id
   brandColor String @default("teal")
@@ -461,6 +462,8 @@ model InstitutionRenewal {
   createdBy String
   approvedBy String?
   paidBy String?
+  paymentSource String?
+  boleto InstitutionBoleto?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   profile InstitutionProfile @relation(fields:[institutionId], references:[institutionId], onDelete:Restrict)
@@ -468,6 +471,40 @@ model InstitutionRenewal {
   @@unique([institutionId,sourceType,sourceEndsAt])
   @@index([status,startsAt])
   @@index([institutionId,status])
+}
+
+model InstitutionBoletoCustomer {
+  institutionId String @id
+  externalReference String @unique
+  cnpjFingerprint String @unique
+  providerCustomerId String? @unique
+  status String @default("CREATING")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  profile InstitutionProfile @relation(fields:[institutionId],references:[institutionId],onDelete:Restrict)
+}
+
+model InstitutionBoleto {
+  renewalId String @id
+  externalReference String @unique
+  providerCustomerId String
+  providerPaymentId String? @unique
+  amountCents BigInt
+  dueDate String
+  status String @default("CREATING")
+  providerStatus String?
+  bankSlipUrl String?
+  identificationField String?
+  createdBy String
+  paidAt DateTime?
+  emailState String?
+  emailClaimedAt DateTime?
+  emailSentAt DateTime?
+  emailMessageId String?
+  emailRecipient String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  renewal InstitutionRenewal @relation(fields:[renewalId],references:[id],onDelete:Restrict)
 }
 
 model InstitutionRenewalDocument {

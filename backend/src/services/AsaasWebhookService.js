@@ -210,9 +210,14 @@ async function webhook(db,event,{api=undefined,env=process.env,now=new Date(),qu
    const prior=await tx.asaasWebhookEvent.findUnique({where:{id:event.id}});
    if(prior&&(!queued||!prior.event.startsWith(QUEUE)))return {ok:true,duplicate:true};
    if(payment){
-    const order=await locatePayment(tx,payment);
-    if(order)await applyPayment(tx,order,(order.installmentCount??1)>1?await verifiedInstallment(order,api):payment,now,env);
-    else if(id(payment.externalReference)&&/^[a-f0-9]{32}$/.test(payment.externalReference))throw fail("Pedido ainda não conciliado.",503);
+    // The Asaas GET above is authoritative; the webhook body alone never
+    // changes entitlement. Institutional and personal payments are disjoint.
+    const institutionHandled=tx.institutionBoleto?await require("./InstitutionBoletoService").applyVerifiedInstitutionBoleto(tx,payment,{env,now,eventType:event.event}):false;
+    if(!institutionHandled){
+     const order=await locatePayment(tx,payment);
+     if(order)await applyPayment(tx,order,(order.installmentCount??1)>1?await verifiedInstallment(order,api):payment,now,env);
+     else if(id(payment.externalReference)&&/^[a-f0-9]{32}$/.test(payment.externalReference))throw fail("Pedido ainda não conciliado.",503);
+    }
     // Events from unrelated sandbox integrations do not affect Vestibule.
    }else await updateRecurrence(tx,event);
    if(prior)await tx.asaasWebhookEvent.update({where:{id:event.id},data:{event:event.event,processedAt:new Date()}});

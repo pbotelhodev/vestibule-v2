@@ -9,6 +9,14 @@ function createRenewalRouters({db=()=>require("../db/prisma"),clock=()=>new Date
  const handle=fn=>async(req,res,next)=>{res.set("Cache-Control","no-store");try{await fn(req,res);}catch(error){if(error.status||error.statusCode)return res.status(error.status||error.statusCode).json({message:error.message,error:error.message});next(error);}};
  const limit=rateLimit({windowMs:15*60*1000,limit:30,keyGenerator:req=>req.staff?.studentId?"staff:"+req.staff.studentId:"institution:"+req.member.id,standardHeaders:"draft-7",legacyHeaders:false});
  const send=(req,res,bytes)=>{res.set("Content-Type","application/pdf");res.set("Content-Length",String(bytes.length));res.set("X-Content-Type-Options","nosniff");res.set("Content-Disposition",'attachment; filename="'+req.params.kind.toLowerCase()+'.pdf"');res.end(bytes);};
+ const boleto=()=>require("../services/InstitutionBoletoService");
+ const mail=()=>require("../services/InstitutionBoletoEmailService");
+ staffRouter.get("/renewals/:id/boleto",staff,handle(async(req,res)=>res.json(await boleto().boletoPublic(db(),req.staff,req.params.id))));
+ staffRouter.post("/renewals/:id/boleto",admin,limit,handle(async(req,res)=>res.status(201).json(await boleto().createBoleto(db(),req.staff,req.params.id,req.body,{now:clock()}))));
+ staffRouter.post("/renewals/:id/boleto/reconcile",admin,limit,handle(async(req,res)=>res.json(await boleto().reconcileBoleto(db(),req.staff,req.params.id,{now:clock()}))));
+ staffRouter.get("/renewals/:id/boleto/email-preview",admin,handle(async(req,res)=>res.json(await mail().previewBoletoEmail(db(),req.staff,req.params.id))));
+ staffRouter.post("/renewals/:id/boleto/email-send",admin,limit,handle(async(req,res)=>res.json(await mail().sendBoletoEmail(db(),req.staff,req.params.id,req.body))));
+ tenantRouter.get("/renewals/:id/boleto",tenant,handle(async(req,res)=>res.json(await boleto().boletoPublic(db(),req.member,req.params.id,{tenant:true}))));
  staffRouter.get("/renewals",staff,handle(async(req,res)=>res.json(await service.listStaff(db(),req.staff,req.query,clock()))));
  staffRouter.post("/renewals",staff,limit,handle(async(req,res)=>res.status(201).json(await service.createRenewal(db(),req.staff,req.body,clock()))));
  staffRouter.patch("/renewals/:id/proposal",staff,limit,handle(async(req,res)=>res.json(await service.setProposal(db(),req.staff,req.params.id,req.body,clock()))));

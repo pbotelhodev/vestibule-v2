@@ -259,14 +259,13 @@ async function updateProfile(db,staff,id,input){
     for(const field of ["planStartsAt","planEndsAt"]){
       if(typeof input[field]==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(input[field])&&previous[field]&&new Date(previous[field]).toISOString().slice(0,10)===input[field])data[field]=previous[field];
     }
-    const next={...previous,...data},now=new Date();
-    const priorTrial=trialInfo(previous,now).status!=="NONE";
-    const trialNotConverted=priorTrial&&["NOT_CONFIGURED","PROPOSED"].includes(previous.planStatus);
+    const next={...previous,...data};
+    const pendingInitialOrTrial=["NOT_CONFIGURED","PROPOSED"].includes(previous.planStatus);
     const issuedAnnual=previous.billingCycle==="annual"&&previous.planStartsAt&&previous.planEndsAt&&["ACTIVE","ENDED","SUSPENDED"].includes(previous.planStatus);
     const annualTermChanged=issuedAnnual&&(next.billingCycle!==previous.billingCycle||
       +new Date(next.planStartsAt)!==+new Date(previous.planStartsAt)||+new Date(next.planEndsAt)!==+new Date(previous.planEndsAt)||
       ["NOT_CONFIGURED","PROPOSED"].includes(next.planStatus));
-    if(next.planStatus==="ACTIVE"&&trialNotConverted||annualTermChanged)throw fail("Use a aba Renovações. A nova vigência só pode ser liberada após a conciliação do pagamento.",409);
+    if(pendingInitialOrTrial&&!["NOT_CONFIGURED","PROPOSED"].includes(next.planStatus)||annualTermChanged)throw fail("Use a aba Renovações. A nova vigência só pode ser liberada após a conciliação do pagamento.",409);
     const profile=await tx.institutionProfile.upsert({where:{institutionId:id},create:{institutionId:id,...data},update:data,select:profileSelect});
     await audit(tx,staff,"UPDATE_INSTITUTION_PROFILE","INSTITUTION",id,{fields:Object.keys(data),previousPlanStatus:previous.planStatus,planStatus:profile.planStatus});
     return {profile};
