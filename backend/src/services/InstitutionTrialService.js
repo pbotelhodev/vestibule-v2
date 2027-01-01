@@ -1,5 +1,5 @@
 const {hasStaffRole}=require("./staffRoles");
-const {trialInfo,TRIAL_SELECT,TRIAL_MODULES,normalizeContractModules,activeInstitutionContract}=require("./institutionContract");
+const {trialInfo,TRIAL_SELECT,trialModules,normalizeContractModules,activeInstitutionContract}=require("./institutionContract");
 const fail=(message,status=400)=>Object.assign(new Error(message),{status,statusCode:status});
 const select={...TRIAL_SELECT,moduleIds:true,planStatus:true,planStartsAt:true,planEndsAt:true};
 const strict=(input,key)=>input&&typeof input==="object"&&!Array.isArray(input)&&Object.keys(input).length===1&&Object.hasOwn(input,key);
@@ -32,7 +32,7 @@ async function selectTrialModules(db,member,input,now=new Date()){
  if(!member?.id||!member.institutionId||member.role!=="ADMIN")throw fail("Acesso exclusivo da administração da instituição.",403);
  if(!strict(input,"moduleIds"))throw fail("Selecione os recursos.");
  const modules=normalizeContractModules(input.moduleIds);
- if(!modules.length||modules.some(id=>!TRIAL_MODULES.includes(id)))throw fail("Selecione ao menos um recurso disponível.");
+ if(!modules.length||modules.some(id=>!trialModules().includes(id)))throw fail("Selecione ao menos um recurso disponível.");
  return transaction(db,async tx=>{
   const ctx=await require("./InstitutionPortalAuthService").contextFor(tx,member.id,member.institutionId,now);
   if(!ctx||ctx.member.role!=="ADMIN"||ctx.institution.id!==member.institutionId)throw fail("Acesso não autorizado.",403);

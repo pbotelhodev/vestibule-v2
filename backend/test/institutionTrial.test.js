@@ -107,14 +107,14 @@ test("actual Staff creation and contacted lead conversion endpoints preserve ato
    assert.equal((await post("/institutions",{...body,trialDurationDays:366})).status,400);
    assert.equal((await post("/institutions",{...body,trialDurationDays:7},"SALES")).status,400);
    assert.equal(state.schools.length,0);
-   const direct=await post("/institutions",{...body,trialDurationDays:14});assert.equal(direct.status,201);
-   const directItem=(await direct.json()).item;assert.equal(directItem.trial.status,"ACTIVE");assert.ok(directItem.temporaryPassword);assert.ok(!JSON.stringify(state).includes(directItem.temporaryPassword));assert.equal(state.schools[0].institutionTeam.create.mustChangePassword,true);
+   const direct=await post("/institutions",{...body,trialDurationDays:14,pricePerStudentCents:999,billingCycle:"annual",moduleIds:["simulados"],pricingMode:"FIXED_ANNUAL",fixedAnnualCents:200000});assert.equal(direct.status,201);
+   const directItem=(await direct.json()).item;assert.equal(directItem.trial.status,"ACTIVE");assert.ok(directItem.temporaryPassword);assert.ok(!JSON.stringify(state).includes(directItem.temporaryPassword));assert.equal(state.schools[0].institutionTeam.create.mustChangePassword,true);const directProfile=state.profiles.find(p=>p.institutionId===directItem.id);assert.equal(directProfile.pricePerStudentCents,undefined);assert.equal(directProfile.moduleIds,undefined);assert.equal(directProfile.billingCycle,undefined);assert.equal(directProfile.fixedAnnualCents,undefined);
    const without=await post("/institutions",{name:"No Trial School",email:"none@example.invalid",institutionCode:"no-trial-school"});assert.equal(without.status,201);const noItem=(await without.json()).item;assert.equal(noItem.trial,undefined);assert.ok(noItem.temporaryPassword);
    const conversion="/leads/lead/convert";
    assert.equal((await post(conversion,{trialDurationDays:"30"})).status,400);
    conflict=true;assert.equal((await post(conversion,{trialDurationDays:30})).status,409);assert.equal(state.schools.length,2);assert.equal(state.lead.status,"CONTACTED");
    conflict=false;const converted=await post(conversion,{trialDurationDays:30});assert.equal(converted.status,201);const item=(await converted.json()).item;
-   assert.equal(item.trial.status,"ACTIVE");assert.ok(item.temporaryPassword);assert.equal(state.lead.status,"CLOSED");assert.equal(state.lead.convertedInstitutionId,item.id);
+   assert.equal(item.trial.status,"ACTIVE");assert.ok(item.temporaryPassword);assert.equal(state.lead.status,"CLOSED");assert.equal(state.lead.convertedInstitutionId,item.id);const leadProfile=state.profiles.find(p=>p.institutionId===item.id);assert.equal(leadProfile.planStatus,"NOT_CONFIGURED");assert.equal(leadProfile.pricePerStudentCents,undefined);assert.equal(leadProfile.billingCycle,undefined);assert.equal(leadProfile.moduleIds,undefined);
    assert.equal(+new Date(state.profiles.find(p=>p.institutionId===item.id).trialEndsAt)-+new Date(state.profiles.find(p=>p.institutionId===item.id).trialStartsAt),30*86400000);
    assert.ok(!JSON.stringify(state).includes(item.temporaryPassword));assert.equal((await post(conversion,{trialDurationDays:30})).status,409);
   }finally{server.closeAllConnections();server.close();}

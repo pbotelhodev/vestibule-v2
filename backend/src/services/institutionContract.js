@@ -5,6 +5,8 @@ const SIMULATION_SOURCES=Object.freeze(["simulados_vestibule","simulados_proprio
 const MODULES=Object.freeze([...BASE_MODULES,...SIMULATION_SOURCES]);
 const TRIAL_SELECT=Object.freeze({trialStartsAt:true,trialEndsAt:true,trialSelectedModuleIds:true,trialRequestedAt:true});
 const TRIAL_MODULES=Object.freeze(MODULES.filter(id=>id!=="redacao_ia"));
+// Do not enable AI here: the existing global readiness gate is authoritative.
+function trialModules(){return require("./EssayService").aiReady()?MODULES:TRIAL_MODULES;}
 function trialInfo(profile,now=new Date()){
  const startsAt=profile?.trialStartsAt??profile?.trial?.startsAt??null,endsAt=profile?.trialEndsAt??profile?.trial?.endsAt??null;
  const start=+new Date(startsAt),end=+new Date(endsAt),time=+new Date(now);
@@ -15,7 +17,7 @@ function trialInfo(profile,now=new Date()){
 const activeInstitutionAccess=(profile,now=new Date())=>activeInstitutionContract(profile,now)||trialInfo(profile,now).status==="ACTIVE";
 function effectiveInstitutionModules(profile,now=new Date()){
  const paid=Array.isArray(profile?.paidModuleIds)?profile.paidModuleIds:Array.isArray(profile?.moduleIds)?profile.moduleIds:[];
- return trialInfo(profile,now).status==="ACTIVE"?MODULES.filter(id=>TRIAL_MODULES.includes(id)||activeInstitutionContract(profile,now)&&paid.includes(id)):paid;
+ return trialInfo(profile,now).status==="ACTIVE"?MODULES.filter(id=>trialModules().includes(id)||activeInstitutionContract(profile,now)&&paid.includes(id)):paid;
 }
 const invalid=()=>Object.assign(new Error("Selecione recursos contratuais válidos."),{status:400,statusCode:400});
 function normalizeContractModules(value){
@@ -89,4 +91,4 @@ async function simulationEntitlement(db,policy,simulation){
 async function canUseInstitutionSimulation(db,policy,simulation){
  return (await simulationEntitlement(db,policy,simulation)).allowed;
 }
-module.exports={TRIAL_SELECT,TRIAL_MODULES,trialInfo,activeInstitutionAccess,effectiveInstitutionModules,BASE_MODULES,SIMULATION_SOURCES,MODULES,normalizeContractModules,simulationSource,activeInstitutionContract,ownMode,institutionSimulationPolicy,schoolOnlyPolicy,personalOnlyPolicy,simulationScopeWhere,simulationEntitlement,canUseInstitutionSimulation};
+module.exports={TRIAL_SELECT,TRIAL_MODULES,trialModules,trialInfo,activeInstitutionAccess,effectiveInstitutionModules,BASE_MODULES,SIMULATION_SOURCES,MODULES,normalizeContractModules,simulationSource,activeInstitutionContract,ownMode,institutionSimulationPolicy,schoolOnlyPolicy,personalOnlyPolicy,simulationScopeWhere,simulationEntitlement,canUseInstitutionSimulation};

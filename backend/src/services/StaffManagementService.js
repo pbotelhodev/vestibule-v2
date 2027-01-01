@@ -273,13 +273,15 @@ async function createInstitution(db,actor,input,{trialAdmin=null}={}){
   const temporary=await require("./InstitutionTemporaryPassword").createTemporaryPassword();
   const body=pickInput(input,[...PRICING_FIELDS,"name","email","institutionCode","pricePerStudentCents","billingCycle","seatLimit","moduleIds","cnpj","city","responsibleName","phone","trialDurationDays"]);
   const name=nameValue(body.name), email=validEmail(body.email);
-  const price=body.pricePerStudentCents??null;
-  const billingCycle=body.billingCycle??null,seatLimit=body.seatLimit??null;
-  const moduleIds=body.moduleIds===undefined?undefined:normalizeContractModules(body.moduleIds);
+  // A free trial is a separate entitlement, not a proposed or paid contract.
+  // Discard inherited commercial terms, including those from a lead or queued request.
+  const price=wantsTrial?null:body.pricePerStudentCents??null;
+  const billingCycle=wantsTrial?null:body.billingCycle??null,seatLimit=wantsTrial?null:body.seatLimit??null;
+  const moduleIds=wantsTrial||body.moduleIds===undefined?undefined:normalizeContractModules(body.moduleIds);
   if(billingCycle!==null&&!["monthly","annual"].includes(billingCycle))throw fail("Escolha um contrato mensal ou anual.");
   if(seatLimit!==null&&(!Number.isSafeInteger(seatLimit)||seatLimit<1||seatLimit>100000))throw fail("Informe uma quantidade de alunos entre 1 e 100.000.");
   if(price!==null&&(!Number.isSafeInteger(price)||price<0||price>100000000))throw fail("Informe um valor por aluno válido em centavos.");
-  const proposedPricing=normalizePricingPatch(body);validatePricing({pricePerStudentCents:price,billingCycle,seatLimit,...proposedPricing}); const pricingData=Object.fromEntries(Object.entries(proposedPricing).filter(([key,value])=>value!==null&&(key!=="pricingMode"||value!=="PER_STUDENT"))); const contact={cnpj:institutionCnpjValue(body.cnpj),city:optionalInstitutionText(body.city,"a cidade"),responsibleName:optionalInstitutionText(body.responsibleName,"o responsável",180),phone:phoneValue(body.phone)};
+  const proposedPricing=wantsTrial?{}:normalizePricingPatch(body);validatePricing({pricePerStudentCents:price,billingCycle,seatLimit,...proposedPricing}); const pricingData=Object.fromEntries(Object.entries(proposedPricing).filter(([key,value])=>value!==null&&(key!=="pricingMode"||value!=="PER_STUDENT"))); const contact={cnpj:institutionCnpjValue(body.cnpj),city:optionalInstitutionText(body.city,"a cidade"),responsibleName:optionalInstitutionText(body.responsibleName,"o responsável",180),phone:phoneValue(body.phone)};
   const contactData=Object.fromEntries(Object.entries(contact).filter(([,value])=>value!==null));
   return transact(db,async tx=>{
     const institutionCode=await allocateInstitutionSlug(tx,name,body.institutionCode);
@@ -347,7 +349,7 @@ async function convertLead(db,actor,id,input,options={}){
     // equivalent must not be discounted twice when creating the actual contract.
     const netMonthly=lead.billingCycle==="annual"?Math.round(lead.totalCents/(12*lead.studentCount)):lead.pricePerStudentCents;
     const data={name:lead.institutionName,email:lead.institutionEmail||lead.email,cnpj:lead.cnpj,city:lead.city,responsibleName:lead.representativeName,phone:lead.whatsapp,seatLimit:lead.studentCount,billingCycle:lead.billingCycle,pricePerStudentCents:body.pricingMode==="FIXED_ANNUAL"?null:netMonthly,moduleIds:lead.moduleIds,...body};
-    if(data.pricingMode!=="FIXED_ANNUAL"&&data.pricePerStudentCents==null||data.seatLimit==null||!["monthly","annual"].includes(data.billingCycle))throw fail("Informe o valor mensal por aluno, a previsão de alunos e a modalidade contratada.");
+    if(!Object.hasOwn(body,"trialDurationDays")&&(data.pricingMode!=="FIXED_ANNUAL"&&data.pricePerStudentCents==null||data.seatLimit==null||!["monthly","annual"].includes(data.billingCycle)))throw fail("Informe o valor mensal por aluno, a previsão de alunos e a modalidade contratada.");
     const role=String(lead.role||"").normalize("NFD").replace(/\p{Diacritic}/gu,"").toLowerCase();
     const delegated=role.startsWith("supervisor")?"SUPERVISOR":role.startsWith("coordenador")?"COORDINATOR":null;
     const namedNonDirector=delegated||["professor","secretaria","outro"].some(prefix=>role.startsWith(prefix));
