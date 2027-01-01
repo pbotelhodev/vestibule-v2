@@ -21,7 +21,7 @@ async function run(width,height,authorize){
     let input=route.request().postDataJSON();writes.push(input);
     item={...item,status:"PENDING",body:input.body,aiNextAttemptAt:input.autoCorrection?new Date().toISOString():null};data={item,isToday:true};
    }else if(u.pathname==="/api/student/essays/qa-essay"){
-    if(item.status==="PENDING"&&item.aiNextAttemptAt&&++gets>=1)item={...item,status:"REVIEWED",score:600,reviewSource:"AI",aiNextAttemptAt:null,feedback:{competencies:Array.from({length:5},(_,i)=>({name:"Competência "+(i+1),score:120,comment:"Feedback sintético"})),summary:"Parecer de treino"}};
+    if(item.status==="PENDING"&&item.aiNextAttemptAt&&++gets>=1)item={...item,status:"REVIEWED",score:600,reviewSource:"AI",aiNextAttemptAt:null,feedback:{competencies:Array.from({length:5},(_,i)=>({name:"Competência "+(i+1),score:120,comment:"Feedback sintético"})),summary:"Parecer de treino",nextSteps:[{title:"Melhore a tese",action:"Apresente sua ideia principal.",example:"Defenda a coleta de lixo nas cidades."},{title:"Aprofunde o argumento",action:"Explique uma causa e consequência.",example:"A falta de coleta aumenta o descarte inadequado."}]}};
     data={...features,item,theme,isToday:true};
    }else if(!["GET","OPTIONS"].includes(method)){writes.push({unexpected:u.pathname});return route.fulfill({status:400});}
    return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify(data)});
@@ -35,11 +35,15 @@ async function run(width,height,authorize){
  const page=await ctx.newPage();page.setDefaultTimeout(20000);page.on("pageerror",e=>errors.push(e.message));page.on("dialog",d=>d.accept());
  await page.goto(main+"/student/reda%C3%A7%C3%A3o");
  try{await page.getByRole("button",{name:/Tema de treino QA/}).click();await page.getByRole("textbox",{name:"Sua redação"}).fill("Redação sintética original para teste de fila.");
- if(authorize)await page.getByRole("checkbox",{name:/Confirmo que tenho 18 anos/}).check();
- await page.getByRole("button",{name:authorize?"Enviar e corrigir":"Enviar redação",exact:true}).click();
- if(authorize){await page.getByText("Correção automática na fila").waitFor();await page.getByText("Sua avaliação",{exact:true}).waitFor();await page.getByText("Parecer de treino").waitFor();}
- else await page.getByText("Autorize a avaliação estimada por IA para iniciar a correção.").waitFor();
- assert.equal(writes.length,1);assert.equal(writes[0].autoCorrection,authorize);assert.equal(writes[0].adultConfirmed,authorize);
+ assert.equal(await page.getByText("Cloudflare Workers AI",{exact:false}).count(),0);
+ await page.getByRole("button",{name:"Enviar redação",exact:true}).click();
+ const dialog=page.getByRole("dialog");await dialog.waitFor();
+ assert.equal(writes.length,0);
+ assert.equal(await dialog.getByRole("button",{name:"Enviar sem correção por IA"}).count(),0);
+ await dialog.getByRole("button",{name:authorize?"Enviar e corrigir":"Cancelar",exact:true}).click();
+ if(authorize){await page.getByText("Correção em andamento",{exact:true}).waitFor();await page.getByText("Sua avaliação",{exact:true}).waitFor();await page.getByText("Parecer de treino").waitFor();await page.getByText("Melhore a tese").waitFor();assert.equal(await page.getByText("Exemplo prático",{exact:true}).count(),2);assert.equal(await page.getByText("Correção por IA",{exact:true}).count(),1);}
+ else await page.getByRole("textbox",{name:"Sua redação"}).waitFor();
+ assert.equal(writes.length,authorize?1:0);if(authorize){assert.equal(writes[0].autoCorrection,true);assert.equal(writes[0].adultConfirmed,true);}
  assert.deepEqual(errors,[]);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  console.log("PASS",width,authorize?"automatic feedback":"no consent");
  }catch(e){console.log((await page.locator("body").innerText()).slice(0,2500));console.log(errors);throw e;}

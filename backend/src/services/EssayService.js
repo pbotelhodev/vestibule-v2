@@ -146,7 +146,8 @@ async function save(db,identity,tenant,school,input){
    if(submit&&current.body===body)return {item:publicEssay(current),isToday:true};
    throw fail("A redação enviada não pode ser alterada.",409);
   }
-  const queue=submit&&input.autoCorrection===true?await queueConsent(tx,identity,tenant,school,{...current,body},input):{};
+  if(submit&&!school&&process.env.ESSAY_AI_REQUIRE_AUTO==="true"&&input.autoCorrection!==true)throw fail("Confirme o envio para correção por IA.",400);
+   const queue=submit&&input.autoCorrection===true?await queueConsent(tx,identity,tenant,school,{...current,body},input):{};
   const values={body,status:submit?"PENDING":"DRAFT",submittedAt:submit?new Date():null,...queue};
   const changed=await tx.essaySubmission.updateMany({where:{...scope,id:current.id,status:"DRAFT",archivedAt:null},data:values});
   if(!changed.count)throw fail("A redação foi enviada em outra sessão.",409);
@@ -168,12 +169,12 @@ async function localProvider(item,timeout=90000){
  const config=localAI();if(!config)throw fail("Correção indisponível.",503);
  const r=await fetch(config.url+"/chat/completions",{method:"POST",headers:{"Content-Type":"application/json"},redirect:"error",signal:AbortSignal.timeout(timeout),body:JSON.stringify({model:config.model,temperature:0.1,response_format:feedbackFormat,max_tokens:1800,stream:false,messages:messagesFor(item)})});
  if(!r.ok)throw fail("Correção indisponível. Tente novamente mais tarde.",503);
- const result=await r.json();return normalizedFeedback(JSON.parse(result.choices[0].message.content));
+ const result=await r.json();return normalizedFeedback(JSON.parse(result.choices[0].message.content),item.body);
 }
 async function provider(item){
  const c=cloud.config();
  if(c){
-  try{return normalizedFeedback(await cloud.run(c,messagesFor(item),feedbackFormat));}
+  try{return normalizedFeedback(await cloud.run(c,messagesFor(item),feedbackFormat),item.body);}
   catch(e){if(!e.retryable||!await localAvailable())throw e;return localProvider(item,60000);}
  }
  // If the configured cloud is not ready, do not enable a local contingency unless explicitly configured and validated.
@@ -197,7 +198,7 @@ async function correctAI(db,identity,tenant,school,id,input,run=provider){
  const claim=await db.essaySubmission.updateMany({where:{...scope,id,archivedAt:null,OR:[{status:"PENDING"},{status:"REVIEWING",updatedAt:{lt:new Date(Date.now()-120000)}}]},data:{status:"REVIEWING"}});
  if(!claim.count)throw fail("A correção já está em andamento.",409);
  try{
-  const result=pilot&&run===provider?normalizedFeedback(await cloud.run(pilot,messagesFor(item),feedbackFormat)):await run(item);
+  const result=pilot&&run===provider?normalizedFeedback(await cloud.run(pilot,messagesFor(item),feedbackFormat),item.body):await run(item);
   await db.essaySubmission.updateMany({where:{...scope,id,status:"REVIEWING",archivedAt:null},data:{...result,status:"REVIEWED",reviewSource:"AI",reviewedAt:new Date(),aiNextAttemptAt:null}});
  }catch(e){await db.essaySubmission.updateMany({where:{...scope,id,status:"REVIEWING",archivedAt:null},data:{status:"PENDING"}});throw fail("Não foi possível corrigir agora. A redação permanece na fila.",503);}
  return read(db,identity,tenant,school,id);

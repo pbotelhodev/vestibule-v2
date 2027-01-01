@@ -1,3 +1,5 @@
+// The fixture deliberately exercises both legacy and enforced-auto modes, independent of live .env.
+process.env.ESSAY_AI_REQUIRE_AUTO="false";
 const test=require("node:test"),assert=require("node:assert/strict");
 const svc=require("../src/services/EssayService");
 const profile={id:"p",role:"STUDENT",status:"ACTIVE",accountScope:"PERSONAL",planActive:"PREMIUM",planExpiresAt:new Date("2200-01-01")};
@@ -369,4 +371,40 @@ test("cloud auto queue rejects missing adult statement and common identifying te
   const sent=await svc.save(db,profile,null,false,{...opts,adultConfirmed:true});
   assert.equal(sent.item.aiConsentProvider,"cloudflare");assert.ok(sent.item.aiNextAttemptAt);
  }finally{for(const[k,v]of Object.entries(old)){if(v===undefined)delete process.env[k];else process.env[k]=v;}fs.rmdirSync(dir);}
+});
+
+test("structured next steps validate short actionable examples without breaking historical feedback",()=>{
+ const base={summary:"Um ponto forte e foco.",competencies:Array.from({length:5},()=>({score:120,comment:"Comentário com evidência"}))};
+ const steps=[{title:"Revise a concordância",action:"Confira o verbo de cada sujeito plural.",example:"Os estudantes estudam."},{title:"Desenvolva o argumento",action:"Explique uma causa e sua consequência.",example:"A falta de transporte limita o acesso."}];
+ assert.deepEqual(svc.normalizedFeedback({...base,nextSteps:steps}).feedback.nextSteps,steps);
+ assert.equal(svc.normalizedFeedback(base).feedback.nextSteps,undefined);
+ assert.throws(()=>svc.normalizedFeedback({...base,nextSteps:[steps[0]]}),{status:400});
+ assert.throws(()=>svc.normalizedFeedback({...base,nextSteps:[steps[0],{...steps[1],example:""}]}),{status:400});
+});
+
+test("AI C5 score follows evidence count, and C1 never suggests identical correction",()=>{
+ const body="Nem todos os municípios possui espaços. As prefeituras devem criar grupos por meio de parcerias para ampliar a participação.";
+ const result={summary:"Parecer",competencies:[160,160,160,160,120].map(score=>({score,comment:"Comentário do modelo"})),interventionEvidence:{agent:"As prefeituras",action:"criar grupos",means:"por meio de parcerias",purpose:"para ampliar a participação",detail:"",respectsRights:true,onTopic:true,tangency:false},languageIssues:[{original:"os municípios possui",correction:"os municípios possuem"}]};
+ const validated=svc.normalizedFeedback(result,body);
+ assert.equal(validated.feedback.competencies[4].score,160);assert.equal(validated.score,800);assert.match(validated.feedback.competencies[0].comment,/municípios possuem/);
+ const invalidGrammar=svc.normalizedFeedback({...result,languageIssues:[{original:"os municípios possui",correction:"os municípios possui"}]},body);assert.doesNotMatch(invalidGrammar.feedback.competencies[0].comment,/possui.*possui/);
+ assert.equal(svc.normalizedFeedback({...result,interventionEvidence:{...result.interventionEvidence,detail:"em centros que não existem"}},body).feedback.competencies[4].score,160);
+ assert.equal(svc.normalizedFeedback({...result,interventionEvidence:{...result.interventionEvidence,tangency:true}},body).feedback.competencies[4].score,40);
+ assert.equal(svc.normalizedFeedback({...result,interventionEvidence:{...result.interventionEvidence,respectsRights:false}},body).feedback.competencies[4].score,0);
+});
+
+test("C5 does not count whole proposal as detail and recovers explicit same-paragraph markers",()=>{
+ const body="As prefeituras devem incentivar grupos de convivência, por meio de parcerias com associações, a fim de ampliar a participação dos idosos.";
+ const result={summary:"Parecer",competencies:[200,160,160,160,200].map(score=>({score,comment:"Modelo"})),interventionEvidence:{agent:"As prefeituras",action:"incentivar grupos de convivência",means:"",purpose:"",detail:body,respectsRights:true,onTopic:true,tangency:false},languageIssues:[]};
+ assert.equal(svc.normalizedFeedback(result,body).feedback.competencies[4].score,160);
+});
+
+test("individual submission can require correction authorization while preserving the draft",async()=>{
+ const key="ESSAY_AI_REQUIRE_AUTO",old=process.env[key];
+ try{process.env[key]="true";const db=fake(),input=await todayInput(db);await assert.rejects(()=>svc.save(db,profile,null,false,{...input,submit:true}),{status:400});assert.equal(db.rows[0].status,"DRAFT");}
+ finally{if(old===undefined)delete process.env[key];else process.env[key]=old;}
+});
+test("didactic examples suppress invented statistics outside the text",()=>{
+ const result={summary:"Parecer",competencies:Array.from({length:5},()=>({score:200,comment:"Comentário"})),nextSteps:[{title:"Repertório",action:"Confira fontes",example:"Segundo a OMS, 30% dos idosos estão em risco."},{title:"Argumentação",action:"Explique a ligação",example:"A falta de transporte dificulta a convivência."}]};
+ const validated=svc.normalizedFeedback(result,"O transporte é necessário.");assert.doesNotMatch(validated.feedback.nextSteps[0].example,/30%|OMS/);assert.match(validated.feedback.nextSteps[0].example,/\[fonte\]/);assert.equal(validated.feedback.nextSteps[1].example,result.nextSteps[1].example);
 });

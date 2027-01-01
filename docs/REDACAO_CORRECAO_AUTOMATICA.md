@@ -5,3 +5,5 @@ A autorização é apresentada antes de enviar. O aluno pode enviar sem a IA. Pa
 Referências: https://developers.cloudflare.com/workers-ai/platform/data-usage/ ; https://www.cloudflare.com/service-specific-terms-other-terms/ .
 
 O sinalizador `ESSAY_AI_CF_PRACTICE_ENABLED=true` autoriza somente a oferta de avaliação estimada, após verificação técnica com textos fictícios e autorização individual; `ESSAY_AI_CF_VALIDATED` continua falso até validação pedagógica independente. A nota não é homologada pelo INEP. A cota grátis permanece obrigatória. Deploy: aplicar a migração aditiva, gerar Prisma Client, construir frontend, reiniciar apenas o backend. Não enfileirar redações antigas sem nova autorização.
+
+Na experiência individual, `ESSAY_AI_REQUIRE_AUTO=true` impede enviar sem solicitar IA; rascunhos continuam disponíveis. A modalidade manual é exclusiva de instituições com a avaliação da equipe pedagógica habilitada. Tela de envio: um modal de confirmação conciso e link para Termos e privacidade; a identificação e detalhes do provedor ficam nos termos. Durante a correção, informa prazo usual de até 5 minutos (sem garantia se houver fila ou cota).

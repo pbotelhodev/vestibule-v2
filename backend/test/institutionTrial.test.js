@@ -33,7 +33,8 @@ test("grant one-time ADMIN, validates durations and paid contract, preserves unr
  await assert.rejects(()=>grantTrial(f.db,admin,"school",{durationDays:30},now),{status:409});
  await assert.rejects(()=>grantTrial(f.db,admin,"school",{durationDays:30},end),{status:409});
 });
-test("effective modules and permissions in active trial, exact end boundary, paid plan remains independent",async()=>{
+test("effective modules and permissions in active trial, exact end boundary, paid plan remains independent",async t=>{
+ t.mock.method(require("../src/services/EssayService"),"aiReady",()=>false);
  const profile={institutionId:"school",trialStartsAt:now,trialEndsAt:end,moduleIds:[],planStatus:"NOT_CONFIGURED"};
  const contract=publicContract(profile,now);
  assert.deepEqual(contract.moduleIds,TRIAL_MODULES);assert.ok(!contract.moduleIds.includes("redacao_ia"));
@@ -48,7 +49,8 @@ test("effective modules and permissions in active trial, exact end boundary, pai
  const paid={...profile,planStatus:"ACTIVE",planStartsAt:now,planEndsAt:new Date(+end+86400000),moduleIds:["redacao"]};
  assert.equal(activeInstitutionAccess(paid,end),true);assert.deepEqual(effectiveInstitutionModules(paid,end),["redacao"]);
 });
-test("school ADMIN can request only allowed modules after expiry once, without activating contract",async()=>{
+test("school ADMIN can request only allowed modules after expiry once, without activating contract",async t=>{
+ t.mock.method(require("../src/services/EssayService"),"aiReady",()=>false);
  const f=fixture({planStatus:"NOT_CONFIGURED",moduleIds:[],trialStartsAt:now,trialEndsAt:end});
  await assert.rejects(()=>selectTrialModules(f.db,member,{moduleIds:["redacao"]},now),{status:409});
  await assert.rejects(()=>selectTrialModules(f.db,{...member,role:"MANAGER"},{moduleIds:["redacao"]},end),{status:403});
@@ -119,4 +121,12 @@ test("actual Staff creation and contacted lead conversion endpoints preserve ato
    assert.ok(!JSON.stringify(state).includes(item.temporaryPassword));assert.equal((await post(conversion,{trialDurationDays:30})).status,409);
   }finally{server.closeAllConnections();server.close();}
  }finally{if(previous)require.cache[dbPath]=previous;else delete require.cache[dbPath];}
+});
+test("trial offers essay AI when the real feature is enabled; selection remains unpaid and inactive",async t=>{
+ t.mock.method(require("../src/services/EssayService"),"aiReady",()=>true);
+ const profile={institutionId:"school",trialStartsAt:now,trialEndsAt:end,moduleIds:[],planStatus:"NOT_CONFIGURED"};
+ assert.ok(publicContract(profile,now).moduleIds.includes("redacao_ia"));
+ const f=fixture(profile),selection=await selectTrialModules(f.db,member,{moduleIds:["redacao_ia"]},end);
+ assert.ok(selection.trial.selectedModuleIds.includes("redacao_ia"));
+ assert.equal(activeInstitutionAccess(f.get(),end),false);
 });
