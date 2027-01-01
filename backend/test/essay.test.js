@@ -2,7 +2,7 @@ const test=require("node:test"),assert=require("node:assert/strict");
 const svc=require("../src/services/EssayService");
 const profile={id:"p",role:"STUDENT",status:"ACTIVE",accountScope:"PERSONAL",planActive:"PREMIUM",planExpiresAt:new Date("2200-01-01")};
 function fake(student=profile){
- const rows=[];const matches=(row,where)=>Object.entries(where).every(([k,v])=>k==="OR"?v.some(z=>matches(row,z)):v&&typeof v==="object"&&"lt" in v?row[k]<v.lt:v&&typeof v==="object"&&"not" in v?row[k]!==v.not:row[k]===v);
+ const rows=[];const matches=(row,where)=>Object.entries(where).every(([k,v])=>k==="OR"?v.some(z=>matches(row,z)):v&&typeof v==="object"&&"lte" in v?row[k]!=null&&row[k]<=v.lte:v&&typeof v==="object"&&"lt" in v?row[k]<v.lt:v&&typeof v==="object"&&"not" in v?(row[k]??null)!==v.not:(row[k]??null)===v);
  const tx={
  student:{findUnique:async()=>student},
  essaySubmission:{
@@ -10,7 +10,7 @@ function fake(student=profile){
  findFirst:async({where})=>rows.find(row=>matches(row,where))||null,
  findMany:async({where,skip=0,take=Infinity})=>rows.filter(row=>matches(row,where)).reverse().slice(skip,skip+take),
  count:async({where})=>rows.filter(row=>matches(row,where)).length,
- create:async({data})=>{const row={id:"row"+(rows.length||""),archivedAt:null,createdAt:new Date(),updatedAt:new Date(),...data};rows.push(row);return row;},
+ create:async({data})=>{const row={id:"row"+(rows.length||""),archivedAt:null,aiConsentAt:null,aiConsentProvider:null,aiNextAttemptAt:null,aiAttemptCount:0,createdAt:new Date(),updatedAt:new Date(),...data};rows.push(row);return row;},
  updateMany:async({where,data})=>{const row=rows.find(row=>matches(row,where));if(!row)return {count:0};Object.assign(row,data);return {count:1};},
  }};
  return {...tx,rows,$transaction:async fn=>typeof fn==="function"?fn(tx):Promise.all(fn)};
@@ -170,7 +170,7 @@ test("busy or failed AI never generates a phantom grade and keeps both essays pe
 test("Cloudflare primary uses dedicated fixed URL, explicit consent, validated feedback and persistent UTC quota",async()=>{
  const cf=require("../src/services/EssayCloudflareProvider"),fs=require("node:fs"),os=require("node:os"),path=require("node:path");
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),"essay-cf-qa-"));
- const env={ESSAY_AI_ENABLED:"true",ESSAY_AI_PROVIDER:"cloudflare",ESSAY_AI_CF_ACCOUNT_ID:"a".repeat(32),ESSAY_AI_CF_API_TOKEN:"fake-token",ESSAY_AI_CF_API_TOKEN_FILE:"",ESSAY_AI_CF_VALIDATED:"true",ESSAY_AI_CF_FREE_PLAN_CONFIRMED:"true",ESSAY_AI_CF_QUOTA_DIR:dir,ESSAY_AI_CF_DAILY_NEURONS:"8000",ESSAY_AI_FALLBACK_LOCAL:"false"};
+ const env={ESSAY_AI_ENABLED:"true",ESSAY_AI_PROVIDER:"cloudflare",ESSAY_AI_CF_ACCOUNT_ID:"a".repeat(32),ESSAY_AI_CF_API_TOKEN:"fake-token",ESSAY_AI_CF_API_TOKEN_FILE:"",ESSAY_AI_CF_VALIDATED:"true",ESSAY_AI_CF_PRACTICE_ENABLED:"false",ESSAY_AI_CF_FREE_PLAN_CONFIRMED:"true",ESSAY_AI_CF_QUOTA_DIR:dir,ESSAY_AI_CF_DAILY_NEURONS:"8000",ESSAY_AI_FALLBACK_LOCAL:"false"};
  const old=Object.fromEntries(Object.keys(env).map(k=>[k,process.env[k]])),original=global.fetch;
  let calls=0,mode="ok";
  try{
@@ -195,17 +195,17 @@ test("Cloudflare primary uses dedicated fixed URL, explicit consent, validated f
   assert.equal(calls,0);
   await assert.rejects(()=>svc.correctAI(db,profile,null,false,sent.item.id,{consent:true}),{status:400});assert.equal(calls,0);
   for(const m of ["429","timeout","invalid","bad-score"]){
-   mode=m;await assert.rejects(()=>svc.correctAI(db,profile,null,false,sent.item.id,{consent:true,cloudConsent:true}),{status:503});
+   mode=m;await assert.rejects(()=>svc.correctAI(db,profile,null,false,sent.item.id,{consent:true,cloudConsent:true,adultConfirmed:true}),{status:503});
    assert.equal(db.rows[0].status,"PENDING");assert.equal(db.rows[0].score,undefined);
   }
   mode="ok";
-  const reviewed=await svc.correctAI(db,profile,null,false,sent.item.id,{consent:true,cloudConsent:true});
+  const reviewed=await svc.correctAI(db,profile,null,false,sent.item.id,{consent:true,cloudConsent:true,adultConfirmed:true});
   assert.equal(reviewed.item.score,600);assert.equal(reviewed.item.status,"REVIEWED");assert.equal(calls,5);
   const file=path.join(dir,cf.quotaDate()+".neurons"),ledger=fs.readFileSync(file,"utf8");
   assert.equal(ledger.trim().split("\n").length,5);assert.match(ledger,/^\d+\n(?:\d+\n)*$/);
   assert.equal(cf.quotaDate(new Date("2027-01-02T00:00:00Z")),"2027-01-02");
   process.env.ESSAY_AI_CF_DAILY_NEURONS="1";const d=fake(),i=await todayInput(d),pending=await svc.save(d,profile,null,false,{...i,submit:true});
-  await assert.rejects(()=>svc.correctAI(d,profile,null,false,pending.item.id,{consent:true,cloudConsent:true}),{status:503});assert.equal(calls,5);assert.equal(d.rows[0].status,"PENDING");
+  await assert.rejects(()=>svc.correctAI(d,profile,null,false,pending.item.id,{consent:true,cloudConsent:true,adultConfirmed:true}),{status:503});assert.equal(calls,5);assert.equal(d.rows[0].status,"PENDING");
  }finally{global.fetch=original;for(const [k,v] of Object.entries(old)){if(v===undefined)delete process.env[k];else process.env[k]=v;}
  // Delete only files this test created, then its empty temp directory.
  for(const filename of fs.readdirSync(dir))fs.unlinkSync(path.join(dir,filename));fs.rmdirSync(dir);}
@@ -213,7 +213,7 @@ test("Cloudflare primary uses dedicated fixed URL, explicit consent, validated f
 test("Cloudflare fallback is opt-in, validated and only handles retryable failures",async()=>{
  const fs=require("node:fs"),os=require("node:os"),path=require("node:path");
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),"essay-cf-fallback-"));
- const env={ESSAY_AI_ENABLED:"true",ESSAY_AI_PROVIDER:"cloudflare",ESSAY_AI_CF_ACCOUNT_ID:"b".repeat(32),ESSAY_AI_CF_API_TOKEN:"fake-token",ESSAY_AI_CF_API_TOKEN_FILE:"",ESSAY_AI_CF_VALIDATED:"true",ESSAY_AI_CF_FREE_PLAN_CONFIRMED:"true",ESSAY_AI_CF_QUOTA_DIR:dir,ESSAY_AI_CF_DAILY_NEURONS:"8000",ESSAY_AI_FALLBACK_LOCAL:"true",ESSAY_AI_LOCAL_VALIDATED:"false",ESSAY_AI_LOCAL_MODEL:"synthetic-local",ESSAY_AI_LOCAL_URL:"http://127.0.0.1:1234/v1"};
+ const env={ESSAY_AI_ENABLED:"true",ESSAY_AI_PROVIDER:"cloudflare",ESSAY_AI_CF_ACCOUNT_ID:"b".repeat(32),ESSAY_AI_CF_API_TOKEN:"fake-token",ESSAY_AI_CF_API_TOKEN_FILE:"",ESSAY_AI_CF_VALIDATED:"true",ESSAY_AI_CF_PRACTICE_ENABLED:"false",ESSAY_AI_CF_FREE_PLAN_CONFIRMED:"true",ESSAY_AI_CF_QUOTA_DIR:dir,ESSAY_AI_CF_DAILY_NEURONS:"8000",ESSAY_AI_FALLBACK_LOCAL:"true",ESSAY_AI_LOCAL_VALIDATED:"false",ESSAY_AI_LOCAL_MODEL:"synthetic-local",ESSAY_AI_LOCAL_URL:"http://127.0.0.1:1234/v1"};
  const old=Object.fromEntries(Object.keys(env).map(k=>[k,process.env[k]])),original=global.fetch;
  let cloudCalls=0,localCalls=0,invalid=false;
  try{
@@ -235,11 +235,11 @@ test("Cloudflare fallback is opt-in, validated and only handles retryable failur
 test("dedicated token file requires absolute private non-repo/non-OneDrive path and rejects ambiguous credentials",()=>{
  const cf=require("../src/services/EssayCloudflareProvider"),fs=require("node:fs"),os=require("node:os"),path=require("node:path");
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),"essay-cf-token-qa-")),file=path.join(dir,"synthetic-token");
- const keys=["ESSAY_AI_CF_API_TOKEN","ESSAY_AI_CF_API_TOKEN_FILE","ESSAY_AI_CF_FREE_PLAN_CONFIRMED","ESSAY_AI_CF_ACCOUNT_ID","ESSAY_AI_CF_QUOTA_DIR","ESSAY_AI_ENABLED","ESSAY_AI_CF_VALIDATED","ESSAY_AI_CF_DAILY_NEURONS"],old=Object.fromEntries(keys.map(k=>[k,process.env[k]]));
+ const keys=["ESSAY_AI_CF_API_TOKEN","ESSAY_AI_CF_API_TOKEN_FILE","ESSAY_AI_CF_FREE_PLAN_CONFIRMED","ESSAY_AI_CF_ACCOUNT_ID","ESSAY_AI_CF_QUOTA_DIR","ESSAY_AI_ENABLED","ESSAY_AI_CF_VALIDATED","ESSAY_AI_CF_PRACTICE_ENABLED","ESSAY_AI_CF_DAILY_NEURONS"],old=Object.fromEntries(keys.map(k=>[k,process.env[k]]));
  try{
   fs.writeFileSync(file,"fake-test-token\n",{mode:0o600});
   delete process.env.ESSAY_AI_CF_API_TOKEN;
-  Object.assign(process.env,{ESSAY_AI_CF_API_TOKEN_FILE:file,ESSAY_AI_CF_FREE_PLAN_CONFIRMED:"true",ESSAY_AI_CF_ACCOUNT_ID:"a".repeat(32),ESSAY_AI_CF_QUOTA_DIR:dir,ESSAY_AI_ENABLED:"false",ESSAY_AI_CF_VALIDATED:"false",ESSAY_AI_CF_DAILY_NEURONS:"8000"});
+  Object.assign(process.env,{ESSAY_AI_CF_API_TOKEN_FILE:file,ESSAY_AI_CF_FREE_PLAN_CONFIRMED:"true",ESSAY_AI_CF_ACCOUNT_ID:"a".repeat(32),ESSAY_AI_CF_QUOTA_DIR:dir,ESSAY_AI_ENABLED:"false",ESSAY_AI_CF_VALIDATED:"false",ESSAY_AI_CF_PRACTICE_ENABLED:"false",ESSAY_AI_CF_DAILY_NEURONS:"8000"});
   assert.equal(cf.readToken(),"fake-test-token");assert.equal(cf.config(),null);assert.ok(cf.config({validationProbe:true}));
   process.env.ESSAY_AI_CF_API_TOKEN="other-token";assert.equal(cf.readToken(),null);assert.equal(cf.config({validationProbe:true}),null);delete process.env.ESSAY_AI_CF_API_TOKEN;
   process.env.ESSAY_AI_CF_API_TOKEN_FILE="relative-token";assert.equal(cf.readToken(),null);
@@ -317,8 +317,8 @@ test("isolated AI pilot only permits exact personal student and synthetic attemp
   assert.equal(svc.pilotCloud(profile,"school",false,"row"),null);
   assert.equal(svc.pilotCloud(profile,null,true,"row"),null);
   await assert.rejects(()=>svc.correctAI(db,profile,null,false,"row",{consent:true}),{status:400});
-  await assert.rejects(()=>svc.correctAI(db,profile,null,false,"row",{cloudConsent:true}),{status:400});
-  const consent={consent:true,cloudConsent:true};
+  await assert.rejects(()=>svc.correctAI(db,profile,null,false,"row",{cloudConsent:true,adultConfirmed:true}),{status:400});
+  const consent={consent:true,cloudConsent:true,adultConfirmed:true};
   await assert.rejects(()=>svc.correctAI(db,profile,null,false,"row2",consent),{status:503});
   await assert.rejects(()=>svc.correctAI(db,{id:"other"},null,false,"row",consent),{status:503});
   process.env.ESSAY_AI_PILOT_VALIDATED="false";await assert.rejects(()=>svc.correctAI(db,profile,null,false,"row",consent),{status:503});process.env.ESSAY_AI_PILOT_VALIDATED="true";
@@ -330,4 +330,43 @@ test("isolated AI pilot only permits exact personal student and synthetic attemp
   for(const key of Object.keys(process.env)){if(!(key in old))delete process.env[key];}
   Object.assign(process.env,old);
  }
+});
+
+test("automatic queue stores authorization with submission and survives refresh; no automatic grading without consent",async()=>{
+ const old={...process.env};
+ const keys=["ESSAY_AI_ENABLED","ESSAY_AI_PROVIDER","ESSAY_AI_LOCAL_VALIDATED","ESSAY_AI_LOCAL_MODEL","ESSAY_AI_LOCAL_URL"];
+ const fetchOld=global.fetch;
+ try{
+  Object.assign(process.env,{ESSAY_AI_ENABLED:"true",ESSAY_AI_PROVIDER:"local",ESSAY_AI_LOCAL_VALIDATED:"true",ESSAY_AI_LOCAL_MODEL:"synthetic",ESSAY_AI_LOCAL_URL:"http://127.0.0.1:1234/v1"});
+  let calls=0;
+  global.fetch=async url=>url.endsWith("/models")?{ok:true,json:async()=>({data:[{id:"synthetic"}]})}:{ok:true,json:async()=>({choices:[{message:{content:JSON.stringify({summary:"Synthetic practice",competencies:Array.from({length:5},()=>({score:120,comment:"Synthetic"}))})}}]})};
+  const {tick}=require("../src/services/EssayAutoWorker");
+  const no=fake(),n=await todayInput(no);
+  await svc.save(no,profile,null,false,{...n,submit:true});
+  assert.equal(await tick(no),false);assert.equal(no.rows[0].status,"PENDING");
+  const db=fake(),input=await todayInput(db);
+  await assert.rejects(()=>svc.save(db,profile,null,false,{...input,submit:true,autoCorrection:true,consent:false,provider:"local"}),{status:400});
+  assert.equal(db.rows[0].status,"DRAFT");
+  const result=await svc.save(db,profile,null,false,{...input,submit:true,autoCorrection:true,consent:true,provider:"local"});
+  assert.ok(result.item.aiNextAttemptAt);assert.equal(result.item.status,"PENDING");assert.equal(result.item.score,undefined);
+  assert.ok((await svc.read(db,profile,null,false,result.item.id)).item.aiConsentAt);
+  assert.equal(await tick(db),true);assert.equal(db.rows[0].status,"REVIEWED");assert.equal(db.rows[0].score,600);assert.equal(db.rows[0].aiNextAttemptAt,null);
+  assert.equal(await tick(db),false);
+  const oldPending=await svc.enqueue(no,profile,null,false,no.rows[0].id,{consent:true,provider:"local"});
+  assert.ok(oldPending.item.aiNextAttemptAt);
+  assert.equal(await tick(no),true);assert.equal(no.rows[0].status,"REVIEWED");
+ }finally{global.fetch=fetchOld;for(const k of keys){if(old[k]===undefined)delete process.env[k];else process.env[k]=old[k];}}
+});
+test("cloud auto queue rejects missing adult statement and common identifying text",async()=>{
+ const fs=require("node:fs"),os=require("node:os"),p=require("node:path"),dir=fs.mkdtempSync(p.join(os.tmpdir(),"essay-auto-cloud-"));
+ const env={ESSAY_AI_ENABLED:"true",ESSAY_AI_PROVIDER:"cloudflare",ESSAY_AI_CF_ACCOUNT_ID:"a".repeat(32),ESSAY_AI_CF_API_TOKEN:"synthetic",ESSAY_AI_CF_API_TOKEN_FILE:"",ESSAY_AI_CF_VALIDATED:"true",ESSAY_AI_CF_PRACTICE_ENABLED:"false",ESSAY_AI_CF_FREE_PLAN_CONFIRMED:"true",ESSAY_AI_CF_QUOTA_DIR:dir};
+ const old=Object.fromEntries(Object.keys(env).map(k=>[k,process.env[k]]));
+ try{
+  Object.assign(process.env,env);
+  const db=fake(),input=await todayInput(db),opts={...input,submit:true,autoCorrection:true,consent:true,cloudConsent:true,provider:"cloudflare"};
+  await assert.rejects(()=>svc.save(db,profile,null,false,opts),{status:400});assert.equal(db.rows[0].status,"DRAFT");
+  await assert.rejects(()=>svc.save(db,profile,null,false,{...opts,adultConfirmed:true,body:"email ficticio@example.invalid"}),{status:400});
+  const sent=await svc.save(db,profile,null,false,{...opts,adultConfirmed:true});
+  assert.equal(sent.item.aiConsentProvider,"cloudflare");assert.ok(sent.item.aiNextAttemptAt);
+ }finally{for(const[k,v]of Object.entries(old)){if(v===undefined)delete process.env[k];else process.env[k]=v;}fs.rmdirSync(dir);}
 });

@@ -11,6 +11,7 @@ function studentRouter(school){const r=express.Router();r.use(identity);
  r.get("/",wrap(req=>svc.list(db(),req.user,req.tenantCode,school,req.query)));
  r.get("/:id",wrap(req=>svc.read(db(),req.user,req.tenantCode,school,req.params.id)));
  r.post("/",limit,wrap(req=>svc.save(db(),req.user,req.tenantCode,school,req.body)));
+ r.post("/:id/queue",aiLimit,wrap(req=>svc.enqueue(db(),req.user,req.tenantCode,school,req.params.id,req.body)));
  r.post("/:id/correct",aiLimit,wrap(req=>svc.correctAI(db(),req.user,req.tenantCode,school,req.params.id,req.body)));
  return r;
 }

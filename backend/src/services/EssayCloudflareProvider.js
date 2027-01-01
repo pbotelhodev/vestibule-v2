@@ -38,8 +38,9 @@ function readToken(requireFile=false){
 function config({validationProbe=false}={}){
  const account=process.env.ESSAY_AI_CF_ACCOUNT_ID?.trim(),quotaDir=process.env.ESSAY_AI_CF_QUOTA_DIR;
  // A validation probe is exclusively invoked by the standalone synthetic QA script.
- // Production requires enablement and real-world approval; the probe must use a private file.
- if((!validationProbe&&(process.env.ESSAY_AI_ENABLED!=="true"||process.env.ESSAY_AI_PROVIDER!=="cloudflare"||process.env.ESSAY_AI_CF_VALIDATED!=="true"))||process.env.ESSAY_AI_CF_FREE_PLAN_CONFIRMED!=="true"||!/^[a-f0-9]{32}$/i.test(account||"")||!quotaDir||!path.isAbsolute(quotaDir))return null;
+ // Distinguish verified calibration from a technically tested, explicitly enabled practice-only service.
+ // Both routes require student authorization in EssayService; the probe must use a private file.
+ if((!validationProbe&&(process.env.ESSAY_AI_ENABLED!=="true"||process.env.ESSAY_AI_PROVIDER!=="cloudflare"||(process.env.ESSAY_AI_CF_VALIDATED!=="true"&&process.env.ESSAY_AI_CF_PRACTICE_ENABLED!=="true")))||process.env.ESSAY_AI_CF_FREE_PLAN_CONFIRMED!=="true"||!/^[a-f0-9]{32}$/i.test(account||"")||!quotaDir||!path.isAbsolute(quotaDir))return null;
  const token=readToken(validationProbe);if(!token)return null;
  const cap=Number(process.env.ESSAY_AI_CF_DAILY_NEURONS||8000);
  if(!Number.isSafeInteger(cap)||cap<1||cap>9000)return null;

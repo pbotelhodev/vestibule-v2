@@ -59,7 +59,7 @@ async function aiStatus(db,identity,tenant,school,essayId=null){
  return {...providerDisclosure(),aiConfigured:configured,aiAvailable:await providerAvailable()};
 }
 function pagination(q={}){const page=Math.max(1,Math.min(100000,parseInt(q.page,10)||1)),pageSize=[30,50,100].includes(Number(q.pageSize))?Number(q.pageSize):30;return {page,pageSize,skip:(page-1)*pageSize};}
-const summarySelect={id:true,themeId:true,themeTitle:true,status:true,score:true,reviewSource:true,submittedAt:true,reviewedAt:true,updatedAt:true,createdAt:true};
+const summarySelect={id:true,themeId:true,themeTitle:true,status:true,score:true,reviewSource:true,aiNextAttemptAt:true,submittedAt:true,reviewedAt:true,updatedAt:true,createdAt:true};
 const brazilDate=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"});
 function dayKey(date=new Date()){const parts=Object.fromEntries(brazilDate.formatToParts(date).map(p=>[p.type,p.value]));return [parts.year,parts.month,parts.day].join("-");}
 function digest(value){return createHash("sha256").update(value).digest("hex");}
@@ -119,6 +119,17 @@ async function read(db,identity,tenant,school,id){
  const today=await currentDaily(db,scope,dayKey());
  return {item:publicEssay(item),theme:themeFor(item.themeId),isToday:today.item?.id===item.id,criteria,...await aiStatus(db,identity,tenant,school,item.id)};
 }
+// Explicit per-essay authorization is persisted atomically with submission.
+const privateText=body=>/[\w.+-]+@[\w.-]+\.[a-z]{2,}|\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b|\b(?:\+55\s*)?\(?\d{2}\)?\s*9?\d{4}[-\s]?\d{4}\b/i.test(body);
+async function queueConsent(db,identity,tenant,school,item,input){
+ const features=await aiStatus(db,identity,tenant,school,item.id);
+ if(!features.aiConfigured||!features.aiProvider)throw fail("A avaliação por IA não está configurada.",503);
+ if(input?.consent!==true||input?.provider!==features.aiProvider)throw fail("Autorize a avaliação e confirme o provedor antes de enviar.",400);
+ if(features.aiProvider==="cloudflare"&&(input.cloudConsent!==true||input.adultConfirmed!==true))throw fail("A avaliação na nuvem exige autorização do estudante maior de idade.",400);
+ if(features.aiProvider==="cloudflare"&&privateText(item.body))throw fail("Remova e-mails, telefones ou documentos pessoais do texto antes de solicitar avaliação por IA.",400);
+ await studentScope(db,identity,tenant,school,school);
+ return {aiConsentAt:new Date(),aiConsentProvider:features.aiProvider,aiNextAttemptAt:new Date(),aiAttemptCount:0};
+}
 async function save(db,identity,tenant,school,input){
  const {clientKey,themeId,body,submit=false}=input||{};
  const theme=themeFor(themeId);
@@ -135,11 +146,22 @@ async function save(db,identity,tenant,school,input){
    if(submit&&current.body===body)return {item:publicEssay(current),isToday:true};
    throw fail("A redação enviada não pode ser alterada.",409);
   }
-  const values={body,status:submit?"PENDING":"DRAFT",submittedAt:submit?new Date():null};
+  const queue=submit&&input.autoCorrection===true?await queueConsent(tx,identity,tenant,school,{...current,body},input):{};
+  const values={body,status:submit?"PENDING":"DRAFT",submittedAt:submit?new Date():null,...queue};
   const changed=await tx.essaySubmission.updateMany({where:{...scope,id:current.id,status:"DRAFT",archivedAt:null},data:values});
   if(!changed.count)throw fail("A redação foi enviada em outra sessão.",409);
   return {item:publicEssay(await tx.essaySubmission.findUnique({where:{id:current.id}})),isToday:true};
  },{isolationLevel:"Serializable"}).catch(e=>{if(["P2002","P2034"].includes(e.code))throw fail("Atualize a página e tente novamente.",409);throw e;});
+}
+async function enqueue(db,identity,tenant,school,id,input){
+ const scope=await studentScope(db,identity,tenant,school,school);
+ const item=await db.essaySubmission.findFirst({where:{...scope,id,archivedAt:null}});
+ if(!item)throw fail("Redação não encontrada.",404);
+ if(item.status==="REVIEWED"||item.aiNextAttemptAt)return read(db,identity,tenant,school,id);
+ if(item.status!=="PENDING"&&!(item.status==="REVIEWING"&&item.updatedAt<new Date(Date.now()-120000)))throw fail("Envie a redação primeiro.",409);
+ const data=await queueConsent(db,identity,tenant,school,item,input);
+ await db.essaySubmission.updateMany({where:{...scope,id,status:item.status,updatedAt:item.updatedAt,archivedAt:null,aiNextAttemptAt:null},data:{...data,status:"PENDING"}});
+ return read(db,identity,tenant,school,id);
 }
 let activeLocalCorrections=0;
 async function localProvider(item,timeout=90000){
@@ -161,11 +183,12 @@ async function correctAI(db,identity,tenant,school,id,input,run=provider){
  const scope=await studentScope(db,identity,tenant,school,school);
  if(input?.consent!==true)throw fail("É necessário autorizar o processamento do texto para correção.");
  const pilot=pilotCloud(identity,tenant,school,id);
- if((cloud.config()||pilot)&&input?.cloudConsent!==true)throw fail("É necessário autorizar o envio do texto à Cloudflare para correção pedagógica.");
+ if((cloud.config()||pilot)&&(input?.cloudConsent!==true||input?.adultConfirmed!==true))throw fail("É necessário autorizar o envio do texto à Cloudflare para correção pedagógica.");
  if(pilot?run===provider&&!cloud.quotaAvailable(pilot):!aiReady()||run===provider&&!await providerAvailable())throw fail("A correção automática ainda não está disponível.",503);
  const item=await db.essaySubmission.findFirst({where:{...scope,id,archivedAt:null}});
  if(!item)throw fail("Redação não encontrada.",404);
  if(item.status==="REVIEWED")return {item:publicEssay(item)};
+ if((cloud.config()||pilot)&&privateText(item.body))throw fail("Remova informações pessoais do texto antes de solicitar avaliação.",400);
  if(item.status==="DRAFT")throw fail("Envie a redação primeiro.",409);
  // CPU-only hosting: keep the pending row retryable rather than starting simultaneous inference.
  if(activeLocalCorrections>=1)throw fail("A correção está ocupada. Sua redação permanece aguardando.",503);
@@ -175,7 +198,7 @@ async function correctAI(db,identity,tenant,school,id,input,run=provider){
  if(!claim.count)throw fail("A correção já está em andamento.",409);
  try{
   const result=pilot&&run===provider?normalizedFeedback(await cloud.run(pilot,messagesFor(item),feedbackFormat)):await run(item);
-  await db.essaySubmission.updateMany({where:{...scope,id,status:"REVIEWING",archivedAt:null},data:{...result,status:"REVIEWED",reviewSource:"AI",reviewedAt:new Date()}});
+  await db.essaySubmission.updateMany({where:{...scope,id,status:"REVIEWING",archivedAt:null},data:{...result,status:"REVIEWED",reviewSource:"AI",reviewedAt:new Date(),aiNextAttemptAt:null}});
  }catch(e){await db.essaySubmission.updateMany({where:{...scope,id,status:"REVIEWING",archivedAt:null},data:{status:"PENDING"}});throw fail("Não foi possível corrigir agora. A redação permanece na fila.",503);}
  return read(db,identity,tenant,school,id);
  }finally{activeLocalCorrections--;}
@@ -197,4 +220,4 @@ async function reviewManual(db,actor,id,input){
   return {item:publicEssay(await tx.essaySubmission.findUnique({where:{id}}))};
  },{isolationLevel:"Serializable"});
 }
-module.exports={dayKey,dailyKey,currentDaily,MAX_DAILY_ATTEMPTS,selectTheme,localAI,localAvailable,providerAvailable,providerDisclosure,pilotCloud,provider,list,read,save,correctAI,reviewList,reviewRead,reviewManual,normalizedFeedback,studentScope,aiReady,themes,criteria};
+module.exports={enqueue,privateText,dayKey,dailyKey,currentDaily,MAX_DAILY_ATTEMPTS,selectTheme,localAI,localAvailable,providerAvailable,providerDisclosure,pilotCloud,provider,list,read,save,correctAI,reviewList,reviewRead,reviewManual,normalizedFeedback,studentScope,aiReady,themes,criteria};

@@ -1007,6 +1007,10 @@ model EssaySubmission {
   reviewedBy String?
   submittedAt DateTime?
   reviewedAt DateTime?
+  aiConsentAt DateTime?
+  aiConsentProvider String?
+  aiNextAttemptAt DateTime?
+  aiAttemptCount Int @default(0)
   archivedAt DateTime?
   archivedBy String?
   archiveReason String?
@@ -1016,6 +1020,7 @@ model EssaySubmission {
   @@index([studentId, institutionId, updatedAt])
   @@index([institutionId, status, submittedAt])
   @@index([archivedAt, status, submittedAt])
+  @@index([aiNextAttemptAt, status])
 }
 
 model InstitutionClass {
