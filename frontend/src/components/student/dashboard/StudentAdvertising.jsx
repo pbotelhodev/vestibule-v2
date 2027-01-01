@@ -25,7 +25,8 @@ export default function StudentAdvertising({stretch = false}) {
 
   return (
     <article aria-label="Publicidade" className={`min-w-0 self-start ${stretch ? "xl:flex xl:h-full xl:flex-col xl:self-stretch" : ""}`}>
-      <div className={`@container relative aspect-video w-full overflow-hidden bg-slate-950 ring-1 ring-slate-900/10 ${stretch ? "rounded-xl xl:aspect-auto xl:min-h-[245px] xl:flex-1" : "rounded-2xl shadow-sm"}`}>
+      <div data-ad-frame className={`flex items-center justify-center overflow-hidden bg-slate-950 ring-1 ring-slate-900/10 ${stretch ? "rounded-xl xl:min-h-[245px] xl:flex-1 xl:[container-type:size]" : "rounded-2xl shadow-sm"}`}>
+        <div data-ad-creative className={`@container relative aspect-video w-full overflow-hidden ${stretch ? "xl:max-w-[calc(100cqh*16/9)]" : ""}`}>
         {creativeUrl ? (ad.mediaType.startsWith("video/") ? (
           <video
             key={ad.id}
@@ -55,6 +56,7 @@ export default function StudentAdvertising({stretch = false}) {
           </Link>
         )}
         <span className="pointer-events-none absolute right-2 top-2 rounded bg-black/65 px-2 py-1 text-[10px] font-medium text-white">Publicidade</span>
+        </div>
       </div>
     </article>
   );
