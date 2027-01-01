@@ -1,3 +1,4 @@
+import ActionSpinner from "../../../components/ui/ActionSpinner";
 import {useEffect,useState} from "react";
 import api from "../../../services/api";
 
@@ -12,7 +13,7 @@ export default function SubscriptionRenewal(){
   try{const {data}=await api.post("/checkout/asaas/orders/"+encodeURIComponent(recurring.id)+"/cancel");if(data?.id!==recurring.id||data.recurrenceStatus!=="CANCELED")throw new Error("Não foi possível confirmar o cancelamento.");setOrders(current=>current.map(order=>order.id===data.id?data:order));setNotice("Renovação automática cancelada. Seu acesso permanece até o fim do período pago.");}catch(error){setNotice(error.response?.data?.message||error.message||"Não foi possível cancelar a renovação.");}finally{setBusy(false);}
  }
  return <div className="mt-4 border-t border-slate-100 pt-3">
-  {recurring&&<div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-semibold text-slate-800">Renovação automática</p><p className="text-xs text-slate-500">Ativa · {recurring.paymentMethod==="card"?"Cartão de crédito":"Pix Automático"}</p></div><button type="button" onClick={cancel} disabled={busy} className="cursor-pointer text-xs font-semibold text-slate-600 hover:text-rose-700 hover:underline disabled:opacity-50">{busy?"Cancelando…":"Cancelar renovação"}</button></div>}
+  {recurring&&<div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-semibold text-slate-800">Renovação automática</p><p className="text-xs text-slate-500">Ativa · {recurring.paymentMethod==="card"?"Cartão de crédito":"Pix Automático"}</p></div><button type="button" onClick={cancel} disabled={busy} className="cursor-pointer text-xs font-semibold text-slate-600 hover:text-rose-700 hover:underline disabled:opacity-50">{busy?"Cancelando…":"Cancelar renovação"}{busy&&<ActionSpinner label="Enviando solicitação"/>}</button></div>}
   {notice&&<p role="status" className="mt-2 text-xs font-medium text-slate-600">{notice}</p>}
  </div>;
 }

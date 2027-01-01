@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { LoaderCircle } from 'lucide-react';
+import DataSkeleton from './DataSkeleton';
 
 export function InfinitePageSize({list}) {return <label className="inline-flex items-center gap-2 whitespace-nowrap text-xs font-medium text-slate-500">Mostrar <select aria-label="Registros por carregamento" className="min-h-9 cursor-pointer rounded-lg border border-slate-200 bg-white px-2 text-slate-700" value={list.pageSize} onChange={e=>list.setPageSize(e.target.value)}>{[30,50,100].map(size=><option key={size}>{size}</option>)}</select></label>;}
 
@@ -18,8 +18,9 @@ export default function InfiniteListFooter({ list, total = list.total, loaded = 
     <div className="flex flex-wrap items-center justify-between gap-3">
       <span role="status" aria-live="polite">{loaded} de {Number(total||0)} registros</span>
       <div className="flex flex-wrap items-center gap-2">{showPageSize&&<InfinitePageSize list={list}/>}
-      {(hasMore||list.loadingMore||list.moreError)&&<button type="button" className={buttonClass||'rounded-lg border border-slate-200 bg-white px-3 py-2 font-semibold text-slate-700 disabled:opacity-50'} disabled={list.loading||list.loadingMore} onClick={()=>list.moreError?list.retry():list.loadMore(total)}>{list.loadingMore?<span className="inline-flex items-center gap-2"><LoaderCircle className="size-4 animate-spin"/>Carregando...</span>:list.moreError?'Tentar novamente':'Carregar mais'}</button>}</div>
+      {(hasMore||list.loadingMore||list.moreError)&&<button type="button" className={buttonClass||'rounded-lg border border-slate-200 bg-white px-3 py-2 font-semibold text-slate-700 disabled:opacity-50'} disabled={list.loading||list.loadingMore} onClick={()=>list.moreError?list.retry():list.loadMore(total)}>{list.loadingMore?"Carregar mais":list.moreError?'Tentar novamente':'Carregar mais'}</button>}</div>
     </div>
+    {list.loadingMore&&<DataSkeleton compact count={2} label="Carregando mais registros"/>}
     {list.moreError&&<p role="alert" className="text-rose-700">{list.moreError}</p>}
     <div ref={sentinel} aria-hidden="true" className="h-px"/>
   </div>;

@@ -134,10 +134,11 @@ test("profile and logo uploads persist own account, prevent other access, respec
 test("refund evidence is readable only if attached to the actual request by its assigned support staff or admin",async t=>{
  const {store}=await workspace(t);
  const evidence=await store.write(dataUrl,{kind:"evidence",scope:"staff",ownerId:"sales-a",relatedId:"ticket-a"});
- const row={evidence:[{url:evidence.url}],ticket:{assigneeId:"sales-a"},previousReview:null};
+ const row={evidence:[{url:evidence.url}],ticket:{assigneeId:"sales-a",status:"IN_PROGRESS"},previousReview:null};
  const db={refundRequest:{findUnique:async()=>row}};
  assert.equal(await canReadMedia(db,staff("SALES","sales-a"),evidence.meta),true);
  assert.equal(await canReadMedia(db,staff("SALES","sales-b"),evidence.meta),false);
+ row.ticket.status="RESOLVED";assert.equal(await canReadMedia(db,staff("SALES","sales-a"),evidence.meta),false);row.ticket.status="IN_PROGRESS";
  assert.equal(await canReadMedia(db,staff("ADMIN","admin"),evidence.meta),true);
  assert.equal(await canReadMedia(db,student(),evidence.meta),false);
  row.previousReview={evidence:row.evidence};row.evidence=[];

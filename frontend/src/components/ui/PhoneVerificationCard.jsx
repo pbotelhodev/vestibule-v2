@@ -1,3 +1,4 @@
+import ActionSpinner from "./ActionSpinner";
 import {useEffect,useState} from "react";
 import {CheckCircle2,Phone,ShieldCheck} from "lucide-react";
 import personalApi from "../../services/api";
@@ -20,7 +21,7 @@ function OTPForm({api,endpoint,binding={},onProof,initialPhone="",disabled=false
  return <div className="space-y-3"><label className="block text-xs font-semibold text-slate-700">Telefone com DDD<input type="tel" autoComplete="tel" className={field} value={phone} onChange={e=>{setPhone(e.target.value);setChallenge(null);setCode("");setVerified(false);onProof(null);}} placeholder="(00) 00000-0000" disabled={busy||disabled}/></label>
  {challenge&&!verified&&<><p className="text-xs text-slate-500">Código enviado por SMS para {challenge.maskedPhone}. Expira em 5 minutos.</p><label className="block text-xs font-semibold text-slate-700">Código de 6 dígitos<input className={field} inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,""))} disabled={busy||disabled}/></label></>}
  {error&&<p role="alert" className="break-words rounded-xl bg-rose-50 p-3 text-xs text-rose-800">{error}</p>}
- {verified?<p role="status" className="flex items-center gap-2 text-sm font-semibold text-emerald-700"><CheckCircle2 size={16}/>Telefone confirmado</p>:<div className="flex flex-wrap gap-2">{challenge?<><button type="button" className={btn} disabled={busy||disabled||code.length!==6} onClick={verify}>{busy?"Verificando…":"Verificar código"}</button><button type="button" className={secondary} disabled={busy||disabled} onClick={send}>Reenviar SMS</button></>:<button type="button" className={btn} disabled={busy||disabled||phone.replace(/\D/g,"").length<10} onClick={send}>{busy?"Enviando…":"Enviar código por SMS"}</button>}</div>}</div>;
+ {verified?<p role="status" className="flex items-center gap-2 text-sm font-semibold text-emerald-700"><CheckCircle2 size={16}/>Telefone confirmado</p>:<div className="flex flex-wrap gap-2">{challenge?<><button type="button" className={btn} disabled={busy||disabled||code.length!==6} onClick={verify}>{busy?"Verificando…":"Verificar código"}{busy&&<ActionSpinner label="Enviando solicitação"/>}</button><button type="button" className={secondary} disabled={busy||disabled} onClick={send}>Reenviar SMS</button></>:<button type="button" className={btn} disabled={busy||disabled||phone.replace(/\D/g,"").length<10} onClick={send}>{busy?"Enviando…":"Enviar código por SMS"}{busy&&<ActionSpinner label="Enviando solicitação"/>}</button>}</div>}</div>;
 }
 export function SignupPhoneField({email,institutionCode="",onProof,disabled=false,existingIdentityHint=false}){
  const [available,setAvailable]=useState(null);

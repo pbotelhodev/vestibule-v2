@@ -119,3 +119,14 @@ test("ordinary close requires staff response, and legacy PATCH replies are appen
  assert.equal(legacy.state.rows[0].body,"Novo retorno.");
  assert.equal((await tickets.updateSupport(legacy.db,"agent","ticket",{status:"RESOLVED"},"SALES")).status,"RESOLVED");
 });
+
+
+test("institution portal ticket original is protected and staff must reply before closing",async()=>{
+ const {db,state}=fixture({source:"INSTITUTION_PORTAL"});
+ await assert.rejects(messages.listOwnMessages(db,"student","ticket"),{status:404});
+ await assert.rejects(tickets.updateSupport(db,"agent","ticket",{title:"Changed"},"SALES"),{status:409});
+ await assert.rejects(tickets.updateSupport(db,"agent","ticket",{status:"RESOLVED"},"SALES"),{status:409});
+ await messages.createStaffMessage(db,"agent","SALES","ticket",{body:"Retorno à instituição."});
+ assert.equal((await tickets.updateSupport(db,"agent","ticket",{status:"RESOLVED"},"SALES")).status,"RESOLVED");
+ assert.equal(state.rows[0].authorType,"STAFF");
+});

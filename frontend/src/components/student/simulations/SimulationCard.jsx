@@ -1,3 +1,5 @@
+import SimulationSourceCredit from "../../ui/SimulationSourceCredit";
+import {simulationDescriptionParts} from "../../../services/simulationSourceCredit";
 import {
   ArrowRight,
   Atom,
@@ -146,8 +148,10 @@ const themeByPlan = {
   },
 };
 
-const SimulationCard = ({ simulation, studentPlan, preview = false }) => {
+const SimulationCard = ({ simulation, studentPlan, preview = false, previewPresentation = null }) => {
   const navigate = useNavigate();
+  const presentation = preview ? previewPresentation : null;
+  const {description,credits}=simulationDescriptionParts(simulation);
 
   const studentPlanKey = studentPlan?.toLowerCase() || "free";
 
@@ -193,7 +197,7 @@ const SimulationCard = ({ simulation, studentPlan, preview = false }) => {
       label: upgradeNeeded ? `Plano ${requiredPlanLabel[requiredPlan]}` : simulation.monthlyBlocked ? "Limite mensal" : "Indisponível",
       Icon: Lock,
       badge: "bg-slate-100 text-slate-500 ring-slate-200",
-      buttonLabel: quotaBlocked ? "Obter tentativa extra" : "Bloqueado",
+      buttonLabel: quotaBlocked ? "Obter tentativa extra" : upgradeNeeded ? `Conhecer ${requiredPlanLabel[requiredPlan]}` : "Indisponível",
     },
   };
 
@@ -264,7 +268,7 @@ const SimulationCard = ({ simulation, studentPlan, preview = false }) => {
             >
               <currentStatus.Icon className="size-3.5 xl:size-3 2xl:size-3.5" />
 
-              {currentStatus.label}
+              {presentation?.statusLabel ?? currentStatus.label}
             </span>
           </div>
 
@@ -286,19 +290,18 @@ const SimulationCard = ({ simulation, studentPlan, preview = false }) => {
                     : currentTheme.subjectText,
                 ].join(" ")}
               >
-                {simulation.enemYear ? "ENEM "+simulation.enemYear+" · "+(subjectLabel[subject]||"Geral") : simulation.originCode
+                {presentation?.subjectLabel ?? (simulation.enemYear ? "ENEM "+simulation.enemYear+" · "+(subjectLabel[subject]||"Geral") : simulation.originCode
                   ? `${simulation.originCode.toUpperCase()} · ${subjectLabel[subject] || "Geral"}`
-                  : subjectLabel[subject] || "Geral"}
+                  : subjectLabel[subject] || "Geral")}
               </p>
             </div>
 
             <h3 className="mt-2 min-w-0 line-clamp-2 wrap-break-word text-[1.05rem] font-bold leading-snug text-slate-950 xl:text-[0.98rem] 2xl:text-lg">
-              {simulation.title}
+              {presentation?.title ?? simulation.title}
             </h3>
 
-            <p className="mt-2 line-clamp-2 text-sm leading-6 text-slate-500 xl:text-xs xl:leading-5 2xl:text-sm 2xl:leading-6">
-              {simulation.description}
-            </p>
+            {description&&<p className="mt-2 line-clamp-2 text-sm leading-6 text-slate-500 xl:text-xs xl:leading-5 2xl:text-sm 2xl:leading-6">{description}</p>}
+            <SimulationSourceCredit credits={credits} className="mt-2"/>
           </div>
         </div>
 
@@ -308,11 +311,11 @@ const SimulationCard = ({ simulation, studentPlan, preview = false }) => {
             {/* Quantidade de questões */}
             <div className="rounded-2xl border border-slate-200 bg-slate-50/70 px-3 py-3 transition-all duration-300 xl:px-2.5 xl:py-2.5 2xl:px-3 2xl:py-3">
               <p className="text-[0.67rem] font-bold text-slate-500 2xl:text-xs">
-                Questões
+                {quantQuestions===1?"Questão":"Questões"}
               </p>
 
               <p className="mt-1 text-base font-bold text-slate-950 xl:text-sm 2xl:text-base">
-                {quantQuestions}
+                {presentation?.questionText ?? quantQuestions}
               </p>
             </div>
 
@@ -323,7 +326,8 @@ const SimulationCard = ({ simulation, studentPlan, preview = false }) => {
               </p>
 
               <p className="mt-1 inline-flex flex-wrap items-baseline gap-x-1.5 text-base font-bold text-slate-950 xl:text-sm 2xl:text-base">
-                {duration.hours > 0 && <span>{duration.hours}h</span>}
+                {presentation?.timeText ?? <>
+                  {duration.hours > 0 && <span>{duration.hours}h</span>}
 
                 {(duration.minutes > 0 || duration.hours > 0) && (
                   <span>{duration.minutes}m</span>
@@ -333,6 +337,7 @@ const SimulationCard = ({ simulation, studentPlan, preview = false }) => {
                   (duration.hours === 0 && duration.minutes === 0)) && (
                   <span>{duration.seconds}s</span>
                 )}
+                </>}
               </p>
             </div>
           </div>
@@ -341,6 +346,7 @@ const SimulationCard = ({ simulation, studentPlan, preview = false }) => {
           {completed && simulation.monthlyBlocked && (
             <p className="mt-3 text-[11px] font-medium text-slate-500">Limite mensal atingido. Resultado disponível.</p>
           )}
+          {finalStatus === "locked" && <p className="mt-3 text-xs leading-5 text-slate-600">{upgradeNeeded?`Este simulado exige o plano ${requiredPlanLabel[requiredPlan]}.`:quotaBlocked?"Você atingiu seu limite mensal Free. Use uma tentativa extra ou aguarde a renovação.":"Este simulado não está liberado para esta conta no momento."}</p>}
           <div className={`mt-4 grid gap-2 ${canRetry ? "grid-cols-1 2xl:grid-cols-2" : "grid-cols-1"}`}>
           <button
             type="button"
@@ -353,7 +359,7 @@ const SimulationCard = ({ simulation, studentPlan, preview = false }) => {
                 : `${preview ? "text-white bg-teal-700 shadow-teal-700/25" : currentTheme.button} hover:-translate-y-0.5 hover:shadow-lg`,
             ].join(" ")}
           >
-            {upgradeNeeded ? (<><span className="group-hover:hidden group-focus-within:hidden">Bloqueado</span><span className="hidden group-hover:inline group-focus-within:inline">Adquirir plano {requiredPlanLabel[requiredPlan]}</span></>) : currentStatus.buttonLabel}
+            {currentStatus.buttonLabel}
 
             {(finalStatus !== "locked" || quotaBlocked) && (
               <ArrowRight className="size-4 transition group-hover:translate-x-0.5 xl:size-3.5 2xl:size-4" />

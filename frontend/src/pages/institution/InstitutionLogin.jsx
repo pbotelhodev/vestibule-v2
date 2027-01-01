@@ -1,3 +1,4 @@
+import Loading from "../../components/ui/Loading";
 import { createElement, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Building2, Eye, EyeOff, ShieldCheck, GraduationCap, Users, FileCheck2 } from "lucide-react";
@@ -17,6 +18,7 @@ export default function InstitutionLogin(){
     try{await institutionLogin({code:tenant?.code||code.trim(),email:email.trim().toLowerCase(),password});setPassword("");navigate("/instituicao",{replace:true});}
     catch(e){setError(institutionError(e));}finally{setBusy(false);}
   }
+  if(busy)return <Loading label="Entrando na instituição"/>;
   return <main className="min-h-dvh bg-white text-slate-950 lg:grid lg:grid-cols-[minmax(0,.95fr)_minmax(0,1.05fr)]">
     <aside className="relative isolate hidden overflow-hidden bg-[var(--inst-dark,#073D3B)] px-12 py-12 text-white lg:flex lg:flex-col xl:px-16 2xl:px-20">
       <BrandMotionLines dark className="-z-10"/>

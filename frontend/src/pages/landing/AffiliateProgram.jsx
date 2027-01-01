@@ -1,3 +1,4 @@
+import ActionSpinner from "../../components/ui/ActionSpinner";
 import { createElement,useState,useEffect } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft,ArrowRight,CheckCircle2,Copy,Link2,TicketPercent,Wallet,ShieldCheck } from "lucide-react";
@@ -64,7 +65,7 @@ export default function AffiliateProgram(){
             <Input label="Canal de divulgação" id="affiliate-channels" name="channels" required maxLength={500} value={form.channels} onChange={update} placeholder="@perfil ou endereço público"/>
             <label className="block text-sm font-semibold text-slate-800" htmlFor="affiliate-description">Conte um pouco sobre seu público (opcional)<textarea id="affiliate-description" name="description" value={form.description} onChange={update} maxLength={800} rows={3} className={field} placeholder="Temas, região e tipo de conteúdo"/></label>
             <div className="space-y-3 rounded-xl bg-slate-50 p-4 text-xs leading-5 text-slate-700"><label className="flex items-start gap-3"><input className="mt-0.5 size-4 shrink-0 accent-teal-700" type="checkbox" name="adult" required checked={form.adult} onChange={update}/>Confirmo que tenho 18 anos ou mais.</label><label className="flex items-start gap-3"><input className="mt-0.5 size-4 shrink-0 accent-teal-700" type="checkbox" name="termsAccepted" required checked={form.termsAccepted} onChange={update}/><span>Aceito os <Link to="/termos-e-privacidade" target="_blank" className="font-bold text-teal-800 underline">termos e a política de privacidade</Link>. Comprometo-me a divulgar de forma transparente, identificar conteúdo publicitário, não enviar mensagens indesejadas e não prometer resultados garantidos, respeitando dados pessoais e direitos de terceiros.</span></label></div>
-            <button disabled={busy||!form.adult||!form.termsAccepted} className={button+" w-full"}>{busy?"Enviando…":"Enviar inscrição"}<ArrowRight size={18}/></button>
+            <button disabled={busy||!form.adult||!form.termsAccepted} className={button+" w-full"}>{busy?"Enviando…":"Enviar inscrição"}<ArrowRight size={18}/>{busy&&<ActionSpinner label="Enviando solicitação"/>}</button>
             <p className="text-center text-xs leading-5 text-slate-500">Seu acesso será liberado somente após análise e aprovação da administração.</p>
           </form>:<form onSubmit={check} className="mt-6 space-y-4">
             {status&&<div role="status" className="rounded-2xl border border-teal-200 bg-teal-50 p-5"><CheckCircle2 className="text-teal-800" size={24}/><h3 className="mt-2 text-lg font-bold text-teal-900">{statusLabels[status]}</h3><p className="mt-2 text-sm leading-6 text-teal-800">{statusDescriptions[status]}</p></div>}

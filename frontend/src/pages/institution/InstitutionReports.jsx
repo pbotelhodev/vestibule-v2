@@ -1,4 +1,4 @@
-import BrandLoading from "../../components/ui/Loading";
+import DataSkeleton from "../../components/ui/DataSkeleton";
 import {useEffect,useState} from "react";
 import {Download,FileSpreadsheet,FileText,Filter,RefreshCw} from "lucide-react";
 import {institutionApi,institutionError} from "./institutionAuth";
@@ -23,7 +23,7 @@ export default function InstitutionReports(){
  const busy=loading||Boolean(exporting),students=(options?.students||[]).filter(s=>(!filters.classId||s.classIds?.includes(filters.classId))&&(!search||s.name.toLocaleLowerCase("pt-BR").includes(search.toLocaleLowerCase("pt-BR"))||s.id===filters.studentId));
  return <div className="space-y-5"><PageTitle title="Relatórios gerenciais" description="Analise o desempenho dos estudantes e exporte os resultados autorizados em PDF ou Excel."/>
  {error&&<div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">{error}{!options&&<button type="button" onClick={()=>setReload(n=>n+1)} className="shrink-0 font-semibold underline">Tentar novamente</button>}</div>}
- {!options&&!error?<section className={panel}><BrandLoading inline label="Carregando filtros..." /></section>:options&&<form className={panel} onSubmit={preview}>
+ {!options&&!error?<section className={panel}><DataSkeleton label="Carregando filtros..." /></section>:options&&<form className={panel} onSubmit={preview}>
  <h2 className="flex items-center gap-2 text-base font-bold text-slate-900"><Filter size={18} className="text-[var(--inst-primary)]"/> Definir relatório</h2><p className="mt-1 text-sm text-slate-500">Período de até 366 dias. Use filtros para selecionar um recorte específico.</p>
  <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
  <label className="text-sm font-semibold text-slate-700">Data inicial<input required type="date" max={filters.end} className={field} value={filters.start} onChange={e=>update("start",e.target.value)} disabled={busy}/></label>

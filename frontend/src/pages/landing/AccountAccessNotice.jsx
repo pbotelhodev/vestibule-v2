@@ -1,3 +1,4 @@
+import ActionSpinner from "../../components/ui/ActionSpinner";
 import { useState } from "react";
 import { ArrowLeft, CheckCircle2, Clock3, Headset, ShieldAlert } from "lucide-react";
 import { openAccountAccessTicket } from "../../services/authServices";
@@ -21,7 +22,7 @@ export default function AccountAccessNotice({access,onBack}){
     <label className="block text-sm font-semibold text-slate-700">Conte o que aconteceu<textarea required minLength={3} maxLength={2000} rows={4} value={description} onChange={e=>setDescription(e.target.value)} placeholder="Descreva o motivo pelo qual deseja solicitar a revisão do acesso." className="mt-2 w-full resize-y rounded-xl border border-slate-200 px-3 py-3 text-sm outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-100"/></label>
     <p className="text-xs text-slate-500">Não informe senhas, dados bancários ou outros dados sensíveis.</p>
     {error&&<p role="alert" className="text-sm font-semibold text-rose-700">{error}</p>}
-    <button type="submit" disabled={busy||description.trim().length<3} className="flex min-h-11 w-full cursor-pointer items-center justify-center rounded-xl bg-[#087E76] px-4 text-sm font-bold text-white hover:bg-[#076961] disabled:cursor-not-allowed disabled:opacity-50">{busy?"Enviando…":"Enviar chamado"}</button></form>:<button type="button" onClick={()=>setOpening(true)} className="mt-5 flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#087E76] px-4 text-sm font-bold text-white hover:bg-[#076961]"><Headset className="size-4"/> Abrir chamado</button>}
+    <button type="submit" disabled={busy||description.trim().length<3} className="flex min-h-11 w-full cursor-pointer items-center justify-center rounded-xl bg-[#087E76] px-4 text-sm font-bold text-white hover:bg-[#076961] disabled:cursor-not-allowed disabled:opacity-50">{busy?"Enviando…":"Enviar chamado"}{busy&&<ActionSpinner label="Enviando solicitação"/>}</button></form>:<button type="button" onClick={()=>setOpening(true)} className="mt-5 flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#087E76] px-4 text-sm font-bold text-white hover:bg-[#076961]"><Headset className="size-4"/> Abrir chamado</button>}
     <button type="button" disabled={busy} onClick={onBack} className="mt-4 flex min-h-9 w-full items-center justify-center gap-2 text-sm font-semibold text-teal-800 hover:underline disabled:opacity-50"><ArrowLeft className="size-4"/> Voltar ao login</button>
   </section>;
 }

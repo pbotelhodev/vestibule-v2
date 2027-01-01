@@ -50,11 +50,23 @@ app.use((req,res,next)=>{if(req.tenantCode&&/^\/api\/staff(?:-auth)?(?:\/|$)/.te
 
 // Authenticate before the larger, route-specific evidence JSON parser.
 app.post("/api/staff/support/:id/refund/submit",require("./middlewares/staffIdentity").staffIdentity,require("./middlewares/staffIdentity").requireStaffRole("ADMIN","SALES"),express.json({limit:"4mb"}));
+// Ticket evidence: authenticate before larger JSON parsing, then ownership/assignment is checked by the service.
+const supportStudentAuth=require("./middlewares/attemptIdentity");
+const supportStaffIdentity=require("./middlewares/staffIdentity");
+const supportEvidenceLimit=require("express-rate-limit").rateLimit({windowMs:15*60*1000,limit:120,keyGenerator:req=>req.staff?.studentId?"staff:"+req.staff.studentId:req.member?.id?"institution:"+req.member.id:"student:"+req.user.id,standardHeaders:"draft-7",legacyHeaders:false,message:{message:"Muitos envios. Aguarde alguns minutos."}});
+for(const suffix of ["","/refund","/refund/:id/contest","/:id/messages"]){
+ app.post("/api/student/support"+suffix,supportStudentAuth,supportEvidenceLimit,express.json({limit:"4mb",strict:true}));
+}
+for(const suffix of ["","/:id/messages"]){
+ app.post("/api/student/school/support"+suffix,supportStudentAuth,supportEvidenceLimit,express.json({limit:"4mb",strict:true}));
+ app.post("/api/staff/support"+suffix,supportStaffIdentity.staffIdentity,supportStaffIdentity.requireStaffRole("ADMIN","SALES"),supportEvidenceLimit,express.json({limit:"4mb",strict:true}));
+}
 // Reference images are tightly bounded and require staff authorization before larger parsing.
 app.post("/api/staff/simulations",require("./middlewares/staffIdentity").staffIdentity,require("./middlewares/staffIdentity").requireStaffRole("ADMIN","CONTENT"),express.json({limit:"6mb"}));
 app.patch("/api/staff/simulations/:id",require("./middlewares/staffIdentity").staffIdentity,require("./middlewares/staffIdentity").requireStaffRole("ADMIN","CONTENT"),express.json({limit:"6mb"}));
 const {createMediaRouter}=require("./routes/MediaRoute");
 const {institutionIdentity,requireInstitutionRole}=require("./middlewares/institutionIdentity");
+for(const suffix of ["","/:id/messages"]){app.post("/api/institution/support"+suffix,institutionIdentity,requireInstitutionRole("ADMIN","MANAGER","TEACHER"),supportEvidenceLimit,express.json({limit:"4mb",strict:true}));}
 // Media storage authenticates before its larger upload body parser.
 app.use("/api/student/media",createMediaRouter("student"));
 app.use("/api/staff/media",createMediaRouter("staff"));
@@ -72,6 +84,7 @@ app.use("/api/institution/address",institutionIdentity,createProfileAddressRoute
 app.use("/api/institution-auth",require("./routes/InstitutionAuthRoute"));
 app.use("/api/institution/unlink-requests",institutionIdentity,require("./routes/InstitutionUnlinkRequestsRoute"));
 app.use("/api/institution/reports",institutionIdentity,require("./routes/InstitutionReportsRoute"));
+app.use("/api/institution/support",require("./routes/InstitutionSupportRoute"));
 app.use("/api/institution",institutionIdentity,require("./routes/InstitutionPeopleRoute"),require("./routes/InstitutionSimulationRoute"),require("./routes/InstitutionBrandingRoute"),require("./routes/InstitutionAccountRoute"),require("./routes/InstitutionDiagnosticsRoute"));
 const phoneRoutes=require("./routes/PhoneVerificationRoute");
 app.use("/api/auth/phone/signup",phoneRoutes.signup);
@@ -84,6 +97,7 @@ app.use("/api/auth", require("./routes/AuthRoute"));
 app.use("/api/student/essays",require("./routes/EssayRoute").student);
 app.use("/api/student/school/essays",require("./routes/EssayRoute").school);
 app.use("/api/institution/essays",require("./routes/EssayRoute").staff);
+app.use("/api/student/school/support",require("./routes/SchoolStudentSupportRoute"));
 app.use("/api/student/school",require("./routes/SchoolStudentRoute"));
 app.use("/api/school-student/unlink-requests",require("./routes/SchoolStudentUnlinkRoute"));
 app.use("/api/student/email-change",require("./routes/EmailChangeRoute").student);
@@ -116,6 +130,7 @@ app.use("/api/staff",
   advertisingRoutes.staff,
   require("./routes/StaffFinanceRoute"),
   require("./routes/StaffSimulationRoute"),
+  require("./routes/StaffEssayRoute"),
   require("./routes/EmailChangeRoute").staff,
   require("./routes/AttemptRemovalRoute").staff
 );
@@ -153,6 +168,12 @@ app.use("/api/simulations", simulationRoutes);
 app.use("/api/simulations/:publicId/attempts", attemptRoutes);
 
 /* Capacidades públicas: apenas estados de disponibilidade, nunca credenciais. */
+app.get("/api/public/catalog-summary", async (req, res, next) => {
+  try {
+    res.set("Cache-Control", "no-store");
+    res.json(await require("./services/PublicCatalogService").getPublicCatalogSummary());
+  } catch (error) { next(error); }
+});
 app.get("/api/public/features", (req, res) => {
   res.set("Cache-Control", "no-store");
   res.json({ essayAiAvailable: require("./services/EssayService").aiReady() });

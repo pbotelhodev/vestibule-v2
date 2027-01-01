@@ -125,3 +125,27 @@ test("ticket protocol can be found with hash prefix or complete UUID without cha
  await service.listSupport(db,{search:"nome do aluno"},"ADMIN","actor");
  assert.equal(where.OR.some(x=>x.id),false);
 });
+
+
+test("essay support category filters legacy aliases without widening commercial scope",async()=>{
+ const {canonicalSupportTitle}=require("../src/services/supportCategories");
+ assert.equal(canonicalSupportTitle(" REDACAO  E  REVISAO "),"Redação e revisão");
+ assert.equal(canonicalSupportTitle("Redação"),"Redação e revisão");
+ assert.equal(canonicalSupportTitle("Outros"),"Outros");
+ let lookup;
+ const db={supportTicket:{findMany:async q=>{lookup=q;return [];},count:async()=>0}};
+ await service.listSupport(db,{category:"REDACAO",status:"OPEN",search:"assunto",page:2,pageSize:30},"SALES","agent");
+ assert.equal(lookup.where.status,"OPEN");
+ assert.ok(lookup.where.title.in.includes("Redação e revisão"));
+ assert.ok(lookup.where.title.in.includes("Redacao"));
+ assert.equal(lookup.where.title.mode,"insensitive");
+ assert.equal(lookup.skip,30);
+ assert.ok(lookup.where.AND[0].OR.some(q=>q.assigneeId==="agent"));
+ assert.ok(lookup.where.OR.some(q=>q.description?.contains==="assunto"));
+ await assert.rejects(service.listSupport(db,{category:"ANY"},"SALES","agent"),{status:400});
+ await assert.rejects(service.listSupport(db,{category:"REDACAO"},"CONTENT","agent"),{status:403});
+ let saved;
+ const create=dbTx({student:{findFirst:async()=>subject},supportTicket:{create:async q=>{saved=q.data;return {...saved,id:"t-essay"};}},staffAudit:{create:async()=>{}}});
+ await service.createSupport(create,"agent",{subjectId:"student-1",title:"REDACAO",description:"Dúvida sobre a correção"},"SALES");
+ assert.equal(saved.title,"Redação e revisão");
+});

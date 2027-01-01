@@ -87,7 +87,7 @@ function calculateRanking(students, attempts, studentId, avatarOwnerId) {
   const mine = ranking.find((r) => r.isCurrentStudent);
   const top = ranking.slice(0, 100);
   if (mine && !top.includes(mine)) top.push(mine);
-  return { ranking: top, myRank: mine?.rank ?? null };
+  return { ranking: top, myRank: mine?.rank ?? null, participantCount:ranking.length };
 }
 
 // Staff-audited QA identities and synthetic attempts remain available in their
@@ -189,9 +189,10 @@ const getStudentRanking = async (db, student, now = new Date(), query = {}) => {
   const paged=query.pageSize!=null;
   return {
     ...current,
+    eligibility:qa.students.includes(student.id)?"test_account":"eligible",
     ...(paged?{ranking:current.ranking.slice((page-1)*pageSize,page*pageSize),total:current.ranking.length,page,pageSize,myEntry:current.ranking.find(row=>row.isCurrentStudent)||null}:{}),
     bestRank:
-      effectivePlan(student) === "premium"
+      effectivePlan(student,now) === "premium"
         ? await bestHistoricalRank(db, student.id, now, current.myRank, qa)
         : null,
     period: {

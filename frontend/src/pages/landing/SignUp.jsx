@@ -1,7 +1,7 @@
 import {useInstitutionTenant} from "../institution/institutionTenantContext";
 /* eslint-disable react-hooks/exhaustive-deps */
 /* Imports Tools */
-import { ArrowLeft, ArrowRight, Eye, EyeOff } from "lucide-react";
+import { ArrowLeft, ArrowRight, Eye, EyeOff, LoaderCircle } from "lucide-react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useEffect, useState } from "react";
 
@@ -10,7 +10,6 @@ import {SignupPhoneField} from "../../components/ui/PhoneVerificationCard";
 import Logo from "../../components/ui/Logo";
 import GoogleSignIn from "./GoogleSignIn";
 import {googleSchoolPath} from "../../services/googleFlow";
-import Loading from "../../components/ui/Loading";
 import Alert from "../../components/ui/Alert";
 
 /* import services */
@@ -86,7 +85,6 @@ const RegisterPage = () => {
 
   return (
     <main className="min-h-dvh bg-white text-slate-950 lg:grid lg:grid-cols-[minmax(0,.95fr)_minmax(0,1.05fr)]">
-      {loading && <Loading/>}
       {alertData && <Alert data={alertData} onClose={()=>setAlertData(null)}/>}
       <aside className="relative isolate hidden min-w-0 overflow-hidden bg-[var(--inst-dark,#073D3B)] px-10 py-10 text-white lg:flex lg:flex-col xl:px-16 xl:py-14 2xl:px-20">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
@@ -154,7 +152,7 @@ const RegisterPage = () => {
               <label className="flex cursor-pointer items-start gap-3 text-sm leading-6 text-slate-600" htmlFor="signup-legal"><input id="signup-legal" type="checkbox" required checked={acceptedTerms} onChange={e=>setAcceptedTerms(e.target.checked)} className="mt-1 size-4 shrink-0 accent-teal-700"/><span>Li e aceito os <a href={tenant?mainSiteUrl("/termos-e-privacidade#termos"):"/termos-e-privacidade#termos"} target="_blank" rel="noopener noreferrer" className="font-bold text-teal-800 underline underline-offset-2">Termos de uso</a> e confirmo a leitura da <a href={tenant?mainSiteUrl("/termos-e-privacidade#privacidade"):"/termos-e-privacidade#privacidade"} target="_blank" rel="noopener noreferrer" className="font-bold text-teal-800 underline underline-offset-2">Política de privacidade</a>.</span></label>
             </div>
             <SignupPhoneField email={dataUser.email} institutionCode={institutionCode} onProof={setPhoneProof} disabled={loading} existingIdentityHint/>
-            <button type="submit" disabled={loading||!acceptedTerms} className="mt-1 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--inst-primary,#087E76)] px-4 text-[15px] font-bold text-white transition hover:bg-[var(--inst-muted,#076961)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-wait disabled:opacity-70 sm:col-span-2">{loading?"Criando conta...":"Criar conta"}<ArrowRight className="size-4"/></button>
+            <button type="submit" disabled={loading||!acceptedTerms} className="mt-1 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--inst-primary,#087E76)] px-4 text-[15px] font-bold text-white transition hover:bg-[var(--inst-muted,#076961)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-wait disabled:opacity-70 sm:col-span-2">{loading?"Criando conta...":"Criar conta"}{loading?<LoaderCircle className="size-4 motion-safe:animate-spin" aria-hidden="true"/>:<ArrowRight className="size-4"/>}</button>
           </form>
           {tenant?<a href={mainSiteUrl(googleSchoolPath(tenant.code,"signup"))} className="mt-4 flex min-h-12 w-full items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">Cadastrar com Google</a>:<GoogleSignIn mode="signup" returnTo={checkoutReturn || location.state?.from}/>}
           <p className="mt-6 text-center text-sm text-slate-500">Já tem uma conta?{" "}<Link to={checkoutAuthPath("login", checkoutReturn)} state={{ from: checkoutReturn }} className="font-bold text-teal-800 hover:underline">Entrar</Link></p>

@@ -1,3 +1,5 @@
+import BrandLoading from "../../components/ui/Loading";
+import ActionSpinner from "../../components/ui/ActionSpinner";
 import { useRef, useState } from "react";
 import { ArrowRight, Eye, EyeOff, LockKeyhole } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -44,6 +46,7 @@ export default function CheckoutAccount({onAuthenticated}) {
     finally{setData(previous=>({...previous,password:"",confirmePass:""}));setBusy(false);guard.current=false;}
   }
   const alert=error&&<p role="alert" className="rounded-lg border border-rose-100 bg-rose-50 px-3 py-2 text-sm text-rose-800 sm:col-span-2">{error}</p>;
+  if(busy&&!register)return <BrandLoading label="Entrando"/>;
   if(access)return <div className="mt-4"><AccountAccessNotice access={access} onBack={()=>reset("login")}/></div>;
   if(choices)return <div className="mt-4 space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
     <h3 className="font-bold text-[#102b3b]">Crie sua conta Vestibule</h3>
@@ -70,7 +73,7 @@ export default function CheckoutAccount({onAuthenticated}) {
       {register&&<SignupPhoneField email={data.email} onProof={setPhoneProof} disabled={busy}/>}
       {notice&&<p role="status" className="rounded-lg bg-teal-50 px-3 py-2 text-sm text-teal-800 sm:col-span-2">{notice}</p>}
       {alert}
-      <button type="submit" disabled={busy||(register&&!terms)} className={action+(register?" sm:col-span-2":"")}>{busy?"Aguarde...":register?"Criar conta e continuar":"Entrar e continuar"}<ArrowRight className="size-4"/></button>
+      <button type="submit" disabled={busy||(register&&!terms)} className={action+(register?" sm:col-span-2":"")}>{busy?"Aguarde...":register?"Criar conta e continuar":"Entrar e continuar"}{busy&&register?<ActionSpinner label="Criando conta"/>:<ArrowRight className="size-4"/>}</button>
     </form>
     <p className="mt-3 flex items-center gap-1.5 text-xs text-slate-500"><LockKeyhole className="size-3.5 shrink-0"/> Nenhuma cobrança é feita ao entrar ou criar uma conta.</p>
   </div>;

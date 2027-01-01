@@ -38,14 +38,14 @@ export function EnterpriseHeroVisual(){
         </div>
       </div>
     </div>
-    <figcaption className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-slate-500"><span>Veja como a sua instituição pode trabalhar com o Vestibule.</span><span className="text-[10px] text-slate-500">Interface real · dados demonstrativos</span></figcaption>
+    <figcaption className="mt-3 text-center text-[10px] text-slate-500">Demonstração</figcaption>
   </figure>;
 }
 
 export function EnterpriseRoleVisual({role}){
   return <figure className="mx-auto min-w-0 w-full max-w-[290px] sm:max-w-[420px] lg:max-w-none">
     <BrowserFrame role={role}/>
-    <figcaption className="mt-3 text-center text-xs leading-5 text-slate-500">Interface real do Vestibule · dados demonstrativos. Módulos e identidade variam conforme a instituição.</figcaption>
+    <figcaption className="mt-3 text-center text-xs leading-5 text-slate-500">Demonstração</figcaption>
   </figure>;
 }
 
@@ -68,7 +68,7 @@ export function EnterpriseBrandPreview(){
           {Object.entries(palettes).map(([key,p])=><button key={key} type="button" aria-label={p.label} aria-pressed={key===color} title={p.label} onClick={()=>setColor(key)} className="relative grid size-7 shrink-0 cursor-pointer place-items-center rounded-full border-2 border-white outline-1 outline-offset-1 transition hover:scale-110 focus-visible:outline-2 motion-reduce:transition-none" style={{backgroundColor:p.accent??p.primary,outlineColor:key===color?p.dark:"transparent"}}>{key===color&&<span aria-hidden="true" className="size-2 rounded-full" style={{backgroundColor:p.accentFg??"#FFFFFF"}}/>}</button>)}
         </div>
       </div>
-      <p className="mt-4 text-center text-[10px] leading-4 text-slate-500">Prévia de personalização. Nenhuma alteração é salva.</p>
+
     </div>
   </div>;
 }

@@ -5,6 +5,7 @@ const {requestInstitutionWithin}=require("./InstitutionMembershipService");
 const {reasonText}=require("./accountStatusReasons");
 const bcrypt=require("bcrypt");
 const {rolesOf,hasStaffRole,operationRole}=require("./staffRoles");
+const {promoSuffix,couponBase,promoCodeAvailable}=require("./PromoCodePolicy");
 const staffRoles=["ADMIN","SALES","AFFILIATE","CONTENT"];
 const collaboratorsRoles=staffRoles.filter(r=>r!=="ADMIN");
 const earnsCommission=roles=>roles.includes("AFFILIATE");
@@ -70,28 +71,21 @@ function customPromoCode(value){
   if(!/^[A-Z0-9_-]{1,64}$/.test(code))throw fail("Código de cupom inválido.");
   return code;
 }
-function commissionSuffix(bps){
-  const whole=Math.floor(bps/100), fractional=String(bps%100).padStart(2,"0").replace(/0+$/,"");
-  return fractional?whole+"P"+fractional:String(whole);
-}
 function collisionSuffix(index){
   let value=index,out="";
   while(value>0){value--;out=String.fromCharCode(65+value%26)+out;value=Math.floor(value/26);}
   return out;
 }
-async function availablePromoCode(tx,rawCode,username,bps,studentId){
-  const canUse=async code=>{
-    const owner=await tx.staffAccess.findUnique({where:{promoCode:code},select:{studentId:true}});
-    return !owner||owner.studentId===studentId;
-  };
+async function availablePromoCode(tx,rawCode,username,studentId){
+  const canUse=code=>promoCodeAvailable(tx,code,studentId);
   if(rawCode!=null&&!(typeof rawCode==="string"&&rawCode.trim()==="")){
     const code=customPromoCode(rawCode);
     if(!await canUse(code))throw fail("Código já utilizado. Escolha outro ou deixe em branco para gerar automaticamente.",409);
     return code;
   }
   if(!username)throw fail("Defina um usuário antes de gerar o cupom.");
-  const base=username.toUpperCase().replace(/[^A-Z0-9]/g,"")||"COLAB";
-  const suffix=commissionSuffix(bps);
+  const base=couponBase(username);
+  const suffix=promoSuffix;
   for(let index=0;index<=702;index++){
     const extra=collisionSuffix(index);
     const candidate=base.slice(0,64-extra.length-suffix.length)+extra+suffix;
@@ -432,7 +426,7 @@ async function grantCollaborator(db,actor,input){
     if(student.id===actor||existing)throw fail("Conta já possui acesso de colaborador.",409);
     const linked=await tx.staffAccess.findUnique({where:{linkedStudentId:student.id},select:{studentId:true,removedAt:true}});
     if(linked)throw fail(linked.removedAt?"Este aluno já está vinculado a um colaborador na lixeira. Restaure ou remova o vínculo existente.":"Este aluno já está vinculado a outro colaborador.",409);
-    const promoCode=hasCoupon?await availablePromoCode(tx,body.promoCode,username,commissionBps,student.id):null;
+    const promoCode=hasCoupon?await availablePromoCode(tx,body.promoCode,username,student.id):null;
     const item=await tx.staffAccess.create({data:{studentId:student.id,role,roles,active:true,username,passwordHash,promoCode,commissionBps},select:collaboratorSelect});
     await audit(tx,actor,"GRANT_STAFF","STAFF",student.id,{role,roles,username,promoCode,commissionBps});
     return publicCollaborator(item);
@@ -492,7 +486,7 @@ async function updateCollaborator(db,actor,id,input){
       else if(!earnsCommission(prevRoles))data.commissionBps=0;
       if(Object.hasOwn(body,"promoCode")||!prev.promoCode){
         if(Object.hasOwn(body,"promoCode")&&body.promoCode===null)throw fail("Informe um código ou deixe em branco para geração automática.");
-        data.promoCode=await availablePromoCode(tx,body.promoCode,data.username??prev.username,data.commissionBps??prev.commissionBps??0,id);
+        data.promoCode=await availablePromoCode(tx,body.promoCode,data.username??prev.username,id);
       }
     }else{
       if((body.promoCode!=null&&body.promoCode!=="")||(body.commissionBps!=null&&body.commissionBps!==0))throw fail("Código e comissão são exclusivos de divulgadores.");

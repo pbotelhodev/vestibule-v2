@@ -1,0 +1,51 @@
+/* A single clipped title line; each 2-second slot exits before the next enters. */
+.hero-exam-title {
+  position:relative;
+  display:block;
+  width:100%;
+  min-width:0;
+  height:1.45em;
+  overflow:hidden;
+  line-height:1.45;
+}
+.hero-exam-title-slide {
+  position:absolute;
+  inset:0;
+  display:block;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  opacity:0;
+  transform:translateY(100%);
+  animation:hero-exam-name-slot 16s linear infinite;
+  animation-delay:calc(var(--exam-index) * 2s);
+}
+.hero-exam-title-paused .hero-exam-title-slide { animation-play-state:paused; }
+@keyframes hero-exam-name-slot {
+  0% { opacity:0; transform:translateY(100%); }
+  1.5%, 10.5% { opacity:1; transform:translateY(0); }
+  12.5% { opacity:0; transform:translateY(-100%); }
+  12.501%, 100% { opacity:0; transform:translateY(100%); }
+}
+.hero-exam-motion-button {
+  width:28px;
+  height:24px;
+  display:grid;
+  place-items:center;
+  border:0;
+  border-radius:8px;
+  background:transparent;
+  color:inherit;
+  cursor:pointer;
+  transition:background-color .15s ease;
+}
+.hero-exam-motion-button:hover,.hero-exam-motion-button:focus-visible {
+  background:rgba(255,255,255,.14);
+  outline:2px solid currentColor;
+  outline-offset:0;
+}
+@media(prefers-reduced-motion:reduce) {
+  .hero-exam-title-slide { display:none; animation:none; opacity:1; transform:none; }
+  .hero-exam-title-slide:nth-child(2) { display:block; }
+  .hero-exam-motion-button { display:none; }
+}

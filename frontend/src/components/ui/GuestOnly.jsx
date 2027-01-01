@@ -13,12 +13,13 @@ import { checkoutReturnFrom, postAuthDestination } from "../../services/checkout
 export default function GuestOnly() {
   const location = useLocation();
   const handoff=Boolean(currentTenantCode()&&/^#conta:[a-f0-9]{64}$/.test(location.hash));
-  const [status, setStatus] = useState(() => handoff?"guest":getSessionToken() ? "checking" : "guest");
+  const googleRedirect=Boolean(!currentTenantCode()&&location.pathname==="/login"&&(hasGoogleCallback(location.search)||googleSchoolEntry(location.search)));
+  const [status, setStatus] = useState(() => (handoff||googleRedirect)?"guest":getSessionToken() ? "checking" : "guest");
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     let active = true;
-    if(handoff)return;
+    if(handoff||googleRedirect)return;
     if (!getSessionToken()) {
       queueMicrotask(()=>{if(active)setStatus("guest");});
       return()=>{active=false;};
@@ -35,9 +36,9 @@ export default function GuestOnly() {
       } else setStatus("error");
     });
     return () => { active = false; };
-  }, [retry, location.key, handoff]);
+  }, [retry, location.key, handoff, googleRedirect]);
 
-  if(!currentTenantCode()&&location.pathname==="/login"&&(hasGoogleCallback(location.search)||googleSchoolEntry(location.search)))return <Outlet/>;
+  if(googleRedirect)return <Outlet/>;
   if (status === "checking") return <Loading/>;
   if (status === "verified") return <Navigate replace to={currentTenantCode()?"/aluno":postAuthDestination(checkoutReturnFrom(location) || location.state?.from)}/>;
   if (status === "error") return <main className="grid min-h-dvh place-items-center bg-[#f7faf9] p-5"><div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm"><h1 className="text-lg font-bold text-[#102b3b]">Não foi possível verificar sua sessão</h1><p className="mt-2 text-sm text-slate-600">Confira a conexão e tente novamente. Sua sessão não foi encerrada.</p><button type="button" onClick={()=>setRetry(value=>value+1)} className="mt-5 rounded-xl bg-[#087E76] px-4 py-3 text-sm font-bold text-white hover:bg-teal-800">Tentar novamente</button></div></main>;

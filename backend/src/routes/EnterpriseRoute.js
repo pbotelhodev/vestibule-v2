@@ -1,6 +1,10 @@
 const router=require("express").Router();
 const {rateLimit}=require("express-rate-limit");
 const {createLead}=require("../services/EnterpriseLeadService");
+// Public offering gate only: existing institutional contracts and staff management remain unchanged.
+function validatePublicOffer(body,available=()=>require("../services/EssayService").aiReady()){
+ if(Array.isArray(body?.moduleIds)&&body.moduleIds.includes("redacao_ia")&&!available())throw Object.assign(new Error("A proposta atual oferece redação com avaliação da equipe pedagógica. Selecione essa modalidade para continuar."),{status:400});
+}
 
 const leadLimit=rateLimit({
   windowMs:15*60*1000,limit:8,standardHeaders:"draft-7",legacyHeaders:false,
@@ -13,6 +17,7 @@ router.get("/cep/:cep",cepLimit,async(req,res,next)=>{res.set("Cache-Control","n
 router.post("/lead",leadLimit,async(req,res,next)=>{
   res.set("Cache-Control","no-store");
   try {
+    validatePublicOffer(req.body);
     res.status(201).json(await createLead(require("../db/prisma"),req.body));
   } catch(error) {
     if(error.status===400) return res.status(400).json({error:error.message,message:error.message});
@@ -21,3 +26,4 @@ router.post("/lead",leadLimit,async(req,res,next)=>{
 });
 
 module.exports=router;
+module.exports.validatePublicOffer=validatePublicOffer;

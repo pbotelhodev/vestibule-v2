@@ -1,3 +1,4 @@
+import ContextSupportLink from "../../../components/ui/ContextSupportLink";
 import api from "../../../services/api";
 import { useInfiniteList } from "../../../services/useInfiniteList";
 import InfiniteListFooter from "../../../components/ui/InfiniteListFooter";
@@ -37,8 +38,9 @@ export default function StudentRanking() {
     pro: "1 mês de Premium grátis",
     premium: "mais 1 mês de Premium grátis",
   }[plan];
-  const list=useInfiniteList({api,path:student?.id?'/student/ranking':null,errorText:()=>"Não foi possível consultar o ranking.",rowKeys:['ranking']});
+  const list=useInfiniteList({api,path:student?.id?'/student/ranking':null,identityKey:JSON.stringify([student?.id,plan]),errorText:()=>"Não foi possível consultar o ranking.",rowKeys:['ranking']});
   const {data,error,retry}=list;
+  const testAccount=data?.eligibility==="test_account";
   const ranking=Array.isArray(data?.ranking)?data.ranking:[];
   const myEntry=data?.myEntry||ranking.find(entry=>entry.isCurrentStudent);
   const rank = typeof data?.myRank === "object" ? data?.myRank?.rank : data?.myRank;
@@ -51,29 +53,29 @@ export default function StudentRanking() {
           <p className="mt-1.5 text-sm leading-relaxed text-slate-600">Veja sua posição e compare sua média de acertos no mês.</p>
         </div>
         <Link to="/student/simulados" className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 ${theme.button}`}>Explorar simulados <ArrowRight className="size-4" aria-hidden="true" /></Link>
-      </header>
+      </header><div className="flex justify-end px-5"><ContextSupportLink category="RANKING"/></div>
 
-      <div className={`mx-5 mt-5 grid border-t border-slate-200 sm:mx-6 sm:mt-6 ${reward ? "xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]" : ""}`}>
+      <div className={`mx-5 mt-5 grid border-t border-slate-200 sm:mx-6 sm:mt-6 ${reward && !testAccount ? "xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]" : ""}`}>
         <div className="min-w-0 py-5 sm:py-6 xl:pr-6">
           <p className="text-sm font-semibold capitalize text-slate-500">{data?.period?.label || "Ranking mensal"}</p>
           {error ? <div className="mt-3">
             <h2 className="font-semibold text-slate-900">Não foi possível carregar o ranking.</h2>
             <p className="mt-1 text-sm text-slate-500">Tente novamente em instantes.</p>
             <button className="mt-3 inline-flex items-center gap-2 text-sm font-semibold" style={{color:theme.dark}} onClick={retry}><RefreshCw className="size-4" aria-hidden="true" /> Tentar novamente</button>
-          </div> : !data ? <div role="status" aria-label="Carregando sua posição" className="mt-3 space-y-3 motion-safe:animate-pulse">
+          </div> : !data ? <div data-loading-kind="skeleton" role="status" aria-label="Carregando sua posição" className="mt-3 space-y-3 motion-safe:animate-pulse">
             <div className="h-8 w-40 rounded-md bg-slate-200" aria-hidden="true"/>
             <div className="h-3 w-56 max-w-full rounded-md bg-slate-100" aria-hidden="true"/>
             <div className="grid grid-cols-2 gap-4 pt-2" aria-hidden="true"><div className="h-12 rounded-lg bg-slate-100"/><div className="h-12 rounded-lg bg-slate-100"/></div>
           </div> : <>
-            <h2 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">{rank != null ? <><span style={{color:theme.dark}}>{rank}º lugar</span> no ranking</> : "Ainda sem posição"}</h2>
-            <p className="mt-1 text-sm leading-relaxed text-slate-500">{rank != null ? "Continue praticando para melhorar sua média." : "Conclua um simulado para participar do ranking deste mês."}</p>
-            <dl className="mt-5 flex flex-wrap gap-x-8 gap-y-4 sm:gap-x-10">
+            <h2 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">{testAccount ? "Conta de teste" : rank != null ? <><span style={{color:theme.dark}}>{rank}º lugar</span> no ranking</> : "Ainda sem posição"}</h2>
+            <p className="mt-1 text-sm leading-relaxed text-slate-500">{testAccount ? "As tentativas desta conta de homologação não entram no ranking público nem na premiação. Veja seus acertos em Desempenho." : rank != null ? "Continue praticando para melhorar sua média." : "Conclua uma tentativa pessoal válida para participar do ranking deste mês."}</p>
+            {!testAccount && <dl className="mt-5 flex flex-wrap gap-x-8 gap-y-4 sm:gap-x-10">
               <div className="min-w-0"><dt className="text-xs font-medium text-slate-500">Sua média</dt><dd className="mt-1 text-2xl font-bold tabular-nums text-slate-900">{formatPercent(myEntry?.accuracy)}</dd></div>
               <div className="min-w-0 border-l border-slate-200 pl-5 sm:pl-8"><dt className="text-xs font-medium text-slate-500">Simulados considerados</dt><dd className="mt-1 text-2xl font-bold tabular-nums text-slate-900">{myEntry?.attempts ?? "-"}</dd></div>
-            </dl>
+            </dl>}
           </>}
         </div>
-        {reward && <aside aria-label="Premiação mensal" className="min-w-0 border-t border-slate-200 py-5 sm:py-6 xl:border-t-0 xl:border-l xl:pl-6">
+        {reward && !testAccount && <aside aria-label="Premiação mensal" className="min-w-0 border-t border-slate-200 py-5 sm:py-6 xl:border-t-0 xl:border-l xl:pl-6">
           <div className="flex items-start gap-3.5">
             <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-amber-50 text-amber-700"><Trophy aria-hidden="true" className="size-6"/></div>
             <div className="min-w-0">
@@ -91,7 +93,7 @@ export default function StudentRanking() {
       {!ranking.length ? <section className={card}><div className="flex flex-col items-center rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 p-10 text-center"><Trophy className="size-9" style={{color:theme.dark}}/><h2 className="mt-4 font-bold text-slate-900">O pódio ainda está vazio</h2><p className="mt-1 max-w-sm text-sm text-slate-500">Assim que os primeiros resultados deste mês forem registrados, a classificação aparecerá aqui.</p><Link to="/student/simulados" className="mt-4 text-sm font-bold" style={{color:theme.dark}}>Fazer um simulado →</Link></div></section> : <>
         <section className={card}><h2 className="mb-1 text-lg font-bold text-slate-900">Destaques do mês</h2><p className="mb-5 text-sm text-slate-500">Os primeiros colocados na classificação.</p><Podium ranking={ranking} theme={theme}/></section>
         <section className={card}>
-          <div className="mb-5 flex flex-wrap items-start justify-between gap-3 sm:flex-nowrap sm:items-center"><div><h2 className="text-lg font-bold text-slate-900">Classificação geral</h2><p className="mt-1 text-sm text-slate-500">A posição é atualizada a partir dos resultados registrados.</p></div><span className="flex shrink-0 items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600"><Users className="size-4" /> {list.total} participantes</span></div>
+          <div className="mb-5 flex flex-wrap items-start justify-between gap-3 sm:flex-nowrap sm:items-center"><div><h2 className="text-lg font-bold text-slate-900">Classificação geral</h2><p className="mt-1 text-sm text-slate-500">A posição é atualizada a partir dos resultados registrados.</p></div><span className="flex shrink-0 items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600"><Users className="size-4" /> {data?.participantCount ?? list.total} participantes</span></div>
           <div className="space-y-2">
             {ranking.map((entry, index) => <article key={`${entry.rank}-${entry.displayName}-${index}`} className="grid grid-cols-[2rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2 rounded-2xl border p-3 sm:grid-cols-[2rem_minmax(0,1fr)_auto] sm:gap-5 sm:p-4" style={entry.isCurrentStudent ? {borderColor:theme.color,backgroundColor:theme.tint} : {borderColor:"#E2E8F0"}}>
               <span className="w-8 text-center text-sm font-bold text-slate-600">{entry.rank}º</span>

@@ -1,7 +1,7 @@
 const { monthWindow } = require("./attemptQuota");
 
 const labels = { GERAL:"Geral", MATEMATICA:"Matemática", PORTUGUES:"Português", FISICA:"Física", QUIMICA:"Química", BIOLOGIA:"Biologia", FILOSOFIA:"Filosofia", SOCIOLOGIA:"Sociologia", TECNOLOGIA:"Tecnologia", INGLES:"Inglês", ESPANHOL:"Espanhol", HISTORIA:"História", GEOGRAFIA:"Geografia" };
-const percent = (correct, total) => total ? Math.round(correct / total * 100) : null;
+const percent = (correct, total) => total > 0 ? Math.round(correct / total * 1000) / 10 : null;
 const duration = a => Math.max(0, Math.floor((new Date(a.finishedAt) - new Date(a.startedAt)) / 1000)) || 0;
 
 const summarize = attempts => {
@@ -31,7 +31,7 @@ function summarizeMonthly(attempts, now = new Date()) {
     current, previous,
     delta:{
       attempts:current.attempts - previous.attempts,
-      averageHitRate:current.averageHitRate === null || previous.averageHitRate === null ? null : current.averageHitRate - previous.averageHitRate,
+      averageHitRate:current.averageHitRate === null || previous.averageHitRate === null ? null : Math.round((current.averageHitRate - previous.averageHitRate) * 10) / 10,
       durationSeconds:current.durationSeconds - previous.durationSeconds,
     }
   };
@@ -41,8 +41,14 @@ function groupAnswers(attempts, byTopic=false) {
   const grouped = new Map();
   for (const attempt of attempts) {
     for (const a of attempt.answers) {
-      const subject = labels[a.question.subject] ?? a.question.subject ?? "Geral";
-      const topic = byTopic ? (a.question.topic?.trim() || "Sem tópico específico") : null;
+      // Use the recorded question classification. A subject-specific simulation is
+      // an explicit fallback; general historical exams remain unclassified, not guessed.
+      const recordedSubject=a.question?.subject;
+      const examSubject=attempt.simulation?.subject;
+      const subjectKey=recordedSubject && recordedSubject !== "GERAL"
+        ? recordedSubject : examSubject && examSubject !== "GERAL" ? examSubject : "GERAL";
+      const subject = labels[subjectKey] ?? subjectKey;
+      const topic = byTopic ? (a.question?.topic?.trim() || "Sem tópico específico") : null;
       const key = JSON.stringify([subject, topic]);
       if (!grouped.has(key)) grouped.set(key, { subject, topic, correct:0, total:0, blank:0, attempted:new Set() });
       const g = grouped.get(key);
@@ -58,7 +64,7 @@ function groupAnswers(attempts, byTopic=false) {
 function subjectsPerformance(attempts) {
   return groupAnswers(attempts).map(g => ({
     name:g.subject, percent:percent(g.correct,g.total), totalSimulations:g.attempted.size,
-    totalQuestions:g.total, totalCorrect:g.correct, blankAnswers:g.blank,
+    totalQuestions:g.total, totalCorrect:g.correct, blankAnswers:g.blank, ...(g.subject === labels.GERAL ? {unclassified:true} : {}),
   })).sort((a,b) => a.name.localeCompare(b.name,"pt-BR"));
 }
 
@@ -68,7 +74,7 @@ function recommendations(attempts) {
   const seen = new Set();
   const latest = [...attempts].sort((a,b) => new Date(b.registeredAt)-new Date(a.registeredAt))
     .map(a => ({...a, answers:a.answers.filter(q => {
-      const id = q.question.id;
+      const id = q.question?.id;
       if (!id) return true;
       if (seen.has(id)) return false;
       seen.add(id);
@@ -96,4 +102,4 @@ function recommendations(attempts) {
         b.affectedQuestions-a.affectedQuestions || a.percentage-b.percentage || a.id.localeCompare(b.id)).slice(0,8);
 }
 
-module.exports = { labels, percent, summarize, summarizeMonthly, subjectsPerformance, recommendations };
+module.exports = { labels, percent, duration, summarize, summarizeMonthly, subjectsPerformance, recommendations };

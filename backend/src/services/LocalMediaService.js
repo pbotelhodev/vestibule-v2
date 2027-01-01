@@ -5,7 +5,7 @@ const {constants}=require("node:fs");
 
 const ID=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 const REFERENCE=/^\/api\/media\/([a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})$/i;
-const LIMITS={avatar:3*1024*1024,logo:3*1024*1024,exam:5*1024*1024,evidence:800*1024};
+const LIMITS={avatar:3*1024*1024,logo:3*1024*1024,exam:5*1024*1024,evidence:800*1024,"support-evidence":800*1024};
 const TYPES={png:"image/png",jpeg:"image/jpeg",webp:"image/webp"};
 const fail=(message,status=400)=>Object.assign(new Error(message),{status,statusCode:status});
 const missing=()=>fail("Imagem não encontrada.",404);
@@ -61,6 +61,7 @@ function decodeImage(dataUrl,kind){
  return {buffer,ext:m[1],mime:TYPES[m[1]],size:buffer.length,width,height};
 }
 function bucket(meta){
+ if(meta.kind==="support-evidence"&&((["student","staff"].includes(meta.scope)&&!meta.tenantId)||(meta.scope==="institution"&&meta.tenantId))&&typeof meta.relatedId==="string"&&meta.relatedId)return ["support","attachments"];
  if(meta.kind==="evidence"&&meta.scope==="staff"&&!meta.tenantId&&typeof meta.relatedId==="string"&&meta.relatedId)return ["support","evidence"];
  if(meta.kind==="logo"&&meta.scope==="institution"&&meta.tenantId)return ["logos","institutions"];
  if(meta.kind==="avatar"){

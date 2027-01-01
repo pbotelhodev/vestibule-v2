@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
 import Loading from "./components/ui/Loading";
+import CardSkeleton from "./components/ui/CardSkeleton";
 import { Routes, Route, Navigate,useLocation } from "react-router-dom";
 import RouteScroll from "./components/ui/RouteScroll";
 import GuestOnly from "./components/ui/GuestOnly";
@@ -57,7 +58,7 @@ const StudentSimulationResult=lazy(()=>import("./pages/student/simulations/Stude
 
 /* ============= Instituition ============= */
 
-const page=(Component,props,inline=false)=><Suspense fallback={<Loading inline={inline}/>}><Component {...props}/></Suspense>;
+const page=(Component,props,layout=null)=><Suspense fallback={layout?<CardSkeleton layout={layout}/>:<Loading/>}><Component {...props}/></Suspense>;
 
 function TenantLoginRedirect(){const location=useLocation();return <Navigate to={{pathname:"/login",search:location.search,hash:location.hash}} state={location.state} replace/>;}
 
@@ -108,34 +109,34 @@ export default function App() {
       <Route path="/student" element={page(StudentPanel)}>
         {/* Dashboard */}
         <Route index element={<Navigate to="/student/dashboard" replace />} />
-        <Route path="dashboard" element={page(StudentDashboard,undefined,true)}>
-          <Route path="relatorio" element={page(StudentRelatorio,undefined,true)} />
+        <Route path="dashboard" element={page(StudentDashboard,undefined,"dashboard")}>
+          <Route path="relatorio" element={page(StudentRelatorio,undefined,"performance")} />
         </Route>
 
         {/* Simulados */}
-        <Route path="simulados" element={page(StudentSimulationCatalog,undefined,true)} />
+        <Route path="simulados" element={page(StudentSimulationCatalog,undefined,"catalog")} />
         <Route
           path="simulados/:simulationId"
-          element={page(StudentSimulationExam,undefined,true)}
+          element={page(StudentSimulationExam,undefined,"exam")}
         />
         <Route
           path="simulados/:simulationId/resultado"
-          element={page(StudentSimulationResult,undefined,true)}
+          element={page(StudentSimulationResult,undefined,"result")}
         />
         <Route
           path="simulados/:simulationId/:attemptId"
-          element={page(StudentSimulationResult,undefined,true)}
+          element={page(StudentSimulationResult,undefined,"result")}
         />
 
         {/* Performance */}
-        <Route path="desempenho" element={page(StudentPerformance,undefined,true)} />
+        <Route path="desempenho" element={page(StudentPerformance,undefined,"performance")} />
 
         {/* Perfil */}
-        <Route path="perfil" element={page(StudentProfile,undefined,true)} />
+        <Route path="perfil" element={page(StudentProfile,undefined,"profile")} />
 
         {/* Ranking */}
-        <Route path="ranking" element={page(StudentRanking,undefined,true)} />
-        <Route path="redação" element={page(StudentEssays,undefined,true)} />
+        <Route path="ranking" element={page(StudentRanking,undefined,"ranking")} />
+        <Route path="redação" element={page(StudentEssays,undefined,"history")} />
         <Route path="*" element={<ErrorPage inPanel />} />
       </Route>
 

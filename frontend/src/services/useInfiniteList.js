@@ -6,12 +6,12 @@ function mergeRows(previous = [], incoming = []) {
 }
 
 // Stable query keys isolate search, filter, page-size and refresh generations.
-export function useInfiniteList({ api, path, params = {}, errorText, nestedKey = null, rowKeys = ['items'], totalKey = 'total' }) {
+export function useInfiniteList({ api, path, params = {}, errorText, nestedKey = null, rowKeys = ['items'], totalKey = 'total', identityKey = null }) {
   const [pageSize, setSize] = useState(30);
   const [revision, setRevision] = useState(0);
   const [retryCount,setRetryCount] = useState(0);
   const query=JSON.stringify(params);
-  const key=JSON.stringify([path,query,pageSize,revision,nestedKey,rowKeys,totalKey]);
+  const key=JSON.stringify([identityKey,path,query,pageSize,revision,nestedKey,rowKeys,totalKey]);
   const [request,setRequest]=useState({key:null,page:1});
   const [result,setResult]=useState({key:null,page:0,data:null,error:''});
   const targetPage=request.key===key?request.page:1;

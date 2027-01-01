@@ -1,7 +1,7 @@
 import BrandMotionLines from "../../ui/BrandMotionLines";
 import FreeAttemptOptions from "../dashboard/FreeAttemptOptions";
 import InfiniteListFooter, { InfinitePageSize } from "../../ui/InfiniteListFooter";
-import CardSkeleton from "../../ui/CardSkeleton";
+import DataSkeleton from "../../ui/DataSkeleton";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowRight,
@@ -71,11 +71,11 @@ const StudentSimulationCatalogContent = ({ student, simulations = [], quota, cou
               <ClipboardList className={["size-5", theme.icon].join(" ")} />
 
               <strong className="mt-2 block text-xl font-bold text-blue-950 sm:mt-4 sm:text-2xl">
-                {counts.available}
+                {list.loading ? "—" : counts.available}
               </strong>
 
               <p className="mt-1 wrap-break-word text-[10px] font-medium text-slate-500 min-[390px]:text-xs">
-                Disponíveis
+                {currentPlan === "free" ? "Simulados disponíveis" : "Disponíveis"}
               </p>
             </div>
 
@@ -111,11 +111,11 @@ const StudentSimulationCatalogContent = ({ student, simulations = [], quota, cou
         <section className="flex flex-col gap-3 rounded-xl border border-violet-100 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-sm font-bold text-blue-950">{quota.remaining === 0 ? "Limite pessoal mensal atingido" : "Suas tentativas pessoais deste mês"}</p>
-            <p className="mt-1 text-xs text-slate-500">{quota.remaining === 0 ? "Confira opções de tentativa extra ou aguarde a renovação." : "Use suas duas tentativas Free em simulados pessoais disponíveis no plano."}</p>
+            <p className="mt-1 text-xs text-slate-500">{quota.remaining === 0 ? "Confira opções de tentativa extra ou aguarde a renovação." : "O número de simulados disponíveis é o catálogo elegível, não o saldo de tentativas. Escolha quais deseja realizar."}</p>
           </div>
           <div className="w-full shrink-0 sm:w-56">
-            <div className="flex justify-between gap-2 text-xs font-semibold text-violet-700"><span>{quota.used} de {quota.limit} utilizadas</span><span>{quota.monthlyRemaining??quota.remaining} restantes</span></div>
-            <div className="mt-2 h-2 overflow-hidden rounded-full bg-violet-100"><div className="h-full rounded-full bg-violet-600" style={{ width: `${Math.min(100, (quota.used / quota.limit) * 100)}%` }} /></div>
+            <div className="flex justify-between gap-2 text-xs font-semibold text-violet-700"><span>{quota.used} de {quota.limit} {quota.limit===1?"utilizada":"utilizadas"}</span><span>{quota.monthlyRemaining??quota.remaining} {(quota.monthlyRemaining??quota.remaining)===1?"restante":"restantes"}</span></div>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-violet-100"><div className="h-full rounded-full bg-violet-600" style={{ width: `${Math.min(100, (quota.limit>0?quota.used / quota.limit:0) * 100)}%` }} /></div>
             {quota.purchasedCredits>0&&<p className="mt-1.5 text-right text-xs font-semibold text-emerald-700">+{quota.purchasedCredits} {quota.purchasedCredits===1?"tentativa extra":"tentativas extras"}</p>}{quota.resetsAt && <p className="mt-1.5 text-right text-[11px] text-slate-500">Renova em {new Date(quota.resetsAt).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}</p>}
           </div>
         </section>
@@ -147,6 +147,7 @@ const StudentSimulationCatalogContent = ({ student, simulations = [], quota, cou
               placeholder="Buscar por nome ou matéria..."
               aria-label="Buscar simulados"
               value={query}
+              maxLength={120}
               onChange={(event) => setQuery(event.target.value)}
               className="min-w-0 flex-1 bg-transparent text-sm text-slate-700 outline-none placeholder:text-slate-400 [&::-webkit-search-cancel-button]:hidden"
             />
@@ -164,7 +165,7 @@ const StudentSimulationCatalogContent = ({ student, simulations = [], quota, cou
                 onClick={() => setActiveFilter(filter.id)}
                 className={["inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-teal-600 sm:px-4", selectedFilter === filter.id ? theme.filter : `border-slate-200 bg-white text-slate-500 ${theme.filterHover}`].join(" ")}
               >
-                {filter.label}<span className="rounded-full bg-slate-100/80 px-1.5 py-0.5 text-[10px] tabular-nums text-slate-600">{counts[filter.id]}</span>
+                {filter.label}{" "}<span className="rounded-full bg-slate-100/80 px-1.5 py-0.5 text-[10px] tabular-nums text-slate-600">{counts[filter.id]}</span>
               </button>
             ))}
           </div>
@@ -197,9 +198,9 @@ const StudentSimulationCatalogContent = ({ student, simulations = [], quota, cou
           </div>
           <InfinitePageSize list={list}/>
         </div>
-        <p className="mt-3 text-xs font-medium text-slate-500" role="status" aria-live="polite">{list.total} {list.total === 1 ? "simulado encontrado" : "simulados encontrados"}</p>
+        <p className="mt-3 text-xs font-medium text-slate-500" role="status" aria-live="polite">{list.loading ? "Buscando simulados…" : `${list.total} ${list.total === 1 ? "simulado encontrado" : "simulados encontrados"}`}</p>
         <div className="mt-4">
-          {list.loading ? <CardSkeleton layout="catalog" count={4}/> : list.error ? <div role="alert" className="text-sm text-rose-700">{list.error} <button type="button" className="underline" onClick={list.retry}>Tentar novamente</button></div> : visibleSimulations.length > 0 ? (
+          {list.loading ? <DataSkeleton variant="cards" count={4} label="Carregando simulados"/> : list.error ? <div role="alert" className="text-sm text-rose-700">{list.error} <button type="button" className="underline" onClick={list.retry}>Tentar novamente</button></div> : visibleSimulations.length > 0 ? (
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
               {visibleSimulations.map((simulation) => (
                 <SimulationCard
@@ -243,10 +244,10 @@ const StudentSimulationCatalogContent = ({ student, simulations = [], quota, cou
               {currentPlan==="pro"?"Vestibule Premium":"Vestibule Pro e Premium"}
             </p>
             <h3 className="mt-1 text-base font-bold text-blue-950">
-              {currentPlan==="pro"?"Redação com correção por IA":"Simulados ilimitados"}
+              {currentPlan==="pro"?"Refaça simulados e pratique redação diariamente":"Simulados ilimitados"}
             </h3>
             <p className="mt-1 text-sm leading-5 text-slate-500">
-              {currentPlan==="pro"?"Revisões exclusivas e acompanhamento mais completo.":"Estude sem limite mensal e acompanhe seu desempenho."}
+              {currentPlan==="pro"?"Novas tentativas, revisões exclusivas e prática diária de redação com editor e histórico.":"Estude sem limite mensal e acompanhe seu desempenho."}
             </p>
           </div>
           <button

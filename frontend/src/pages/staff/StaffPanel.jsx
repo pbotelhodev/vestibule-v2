@@ -1,4 +1,5 @@
 import BrandLoading from "../../components/ui/Loading";
+import DataSkeleton from "../../components/ui/DataSkeleton";
 import { referralUrl } from "../../services/referral";
 import { useInfiniteList } from "../../services/useInfiniteList";
 import InfiniteListFooter from "../../components/ui/InfiniteListFooter";
@@ -45,6 +46,7 @@ import {
   staffLogout,
 } from "../../services/staffAuth";
 import StaffSimulations from "./StaffSimulations";
+import StaffEssays from "./StaffEssays";
 import AttemptManagement from "./AttemptManagement";
 import StaffFinance from "./StaffFinance";
 import StaffAdvertising from "./StaffAdvertising";
@@ -147,6 +149,7 @@ const groups = [
         Icon: ClipboardList,
         roles: ["ADMIN", "CONTENT"],
       },
+      {id:"essays",label:"Redações",Icon:FileText,roles:["ADMIN"]},
 
     ],
   },
@@ -163,12 +166,6 @@ const groups = [
         id: "commercial",
         label: "Comercial",
         Icon: UserRound,
-        roles: ["ADMIN"],
-      },
-      {
-        id: "affiliate-applications",
-        label: "Inscrições de divulgadores",
-        Icon: Megaphone,
         roles: ["ADMIN"],
       },
       {
@@ -321,9 +318,9 @@ function Empty({ children }) {
     </div>
   );
 }
-function Busy() {
+function Busy({variant="rows",count}={}) {
   return (
-    <BrandLoading inline label="Carregando dados…" />
+    <DataSkeleton variant={variant} count={count} label="Carregando dados…" />
   );
 }
 function useRequest(path, params) {
@@ -391,8 +388,8 @@ function SearchBar({ list, placeholder }) {
 function Pager({list,total=list.data?.total,lead=false}) {
  return <InfiniteListFooter list={list} total={total} loaded={(lead?list.data?.leads:list.data?.items)?.length??0} buttonClass={secondary}/>;
 }
-function ListState({ list, children }) {
-  if (list.loading) return <Busy />;
+function ListState({ list, children, variant, count }) {
+  if (list.loading) return <Busy variant={variant} count={count}/>;
   if (list.error)
     return (
       <Notice>
@@ -650,7 +647,7 @@ function PendingInstitutionApprovals({ admin, onOpen }) {
           </h2>
           <p className="mt-1 text-xs text-slate-500">
             {(q.loading||removals.loading)
-              ? "Consultando solicitações…"
+              ? <span data-loading-kind="skeleton" role="status" aria-label="Consultando solicitações" className="block h-3 w-32 rounded bg-slate-200 motion-safe:animate-pulse"/>
               : (q.error||removals.error)
                 ? "Não foi possível consultar a quantidade."
                 : q.data?.total != null
@@ -816,7 +813,7 @@ function Overview({ staff, onTab }) {
         <h2 className="mb-3 text-base font-semibold tracking-tight text-[#17332f]">
           Números da operação
         </h2>
-        <ListState list={q}>
+        <ListState list={q} variant="metrics" count={8}>
           <StatGrid
             items={names
               .filter(([key]) => typeof q.data?.totals?.[key] === "number")
@@ -1936,7 +1933,7 @@ export default function StaffPanel() {
     [mobileMenu, setMobileMenu] = useState(false),
     [loggingOut, setLoggingOut] = useState(false);
   const [params, setParams] = useSearchParams();
-  const requested=params.get("view")==="institution-approvals"?"institutions":params.get("view")==="attempts"?"simulations":params.get("view"),
+  const requested=params.get("view")==="institution-approvals"?"institutions":params.get("view")==="attempts"?"simulations":params.get("view")==="affiliate-applications"?"affiliates":params.get("view"),
     institutionId =
       requested === "institutions" ? params.get("institution") : null;
   useEffect(() => {
@@ -2001,6 +1998,7 @@ export default function StaffPanel() {
     if(id==="profile"&&membership.length>0){setParams({view:"profile"});setMobileMenu(false);return;}
     if(id==="attempts"&&membership.includes("ADMIN")){setParams({view:"simulations",section:"attempts"});setMobileMenu(false);return;}
     if(["institution-approvals","institution-leads"].includes(id)&&available.some(t=>t.id==="institutions")){setParams({view:"institutions",section:id==="institution-leads"?"leads":"approvals"});setMobileMenu(false);return;}
+    if(id==="affiliate-applications"&&available.some(t=>t.id==="affiliates")){setParams({view:"affiliates",section:"applications"});setMobileMenu(false);return;}
     if (available.some((t) => t.id === id)) {
       setParams({ view: id });
       setMobileMenu(false);
@@ -2017,6 +2015,7 @@ export default function StaffPanel() {
     }
   }
   if (status === "login") return <Navigate to="/staff/login" replace />;
+  if (status === "loading") return <BrandLoading label="Verificando acesso à gestão"/>;
   if (status !== "ready")
     return (
       <main className="grid min-h-dvh place-items-center bg-[#f7faf9] p-5">
@@ -2026,11 +2025,7 @@ export default function StaffPanel() {
             className="mx-auto h-12 w-auto max-w-full object-contain"
             alt="Vestibule"
           />
-          {status === "loading" ? (
-            <div className="mt-5">
-              <Busy />
-            </div>
-          ) : (
+          {(
             <>
               <h1 className="mt-5 text-xl font-semibold text-[#17332f]">
                 {status === "denied"
@@ -2065,6 +2060,8 @@ export default function StaffPanel() {
   const institutionSection=["leads","approvals"].includes(requestedInstitutionSection)?requestedInstitutionSection:"institutions";
   const simulationSection=membership.includes("ADMIN")&&(params.get("section")==="attempts"||params.get("view")==="attempts")?"attempts":"simulations";
   const simulationNavigation=membership.includes("ADMIN")?<nav aria-label="Seções de simulados" className="mb-5 flex w-fit max-w-full flex-wrap gap-1 rounded-xl bg-slate-100 p-1">{[["simulations","Simulados"],["attempts","Tentativas"]].map(([id,label])=><button key={id} type="button" aria-pressed={id===simulationSection} onClick={()=>setParams({view:"simulations",section:id})} className={"cursor-pointer rounded-lg px-4 py-2.5 text-sm font-semibold transition "+(id===simulationSection?"bg-white text-teal-800 shadow-sm":"text-slate-600 hover:text-teal-800")}>{label}</button>)}</nav>:null;
+  const affiliateSection=params.get("view")==="affiliate-applications"||params.get("section")==="applications"?"applications":"registered";
+  const affiliateNavigation=<nav aria-label="Seções de divulgadores" className="mb-5 flex w-fit max-w-full flex-wrap gap-1 rounded-xl bg-slate-100 p-1">{[["registered","Divulgadores cadastrados"],["applications","Inscrições"]].map(([id,label])=><button key={id} type="button" aria-pressed={id===affiliateSection} onClick={()=>setParams({view:"affiliates",section:id})} className={"cursor-pointer rounded-lg px-4 py-2.5 text-sm font-semibold transition "+(id===affiliateSection?"bg-white text-teal-800 shadow-sm":"text-slate-600 hover:text-teal-800")}>{label}</button>)}</nav>;
   const contents = {
     overview: <Overview staff={staff} onTab={onTab} />,
     users: <UsersView staffRole={effectiveRole} />,
@@ -2091,7 +2088,8 @@ export default function StaffPanel() {
         )}
       </>
     ),
-    support: <SupportPage />,
+    support: <SupportPage key={params.get("queue")||"all"} initialQueue={params.get("queue")==="essays"?"ESSAYS":undefined}/>,
+    essays:<StaffEssays onSupport={()=>setParams({view:"support",queue:"essays"})}/>,
     collaborators: <StaffCollaborators key="all" />,
     commercial: (
       <StaffCollaborators
@@ -2100,13 +2098,15 @@ export default function StaffPanel() {
         onManage={() => onTab("collaborators")}
       />
     ),
-    "affiliate-applications": <StaffAffiliateApplications />,
     affiliates: (
-      <StaffCollaborators
-        key="AFFILIATE"
-        area="AFFILIATE"
-        onManage={() => onTab("collaborators")}
-      />
+      <>
+        {affiliateNavigation}
+        {affiliateSection==="applications"?<StaffAffiliateApplications key="applications"/>:<StaffCollaborators
+          key="AFFILIATE"
+          area="AFFILIATE"
+          onManage={() => onTab("collaborators")}
+        />}
+      </>
     ),
     content: (
       <StaffCollaborators

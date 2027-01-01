@@ -1,3 +1,5 @@
+import SimulationSourceCredit from "../../components/ui/SimulationSourceCredit";
+import {simulationDescriptionParts} from "../../services/simulationSourceCredit";
 import {ArrowRight,Atom,BookOpenCheck,BookOpenText,Calculator,CalendarClock,CheckCircle2,Clock3,Cpu,FlaskConical,Globe2,Landmark,Languages,Lock,Microscope,Users,Brain} from "lucide-react";
 import {Link} from "react-router-dom";
 import MediaImage from "../../components/ui/MediaImage";
@@ -23,6 +25,7 @@ const action="inline-flex min-h-11 w-full items-center justify-center gap-1.5 ro
 
 export default function SchoolSimulationCard({item,history=[]}){
  const state=schoolSimulationCardState(item,history);
+ const {description,credits}=simulationDescriptionParts(item);
  const [Icon,iconColor]=subjectVisual[item.subject]||subjectVisual.GERAL;
  const {Icon:StatusIcon,badge}=statusVisual[state.kind];
  const CardIcon=state.disabled?Lock:Icon;
@@ -44,7 +47,8 @@ export default function SchoolSimulationCard({item,history=[]}){
   <div className="mt-5 min-w-0 flex-1">
    <div className="flex items-center gap-2"><span className="size-1.5 shrink-0 rounded-full bg-[var(--inst-primary)]"/><p className="text-xs font-extrabold uppercase tracking-[0.15em] text-[var(--inst-primary)]">{subjectLabels[item.subject]||item.subject||"Geral"}</p></div>
    <h3 title={item.title} className="mt-2 line-clamp-2 wrap-break-word text-[1.05rem] font-bold leading-snug text-slate-950 sm:text-lg">{item.title}</h3>
-   <p title={item.description} className="mt-2 line-clamp-2 text-sm leading-6 text-slate-500">{item.description||"Avaliação disponível no acervo da sua escola."}</p>
+   {(description||!credits.length)&&<p title={description} className="mt-2 line-clamp-2 text-sm leading-6 text-slate-500">{description||"Avaliação disponível no acervo da sua escola."}</p>}
+   <SimulationSourceCredit credits={credits} className="mt-2"/>
    {item.opensAt&&item.closesAt&&<div className="mt-3 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs leading-5 text-slate-600">
     <p className="font-semibold text-slate-800">{state.kind==="upcoming"?"Abertura agendada":state.kind==="ended"?"Prazo encerrado":"Período de realização"}</p>
     <p>De {dateLabel(item.opensAt)} até {dateLabel(item.closesAt)}</p>

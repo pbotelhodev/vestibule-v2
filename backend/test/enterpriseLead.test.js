@@ -134,3 +134,11 @@ test("structured school address and standard representative role are saved witho
  assert.throws(()=>normalizeLead({...fixture,address,role:"ADMIN"}),{status:400});
  assert.throws(()=>normalizeLead({...fixture,address:{...address,state:"XX"},role:"Diretor(a)"}),{status:400});
 });
+
+
+test("public enterprise offering hides AI while off without changing existing contract modules",()=>{
+ const {validatePublicOffer}=require("../src/routes/EnterpriseRoute");
+ assert.throws(()=>validatePublicOffer({moduleIds:["simulados","redacao_ia"]},()=>false),{status:400});
+ assert.doesNotThrow(()=>validatePublicOffer({moduleIds:["simulados","redacao"]},()=>false));
+ assert.doesNotThrow(()=>validatePublicOffer({moduleIds:["simulados","redacao_ia"]},()=>true));
+});

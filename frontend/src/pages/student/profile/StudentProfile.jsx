@@ -1,4 +1,5 @@
-import BrandLoading from "../../../components/ui/Loading";
+import ActionSpinner from "../../../components/ui/ActionSpinner";
+import DataSkeleton from "../../../components/ui/DataSkeleton";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useOutletContext } from "react-router-dom";
 import { UserRound, Target, ShieldCheck, CreditCard, KeyRound, LogOut, Save, Check, TrendingUp } from "lucide-react";
@@ -46,22 +47,23 @@ export default function StudentProfile(){
   const [course,setCourse] = useState(student.targetCourse ?? "");
   const [score,setScore] = useState(student.targetScore ?? "");
   const [busy,setBusy] = useState(false);
+  const [savingAction,setSavingAction]=useState(null);
   const [message,setMessage] = useState(null);
   const [showPassword,setShowPassword] = useState(false);
   const [passwords,setPasswords] = useState({currentPassword:"",newPassword:"",confirmPassword:""});
   const displayName = student.nickname?.trim() || student.name;
   const initials = displayName.split(/\s+/).filter(Boolean).slice(0,2).map(s=>s[0].toUpperCase()).join("");
   const save = async (event, fields) => {
-    event.preventDefault(); if(busy) return; setBusy(true); setMessage(null);
+    event.preventDefault(); if(busy) return; setBusy(true);setSavingAction(Object.hasOwn(fields,"name")?"data":"goal"); setMessage(null);
     try { const updated = await updateMe(fields); setStudent(updated); if (Object.hasOwn(fields,"name")) {setName(updated.name);setNickname(updated.nickname ?? "")} if (Object.hasOwn(fields,"targetCourse")) {setCourse(updated.targetCourse ?? "");setScore(updated.targetScore ?? "")} setMessage({success:true,text:"Alterações salvas."}); }
     catch(e){console.error("Falha ao salvar perfil:", e);setMessage({success:false,text:e.response?.data?.message ?? "Não foi possível salvar as alterações."});}
-    finally{setBusy(false)}
+    finally{setBusy(false);setSavingAction(null)}
   };
   const submitPassword = async event => {
-    event.preventDefault(); if(busy) return; if(passwords.newPassword!==passwords.confirmPassword){setMessage({success:false,text:"As senhas não coincidem."});return} setBusy(true);setMessage(null);
+    event.preventDefault(); if(busy) return; if(passwords.newPassword!==passwords.confirmPassword){setMessage({success:false,text:"As senhas não coincidem."});return} setBusy(true);setSavingAction("password");setMessage(null);
     try{await changePassword(passwords);navigate("/login",{replace:true,state:{alert:{type:"success",title:"Senha alterada",message:"Entre novamente com a nova senha."}}});}
     catch(e){setMessage({success:false,text:e.response?.data?.message ?? "Não foi possível alterar a senha."});}
-    finally{setBusy(false)}
+    finally{setBusy(false);setSavingAction(null)}
   };
   const exit = async () => {try{await logoutStudent()}catch(error){console.warn("Não foi possível encerrar a sessão no servidor.",error)}navigate("/login",{replace:true})};
 
@@ -85,7 +87,7 @@ export default function StudentProfile(){
             <PhoneVerificationCard phone={student.phone} variant="profile" onVerified={data=>setStudent(prev=>({...prev,phone:data.phone}))}/>
             <EmailVerificationCard student={student} setStudent={setStudent} compact showChange inline/>
           </div>
-          <button type="submit" disabled={busy} className={`mt-4 inline-flex w-fit items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60 ${theme.button}`}><Save className="size-4"/> Salvar dados</button>
+          <button type="submit" disabled={busy} className={`mt-4 inline-flex w-fit items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60 ${theme.button}`}>{savingAction==="data"?<ActionSpinner label="Salvando dados"/>:<Save className="size-4"/>} Salvar dados</button>
         </form>
         <div className="flex min-w-0 flex-col gap-3">
         <article className={cardClass+" flex flex-col"}>
@@ -102,8 +104,8 @@ export default function StudentProfile(){
             <label className="text-xs font-semibold text-slate-600">Curso desejado<input className={inputClass} value={course} onChange={e=>setCourse(e.target.value)} maxLength={120} placeholder="Ex.: Medicina"/></label>
             <label className="text-xs font-semibold text-slate-600">Nota meta (0 a 1000)<input className={inputClass} value={score} onChange={e=>setScore(e.target.value)} type="number" min="0" max="1000" step="1" placeholder="Ex.: 750"/></label>
           </div>
-          <button type="submit" disabled={busy} className={`mt-4 inline-flex w-fit items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60 ${theme.button}`}><Save className="size-4"/> Salvar meta</button>
-          <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4"><div className="flex items-center gap-2"><TrendingUp className={`size-4 ${theme.color}`}/><h3 className="text-sm font-bold text-blue-950">Acompanhamento da meta</h3></div><p className="mt-2 text-xs text-slate-500">{student.targetCourse || "Curso ainda não definido"}</p>{resultsStatus==="loading" ? <BrandLoading inline compact label="Consultando seus resultados..." /> : resultsStatus==="error" ? <p className="mt-3 text-xs text-slate-500">Não foi possível consultar o desempenho agora.</p> : estimatedScore===null ? <p className="mt-3 text-xs text-slate-500">Conclua seu primeiro simulado para acompanhar a evolução.</p> : <><div className="mt-3 flex flex-wrap items-end justify-between gap-2"><div><p className="text-xs text-slate-500">Pontuação estimada</p><p className="text-xl font-bold text-blue-950">{estimatedScore}<span className="text-xs text-slate-500"> / 1000</span></p></div><div className="text-right"><p className="text-xs text-slate-500">Meta cadastrada</p><p className="font-bold text-blue-950">{savedGoal ?? "—"}</p></div></div><div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-label="Pontuação estimada" aria-valuemin={0} aria-valuemax={1000} aria-valuenow={estimatedScore}><div className={`h-full rounded-full ${theme.bar}`} style={{width:`${estimatedScore/10}%`}} /></div>{savedGoal!==null && (estimatedScore>=savedGoal ? <GoalAchievement score={estimatedScore} goal={savedGoal}/> : <p className="mt-2 text-xs font-semibold text-slate-700">{`Faltam ${savedGoal-estimatedScore} pontos estimados para a meta.`}</p>)}<p className="mt-2 text-[11px] leading-relaxed text-slate-500">Estimativa simples baseada no percentual médio de acertos. Não é nota TRI nem previsão de aprovação.</p></>}</div>
+          <button type="submit" disabled={busy} className={`mt-4 inline-flex w-fit items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60 ${theme.button}`}>{savingAction==="goal"?<ActionSpinner label="Salvando meta"/>:<Save className="size-4"/>} Salvar meta</button>
+          <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4"><div className="flex items-center gap-2"><TrendingUp className={`size-4 ${theme.color}`}/><h3 className="text-sm font-bold text-blue-950">Acompanhamento da meta</h3></div><p className="mt-2 text-xs text-slate-500">{student.targetCourse || "Curso ainda não definido"}</p>{resultsStatus==="loading" ? <DataSkeleton compact label="Consultando seus resultados..." /> : resultsStatus==="error" ? <p className="mt-3 text-xs text-slate-500">Não foi possível consultar o desempenho agora.</p> : estimatedScore===null ? <p className="mt-3 text-xs text-slate-500">Conclua seu primeiro simulado para acompanhar a evolução.</p> : <><div className="mt-3 flex flex-wrap items-end justify-between gap-2"><div><p className="text-xs text-slate-500">Estimativa por acertos</p><p className="text-xl font-bold text-blue-950">{estimatedScore}<span className="text-xs text-slate-500"> / 1000</span></p></div><div className="text-right"><p className="text-xs text-slate-500">Meta cadastrada</p><p className="font-bold text-blue-950">{savedGoal ?? "—"}</p></div></div><div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-label="Estimativa por acertos" aria-valuemin={0} aria-valuemax={1000} aria-valuenow={estimatedScore}><div className={`h-full rounded-full ${theme.bar}`} style={{width:`${estimatedScore/10}%`}} /></div>{savedGoal!==null && (estimatedScore>=savedGoal ? <GoalAchievement score={estimatedScore} goal={savedGoal}/> : <p className="mt-2 text-xs font-semibold text-slate-700">{`Faltam ${savedGoal-estimatedScore} pontos estimados para a meta.`}</p>)}</>}</div>
         </form>
         <article className={cardClass+" flex flex-col"}>
           <h2 className="flex items-center gap-2 text-lg font-bold text-blue-950"><CreditCard className={`size-5 ${theme.color}`}/> Assinatura</h2>
@@ -116,7 +118,7 @@ export default function StudentProfile(){
         <div className="flex flex-wrap items-center justify-between gap-4"><div><h2 className="flex items-center gap-2 text-lg font-bold text-blue-950"><KeyRound className={`size-5 ${theme.color}`}/> Segurança e acesso</h2><p className="mt-1 text-sm text-slate-500">Altere a senha ou encerre sua sessão.</p></div><div className="flex flex-wrap gap-2"><button type="button" onClick={()=>setShowPassword(v=>!v)} className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-blue-950 hover:bg-slate-50">{showPassword?"Cancelar":"Alterar senha"}</button><button type="button" onClick={exit} className="inline-flex items-center gap-2 rounded-lg border border-rose-200 px-4 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50"><LogOut className="size-4"/> Sair</button></div></div>
         {showPassword && <form onSubmit={submitPassword} className="mt-5 grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-3">
           {[["currentPassword","Senha atual"],["newPassword","Nova senha"],["confirmPassword","Confirmar nova senha"]].map(([key,label])=><label key={key} className="text-xs font-semibold text-slate-600">{label}<input type="password" required minLength={key==="currentPassword"?1:8} maxLength={72} autoComplete={key==="currentPassword"?"current-password":"new-password"} value={passwords[key]} onChange={e=>setPasswords(p=>({...p,[key]:e.target.value}))} className={inputClass}/></label>)}
-          <button type="submit" disabled={busy} className={`justify-self-start rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:opacity-60 ${theme.button}`}>Atualizar senha</button>
+          <button type="submit" disabled={busy} className={`justify-self-start rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:opacity-60 ${theme.button}`}>{savingAction==="password"&&<ActionSpinner label="Atualizando senha"/>}Atualizar senha</button>
         </form>}
       </section>
       <ProfileAddressCard api={api} endpoint="/student/address" panelClass={cardClass} buttonClass={"rounded-lg px-4 py-2.5 text-sm font-semibold text-white "+theme.button} inputClass={inputClass}/>

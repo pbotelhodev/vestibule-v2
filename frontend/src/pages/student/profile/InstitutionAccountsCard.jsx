@@ -1,3 +1,4 @@
+import ActionSpinner from "../../../components/ui/ActionSpinner";
 import { useEffect, useState, useRef } from "react";
 import { createPortal } from "react-dom";
 import { ArrowUpRight, GraduationCap, Plus, School, X } from "lucide-react";
@@ -71,7 +72,7 @@ export default function InstitutionAccountsCard({student,theme,cardClass,inputCl
      <form onSubmit={add} className="mt-5 space-y-4"><label className="block text-xs font-semibold text-slate-600">Código da instituição<input ref={codeRef} className={inputClass+" min-h-11"} value={code} onChange={e=>setCode(e.target.value)} required minLength={3} maxLength={64} autoComplete="off" autoCapitalize="none" placeholder="Ex.: colegiofoco"/></label>
       <p className="text-xs leading-5 text-slate-500">A escola aprovará sua solicitação. Se já tem acesso, você poderá abrir o portal sem entrar novamente.</p>
       {error&&<p role="alert" className="rounded-lg bg-rose-50 p-2 text-xs text-rose-700">{error}</p>}
-      <div className="flex justify-end gap-2"><button type="button" disabled={busy} onClick={close} className="cursor-pointer rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancelar</button><button type="submit" disabled={busy||code.trim().length<3} className={"min-h-11 cursor-pointer rounded-lg px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60 "+theme.button}>{busy?"Enviando…":"Solicitar acesso"}</button></div>
+      <div className="flex justify-end gap-2"><button type="button" disabled={busy} onClick={close} className="cursor-pointer rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancelar</button><button type="submit" disabled={busy||code.trim().length<3} className={"min-h-11 cursor-pointer rounded-lg px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60 "+theme.button}>{busy?"Enviando…":"Solicitar acesso"}{busy&&<ActionSpinner label="Enviando solicitação"/>}</button></div>
      </form>
     </section>
    </div>,document.body)}

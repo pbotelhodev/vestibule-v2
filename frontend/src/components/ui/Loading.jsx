@@ -3,6 +3,7 @@
 export default function Loading({ inline = false, compact = false, label = "Carregando conteúdo", className = "" }) {
   return (
     <div
+      data-loading-kind="brand"
       role="status"
       aria-live="polite"
       aria-label={label}

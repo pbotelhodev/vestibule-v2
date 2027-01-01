@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { summarizeMonthly, recommendations, subjectsPerformance } = require("../src/services/studentAnalytics");
+const { summarize, summarizeMonthly, recommendations, subjectsPerformance } = require("../src/services/studentAnalytics");
 const { calculateRanking, getStudentRanking } = require("../src/services/studentRanking");
 
 const ans = (id, correct, topic="Álgebra", subject="MATEMATICA") => ({
@@ -15,7 +15,7 @@ test("Brasilia month boundaries and weighted rates; unknown delta stays null", (
   const current = attempt("b","2026-12-01T03:00:00Z",[ans("2",false),ans("3",true),ans("4",null)]);
   const outside = attempt("c","2026-10-30T03:00:00Z",[ans("5",false)]);
   const result = summarizeMonthly([previous,current,outside],new Date("2026-12-23"));
-  assert.deepEqual(result.delta,{attempts:0,averageHitRate:-67,durationSeconds:0});
+  assert.deepEqual(result.delta,{attempts:0,averageHitRate:-66.7,durationSeconds:0});
   assert.equal(result.current.totalQuestions,3);
   assert.equal(result.current.totalCorrect,1);
   assert.equal(result.current.durationSeconds,120);
@@ -26,7 +26,7 @@ test("subject breakdown counts blanks as questions and distinct simulations", ()
   const a = attempt("a","2026-12-03",[ans("1",true),ans("2",null),ans("3",false,"Gramática","PORTUGUES")]);
   const b = attempt("b","2026-12-05",[ans("4",true)]);
   const results = subjectsPerformance([a,b]);
-  assert.deepEqual(results[0],{name:"Matemática",percent:67,totalSimulations:2,totalQuestions:3,totalCorrect:2,blankAnswers:1});
+  assert.deepEqual(results[0],{name:"Matemática",percent:66.7,totalSimulations:2,totalQuestions:3,totalCorrect:2,blankAnswers:1});
   assert.equal(results[1].percent,0);
 });
 
@@ -137,16 +137,24 @@ test("Express route handlers require a valid session and respect plan analytics 
     assert.deepEqual((await findSimulationExam("public-sim",{id:"student",planActive:"PRO"})).questions,[]);
     assert.equal((await findSimulationExam("public-sim",{id:"student",planActive:"PREMIUM"})).questions[0].statement,"Question");
     const free = (await get("/api/student/results")).results;
+    assert.equal(free.plan,"free");
     assert.equal(free.quota.remaining,1);
+    assert.deepEqual(free.triByArea,[]);
+    assert.equal(free.simulationsHistory[0].totalCorrect,0);
+    assert.equal(free.simulationsHistory[0].totalQuestions,1);
+    assert.equal(free.simulationsHistory[0].durationSeconds,120);
+    assert.equal(free.simulationsHistory[0].score,undefined);
     assert.equal(free.monthly,null);
     assert.deepEqual(free.subjectsPerformance,[]);
     planActive="PRO";
     const pro = (await get("/api/student/results")).results;
+    assert.equal(pro.plan,"pro");
     assert.equal(pro.monthly.current.attempts,1);
     assert.equal(pro.subjectsPerformance[0].name,"Matemática");
     assert.deepEqual(pro.recommendations,[]);
     planActive="PREMIUM";
     const premium = (await get("/api/student/results")).results;
+    assert.equal(premium.plan,"premium");
     assert.equal(premium.recommendations.length,1);
     const rank = await get("/api/student/ranking");
     assert.equal(rank.myRank,1);
@@ -226,4 +234,32 @@ test("public ranking excludes test accounts and synthetic attempts without delet
   assert.equal(result.myRank,2);assert.deepEqual(result.ranking.map(x=>x.accuracy),[60,50]);
   const qa=await getStudentRanking(db,{id:"qa",planActive:"FREE"},new Date("2026-12-26"));
   assert.equal(qa.myRank,null);
+  assert.equal(qa.eligibility,"test_account");
+  assert.equal(qa.participantCount,2);
+  assert.ok(qa.ranking.every(row=>!row.isCurrentStudent));
+  assert.equal(result.eligibility,"eligible");
+});
+
+test("whole-period summary, subject rows and raw history reconcile every question and duration",()=>{
+ const a={...attempt("old-enem","2026-12-03",Array.from({length:108},(_,i)=>ans("old"+i,i<8?true:null,"","GERAL"))),simulation:{subject:"GERAL",enemYear:2005},startedAt:new Date("2026-12-03T12:00:00Z"),finishedAt:new Date("2026-12-03T12:01:10Z")};
+ const b={...attempt("math","2026-12-04",Array.from({length:12},(_,i)=>ans("math"+i,i<4?true:false,"","MATEMATICA"))),simulation:{subject:"MATEMATICA"},startedAt:new Date("2026-12-04T12:00:00Z"),finishedAt:new Date("2026-12-04T12:01:05Z")};
+ const total=summarize([a,b]),groups=subjectsPerformance([a,b]);
+ assert.equal(total.totalCorrect,12);assert.equal(total.totalQuestions,120);assert.equal(total.totalAnswered,20);assert.equal(total.averageHitRate,10);assert.equal(total.durationSeconds,135);
+ assert.equal(groups.reduce((sum,row)=>sum+row.totalQuestions,0),total.totalQuestions);
+ assert.equal(groups.reduce((sum,row)=>sum+row.totalCorrect,0),total.totalCorrect);
+ const general=groups.find(row=>row.unclassified);assert.equal(general.name,"Geral");assert.equal(general.totalQuestions,108);assert.equal(general.totalCorrect,8);assert.equal(general.percent,7.4);
+ const subject=groups.find(row=>row.name==="Matemática");assert.equal(subject.totalQuestions,12);assert.equal(subject.totalCorrect,4);assert.equal(subject.percent,33.3);
+ const monthly=summarizeMonthly([a,b],new Date("2026-12-20"));assert.deepEqual(monthly.current,total);
+ // A question tagged Geral in a specifically recorded mathematics simulation is
+ // counted as mathematics, while historically unclassified general exams stay Geral.
+ const known={...b,answers:[ans("q",true,"","GERAL")]};
+ assert.equal(subjectsPerformance([known])[0].name,"Matemática");
+});
+test("normal personal students join the monthly ranking across every plan; QA exclusion still holds",async()=>{
+ const rows=[{id:"free-attempt",studentId:"ordinary",simulationId:"sim",answers:[ans("q",true),ans("blank",null)]}];
+ const db={staffAudit:{findMany:async()=>[]},attempt:{findMany:async q=>{assert.equal(q.where.institutionId,null);return rows;}},student:{findMany:async()=>[{id:"ordinary",name:"Pessoa Sintética"}]}};
+ for(const planActive of ["FREE","PRO","PREMIUM"]){
+  const response=await getStudentRanking(db,{id:"ordinary",planActive},new Date("2026-12-20"),{pageSize:30});
+  assert.equal(response.eligibility,"eligible");assert.equal(response.myRank,1);assert.equal(response.myEntry.accuracy,50);assert.equal(response.myEntry.totalCorrect,1);assert.equal(response.participantCount,1);assert.equal(response.ranking.length,1);
+ }
 });

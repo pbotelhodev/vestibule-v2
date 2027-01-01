@@ -20,7 +20,7 @@ export const userPlansData = [
     features: [
       "2 tentativas mensais no total",
       "Resumo de desempenho",
-      "Nota TRI estimada nos simulados ENEM compatíveis",
+      "Treinos por matéria e assunto",
       "Histórico de tentativas e resultados",
       "Perfil e meta de aprovação",
     ],
@@ -68,7 +68,7 @@ export const userPlansData = [
       "Refazer simulados sem limite",
       "Relatórios avançados de evolução",
       "Recomendações inteligentes de estudo",
-      "Prática de redação por temas",
+      "Prática diária de redação: temas, editor e histórico",
     ],
   },
 ];

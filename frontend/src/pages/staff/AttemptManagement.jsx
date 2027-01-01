@@ -1,3 +1,4 @@
+import ActionSpinner from "../../components/ui/ActionSpinner";
 import { useInfiniteList } from "../../services/useInfiniteList";
 import InfiniteListFooter from "../../components/ui/InfiniteListFooter";
 import TicketProtocol from "../../components/ui/TicketProtocol";
@@ -214,7 +215,7 @@ function Dialog({ action, onClose, onDone }) {
               type="submit"
             >
               {busy ? "Salvando…" : title}
-            </button>
+            {busy&&<ActionSpinner label="Enviando solicitação"/>}</button>
           </footer>
         </form>
       </section>
@@ -224,7 +225,7 @@ function Dialog({ action, onClose, onDone }) {
 function useRows(path,filters){return useInfiniteList({api,path,params:filters,errorText:message});}
 function State({ list, empty, children }) {
   return list.loading ? (
-    <div className="space-y-2" aria-busy="true">
+    <div data-loading-kind="skeleton" role="status" aria-label="Carregando tentativas" className="space-y-2" aria-busy="true">
       {[1, 2, 3].map((i) => (
         <div key={i} className="h-16 animate-pulse rounded-xl bg-slate-100" />
       ))}

@@ -44,7 +44,7 @@ function fakeDb(attempts=0,questions=null,status="DRAFT"){
   },
   alternative:{deleteMany:async()=>calls.push("delete-alternatives")},
   question:{deleteMany:async()=>calls.push("delete-questions")},
-  staffAudit:{create:async({data})=>{calls.push("audit");audits.push(data);assert.ok(["creator","reviewer"].includes(data.actorStudentId));assert.equal(data.targetType,"Simulation");}},
+  staffAudit:{findFirst:async()=>null,create:async({data})=>{calls.push("audit");audits.push(data);assert.ok(["creator","reviewer"].includes(data.actorStudentId));assert.equal(data.targetType,"Simulation");}},
  };
  return {calls,audits,simulation:tx.simulation,$transaction:async(fn)=>fn(tx)};
 }

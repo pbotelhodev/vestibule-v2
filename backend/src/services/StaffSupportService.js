@@ -1,12 +1,14 @@
 const {pagination,actualStudentWhere}=require("./StaffManagementService");
 const {hasStaffRole}=require("./staffRoles");
+const {canonicalSupportTitle,supportCategoryFilter,entries:supportCategories}=require("./supportCategories");
 const {refundSummary}=require("./StudentSupportService");
+const {normalizeAttachments,saveEvidence,withEvidence}=require("./SupportEvidenceService");
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
 const statuses=["OPEN","IN_PROGRESS","RESOLVED"];
 const priorities=["LOW","NORMAL","HIGH"];
 const subjects={OR:[actualStudentWhere,{role:"INSTITUTION"}]};
 const select={
-  id:true,subjectId:true,title:true,description:true,status:true,priority:true,source:true,studentResponse:true,refundRequest:{select:refundSummary},
+  id:true,subjectId:true,title:true,description:true,attachments:true,status:true,priority:true,source:true,studentResponse:true,refundRequest:{select:refundSummary},
   createdBy:true,updatedBy:true,createdAt:true,updatedAt:true,assigneeId:true,assignedAt:true,assigneeNameSnapshot:true,reopenedAt:true,reopenedReason:true,
   assignee:{select:{studentId:true,username:true,student:{select:{name:true}}}},
   subject:{select:{id:true,name:true,email:true,role:true}}
@@ -40,7 +42,7 @@ const transact=async(db,fn)=>{
     throw error;
   }
 };
-const present=(item,actor,role)=>({...item,canEdit:!item.refundRequest&&item.status==="IN_PROGRESS"&&!!actor&&item.assigneeId===actor,...(item.refundRequest?{canViewRefundDetail:role==="ADMIN"||item.assigneeId===actor,canClaimRefund:["ADMIN","SALES"].includes(role)&&item.status==="OPEN"&&item.refundRequest.status==="REQUESTED",canSubmitRefund:["ADMIN","SALES"].includes(role)&&item.assigneeId===actor&&item.status==="IN_PROGRESS"&&item.refundRequest.status==="REQUESTED",canReviewRefund:role==="ADMIN"&&item.refundRequest.status==="PENDING_APPROVAL"}:{})});
+const present=(item,actor,role)=>({...item,attachments:role==="ADMIN"||item.status==="IN_PROGRESS"&&item.assigneeId===actor?item.attachments:[],canEdit:!item.refundRequest&&item.status==="IN_PROGRESS"&&!!actor&&item.assigneeId===actor,...(item.refundRequest?{canViewRefundDetail:role==="ADMIN"||item.assigneeId===actor,canClaimRefund:["ADMIN","SALES"].includes(role)&&item.status==="OPEN"&&item.refundRequest.status==="REQUESTED",canSubmitRefund:["ADMIN","SALES"].includes(role)&&item.assigneeId===actor&&item.status==="IN_PROGRESS"&&item.refundRequest.status==="REQUESTED",canReviewRefund:role==="ADMIN"&&item.refundRequest.status==="PENDING_APPROVAL"}:{})});
 async function activeAgent(tx,actor){
   const staff=await tx.staffAccess.findUnique({where:{studentId:actor},select:{active:true,removedAt:true,role:true,roles:true,student:{select:{status:true,name:true}}}});
   if(!staff?.active||staff.removedAt||staff.student?.status!=="ACTIVE"||!hasStaffRole(staff,"ADMIN","SALES"))throw fail("Acesso não autorizado.",403);
@@ -53,6 +55,10 @@ async function listSupport(db,query={},role="ADMIN",actor=null){
   const available={status:"OPEN",assigneeId:null,OR:[{refundRequest:{is:null}},{refundRequest:{is:{status:"REQUESTED"}}}]};
   const accessScope=role==="SALES"?[{OR:[available,{assigneeId:actor}]}]:[];
   const where={subject:{is:subjects},...(accessScope.length?{AND:[...accessScope]}:{})};
+  if(query.category!=null&&query.category!==""){
+    const filter=supportCategoryFilter(query.category);if(!filter)throw fail("Categoria inválida.");
+    Object.assign(where,filter);
+  }
   if(query.status!=null&&query.status!=="")where.status=enumValue(query.status,statuses,"Status");
   if(role==="SALES"&&where.status==="RESOLVED"&&actor)where.assigneeId=actor;
   if(query.refundStatus!=null&&query.refundStatus!==""){if(role!=="ADMIN")throw fail("Fila de aprovação exclusiva da administração.",403);where.refundRequest={is:{status:enumValue(query.refundStatus,["REQUESTED","PENDING_APPROVAL","APPROVED","REJECTED"],"Status do estorno")}};}
@@ -84,20 +90,22 @@ async function listSupport(db,query={},role="ADMIN",actor=null){
   ]);
   return {items:items.map(item=>present(item,actor,role)),total,page:p.page,pageSize:p.pageSize,canReviewRefunds:role==="ADMIN",summary:{open,mine,others,resolved,approvals,urgent}};
 }
-async function createSupport(db,actor,input,role="ADMIN"){
+async function createSupport(db,actor,input,role="ADMIN",store){
   access(role);
-  const body=bodyFields(input,["subjectId","title","description","priority"]);
+  const body=bodyFields(input,["subjectId","title","description","priority","attachments"]);
   const subjectId=idValue(body.subjectId);
-  const title=textField(body.title,"Título",3,160);
+  const title=canonicalSupportTitle(textField(body.title,"Título",3,160));
   const description=textField(body.description,"Descrição",3,5000);
-  const priority=enumValue(body.priority??"NORMAL",priorities,"Prioridade");
-  return transact(db,async tx=>{
-    const subject=await tx.student.findFirst({where:{id:subjectId,...subjects},select:{id:true,role:true}});
+  const priority=enumValue(body.priority??"NORMAL",priorities,"Prioridade"),images=normalizeAttachments(body.attachments);
+  return withEvidence(db,saved=>transact(db,async tx=>{
+    const subject=await tx.student.findFirst({where:{id:subjectId,...subjects},select:{id:true,role:true,accountScope:true,studentType:true}});
     if(!subject)throw fail("Estudante ou instituição não encontrada.",404);
-    const item=await tx.supportTicket.create({data:{subjectId,title,description,priority,status:"OPEN",createdBy:actor,updatedBy:actor},select});
-    await audit(tx,actor,"CREATE_SUPPORT_TICKET",item.id,{subjectId,status:item.status,priority:item.priority});
+    const targetScope=subject.role==="INSTITUTION"?"INSTITUICAO":subject.accountScope?.startsWith("SCHOOL:")||subject.studentType==="INSTITUTIONAL"?"ESCOLA":"PESSOAL";const category=supportCategories.find(c=>c.label===title);if(category&&!category.scopes.includes(targetScope))throw fail("Assunto indisponível para esta conta.");
+    let item=await tx.supportTicket.create({data:{subjectId,title,description,priority,status:"OPEN",createdBy:actor,updatedBy:actor},select});
+    if(images.length){const attachments=await saveEvidence(images,{store,actor,ticketId:item.id,scope:"staff",stage:"REQUEST"},saved);item=await tx.supportTicket.update({where:{id:item.id},data:{attachments},select});}
+    await audit(tx,actor,"CREATE_SUPPORT_TICKET",item.id,{subjectId,status:item.status,priority:item.priority,...(images.length?{attachmentCount:images.length}:{})});
     return item;
-  });
+  }));
 }
 async function claimSupport(db,actor,id,role="ADMIN"){
   access(role);idValue(id);
@@ -120,7 +128,7 @@ async function updateSupport(db,actor,id,input,role="ADMIN"){
   const body=bodyFields(input,["title","description","status","priority","studentResponse"]);
   if(!Object.keys(body).length)throw fail("Nenhuma alteração informada.");
   const data={updatedBy:actor};
-  if(Object.hasOwn(body,"title"))data.title=textField(body.title,"Título",3,160);
+  if(Object.hasOwn(body,"title"))data.title=canonicalSupportTitle(textField(body.title,"Título",3,160));
   if(Object.hasOwn(body,"description"))data.description=textField(body.description,"Descrição",3,5000);
   if(Object.hasOwn(body,"status"))data.status=enumValue(body.status,statuses,"Status");
   if(Object.hasOwn(body,"priority"))data.priority=enumValue(body.priority,priorities,"Prioridade");
@@ -129,9 +137,9 @@ async function updateSupport(db,actor,id,input,role="ADMIN"){
     const current=await tx.supportTicket.findFirst({where:{id,subject:{is:subjects}},select:{id:true,subjectId:true,status:true,priority:true,assigneeId:true,source:true,studentResponse:true,refundRequest:{select:{status:true}}}});
     if(!current)throw fail("Chamado não encontrado.",404);
     if(current.refundRequest)throw fail("Use o fluxo específico de análise de estorno.",409);
-    const studentCreated=["STUDENT","ACCOUNT_ACCESS"].includes(current.source);
-    if(studentCreated&&(Object.hasOwn(body,"title")||Object.hasOwn(body,"description")))throw fail("A mensagem original do aluno é protegida. Use o campo de resposta.",409);
-    if(!studentCreated&&Object.hasOwn(body,"studentResponse"))throw fail("Este atendimento não foi aberto pelo aluno.",409);
+    const studentCreated=["STUDENT","ACCOUNT_ACCESS","INSTITUTION_PORTAL"].includes(current.source);
+    if(studentCreated&&(Object.hasOwn(body,"title")||Object.hasOwn(body,"description")))throw fail("A mensagem original do solicitante é protegida. Use a resposta do chamado.",409);
+    if(!studentCreated&&Object.hasOwn(body,"studentResponse"))throw fail("Este atendimento não foi aberto pelo solicitante.",409);
     if(current.status!=="IN_PROGRESS"||current.assigneeId!==actor)throw fail("Somente o responsável pode editar um chamado pendente.",403);
     await activeAgent(tx,actor);
     if(studentCreated&&data.status==="RESOLVED"&&!legacyReply&&!current.studentResponse){

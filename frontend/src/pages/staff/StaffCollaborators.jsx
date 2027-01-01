@@ -1,4 +1,4 @@
-import BrandLoading from "../../components/ui/Loading";
+import DataSkeleton from "../../components/ui/DataSkeleton";
 import { StaffRecordRow } from "./AttemptManagement";
 import { useInfiniteList } from "../../services/useInfiniteList";
 import InfiniteListFooter from "../../components/ui/InfiniteListFooter";
@@ -27,7 +27,7 @@ const roleStyles={ADMIN:"bg-slate-100 text-slate-700",SALES:"bg-teal-50 text-tea
 function Roles({item}){return <div className="flex max-w-[260px] flex-wrap gap-1.5">{getStaffRoles(item).map(r=><span key={r} className={"whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold "+roleStyles[r]}>{profileNames[r]}</span>)}</div>;}
 function Active({item}){return item.removedAt?<div className="whitespace-nowrap"><span className="rounded-full bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700">Excluído</span><p className="mt-1 text-xs text-slate-500">{fmtDate(item.removedAt)}</p></div>:<span className={"whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold "+(item.active?"bg-teal-50 text-teal-800":"bg-slate-100 text-slate-600")}>{item.active?"Ativo":"Inativo"}</span>;}
 function Notice({success=false,children}){return <div role={success?"status":"alert"} className={"my-3 rounded-xl border px-4 py-3 text-sm leading-relaxed "+(success?"border-teal-200 bg-teal-50 text-teal-900":"border-rose-200 bg-rose-50 text-rose-800")}>{children}</div>;}
-function Busy(){return <BrandLoading inline label="Carregando dados…" />;}
+function Busy(){return <DataSkeleton label="Carregando dados…" />;}
 function Empty({children}){return <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-5 py-8 text-center text-sm leading-relaxed text-slate-500">{children}</div>;}
 function Modal({title,subtitle,onClose,children,wide=false}){
   useEffect(()=>{const close=e=>{if(e.key==="Escape")onClose();};const prev=document.body.style.overflow;document.body.style.overflow="hidden";document.addEventListener("keydown",close);return()=>{document.body.style.overflow=prev;document.removeEventListener("keydown",close);};},[onClose]);
@@ -43,9 +43,9 @@ function CollaboratorForm({item,onSaved,onClose}){
   const create=!item;
   const directStudentLink=!create&&item?.directStudentIdentity===true;
   const originalStudentEmail=directStudentLink?item.student.email:item?.linkedStudent?.email||"";
-  const [name,setName]=useState(item?.student?.name||""),[email,setEmail]=useState(originalStudentEmail),[username,setUsername]=useState(item?.username||""),[password,setPassword]=useState(""),[selected,setSelected]=useState(create?["SALES"]:getStaffRoles(item).filter(r=>options.includes(r))),[active,setActive]=useState(item?Boolean(item.active):true),[code,setCode]=useState(item?.promoCode||""),[regenerate,setRegenerate]=useState(false),[rate,setRate]=useState(item?.commissionBps!=null?String(item.commissionBps/100):"0"),[busy,setBusy]=useState(false),[error,setError]=useState("");
+  const [name,setName]=useState(item?.student?.name||""),[email,setEmail]=useState(originalStudentEmail),[username,setUsername]=useState(item?.username||""),[password,setPassword]=useState(""),[selected,setSelected]=useState(create?["SALES"]:getStaffRoles(item).filter(r=>options.includes(r))),[active,setActive]=useState(item?Boolean(item.active):true),[code,setCode]=useState(item?.promoCode||""),[regenerate,setRegenerate]=useState(false),[rate,setRate]=useState(item?.roles?.includes("AFFILIATE")||item?.role==="AFFILIATE"?String((item.commissionBps??1000)/100):"10"),[busy,setBusy]=useState(false),[error,setError]=useState("");
   const sales=selected.some(earningRole);
-  const autoPreview=(clean(username).toUpperCase().replace(/[^A-Z0-9]/g,"")||"USUARIO")+(Number.isFinite(Number(rate))?String(Number(rate)).replace(".","P"):"0");
+  const autoPreview=(clean(username).toUpperCase().replace(/[^A-Z0-9]/g,"")||"USUARIO")+"5";
   const choose=role=>setSelected(v=>v.includes(role)?v.filter(r=>r!==role):[...v,role]);
   async function save(e){
     e.preventDefault();if(busy)return;setError("");
@@ -114,7 +114,7 @@ export default function StaffCollaborators({area,onManage}){
         <div className="flex w-full min-w-0 flex-wrap items-center gap-2 lg:w-auto">
           {central&&<select aria-label="Filtrar função" className={field+" !w-auto max-w-full"} value={roleFilter} onChange={e=>{setRoleFilter(e.target.value);setPage(1);}}><option value="">Todas as funções</option>{Object.entries(profileNames).map(([val,label])=><option key={val} value={val}>{label}</option>)}</select>}
           <form className="flex w-full min-w-0 basis-full flex-wrap items-center gap-2 sm:w-auto sm:flex-1 sm:basis-auto sm:flex-nowrap" onSubmit={e=>{e.preventDefault();setSearch(query.trim());setPage(1);}}><label className="relative min-w-0 basis-full flex-1 sm:min-w-40 sm:basis-auto"><span className="sr-only">Pesquisa</span><Search className="pointer-events-none absolute left-3.5 top-3.5 size-4 text-slate-400"/><input type="search" className={field+" pl-10"} value={query} onChange={e=>setQuery(e.target.value)} placeholder="Nome, usuário ou cupom"/></label><button type="submit" className={primary}>Buscar</button>{(query||search)&&<button type="button" className={secondary} onClick={()=>{setQuery("");setSearch("");setPage(1);}}>Limpar</button>}</form>
-          <button type="button" className={secondary+" !min-h-11"} aria-label="Atualizar colaboradores" title="Atualizar" disabled={loading} onClick={()=>setVersion(v=>v+1)}><RefreshCw className={"size-4 "+(loading?"animate-spin":"")}/></button>
+          <button type="button" className={secondary+" !min-h-11"} aria-label="Atualizar colaboradores" title="Atualizar" disabled={loading} onClick={()=>setVersion(v=>v+1)}><RefreshCw className="size-4"/></button>
         </div>
       </div>
       {message&&<Notice success>{message}</Notice>}

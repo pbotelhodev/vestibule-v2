@@ -1,3 +1,4 @@
+import ExpandableMediaImage from "./ExpandableMediaImage";
 import {useEffect,useRef,useState} from "react";
 import studentApi from "../../services/api";
 import {staffApi} from "../../services/staffAuth";
@@ -6,7 +7,7 @@ const isSafeSource=src=>typeof src==="string"&&(/^(?:https:\/\/[^\s]+|\/(?:asset
 const allowedMimes=new Set(["image/png","image/jpeg","image/webp"]);
 
 /** Opaque local references never become img URLs until the API authorizes a blob. */
-export default function MediaImage({src,api,context="student",simulationId,rankingAvatar=false,alt="",fallback,loading="lazy",onError,className="",...props}){
+export default function MediaImage({src,api,context="student",simulationId,rankingAvatar=false,alt="",fallback,loading="lazy",onError,className="",expandable=false,caption,...props}){
  const match=typeof src==="string"?src.match(mediaRef):null;
  const id=match?.[1];
  const client=api||(context==="staff"?staffApi:context==="student"?studentApi:null);
@@ -35,8 +36,10 @@ export default function MediaImage({src,api,context="student",simulationId,ranki
  if(!resolved||failed===errorKey){
   const unavailable=failed===errorKey||entry?.key===requestKey&&entry.error||Boolean(src&&!id&&!isSafeSource(src));
   return <span ref={target} className={"inline-flex items-center justify-center "+className} style={props.style}>
-   {fallback||<span className="text-xs font-medium text-slate-500">{unavailable?"Imagem indisponível":id?"Carregando imagem…":alt}</span>}
+   {fallback||(id&&!unavailable?<span data-loading-kind="skeleton" role="status" aria-label="Carregando imagem" className="block h-full w-full min-h-8 motion-safe:animate-pulse rounded bg-slate-200"/>:<span className="text-xs font-medium text-slate-500">{unavailable?"Imagem indisponível":alt}</span>)}
   </span>;
  }
- return <img {...props} src={resolved} alt={alt} className={className} loading={loading} referrerPolicy="no-referrer" onError={event=>{setFailed(errorKey);onError?.(event);}}/>;
+ const failImage=event=>{setFailed(errorKey);onError?.(event);};
+ if(expandable&&!rankingAvatar)return <ExpandableMediaImage key={resolved} {...props} src={resolved} alt={alt} caption={caption} loading={loading} className={className} onError={failImage}/>;
+ return <img {...props} src={resolved} alt={alt} className={className} loading={loading} referrerPolicy="no-referrer" onError={failImage}/>;
 }

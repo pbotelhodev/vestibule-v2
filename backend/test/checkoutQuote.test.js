@@ -51,3 +51,25 @@ test("a linked student's account cannot redeem its own affiliate coupon",async()
   await assert.rejects(resolveCouponSeller(self,"VENDEDOR_1",user.id),{statusCode:400});
   assert.deepEqual(await resolveCouponSeller(self,"VENDEDOR_1","other"),{sellerId:"seller",promoCode:"VENDEDOR_1"});
 });
+
+test("preferred and legacy affiliate codes give the same 5% discount and 10% commission without rewriting attribution",async()=>{
+  const {calculateCommissionCents}=require("../src/services/StaffCommissionService");
+  const old="PEDRO10",preferred="PEDRO5";
+  const checks=[];
+  const seller={studentId:"seller",linkedStudentId:null};
+  const mock={couponRedemption:{findFirst:async()=>null},staffAccess:{findFirst:async({where})=>{
+    assert.deepEqual(where.roles,{has:"AFFILIATE"});assert.equal(where.removedAt,null);
+    assert.equal(where.active,true);assert.deepEqual(where.student,{is:{status:"ACTIVE"}});
+    checks.push(where);
+    return where.promoCode?.equals===preferred||where.legacyPromoCode?.equals===old?seller:null;
+  }}};
+  for(const code of [preferred,old]){
+    let quote=await checkoutQuote(mock,{plan:"pro",billing:"monthly",code},user);
+    assert.equal(quote.code,code);assert.equal(quote.percent,5);assert.equal(quote.discountedTotalCents,2365);
+    assert.equal(calculateCommissionCents(quote.discountedTotalCents,1000),237);
+    assert.deepEqual(await resolveCouponSeller(mock,code,user.id),{sellerId:"seller",promoCode:code});
+  }
+  assert.ok(checks.some(x=>x.legacyPromoCode?.equals===old&&x.promoCode?.not===null));
+  await assert.rejects(resolveCouponSeller(mock,old,"seller"),{statusCode:400});
+  await assert.rejects(resolveCouponSeller(mock,"PEDRO20",user.id),{statusCode:400});
+});

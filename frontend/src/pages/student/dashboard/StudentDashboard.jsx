@@ -28,7 +28,7 @@ import {
   getSimulations,
   getAttemptOverview,
 } from "../../../services/simulations/serviceSimulations";
-import { getStudentRanking } from "../../../services/performace/servicesPerformace";
+import { getStudentRanking, formatDuration } from "../../../services/performace/servicesPerformace";
 import ReviewQueue from "../../../components/student/dashboard/ReviewQueue";
 import CardSkeleton from "../../../components/ui/CardSkeleton";
 import { getPlanExpiry } from "../../../services/planExpiry";
@@ -87,15 +87,7 @@ const percent = (value) =>
   value == null
     ? "—"
     : Number(value).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + "%";
-const timeText = (value) => {
-  if (value == null) return "—";
-  const s = Math.max(0, Number(value));
-  return s < 60
-    ? Math.floor(s) + "s"
-    : s < 3600
-      ? Math.floor(s / 60) + "min"
-      : Math.floor(s / 3600) + "h " + (Math.floor(s / 60) % 60) + "min";
-};
+const timeText = formatDuration;
 const clamp = (value) => Math.min(100, Math.max(0, Number(value) || 0));
 const box =
   "min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm shadow-slate-900/5 sm:p-5";
@@ -560,7 +552,7 @@ function Subjects({ subjects, theme }) {
     <section className={box}>
       <SectionHeader
         title="Desempenho por matéria"
-        subtitle="Percentual de acertos nas questões realizadas."
+        subtitle="Acertos sobre todas as questões concluídas, incluindo as em branco. Provas sem matéria identificada aparecem em Geral."
         Icon={BarChart3}
         theme={theme}
         link="/student/desempenho"
@@ -716,7 +708,7 @@ function Goal({ student, data, theme }) {
         ) : (
           <>
             <div className="flex justify-between gap-2">
-              <span>Pontuação estimada</span>
+              <span>Estimativa por acertos</span>
               <strong>{estimate}/1000</strong>
             </div>
             <div className="my-2 h-2 overflow-hidden rounded-full bg-white/20">
@@ -734,10 +726,6 @@ function Goal({ student, data, theme }) {
                     " pontos estimados."}
               </p>
             )}
-            <p className="mt-1 text-teal-200">
-              Estimativa simples pelos acertos; não é nota TRI nem previsão de
-              aprovação.
-            </p>
           </>
         )}
       </div>
@@ -752,7 +740,8 @@ function Goal({ student, data, theme }) {
 }
 
 function PremiumEssayUpgrade() {
-  const {essayAiAvailable}=usePublicFeatures();
+  const {essayAiAvailable,verified}=usePublicFeatures();
+  const essayCorrection=verified&&essayAiAvailable;
   return (
     <section className="relative isolate overflow-hidden rounded-2xl border border-teal-100 bg-linear-to-br from-white via-teal-50/70 to-teal-100/50 p-4 shadow-sm shadow-teal-950/5 sm:p-5">
       <BrandMotionLines className="-z-10 opacity-35" />
@@ -766,7 +755,7 @@ function PremiumEssayUpgrade() {
             Sua próxima redação começa aqui.
           </h2>
           <p className="mt-1 max-w-xl text-sm leading-6 text-slate-600">
-            {essayAiAvailable?"Pratique a escrita, escolha temas e acompanhe a avaliação estimada das competências do ENEM.":"Pratique a escrita, escolha temas e salve suas redações. A correção por IA está indisponível no momento."}
+            {essayCorrection?"Receba um tema por dia, pratique a escrita e solicite uma avaliação estimada por competência.":"Receba um tema original por dia, escreva no editor e acompanhe seu histórico."}
           </p>
         </div>
         <Link
@@ -780,7 +769,8 @@ function PremiumEssayUpgrade() {
   );
 }
 function EssayCard({ theme }) {
-  const {essayAiAvailable}=usePublicFeatures();
+  const {essayAiAvailable,verified}=usePublicFeatures();
+  const essayCorrection=verified&&essayAiAvailable;
   return (
     <section className="min-w-0 rounded-2xl border border-teal-100 bg-linear-to-br from-white to-teal-50 p-4 shadow-sm sm:p-5">
       <div className="flex items-start gap-3">
@@ -791,12 +781,12 @@ function EssayCard({ theme }) {
         <div>
           <h2 className="font-bold text-blue-950">Redação</h2>
           <p className="mt-1 text-xs font-semibold text-teal-800">
-            {essayAiAvailable?"Prática e correção":"Prática por temas"}
+            {essayCorrection?"Prática e avaliação estimada":"Prática diária por temas"}
           </p>
         </div>
       </div>
       <p className="mt-4 text-sm leading-6 text-slate-600">
-        {essayAiAvailable?"Prepare sua escrita com foco nas competências avaliadas no ENEM.":"Escreva e organize suas redações. A correção automática está indisponível no momento."}
+        {essayCorrection?"Prepare a escrita com foco nas competências avaliadas no ENEM.":"Um novo tema sorteado a cada dia, editor e histórico de redações."}
       </p>
       <div className="mt-4">
         <Button to="/student/redação" theme={theme} secondary>
@@ -841,8 +831,10 @@ function RankingCard({ theme, ranking, error }) {
         <p className="mt-3 text-xs leading-5 text-slate-500">
           {error
             ? "Não foi possível consultar o ranking agora."
-            : ranking?.myRank == null
-              ? "Conclua simulados neste mês para aparecer no ranking."
+            : ranking?.eligibility === "test_account"
+              ? "Conta de teste: suas tentativas não participam do ranking público nem da premiação. Confira os resultados pessoais em Desempenho."
+              : ranking?.myRank == null
+              ? "Conclua uma tentativa pessoal válida neste mês para aparecer no ranking."
               : "Melhor posição ainda não disponível no histórico."}
         </p>
       )}
@@ -1054,8 +1046,7 @@ export default function StudentDashboard() {
               className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
             >
               <span>
-                Parte dos dados não pôde ser carregada. Nenhum valor foi
-                estimado.
+                Não foi possível carregar todos os dados.
               </span>
               <button
                 onClick={() => setRetry((x) => x + 1)}

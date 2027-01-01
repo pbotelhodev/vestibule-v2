@@ -1,10 +1,11 @@
 const {hasStaffRole}=require("./staffRoles");
-const {defaultStore}=require("./LocalMediaService");
+const {canonicalSupportTitle,schoolAllowsTitle,entries:supportCategories}=require("./supportCategories");
+const {normalizeAttachments,saveEvidence,checkTicketLimit,withEvidence,refs,getSupportEvidenceStore}=require("./SupportEvidenceService");
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
 const publicInvoice={id:true,description:true,billing:true,amountCents:true,paidAt:true,status:true,refundedAt:true};
 const refundSummary={id:true,status:true,createdAt:true,submittedAt:true,reviewedAt:true,appealedAt:true,planCancellationStatus:true,planCanceledAt:true,invoice:{select:publicInvoice}};
 const publicRefund={...refundSummary,decisionReason:true,appealReason:true,previousDecisionReason:true,previousReviewedAt:true};
-const studentTicket={id:true,title:true,description:true,studentResponse:true,source:true,status:true,priority:true,createdAt:true,updatedAt:true,refundRequest:{select:publicRefund}};
+const studentTicket={id:true,title:true,description:true,attachments:true,studentResponse:true,source:true,status:true,priority:true,createdAt:true,updatedAt:true,refundRequest:{select:publicRefund}};
 const scope={status:"ACTIVE",role:"STUDENT",deletedAt:null,NOT:{email:{endsWith:"@staff.vestibule.invalid"}}};
 const dateParts=d=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit"}).formatToParts(d);
 const monthKey=d=>dateParts(d).filter(x=>["year","month"].includes(x.type)).map(x=>x.value).join("-");
@@ -34,21 +35,38 @@ async function listOwnSupport(db,actor,now=new Date(),query={}){
  ]);
  return {items,total:total??items.length,page,pageSize,eligibleInvoices:invoices.filter(x=>eligibleInvoice(x,now))};
 }
-async function createOwnTicket(db,actor,input){
- const body=fields(input,["title","description"]);
- const title=text(body.title,"Título",3,160),description=text(body.description,"Descrição",3,2000);
- return tx(db,async transaction=>{
+async function listOwnSchoolSupport(db,actor,query={}){
+ await assertStudent(db,actor);
+ const page=Math.max(1,Math.min(100000,Number.parseInt(query.page,10)||1)),pageSize=[30,50,100].includes(Number(query.pageSize))?Number(query.pageSize):30;
+ const where={subjectId:actor,createdBy:actor,source:"STUDENT"};
+ const [items,total]=await Promise.all([db.supportTicket.findMany({where,select:{...studentTicket,refundRequest:false},skip:(page-1)*pageSize,take:pageSize,orderBy:[{updatedAt:"desc"},{id:"asc"}]}),db.supportTicket.count({where})]);
+ return {items,total,page,pageSize};
+}
+async function assertOwnSchoolSupportTicket(db,actor,ticketId){
+ await assertStudent(db,actor);id(ticketId);
+ if(!await db.supportTicket.findFirst({where:{id:ticketId,subjectId:actor,createdBy:actor,source:"STUDENT"},select:{id:true}}))throw fail("Chamado não encontrado.",404);
+}
+async function createOwnSchoolTicket(db,actor,input,store){
+ if(!schoolAllowsTitle(input?.title))throw fail("Selecione um assunto disponível no ambiente escolar.");
+ return createOwnTicket(db,actor,input,store,"ESCOLA");
+}
+async function createOwnTicket(db,actor,input,store,categoryScope="PESSOAL"){
+ const body=fields(input,["title","description","attachments"]);
+ const title=canonicalSupportTitle(text(body.title,"Título",3,160)),description=text(body.description,"Descrição",3,2000),images=normalizeAttachments(body.attachments);
+ const category=supportCategories.find(c=>c.label===title);if(category&&!category.scopes.includes(categoryScope))throw fail("Assunto indisponível neste ambiente.");
+ return withEvidence(db,saved=>tx(db,async transaction=>{
   await assertStudent(transaction,actor);
   const count=await transaction.supportTicket.count({where:{subjectId:actor,status:{in:["OPEN","IN_PROGRESS"]},source:"STUDENT"}});
   if(count>=5)throw fail("Você já possui cinco chamados em aberto. Aguarde o atendimento.",409);
-  const item=await transaction.supportTicket.create({data:{subjectId:actor,title,description,source:"STUDENT",createdBy:actor,updatedBy:actor},select:studentTicket});
-  await audit(transaction,actor,"STUDENT_CREATE_SUPPORT_TICKET",item.id,{subjectId:actor});
+  let item=await transaction.supportTicket.create({data:{subjectId:actor,title,description,source:"STUDENT",createdBy:actor,updatedBy:actor},select:studentTicket});
+  if(images.length){const attachments=await saveEvidence(images,{store,actor,ticketId:item.id,scope:"student",stage:"REQUEST"},saved);item=await transaction.supportTicket.update({where:{id:item.id},data:{attachments},select:studentTicket});}
+  await audit(transaction,actor,"STUDENT_CREATE_SUPPORT_TICKET",item.id,{subjectId:actor,...(images.length?{attachmentCount:images.length}:{})});
   return item;
- });
+ }));
 }
-async function createOwnRefund(db,actor,input,now=new Date()){
- const body=fields(input,["invoiceId","reason"]),invoiceId=id(body.invoiceId),reason=text(body.reason,"Motivo",3,2000);
- return tx(db,async transaction=>{
+async function createOwnRefund(db,actor,input,now=new Date(),store){
+ const body=fields(input,["invoiceId","reason","attachments"]),invoiceId=id(body.invoiceId),reason=text(body.reason,"Motivo",3,2000),images=normalizeAttachments(body.attachments);
+ return withEvidence(db,saved=>tx(db,async transaction=>{
   await assertStudent(transaction,actor);
   const invoice=await transaction.billingInvoice.findFirst({where:{id:invoiceId,accountId:actor},select:{...publicInvoice,refundRequest:{select:{id:true}}}});
   if(!invoice)throw fail("Pagamento não encontrado.",404);
@@ -56,14 +74,15 @@ async function createOwnRefund(db,actor,input,now=new Date()){
   if(!eligibleInvoice(invoice,now))throw fail("Pagamento fora do período de solicitação. Abra um chamado comum para análise.",409);
   const ticket=await transaction.supportTicket.create({data:{subjectId:actor,title:invoice.billing==="one_time"?"Estorno da tentativa avulsa":invoice.billing==="annual"?"Cancelamento do plano anual":"Estorno da mensalidade",description:reason,source:"REFUND",createdBy:actor,updatedBy:actor,priority:"HIGH"},select:{id:true}});
   await transaction.refundRequest.create({data:{ticketId:ticket.id,invoiceId},select:{id:true}});
-  await audit(transaction,actor,"STUDENT_REQUEST_REFUND",ticket.id,{subjectId:actor,invoiceId,amountCents:invoice.amountCents,billing:invoice.billing});
+  if(images.length){const attachments=await saveEvidence(images,{store,actor,ticketId:ticket.id,scope:"student",stage:"REFUND"},saved);await transaction.supportTicket.update({where:{id:ticket.id},data:{attachments}});}
+  await audit(transaction,actor,"STUDENT_REQUEST_REFUND",ticket.id,{subjectId:actor,invoiceId,amountCents:invoice.amountCents,billing:invoice.billing,...(images.length?{attachmentCount:images.length}:{})});
   return transaction.supportTicket.findUnique({where:{id:ticket.id},select:studentTicket});
- });
+ }));
 }
-async function contestOwnRefund(db,actor,ticketId,input){
+async function contestOwnRefund(db,actor,ticketId,input,store){
  id(ticketId);
- const body=fields(input,["reason"]),reason=text(body.reason,"Motivo da contestação",10,2000);
- return tx(db,async transaction=>{
+ const body=fields(input,["reason","attachments"]),reason=text(body.reason,"Motivo da contestação",10,2000),images=normalizeAttachments(body.attachments);
+ return withEvidence(db,saved=>tx(db,async transaction=>{
   await assertStudent(transaction,actor);
   const row=await transaction.refundRequest.findUnique({where:{ticketId},select:{
    id:true,status:true,appealedAt:true,decisionReason:true,reviewedAt:true,reviewedBy:true,submittedBy:true,submittedAt:true,commercialNote:true,customerRequest:true,evidence:true,noEvidenceReason:true,
@@ -80,9 +99,10 @@ async function contestOwnRefund(db,actor,ticketId,input){
   }});
   if(result.count!==1)throw fail("A solicitação já foi contestada. Atualize a página.",409);
   await transaction.supportTicket.update({where:{id:ticketId},data:{status:"OPEN",assigneeId:null,assignedAt:null,assigneeNameSnapshot:null,reopenedAt:null,reopenedReason:null,updatedBy:actor}});
-  await audit(transaction,actor,"STUDENT_CONTEST_REFUND",ticketId,{refundId:row.id,invoiceId:row.invoice.id,previousDecision:"REJECTED",previousReviewedBy:row.reviewedBy,previousReviewedAt:row.reviewedAt?.toISOString?.()??null});
+  if(images.length){await checkTicketLimit(transaction,ticketId,images.length);const attachments=await saveEvidence(images,{store,actor,ticketId,scope:"student",stage:"APPEAL"},saved);await transaction.supportMessage.create({data:{ticketId,authorId:actor,authorType:"STUDENT",body:"Evidências da contestação.",attachments}});}
+  await audit(transaction,actor,"STUDENT_CONTEST_REFUND",ticketId,{refundId:row.id,invoiceId:row.invoice.id,previousDecision:"REJECTED",previousReviewedBy:row.reviewedBy,previousReviewedAt:row.reviewedAt?.toISOString?.()??null,...(images.length?{attachmentCount:images.length}:{})});
   return transaction.supportTicket.findUnique({where:{id:ticketId},select:studentTicket});
- });
+ }));
 }
 const maxBytes=800*1024;
 const magic=(type,b)=>{
@@ -102,7 +122,11 @@ function normalizeEvidence(v){
   return {name,mime:item.mime,data:item.data};
  });
 }
-const detailSelect={...publicRefund,commercialNote:true,customerRequest:true,evidence:true,noEvidenceReason:true,previousReview:true,submittedBy:true,reviewedBy:true,ticket:{select:{id:true,status:true,assigneeId:true,subjectId:true,title:true,description:true}}};
+const detailSelect={...publicRefund,commercialNote:true,customerRequest:true,evidence:true,noEvidenceReason:true,previousReview:true,submittedBy:true,reviewedBy:true,ticket:{select:{id:true,status:true,assigneeId:true,subjectId:true,title:true,description:true,attachments:true}}};
+async function customerEvidence(db,ticketId,initial=[]){
+ const messages=await db.supportMessage.findMany({where:{ticketId,authorType:"STUDENT"},select:{attachments:true},orderBy:{createdAt:"asc"}});
+ return [...refs(initial),...messages.flatMap(m=>refs(m.attachments))].filter(a=>typeof a?.url==="string").slice(0,24);
+}
 async function refundDetail(db,staff,ticketId){
  id(ticketId);
  const admin=hasStaffRole(staff,"ADMIN");
@@ -110,32 +134,38 @@ async function refundDetail(db,staff,ticketId){
  const row=await db.refundRequest.findUnique({where:{ticketId},select:detailSelect});
  if(!row)throw fail("Solicitação não encontrada.",404);
  if(!admin&&row.ticket.assigneeId!==staff.studentId)throw fail("Acesso restrito ao responsável pelo atendimento.",403);
- return row;
+ if(!admin&&row.ticket?.status!=="IN_PROGRESS")return {...row,evidence:[],previousReview:row.previousReview?{...row.previousReview,evidence:[]}:null,ticket:{...row.ticket,attachments:[]},customerEvidence:[]};
+ return {...row,customerEvidence:await customerEvidence(db,ticketId,row.ticket?.attachments)};
 }
-async function submitRefund(db,staff,ticketId,input,mediaStore=defaultStore){
+async function submitRefund(db,staff,ticketId,input,mediaStore){
  id(ticketId);
- const body=fields(input,["commercialNote","customerRequest","evidence","noEvidenceReason"]);
+ const body=fields(input,["commercialNote","customerRequest","evidence","noEvidenceReason","useTicketEvidence"]);
  const commercialNote=text(body.commercialNote,"Motivo e análise comercial",10,4000),customerRequest=text(body.customerRequest,"Pedido do cliente",3,4000),evidence=normalizeEvidence(body.evidence??[]);
- const noEvidenceReason=evidence.length?null:text(body.noEvidenceReason,"Justificativa para ausência de imagem",10,1500);
- return tx(db,async transaction=>{
+ const useTicketEvidence=body.useTicketEvidence===true;if(body.useTicketEvidence!==undefined&&typeof body.useTicketEvidence!=="boolean")throw fail("Dados inválidos.");
+ if(useTicketEvidence&&evidence.length>=3)throw fail("Deixe ao menos uma vaga para evidência do aluno.");
+ const noEvidenceReason=evidence.length||useTicketEvidence?null:text(body.noEvidenceReason,"Justificativa para ausência de imagem",10,1500);
+ return withEvidence(db,savedFiles=>tx(db,async transaction=>{
   await assertStaff(transaction,staff,hasStaffRole(staff,"ADMIN")?"ADMIN":"SALES");
-  const row=await transaction.refundRequest.findUnique({where:{ticketId},select:{id:true,status:true,invoice:{select:{id:true,status:true,accountId:true}},ticket:{select:{status:true,assigneeId:true,subjectId:true}}}});
+  const row=await transaction.refundRequest.findUnique({where:{ticketId},select:{id:true,status:true,invoice:{select:{id:true,status:true,accountId:true}},ticket:{select:{status:true,assigneeId:true,subjectId:true,attachments:true}}}});
   if(!row)throw fail("Solicitação não encontrada.",404);
   if(row.ticket.assigneeId!==staff.studentId||row.ticket.status!=="IN_PROGRESS")throw fail("Assuma este chamado antes de encaminhar.",403);
   if(row.status!=="REQUESTED")throw fail("Solicitação já encaminhada ou analisada.",409);
   if(row.invoice.accountId!==row.ticket.subjectId||row.invoice.status!=="CONFIRMED")throw fail("Pagamento não está mais disponível para estorno.",409);
   // Store only newly submitted evidence; legacy base64 stays readable without migration.
   const storedEvidence=[];
+  if(useTicketEvidence){const existing=await customerEvidence(transaction,ticketId,row.ticket.attachments);if(!existing.length)throw fail("Não há imagens enviadas pelo aluno neste chamado.",409);storedEvidence.push(...existing.slice(0,Math.max(0,3-evidence.length)));}
   for(const image of evidence){
-   const saved=await mediaStore.write("data:"+image.mime+";base64,"+image.data,{kind:"evidence",scope:"staff",ownerId:staff.studentId,relatedId:ticketId});
-   storedEvidence.push({name:image.name,mime:saved.meta.mime,url:saved.url});
+   const evidenceStore=mediaStore||getSupportEvidenceStore();
+   const saved=await evidenceStore.write("data:"+image.mime+";base64,"+image.data,{kind:"evidence",scope:"staff",ownerId:staff.studentId,relatedId:ticketId});
+   savedFiles.push({store:evidenceStore,media:saved,ticketId});
+   storedEvidence.push({name:"Imagem adicional "+(storedEvidence.length+1),mime:saved.meta.mime,url:saved.url});
   }
   const result=await transaction.refundRequest.updateMany({where:{id:row.id,status:"REQUESTED"},data:{status:"PENDING_APPROVAL",commercialNote,customerRequest,evidence:storedEvidence,noEvidenceReason,submittedBy:staff.studentId,submittedAt:new Date()}});
   if(result.count!==1)throw fail("Solicitação já encaminhada. Atualize a página.",409);
   await transaction.supportTicket.update({where:{id:ticketId},data:{updatedBy:staff.studentId}});
-  await audit(transaction,staff.studentId,"SUBMIT_REFUND_APPROVAL",ticketId,{refundId:row.id,invoiceId:row.invoice.id,evidenceCount:evidence.length});
+  await audit(transaction,staff.studentId,"SUBMIT_REFUND_APPROVAL",ticketId,{refundId:row.id,invoiceId:row.invoice.id,evidenceCount:storedEvidence.length});
   return transaction.refundRequest.findUnique({where:{id:row.id},select:refundSummary});
- });
+ }));
 }
 // Cancel only the entitlement actually financed by the approved invoice.
 async function cancelPlanForRefund(transaction,invoice,now=new Date()){
@@ -178,4 +208,4 @@ async function decideRefund(db,staff,ticketId,input){
   return transaction.refundRequest.findUnique({where:{id:row.id},select:publicRefund});
  });
 }
-module.exports={listOwnSupport,createOwnTicket,createOwnRefund,contestOwnRefund,refundDetail,submitRefund,decideRefund,cancelPlanForRefund,refundSummary,eligibleInvoice,normalizeEvidence};
+module.exports={listOwnSchoolSupport,assertOwnSchoolSupportTicket,createOwnSchoolTicket,listOwnSupport,createOwnTicket,createOwnRefund,contestOwnRefund,refundDetail,submitRefund,decideRefund,cancelPlanForRefund,refundSummary,eligibleInvoice,normalizeEvidence};

@@ -1,6 +1,8 @@
+import SimulationSourceCredit from "../../ui/SimulationSourceCredit";
 /* eslint-disable no-unused-vars */
 import { useState, useEffect, useRef } from "react";
 import SimulationReference,{applicableReferences} from "../../ui/SimulationReference";
+import AcademicText from "../../ui/AcademicText";
 import MediaImage from "../../ui/MediaImage";
 import {
   ArrowLeft,
@@ -483,12 +485,13 @@ const StudentSimulationContent = ({ simulation, student, schoolMode=false, submi
                 </span>
               </div>
 
+              <SimulationSourceCredit simulation={simulation} className="mt-1"/>
               <div className="mt-1 flex min-w-0 items-center gap-1.5 text-[11px] text-slate-500 sm:mt-2 sm:gap-2 sm:text-xs 2xl:text-sm">
                 <span className="truncate capitalize">{subject}</span>
 
                 <span className="size-1 shrink-0 rounded-full bg-slate-300" />
 
-                <span className="shrink-0">{quantQuestions} questões</span>
+                <span className="shrink-0">{quantQuestions} {quantQuestions===1?"questão":"questões"}</span>
 
                 <span className="hidden size-1 shrink-0 rounded-full bg-slate-300 sm:block" />
 
@@ -524,7 +527,7 @@ const StudentSimulationContent = ({ simulation, student, schoolMode=false, submi
                 <span className="font-medium text-slate-500">Progresso</span>
 
                 <span className="font-semibold tabular-nums text-slate-700">
-                  {progress}%
+                  {progress.toLocaleString("pt-BR",{maximumFractionDigits:1})}%
                 </span>
               </div>
 
@@ -702,7 +705,7 @@ const StudentSimulationContent = ({ simulation, student, schoolMode=false, submi
               </h2>
 
               <span className="text-xs font-medium text-slate-500 2xl:text-sm">
-                {quantQuestions} questões
+                {quantQuestions} {quantQuestions===1?"questão":"questões"}
               </span>
             </div>
 
@@ -715,7 +718,7 @@ const StudentSimulationContent = ({ simulation, student, schoolMode=false, submi
                     key={question?.id}
                     className="min-w-0 px-4 py-6 sm:px-6 sm:py-8 md:px-8 lg:px-10 lg:py-9 2xl:px-12 2xl:py-10 min-[1920px]:px-14 min-[1920px]:py-12"
                   >
-                    {applicableReferences(simulation?.references,question.order).length>0&&<div className="mb-5 space-y-2">{applicableReferences(simulation.references,question.order).map((note,i)=><SimulationReference key={i} note={note} simulationId={simulation?.publicId||simulation?.id} collapsed={note.from!==question.order}/>)}</div>}
+                    {applicableReferences(simulation?.references,question.order).length>0&&<div className="mb-5 space-y-2">{applicableReferences(simulation.references,question.order).map((note,i)=><SimulationReference key={i} note={note} question={question} simulationId={simulation?.publicId||simulation?.id} collapsed={note.from!==question.order}/>)}</div>}
                     {/* Cabeçalho da questão */}
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
                       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
@@ -755,7 +758,7 @@ const StudentSimulationContent = ({ simulation, student, schoolMode=false, submi
                     <div className="mt-4 sm:mt-6 2xl:mt-7">
                       <p className="whitespace-pre-wrap wrap-break-word text-[15px] leading-7 text-slate-800 sm:text-base sm:leading-8 2xl:text-[17px] 2xl:leading-8 min-[1920px]:text-lg min-[1920px]:leading-9">
                         {/* Enunciado da questão */}
-                        {question?.statement}
+                        <AcademicText text={question?.statement} question={question}/>
                       </p>
 
                       {/* Se houver imagem exibe */}
@@ -764,9 +767,9 @@ const StudentSimulationContent = ({ simulation, student, schoolMode=false, submi
                           <div className="inline-flex max-w-full flex-col items-center gap-2">
                             <MediaImage
                               simulationId={simulation?.publicId||simulation?.id}
-                              src={question?.imageUrl}
+                              src={question?.imageUrl} expandable caption={question?.imageCaption}
                               alt={question?.imageAlt || "Imagem da questão"}
-                              className={question?.imageCaption?.startsWith("Caderno oficial do ENEM")?"w-full max-w-[50rem] max-h-none rounded-md object-contain":"max-h-60 max-w-full rounded-md object-contain"}
+                              className={(question?.imageCaption?.startsWith("Caderno oficial do ENEM")||/^Enunciado e alternativas (?:originais .*? )?da quest[aã]o/i.test(question?.imageAlt||""))?"w-full max-w-[50rem] max-h-none rounded-md object-contain":"max-h-[min(65dvh,38rem)] max-w-full rounded-md object-contain"}
                             />
 
                             {question?.imageCaption && (
@@ -778,10 +781,10 @@ const StudentSimulationContent = ({ simulation, student, schoolMode=false, submi
                         </figure>
                       )}
                       {/* Caso haja um segundo enunciado após as imagens */}
-                      {question?.statementAfterImage ?? (
+                      {question?.statementAfterImage && (
                         <p className="whitespace-pre-wrap wrap-break-word text-[15px] leading-7 text-slate-800 sm:text-base sm:leading-8 2xl:text-[17px] 2xl:leading-8 min-[1920px]:text-lg min-[1920px]:leading-9">
                           {/* Enunciado da questão */}
-                          {question?.statementAfterImage}
+                          <AcademicText text={question?.statementAfterImage} question={question}/>
                         </p>
                       )}
                     </div>
@@ -841,7 +844,7 @@ const StudentSimulationContent = ({ simulation, student, schoolMode=false, submi
 
                               <span className="block whitespace-pre-wrap wrap-break-word text-sm leading-7 text-slate-700 sm:text-[15px] 2xl:text-base 2xl:leading-8 min-[1920px]:text-[17px]">
                                 {/* Texto da alternativa */}
-                                {alternative?.text}
+                                <AcademicText text={alternative?.text} question={question}/>
                               </span>
                             </span>
                           </button>

@@ -1,3 +1,4 @@
+import AcademicText from "../../components/ui/AcademicText";
 import { StaffRecordRow } from "./AttemptManagement";
 import { useInfiniteList } from "../../services/useInfiniteList";
 import InfiniteListFooter, { InfinitePageSize } from "../../components/ui/InfiniteListFooter";
@@ -279,7 +280,7 @@ function QuestionPreview({ question, index }) {
         </div>
       </header>
       <p className="whitespace-pre-wrap wrap-break-word text-sm leading-6 text-slate-800">
-        {question.statement || "Enunciado ainda não preenchido."}
+        <AcademicText text={question.statement || "Enunciado ainda não preenchido."} question={question}/>
       </p>
       <SafeImage
         url={question.imageUrl}
@@ -288,7 +289,7 @@ function QuestionPreview({ question, index }) {
       />
       {question.statementAfterImage && (
         <p className="mt-3 whitespace-pre-wrap wrap-break-word text-sm leading-6 text-slate-800">
-          {question.statementAfterImage}
+          <AcademicText text={question.statementAfterImage} question={question}/>
         </p>
       )}
       <div className="mt-5 space-y-2">
@@ -307,7 +308,7 @@ function QuestionPreview({ question, index }) {
                 {String.fromCharCode(65 + i)}.
               </span>
               <div className="min-w-0 flex-1 whitespace-pre-wrap wrap-break-word leading-6 text-slate-700">
-                {a.text || (!a.imageUrl ? "Sem resposta" : "")}
+                <AcademicText text={a.text || (!a.imageUrl ? "Sem resposta" : "")} question={question}/>
                 <SafeImage url={a.imageUrl} caption={a.imageCaption} />
               </div>
               {a.isCorrect && (
@@ -1257,7 +1258,7 @@ const noticeBanner = notice && (
               <div className="space-y-3">
                 {form.questions.map((q, i) =>
                   showPreview ? (
-                    <Fragment key={q.key}>{applicableReferences(form.references,i+1).filter(note=>note.from===i+1).map((note,n)=><SimulationReference key={n} note={note} api={api} context="staff"/>)}<QuestionPreview question={q} index={i}/></Fragment>
+                    <Fragment key={q.key}>{applicableReferences(form.references,i+1).filter(note=>note.from===i+1).map((note,n)=><SimulationReference key={n} note={note} question={q} api={api} context="staff"/>)}<QuestionPreview question={q} index={i}/></Fragment>
                   ) : (
                     <QuestionEditor
                       key={q.key}
@@ -1450,12 +1451,12 @@ const noticeBanner = notice && (
             <InfinitePageSize list={list}/>
             {(query||search)&&<button type="button" className={secondary} onClick={()=>{setQuery("");setSearch("");setPage(1);refreshCatalog();}}>Limpar</button>}
           </form>
-          <button type="button" className={secondary+" !min-h-11"} aria-label="Atualizar simulados" title="Atualizar" disabled={loading} onClick={retryList}><RefreshCw className={"size-4 "+(loading?"animate-spin":"")}/></button>
+          <button type="button" className={secondary+" !min-h-11"} aria-label="Atualizar simulados" title="Atualizar" disabled={loading} onClick={retryList}><RefreshCw className="size-4"/></button>
         </div>
       </div>
       {noticeBanner&&<div className="mb-4">{noticeBanner}</div>}
       {listError?<div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{listError} <button type="button" className="font-bold underline" onClick={retryList}>Tentar novamente</button></div>:
-        loading?<div aria-busy="true" className="space-y-3 motion-safe:animate-pulse">{[1,2,3,4].map(i=><div key={i} className="h-14 rounded-xl bg-slate-100"/>)}</div>:
+        loading?<div data-loading-kind="skeleton" role="status" aria-label="Carregando simulados" aria-busy="true" className="space-y-3 motion-safe:animate-pulse">{[1,2,3,4].map(i=><div key={i} className="h-14 rounded-xl bg-slate-100"/>)}</div>:
         !catalog.items.length?<div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-5 py-8 text-center"><p className="text-sm leading-relaxed text-slate-500">{reviewFilter==="TRASH"?"Nenhum simulado na lixeira.":reviewFilter==="PENDING"?"Nenhuma solicitação pendente.":"Nenhum simulado encontrado."}</p></div>:
         <div className="w-full min-w-0 max-w-full overflow-x-auto overscroll-x-contain rounded-xl border border-slate-100"><table className="w-full min-w-155 border-collapse text-left text-sm"><thead className="bg-[#f5f9f8]"><tr className="border-b border-slate-100 text-[11px] font-semibold uppercase tracking-[.09em] text-slate-500">{["Simulado","Matéria","Plano","Status","Detalhes"].map(label=><th key={label} scope="col" className="whitespace-nowrap px-4 py-3.5">{label}</th>)}</tr></thead><tbody>
           {catalog.items.map(item=>{

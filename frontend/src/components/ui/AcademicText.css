@@ -1,0 +1,30 @@
+/* Keep formulas within question cards/alternatives on narrow displays. */
+.academic-math {
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  white-space: normal;
+  color: inherit;
+}
+.academic-math-inline {
+  display: inline-block;
+  vertical-align: baseline;
+  max-inline-size: 100%;
+  overflow: visible;
+}
+.academic-math-inline.academic-math-wide {
+  overflow-x: auto;
+  overflow-y: hidden;
+  vertical-align: middle;
+  scrollbar-width: thin;
+  padding-block: .1em;
+}
+.academic-math-display {
+  display: block;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-block: .25em;
+  scrollbar-width: thin;
+}
+.academic-math .katex { font-size: 1.08em; }
+.academic-math-display > .katex-display { margin: .45em 0; min-inline-size: max-content; }
+.academic-math-fallback { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; vertical-align: baseline; }

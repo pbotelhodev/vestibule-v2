@@ -35,7 +35,7 @@ const PremiumDashboard = () => (
 
           <p className="mt-4 max-w-xl text-sm leading-7 text-slate-500 sm:text-base">
             Acompanhe sua evolução, identifique prioridades de estudo e
-            desenvolva sua redação com recursos avançados.
+            pratique sua redação com temas originais.
           </p>
 
           <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -93,7 +93,7 @@ const PremiumDashboard = () => (
 
             <div className="flex items-center justify-between gap-3 pt-3">
               <span className="text-xs font-medium text-slate-500">
-                Redação com IA
+                Prática diária de redação
               </span>
 
               <strong className="text-xs font-semibold text-teal-700">
@@ -499,7 +499,7 @@ const PremiumDashboard = () => (
 
               <div className="min-w-0">
                 <h4 className="text-sm font-bold text-blue-950">
-                  Redação com IA
+                  Prática diária de redação
                 </h4>
 
                 <p className="mt-1 text-xs leading-5 text-slate-500">
@@ -543,7 +543,7 @@ const PremiumDashboard = () => (
           </div>
         </article>
 
-        {/* Card 3 — Redação com IA */}
+        {/* Card 3 — Prática diária de redação */}
         <article className="relative overflow-hidden rounded-2xl border border-teal-700/30 bg-linear-to-r from-teal-800 via-cyan-600 to-emerald-500 p-5 text-white shadow-sm shadow-teal-950/15 2xl:p-6">
           <div className="pointer-events-none absolute -right-12 -top-12 size-36 rounded-full border border-white/10" />
           <div className="pointer-events-none absolute -right-6 -top-6 size-24 rounded-full border border-white/10" />
@@ -556,12 +556,11 @@ const PremiumDashboard = () => (
             </div>
 
             <h3 className="mt-4 text-lg font-bold tracking-tight">
-              Redação corrigida por IA
+              Prática diária de redação
             </h3>
 
             <p className="mt-2 text-sm leading-6 text-white/85">
-              Desenvolva sua escrita com análises por competência, identificação
-              de erros e sugestões de melhoria para o ENEM.
+              Receba um tema original por dia, pratique a escrita e consulte os textos enviados no histórico.
             </p>
 
             <div className="mt-5 grid grid-cols-2 gap-3">
@@ -575,7 +574,7 @@ const PremiumDashboard = () => (
                 <p className="text-xl font-bold">05</p>
 
                 <p className="mt-1 text-[11px] text-white/75">
-                  Redações corrigidas
+                  Redações escritas
                 </p>
               </div>
             </div>

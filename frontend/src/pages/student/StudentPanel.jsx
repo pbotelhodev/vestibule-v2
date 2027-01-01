@@ -3,7 +3,7 @@ import { Outlet, Navigate, useLocation } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { getMe } from "../../services/authServices";
 import { getSessionToken, clearSessionToken } from "../../services/authSession";
-import CardSkeleton from "../../components/ui/CardSkeleton";
+import Loading from "../../components/ui/Loading";
 import {institutionPageUrl} from "../../services/institutionHost";
 import ExternalRedirect from "../../components/ui/ExternalRedirect";
 import {hasInstitutionLink} from "../../services/studentSpace";
@@ -19,6 +19,14 @@ const StudentPanel = () => {
   const [loading, setLoading] = useState(Boolean(getSessionToken()));
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    const path=location.pathname.replace(/\/$/, "");
+    const names={"/student":"Área do aluno","/student/dashboard":"Painel do aluno","/student/dashboard/relatorio":"Relatório","/student/simulados":"Simulados","/student/desempenho":"Desempenho","/student/perfil":"Meu perfil","/student/ranking":"Ranking","/student/redação":"Redações","/student/reda%C3%A7%C3%A3o":"Redações"};
+    const result=/^\/student\/simulados\/[^/]+\/[^/]+$/.test(path);
+    const exam=/^\/student\/simulados\/[^/]+$/.test(path);
+    document.title=(names[path]||(result?"Resultado do simulado":exam?"Simulado":"Área do aluno"))+" | Vestibule";
+  },[location.pathname]);
 
   useEffect(() => {
     let active = true;
@@ -124,39 +132,7 @@ const StudentPanel = () => {
     };
   }, [student?.planActive]);
 
-  if (loading)
-    return (
-      <main className="min-h-dvh bg-slate-50 px-4 py-6 md:pl-24 md:pr-6">
-        <div
-          aria-hidden="true"
-          className="fixed inset-y-0 left-0 hidden w-20 border-r border-slate-200 bg-white p-3 md:block"
-        >
-          <div className="mx-auto size-10 rounded-xl bg-slate-100" />
-          <div className="mt-8 space-y-4">
-            {Array.from({ length: 5 }, (_, i) => (
-              <div
-                key={i}
-                className="h-12 rounded-lg bg-slate-100 motion-safe:animate-pulse"
-              />
-            ))}
-          </div>
-        </div>
-        <CardSkeleton
-          layout={
-            location.pathname.includes("/simulados")
-              ? "catalog"
-              : location.pathname.includes("/desempenho")
-                ? "performance"
-                : location.pathname.includes("/ranking")
-                  ? "ranking"
-                  : location.pathname.includes("/perfil")
-                    ? "profile"
-                    : "dashboard"
-          }
-          student={student}
-        />
-      </main>
-    );
+  if (loading) return <Loading label="Verificando sessão"/>;
   if (failed)
     return (
       <main className="relative isolate grid min-h-dvh place-items-center overflow-hidden bg-[#f7faf9] px-5 py-10">

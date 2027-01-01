@@ -1,4 +1,5 @@
-import BrandLoading from "../../components/ui/Loading";
+import ActionSpinner from "../../components/ui/ActionSpinner";
+import DataSkeleton from "../../components/ui/DataSkeleton";
 import { StaffRecordRow } from "./AttemptManagement";
 import { useInfiniteList } from "../../services/useInfiniteList";
 import InfiniteListFooter from "../../components/ui/InfiniteListFooter";
@@ -33,7 +34,7 @@ function Modal({title,body,requireReason=false,showReason=true,reasonLabel="Moti
       {showReason&&<label className="block text-sm font-semibold text-slate-700">{reasonLabel}{!requireReason&&<span className="font-normal text-slate-400"> (opcional)</span>}<input autoFocus className={field+" mt-2"} maxLength={500} required={requireReason} value={reason} onChange={e=>setReason(e.target.value)} placeholder="Informe a justificativa"/></label>}
       {error&&<p role="alert" className="break-words rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-800">{error}</p>}
      </div>
-     <footer className="flex shrink-0 flex-col-reverse gap-2 border-t border-slate-100 px-5 py-4 sm:flex-row sm:justify-end sm:px-6"><button type="button" className={secondary} disabled={busy} onClick={onClose}>Cancelar</button><button type="submit" className={dangerAction?primary+" !bg-rose-700 hover:!bg-rose-800":primary} disabled={busy||requireReason&&!reason.trim()}>{busy?"Processando…":submitLabel}</button></footer>
+     <footer className="flex shrink-0 flex-col-reverse gap-2 border-t border-slate-100 px-5 py-4 sm:flex-row sm:justify-end sm:px-6"><button type="button" className={secondary} disabled={busy} onClick={onClose}>Cancelar</button><button type="submit" className={dangerAction?primary+" !bg-rose-700 hover:!bg-rose-800":primary} disabled={busy||requireReason&&!reason.trim()}>{busy?"Processando…":submitLabel}{busy&&<ActionSpinner label="Enviando solicitação"/>}</button></footer>
     </form>
    </section>
   </div>,document.body);
@@ -58,11 +59,11 @@ function ListFrame({title,list,controls,notice,headers,children,empty}){
      <label className="relative min-w-40 flex-1"><span className="sr-only">Pesquisar instituição</span><Search className="pointer-events-none absolute left-3.5 top-3.5 size-4 text-slate-400"/><input className={field+" pl-10"} value={list.input} onChange={e=>list.setInput(e.target.value)} placeholder="Buscar instituição" type="search"/></label>
      <button type="submit" className={primary}>Buscar</button>
     </form>
-    <button type="button" className={secondary+" !min-h-11"} disabled={list.loading} aria-label="Atualizar registros" title="Atualizar" onClick={list.reload}><RefreshCw className={"size-4 "+(list.loading?"animate-spin":"")}/></button>
+    <button type="button" className={secondary+" !min-h-11"} disabled={list.loading} aria-label="Atualizar registros" title="Atualizar" onClick={list.reload}><RefreshCw className="size-4"/></button>
    </div>
   </div>
   {notice&&<p role="status" className="mb-4 rounded-xl bg-teal-50 p-3 text-sm text-teal-900">{notice}</p>}
-  {list.loading?<BrandLoading inline label="Carregando dados…" />:list.error?<p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{list.error}<button className="ml-2 font-bold underline" onClick={list.reload}>Tentar novamente</button></p>:list.data?.items?.length?
+  {list.loading?<DataSkeleton label="Carregando dados…" />:list.error?<p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{list.error}<button className="ml-2 font-bold underline" onClick={list.reload}>Tentar novamente</button></p>:list.data?.items?.length?
     <div className="w-full overflow-x-auto rounded-xl border border-slate-100"><table className="w-full min-w-155 border-collapse text-left text-sm"><thead className="bg-[#f5f9f8]"><tr className="border-b border-slate-100 text-[11px] font-semibold uppercase tracking-[.09em] text-slate-500">{headers.map(header=><th scope="col" key={header} className="whitespace-nowrap px-4 py-3.5">{header}</th>)}</tr></thead><tbody>{children}</tbody></table></div>:
     <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-5 py-8 text-center"><p className="text-sm leading-relaxed text-slate-500">{empty}</p></div>}
   {!list.loading&&!list.error&&list.data&&<InfiniteListFooter list={list} buttonClass={secondary}/>}

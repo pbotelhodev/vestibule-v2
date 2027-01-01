@@ -1,10 +1,46 @@
-import { BarChart3, Clock3, Sparkles } from "lucide-react";
+import { useState } from "react";
+import { BarChart3, Clock3, Pause, Play, Sparkles } from "lucide-react";
+import "./HeroMockup.css";
 
 import SimulationCard from "../student/simulations/SimulationCard";
 
-const demoSimulation = { publicId: "demo-enem-matematica", title: "Simulado ENEM: Matemática", description: "Pratique questões de matemática e refine sua preparação para o ENEM.", originCode: "ENEM", subject: "matematica", requiredPlan: "free", questions: Array.from({length:45}, () => ({})), timePerQuestionsSecond: 200, canStart: true };
+const examTitles = [
+  "Simulados ENEM — 2025",
+  "Simulados FUVEST",
+  "Simulados ITA",
+  "Simulados UERJ",
+  "Concurso Banco do Brasil",
+  "Concurso Caixa",
+  "Provas Cebraspe",
+  "Provas FGV",
+];
+
+const demoSimulation = {
+  publicId: "demo-acervo",
+  title: examTitles[0],
+  description: "Pratique com provas e acompanhe sua preparação.",
+  originCode: null,
+  subject: "geral",
+  requiredPlan: "free",
+  questionCount: 0,
+  canStart: true,
+};
+
+function ExamTitleCarousel({ paused }) {
+  return (
+    <span className={"hero-exam-title" + (paused ? " hero-exam-title-paused" : "")}>
+      <span className="sr-only">Demonstração de provas e simulados</span>
+      {examTitles.map((title, index) => (
+        <span className="hero-exam-title-slide" style={{ "--exam-index": index }} key={title} aria-hidden="true">
+          {title}
+        </span>
+      ))}
+    </span>
+  );
+}
 
 const HeroMockup = () => {
+  const [paused, setPaused] = useState(false);
   return (
     <div className="relative mx-auto w-full max-w-2xl">
       {/* Card flutuante mobile */}
@@ -39,9 +75,14 @@ const HeroMockup = () => {
       {/* Card real do catálogo, com dados ilustrativos */}
       <div className="relative z-20 mx-auto w-full max-w-2xl pt-11 pb-12 sm:pt-8 sm:pb-16 md:pt-24 md:pb-20">
         <div className="motion-safe:animate-[heroCardFloat_9s_ease-in-out_infinite]">
-          <SimulationCard studentPlan="free" simulation={demoSimulation} preview />
+          <SimulationCard studentPlan="free" simulation={demoSimulation} preview previewPresentation={{ title: <ExamTitleCarousel paused={paused} />, subjectLabel: "Provas e simulados", statusLabel: "Exemplo", questionText: "Conforme prova", timeText: "Cronometrado" }} />
         </div>
-        <p className="mt-1 text-center text-[10px] font-medium text-teal-50/85">Prévia demonstrativa do simulado</p>
+        <div className="mt-1 flex items-center justify-center gap-1 text-[10px] font-medium text-teal-50/85">
+          <span>Demonstração</span>
+          <button type="button" className="hero-exam-motion-button" onClick={() => setPaused(value => !value)} aria-pressed={paused} aria-label={paused ? "Retomar carrossel de títulos" : "Pausar carrossel de títulos"}>
+            {paused ? <Play size={12} aria-hidden="true" /> : <Pause size={12} aria-hidden="true" />}
+          </button>
+        </div>
       </div>
 
       {/* Card flutuante superior/entre centro e direita — Taxa de Acerto */}

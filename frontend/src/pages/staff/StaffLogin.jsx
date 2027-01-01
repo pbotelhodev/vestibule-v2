@@ -2,6 +2,7 @@ import { ArrowLeft, ArrowRight, Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { useState, useEffect } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import Logo from "../../components/ui/Logo";
+import Loading from "../../components/ui/Loading";
 import { staffLogin, getStaffSessionToken } from "../../services/staffAuth";
 
 const input = "mt-2 block min-h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-[15px] font-medium text-slate-900 outline-none placeholder:font-normal placeholder:text-slate-400 transition focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15";
@@ -29,6 +30,7 @@ export default function StaffLogin() {
     } finally { setLoading(false); }
   }
 
+  if(loading)return <Loading label="Entrando na gestão"/>;
   return (
     <main className="min-h-dvh bg-white text-slate-950 lg:grid lg:grid-cols-[minmax(0,.95fr)_minmax(0,1.05fr)]">
       <aside className="relative isolate hidden min-w-0 overflow-hidden bg-[#073D3B] px-10 py-10 text-white lg:flex lg:flex-col xl:px-16 xl:py-14 2xl:px-20">

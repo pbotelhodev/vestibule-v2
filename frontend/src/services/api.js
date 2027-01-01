@@ -1,5 +1,5 @@
 import axios from "axios"
-import { getSessionToken, clearSessionToken } from "./authSession";
+import { getSessionToken, clearSessionToken, shouldExpireSession } from "./authSession";
 
 /* Instância central: produção nunca recorre ao localhost nem a uma URL HTTP. */
 const configuredApi = import.meta.env.VITE_API_URL;
@@ -15,7 +15,9 @@ api.interceptors.request.use(config => {
   return config;
 });
 api.interceptors.response.use(response => response, error => {
-  if (error.response?.status === 401 && !["/auth/login", "/auth/register", "/auth/account-support"].includes(error.config?.url)) {
+  const headers = error.config?.headers;
+  const authorization = headers?.get?.("Authorization") ?? headers?.Authorization ?? headers?.authorization;
+  if (shouldExpireSession({ status: error.response?.status, url: error.config?.url, authorization, currentToken: getSessionToken() })) {
     clearSessionToken();
     window.dispatchEvent(new Event("vestibule:session-expired"));
   }

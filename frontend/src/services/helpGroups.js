@@ -24,7 +24,7 @@ export const helpGroups = [
  ["Como funciona a meta de aprovação?","Defina seu objetivo no perfil e acompanhe a evolução em relação à meta."],
  ["Como funciona o ranking individual?","O ranking considera a média dos resultados aplicáveis no período. A recompensa exibida depende do plano."],
  ["Existe ranking da escola?","Instituições podem ter classificação interna dos alunos. Ela é separada do ranking individual."],
- ["Existe correção de redação por IA?","A correção de redações por IA integra a proposta do Premium. Consulte a área de redação para verificar a disponibilidade; a análise não substitui uma correção oficial."]
+ ["Como praticar redação?","No Premium, abra Redação para receber um tema original por dia, escrever, salvar rascunhos e consultar o histórico. Confira as funcionalidades incluídas no seu plano antes de solicitar uma avaliação."]
  ]},
  {name:"Planos, créditos e renovações",questions:[
  ["Preciso pagar para começar?","Não. O cadastro individual começa no Free."],

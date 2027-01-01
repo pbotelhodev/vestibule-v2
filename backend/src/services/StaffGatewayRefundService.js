@@ -9,6 +9,11 @@ const safeId=v=>typeof v==="string"&&/^[a-zA-Z0-9_-]{1,160}$/.test(v);
 const lockId=id=>"gateway-refund-"+createHash("sha256").update(id).digest("hex");
 const processing=new Set(["REFUND_REQUESTED","REFUND_IN_PROGRESS"]);
 const review=new Set(["PARTIALLY_REFUNDED","CHARGEBACK_REQUESTED","CHARGEBACK_DISPUTE"]);
+const refundStates=payment=>Array.isArray(payment?.refunds)?payment.refunds.map(r=>r?.status).filter(Boolean):[];
+const awaitsAuthorization=payment=>refundStates(payment).includes("AWAITING_CRITICAL_ACTION_AUTHORIZATION");
+const isRefundProcessing=payment=>processing.has(payment.status)||refundStates(payment).some(s=>["AWAITING_CRITICAL_ACTION_AUTHORIZATION","PENDING","IN_PROGRESS"].includes(s));
+// An existing provider refund (even initiated outside Vestibule) cannot be sent again. Unknown statuses require manual review.
+const needsRefundReview=payment=>review.has(payment.status)||refundStates(payment).some(s=>!["CANCELED","CANCELLED","FAILED","AWAITING_CRITICAL_ACTION_AUTHORIZATION","PENDING","IN_PROGRESS"].includes(s));
 function admin(staff){if(!staff?.active||staff.removedAt||!staff.studentId||!hasStaffRole(staff,"ADMIN"))throw fail("Acesso não autorizado.",403);}
 async function serial(db,fn){
  for(let n=0;n<4;n++)try{return await db.$transaction(fn,{isolationLevel:"Serializable"});}catch(e){if(e.code!=="P2034"||n===3)throw e;}
@@ -49,8 +54,9 @@ async function verifyAndRecord(db,staff,c,payment,env,now){
   });
   return {status:"REFUNDED",message:"Devolução integral confirmada pelo gateway."};
  }
- if(processing.has(payment.status))return {status:"PROCESSING",message:"Devolução enviada. A confirmação do gateway ainda está pendente."};
- if(review.has(payment.status))return {status:"REVIEW",message:"Devolução integral ainda não confirmada: há parcelas em processamento, estorno parcial ou contestação. Consulte o gateway."};
+ if(awaitsAuthorization(payment))return {status:"PROCESSING",message:"Devolução solicitada. O Asaas aguarda autorização de segurança; confirme no painel do gateway. Não envie novamente."};
+ if(isRefundProcessing(payment))return {status:"PROCESSING",message:"Devolução enviada. A confirmação do gateway ainda está pendente."};
+ if(needsRefundReview(payment))return {status:"REVIEW",message:"Devolução integral ainda não confirmada: há parcelas em processamento, estorno parcial ou contestação. Consulte o gateway."};
  const initiated=await db.staffAudit.findUnique({where:{id:lockId(c.invoice.id)},select:{id:true}});
  return initiated?{status:"UNCONFIRMED",message:"A solicitação já foi registrada, mas ainda não há confirmação de devolução. Consulte o gateway antes de qualquer nova operação."}:{status:"NOT_REQUESTED",message:"Nenhuma devolução integral confirmada no gateway."};
 }
@@ -102,7 +108,7 @@ async function requestRefund(db,staff,id,input,{env=process.env,api,now=new Date
  if(+c.invoice.updatedAt!==+new Date(input.expectedUpdatedAt))throw fail("Cobrança atualizada. Recarregue antes de devolver.",409);
  api=api||client(env);
  const payment=await providerPayment(c,api);
- if(payment.status==="REFUNDED"||processing.has(payment.status)||review.has(payment.status))return verifyAndRecord(db,staff,c,payment,env,now);
+ if(payment.status==="REFUNDED"||isRefundProcessing(payment)||needsRefundReview(payment))return verifyAndRecord(db,staff,c,payment,env,now);
  if(!(c.order.paymentMethod==="card"?["CONFIRMED","RECEIVED"].includes(payment.status):payment.status==="RECEIVED"))throw fail("O gateway ainda não considera esta cobrança elegível para devolução integral.",409);
  // The unique deterministic audit record is a durable claim: a lost response
  // or concurrent administrator may reconcile, but never send a second refund.
@@ -125,7 +131,7 @@ async function requestRefund(db,staff,id,input,{env=process.env,api,now=new Date
  }
  try{
   const current=await providerPayment(c,api);
-  if(current.status==="REFUNDED"||processing.has(current.status)||review.has(current.status))return await verifyAndRecord(db,staff,c,current,env,now);
+  if(current.status==="REFUNDED"||isRefundProcessing(current)||needsRefundReview(current))return await verifyAndRecord(db,staff,c,current,env,now);
   if(!(c.order.paymentMethod==="card"?["CONFIRMED","RECEIVED"].includes(current.status):current.status==="RECEIVED"))throw fail("Pagamento deixou de estar elegível.",409);
   // Omitting value is the documented full-refund operation. Never send
   // client-supplied amounts or sensitive free-text to the provider.

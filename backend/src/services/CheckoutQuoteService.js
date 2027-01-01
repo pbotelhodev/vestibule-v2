@@ -1,5 +1,5 @@
 const prices = Object.freeze({pro:2490,premium:4490});
-const promoPercent = 5;
+const {BUYER_DISCOUNT_PERCENT:promoPercent,legacyOwnerDuringRollout}=require("./PromoCodePolicy");
 const quoteError = (message,statusCode=400)=>Object.assign(new Error(message),{statusCode});
 const normalizePromoCode = value => {
   if (typeof value !== "string") return null;
@@ -12,10 +12,14 @@ const normalizePromoCode = value => {
 async function resolveCouponSeller(db, code, buyerId) {
   const normalized=normalizePromoCode(code);
   if (!normalized) throw quoteError("Informe um cupom válido.");
-  const seller=await db.staffAccess.findFirst({
-    where:{promoCode:{equals:normalized,mode:"insensitive"},roles:{has:"AFFILIATE"},active:true,removedAt:null,student:{is:{status:"ACTIVE"}}},
-    select:{studentId:true,linkedStudentId:true},
-  });
+  const activeAffiliate={roles:{has:"AFFILIATE"},active:true,removedAt:null,student:{is:{status:"ACTIVE"}}};
+  const select={studentId:true,linkedStudentId:true};
+  // Keep historical links valid after the preferred code changes.
+  const seller=await db.staffAccess.findFirst({where:{...activeAffiliate,promoCode:{equals:normalized,mode:"insensitive"}},select})??
+    await db.staffAccess.findFirst({where:{...activeAffiliate,legacyPromoCode:{equals:normalized,mode:"insensitive"},promoCode:{not:null}},select}).catch(async error=>{
+      const owner=await legacyOwnerDuringRollout(db,normalized,error);
+      return owner?db.staffAccess.findFirst({where:{...activeAffiliate,studentId:owner.studentId,promoCode:{not:null}},select}):null;
+    });
   if (!seller) throw quoteError("Cupom inválido ou indisponível.");
   if (seller.studentId===buyerId||seller.linkedStudentId===buyerId) throw quoteError("Não é possível utilizar seu próprio cupom.");
   return {sellerId:seller.studentId,promoCode:normalized};

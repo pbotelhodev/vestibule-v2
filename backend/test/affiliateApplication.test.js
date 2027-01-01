@@ -50,10 +50,10 @@ test("application is pending and hashed; approval creates only isolated affiliat
  await assert.rejects(svc.applicationStatus(m.db,"A".repeat(43)),/inválido/);
  await assert.rejects(svc.approveApplication(m.db,"admin","app-1",{commissionBps:11000}),/comissão/);
  const approved=await svc.approveApplication(m.db,"admin","app-1",{commissionBps:975});
- assert.deepEqual(m.staff.roles,["AFFILIATE"]);assert.equal(m.staff.role,"AFFILIATE");assert.equal(m.staff.commissionBps,975);assert.equal(approved.promoCode,"CRIADORA9P75");
+ assert.deepEqual(m.staff.roles,["AFFILIATE"]);assert.equal(m.staff.role,"AFFILIATE");assert.equal(m.staff.commissionBps,975);assert.equal(approved.promoCode,"CRIADORA5");
  assert.equal(m.student.accountScope,"NON_STUDENT");assert.match(m.student.email,/@staff\.vestibule\.invalid$/);assert.equal(m.student.passwordHash,null);assert.equal(m.staff.contactEmail,valid.email);
  assert.equal(await bcrypt.compare(valid.password,m.staff.passwordHash),true);assert.equal(m.application.passwordHash,null);
- assert.deepEqual(m.audits[0].details,{staffId:"staff-identity",promoCode:"CRIADORA9P75",commissionBps:975});
+ assert.deepEqual(m.audits[0].details,{staffId:"staff-identity",promoCode:"CRIADORA5",commissionBps:975});
  assert.equal((await svc.applicationStatus(m.db,result.receipt)).status,"APPROVED");
  await assert.rejects(svc.approveApplication(m.db,"admin","app-1",{commissionBps:975}),/indisponível/);
 });

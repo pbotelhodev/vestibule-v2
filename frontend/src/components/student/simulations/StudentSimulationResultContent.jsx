@@ -1,6 +1,9 @@
+import SimulationSourceCredit from "../../ui/SimulationSourceCredit";
 import StudentAttemptRemoval from "./StudentAttemptRemoval";
+import StudentAdvertising from "../dashboard/StudentAdvertising";
 import {TriResult} from "./TriScorePanel";
 import SimulationReference,{applicableReferences} from "../../ui/SimulationReference";
+import AcademicText from "../../ui/AcademicText";
 import MediaImage from "../../ui/MediaImage";
 import {
   ArrowLeft,
@@ -223,6 +226,7 @@ const StudentSimulationResultContent = ({
                 </h1>
               </div>
 
+              <SimulationSourceCredit simulation={simulation} tone="editorial" className="mt-1"/>
               <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs student-editorial-copy sm:text-sm">
                 <span className="capitalize">
                   {simulation?.subject?.toLowerCase() ?? "—"}
@@ -275,7 +279,7 @@ const StudentSimulationResultContent = ({
           RESULTADO PRINCIPAL
       ====================================================== */}
 
-      <div className="grid items-stretch gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(19rem,0.42fr)] 2xl:gap-5">
+      <div className={`grid items-stretch gap-4 ${isPro ? "xl:grid-cols-[minmax(0,1fr)_minmax(19rem,0.42fr)]" : "grid-cols-1"} 2xl:gap-5`}>
         <main className="flex min-w-0 flex-col justify-center rounded-xl border border-slate-200 bg-white p-3.5">
           <div className="grid items-center gap-4 md:grid-cols-[11rem_minmax(0,1fr)] 2xl:grid-cols-[13rem_minmax(0,1fr)] 2xl:gap-5">
             {/* Aproveitamento */}
@@ -293,11 +297,12 @@ const StudentSimulationResultContent = ({
                   </strong>
 
                   <span className="mt-1 block text-[10px] font-semibold uppercase tracking-wider text-slate-500 2xl:text-xs">
-                    Aproveitamento
+                    Aproveitamento bruto
                   </span>
                 </div>
               </div>
 
+              <p className="mt-2 text-xs leading-5 text-slate-500">Percentual de acertos da tentativa, não uma nota TRI do ENEM.</p>
               {/* Barra de progresso */}
               <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 2xl:mt-6">
                 <div
@@ -339,7 +344,7 @@ const StudentSimulationResultContent = ({
                 <div className="min-w-0 rounded-lg border border-slate-200 bg-slate-50 p-3">
                   <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
                     <Target className="size-4 shrink-0" />
-                    Pontuação
+                    Resultado por questões
                   </div>
 
                   <strong className="mt-1.5 block text-xl font-bold tabular-nums text-blue-950 2xl:text-2xl">
@@ -400,6 +405,7 @@ const StudentSimulationResultContent = ({
             FOCO DE REVISÃO — PREMIUM
         ====================================================== */}
 
+        {isPro && (
         <aside
           className={`flex min-w-0 flex-col rounded-xl border p-4 sm:p-5 ${
             isPremium ? "border-teal-100 bg-white" : "border-slate-200 bg-white"
@@ -511,108 +517,15 @@ const StudentSimulationResultContent = ({
             </div>
           )}
         </aside>
+        )}
       </div>
 
       <div className="grid min-w-0 grid-cols-1 gap-4 2xl:gap-5">
       {/* ======================================================
-          RESULTADO POR ASSUNTO — PRO E PREMIUM
-      ====================================================== */}
-
-      <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-3.5">
-        <div className="flex flex-col gap-4 border-b border-slate-200 pb-3 sm:flex-row sm:items-center sm:justify-between 2xl:pb-4">
-          <div className="min-w-0">
-            <span className="text-xs font-medium text-slate-500">
-              Desempenho
-            </span>
-
-            <h2 className="mt-1 text-lg font-bold tracking-tight text-blue-950 sm:text-xl 2xl:text-2xl">
-              Resultado por assunto
-            </h2>
-
-            <p className="mt-2 text-sm leading-6 text-slate-500 2xl:text-base">
-              Identifique seus pontos fortes e os conteúdos que precisam de mais
-              atenção.
-            </p>
-          </div>
-        </div>
-
-        <div className="mt-4">
-          {!isPro ? (
-            <LockedFeature
-              title="Desempenho por assunto"
-              description="A análise individual por conteúdo é um recurso dos planos Pro e Premium."
-              requiredPlan="Pro"
-            />
-          ) : subjectPerformance.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-5 py-8 text-center 2xl:py-10">
-              <Target className="mx-auto size-6 text-slate-400" />
-
-              <h3 className="mt-3 text-sm font-semibold text-blue-950 2xl:text-base">
-                Análise por assunto ainda não disponível
-              </h3>
-
-              <p className="mt-2 text-sm leading-6 text-slate-500">
-                Não há dados de desempenho por assunto para esta tentativa.
-              </p>
-            </div>
-          ) : (
-            <ResultScrollArea label="Resultado por assunto" heightClassName="max-h-[30rem]" className="grid auto-rows-max grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-              {subjectPerformance.map((subject) => (
-                <article
-                  key={subject.id}
-                  className="min-w-0 rounded-lg border border-slate-200 bg-white p-3.5"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-xs font-medium text-slate-500">
-                      {subject.subject}
-                    </p>
-                    <span
-                      className={`rounded-md border px-2 py-1 text-[11px] font-semibold ${priorityStyles[subject.priority] ?? priorityStyles.medium}`}
-                    >
-                      {priorityLabels[subject.priority] ?? "Revisar"}
-                    </span>
-                  </div>
-                  <h3 className="mt-2 wrap-break-word text-sm font-semibold text-blue-950 2xl:text-base">
-                    {subject.topic}
-                  </h3>
-                  <div className="mt-2 flex items-end justify-between gap-2">
-                    <p
-                      className={`text-2xl font-bold tabular-nums 2xl:text-2xl ${theme.primary}`}
-                    >
-                      {subject.percentage}%
-                    </p>
-                    <span className="text-xs text-slate-500">
-                      {subject.correctAnswers}/{subject.totalQuestions} acertos
-                    </span>
-                  </div>
-                  <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-100 2xl:h-2">
-                    <div
-                      className={`h-full rounded-full ${theme.progress}`}
-                      style={{
-                        width: `${Math.min(100, Math.max(0, subject.percentage))}%`,
-                      }}
-                    />
-                  </div>
-                  <p className="mt-3 text-xs text-slate-500">
-                    {subject.incorrectAnswers} {subject.incorrectAnswers === 1 ? "erro" : "erros"} · {subject.blankAnswers} em
-                    branco
-                  </p>
-                  {subject.sampleSize === "limited" && (
-                    <p className="mt-2 text-xs leading-5 text-slate-400">
-                      Amostra de menos de 3 questões; resultado preliminar.
-                    </p>
-                  )}
-                </article>
-              ))}
-            </ResultScrollArea>
-          )}
-        </div>
-      </section>
-
-      {/* ======================================================
           QUESTÕES PARA REVISÃO — TODOS OS PLANOS
       ====================================================== */}
 
+      {(reviewQuestions.length > 0 || Number(summary?.incorrectAnswers ?? 0) > 0 || Number(summary?.blankAnswers ?? 0) > 0) && (
       <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-3.5">
         <div className="flex flex-col gap-4 border-b border-slate-200 pb-3 xl:flex-row xl:items-center xl:justify-between 2xl:pb-4">
           <div className="min-w-0">
@@ -709,13 +622,13 @@ const StudentSimulationResultContent = ({
                     )}
                   </div>
 
-                  {applicableReferences(simulation?.references,question.order).length>0&&<div className="mt-3 space-y-2">{applicableReferences(simulation.references,question.order).map((note,i)=><SimulationReference key={i} note={note} simulationId={simulation.publicId||simulation.id} collapsed/>)}</div>}
+                  {applicableReferences(simulation?.references,question.order).length>0&&<div className="mt-3 space-y-2">{applicableReferences(simulation.references,question.order).map((note,i)=><SimulationReference key={i} note={note} question={question} simulationId={simulation.publicId||simulation.id} collapsed/>)}</div>}
                     {/* Enunciado */}
                   <p className="mt-4 whitespace-pre-wrap wrap-break-word text-sm font-medium leading-7 text-slate-700 2xl:mt-5 2xl:text-base">
-                    {question.statement}
+                    <AcademicText text={question.statement} question={question}/>
                   </p>
-                  {question.imageUrl&&<figure className="mt-2"><MediaImage src={question.imageUrl} alt={question.imageAlt||"Imagem da questão"} simulationId={simulation?.publicId||simulation?.id} className={question?.imageCaption?.startsWith("Caderno oficial do ENEM")?"w-full max-w-[50rem] max-h-none rounded-md object-contain":"max-h-60 max-w-full rounded-md object-contain"}/>{question.imageCaption&&<figcaption className="mt-1 text-xs text-slate-500">{question.imageCaption}</figcaption>}</figure>}
-                  {question.statementAfterImage&&<p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{question.statementAfterImage}</p>}
+                  {question.imageUrl&&<figure className="mt-2"><MediaImage src={question.imageUrl} expandable caption={question.imageCaption} alt={question.imageAlt||"Imagem da questão"} simulationId={simulation?.publicId||simulation?.id} className={(question?.imageCaption?.startsWith("Caderno oficial do ENEM")||/^Enunciado e alternativas (?:originais .*? )?da quest[aã]o/i.test(question?.imageAlt||""))?"w-full max-w-[50rem] max-h-none rounded-md object-contain":"max-h-[min(65dvh,38rem)] max-w-full rounded-md object-contain"}/>{question.imageCaption&&<figcaption className="mt-1 text-xs text-slate-500">{question.imageCaption}</figcaption>}</figure>}
+                  {question.statementAfterImage&&<p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-700"><AcademicText text={question.statementAfterImage} question={question}/></p>}
 
                   {/* Respostas */}
                   <div className="mt-auto space-y-2 pt-3">
@@ -727,10 +640,10 @@ const StudentSimulationResultContent = ({
 
                       <p className="mt-1.5 whitespace-pre-wrap wrap-break-word text-sm font-medium leading-6 text-slate-700 2xl:text-[15px]">
                         {question.selectedAnswer
-                          ? `${question.selectedAnswer.letter} — ${question.selectedAnswer.text}`
+                          ? <>{question.selectedAnswer.letter} - <AcademicText text={question.selectedAnswer.text} question={question}/></>
                           : "Em branco"}
                       </p>
-                      {question.selectedAnswer?.imageUrl&&<figure><MediaImage src={question.selectedAnswer.imageUrl} alt="Imagem da alternativa escolhida" simulationId={simulation?.publicId||simulation?.id} className="mt-1 max-h-40 max-w-full rounded-md object-contain"/>{question.selectedAnswer.imageCaption&&<figcaption className="text-xs text-slate-500">{question.selectedAnswer.imageCaption}</figcaption>}</figure>}
+                      {question.selectedAnswer?.imageUrl&&<figure><MediaImage src={question.selectedAnswer.imageUrl} expandable caption={question.selectedAnswer.imageCaption} alt="Imagem da alternativa escolhida" simulationId={simulation?.publicId||simulation?.id} className="mt-1 max-h-40 max-w-full rounded-md object-contain"/>{question.selectedAnswer.imageCaption&&<figcaption className="text-xs text-slate-500">{question.selectedAnswer.imageCaption}</figcaption>}</figure>}
                     </div>
 
                     {/* Resposta correta */}
@@ -741,10 +654,10 @@ const StudentSimulationResultContent = ({
 
                       <p className="mt-1.5 whitespace-pre-wrap wrap-break-word text-sm font-medium leading-6 text-emerald-800 2xl:text-[15px]">
                         {question.correctAnswer
-                          ? `${question.correctAnswer.letter} — ${question.correctAnswer.text}`
+                          ? <>{question.correctAnswer.letter} - <AcademicText text={question.correctAnswer.text} question={question}/></>
                           : "Gabarito não cadastrado"}
                       </p>
-                      {question.correctAnswer?.imageUrl&&<figure><MediaImage src={question.correctAnswer.imageUrl} alt="Imagem da alternativa correta" simulationId={simulation?.publicId||simulation?.id} className="mt-1 max-h-40 max-w-full rounded-md object-contain"/>{question.correctAnswer.imageCaption&&<figcaption className="text-xs text-slate-500">{question.correctAnswer.imageCaption}</figcaption>}</figure>}
+                      {question.correctAnswer?.imageUrl&&<figure><MediaImage src={question.correctAnswer.imageUrl} expandable caption={question.correctAnswer.imageCaption} alt="Imagem da alternativa correta" simulationId={simulation?.publicId||simulation?.id} className="mt-1 max-h-40 max-w-full rounded-md object-contain"/>{question.correctAnswer.imageCaption&&<figcaption className="text-xs text-slate-500">{question.correctAnswer.imageCaption}</figcaption>}</figure>}
                     </div>
                   </div>
                 </article>
@@ -753,6 +666,102 @@ const StudentSimulationResultContent = ({
           )}
         </ResultScrollArea>
       </section>
+      )}
+
+      {/* ======================================================
+          RESULTADO POR ASSUNTO — PRO E PREMIUM
+      ====================================================== */}
+
+      <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-3.5">
+        <div className="flex flex-col gap-4 border-b border-slate-200 pb-3 sm:flex-row sm:items-center sm:justify-between 2xl:pb-4">
+          <div className="min-w-0">
+            <span className="text-xs font-medium text-slate-500">
+              Desempenho
+            </span>
+
+            <h2 className="mt-1 text-lg font-bold tracking-tight text-blue-950 sm:text-xl 2xl:text-2xl">
+              Resultado por assunto
+            </h2>
+
+            <p className="mt-2 text-sm leading-6 text-slate-500 2xl:text-base">
+              Identifique seus pontos fortes e os conteúdos que precisam de mais
+              atenção.
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-4">
+          {!isPro ? (
+            <LockedFeature
+              title="Desempenho por assunto"
+              description="Desbloqueie a análise individual por conteúdo com o plano Pro."
+              requiredPlan="Pro"
+            />
+          ) : subjectPerformance.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-5 py-8 text-center 2xl:py-10">
+              <Target className="mx-auto size-6 text-slate-400" />
+
+              <h3 className="mt-3 text-sm font-semibold text-blue-950 2xl:text-base">
+                Análise por assunto ainda não disponível
+              </h3>
+
+              <p className="mt-2 text-sm leading-6 text-slate-500">
+                Não há dados de desempenho por assunto para esta tentativa.
+              </p>
+            </div>
+          ) : (
+            <ResultScrollArea label="Resultado por assunto" heightClassName="max-h-[30rem]" className="grid auto-rows-max grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+              {subjectPerformance.map((subject) => (
+                <article
+                  key={subject.id}
+                  className="min-w-0 rounded-lg border border-slate-200 bg-white p-3.5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-medium text-slate-500">
+                      {subject.subject}
+                    </p>
+                    <span
+                      className={`rounded-md border px-2 py-1 text-[11px] font-semibold ${priorityStyles[subject.priority] ?? priorityStyles.medium}`}
+                    >
+                      {priorityLabels[subject.priority] ?? "Revisar"}
+                    </span>
+                  </div>
+                  <h3 className="mt-2 wrap-break-word text-sm font-semibold text-blue-950 2xl:text-base">
+                    {subject.topic}
+                  </h3>
+                  <div className="mt-2 flex items-end justify-between gap-2">
+                    <p
+                      className={`text-2xl font-bold tabular-nums 2xl:text-2xl ${theme.primary}`}
+                    >
+                      {subject.percentage}%
+                    </p>
+                    <span className="text-xs text-slate-500">
+                      {subject.correctAnswers}/{subject.totalQuestions} acertos
+                    </span>
+                  </div>
+                  <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-100 2xl:h-2">
+                    <div
+                      className={`h-full rounded-full ${theme.progress}`}
+                      style={{
+                        width: `${Math.min(100, Math.max(0, subject.percentage))}%`,
+                      }}
+                    />
+                  </div>
+                  <p className="mt-3 text-xs text-slate-500">
+                    {subject.incorrectAnswers} {subject.incorrectAnswers === 1 ? "erro" : "erros"} · {subject.blankAnswers} em
+                    branco
+                  </p>
+                  {subject.sampleSize === "limited" && (
+                    <p className="mt-2 text-xs leading-5 text-slate-400">
+                      Amostra de menos de 3 questões; resultado preliminar.
+                    </p>
+                  )}
+                </article>
+              ))}
+            </ResultScrollArea>
+          )}
+        </div>
+      </section>
 
       </div>
 
@@ -760,6 +769,7 @@ const StudentSimulationResultContent = ({
           RECOMENDAÇÕES INTELIGENTES — PREMIUM
       ====================================================== */}
 
+      {isPro && (
       <section
         className={`min-w-0 overflow-hidden rounded-xl border p-4 sm:p-5 2xl:p-6 ${
           isPremium ? "border-teal-100 bg-white" : "border-slate-200 bg-white"
@@ -849,6 +859,9 @@ const StudentSimulationResultContent = ({
           )}
         </div>
       </section>
+      )}
+
+      {plan === "free" && <div className="mx-auto w-full max-w-xl"><StudentAdvertising /></div>}
     </section>
   );
 };

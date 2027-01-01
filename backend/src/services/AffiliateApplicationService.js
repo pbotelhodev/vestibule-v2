@@ -1,6 +1,7 @@
 const bcrypt=require("bcrypt");
 const {randomBytes,createHash}=require("node:crypto");
 const {pagination}=require("./StaffManagementService");
+const {promoSuffix,couponBase,promoCodeAvailable}=require("./PromoCodePolicy");
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
 const termsVersion="affiliate-2026-12";
 const reservedUsernames=new Set(["admin","administrator","administrador","root","staff","vestibule","suporte","support","financeiro","diretoria","smarttex"]);
@@ -64,12 +65,12 @@ async function approveApplication(db,actor,id,body={}){
     if(await tx.staffAccess.findUnique({where:{username:application.username},select:{studentId:true}}))throw fail("Usuário ocupado. Resolva o conflito antes de aprovar.",409);
     // Unverified contact information must never grant access to an existing student identity.
     const student=await tx.student.create({data:{name:application.name,email:"affiliate-"+application.id+"@staff.vestibule.invalid",accountScope:"NON_STUDENT",role:"STUDENT",status:"ACTIVE",passwordHash:null},select:{id:true}});
-    const suffix=(commissionBps/100).toString().replace(".","P");
-    const base=(application.username.toUpperCase().replace(/[^A-Z0-9]/g,"")||"COLAB").slice(0,50);
+    const suffix=promoSuffix;
+    const base=couponBase(application.username).slice(0,50);
     let promoCode;
     for(let i=0;i<32;i++){
       const candidate=base+(i?randomBytes(3).toString("hex").toUpperCase():"")+suffix;
-      if(!await tx.staffAccess.findUnique({where:{promoCode:candidate},select:{studentId:true}})){promoCode=candidate;break;}
+      if(await promoCodeAvailable(tx,candidate,student.id)){promoCode=candidate;break;}
     }
     if(!promoCode)throw fail("Não foi possível gerar um cupom exclusivo. Tente novamente.",409);
     const staff=await tx.staffAccess.create({data:{studentId:student.id,active:true,role:"AFFILIATE",roles:["AFFILIATE"],username:application.username,passwordHash:application.passwordHash,displayName:application.name,contactEmail:application.email,promoCode,commissionBps},select:{studentId:true,promoCode:true,username:true}});

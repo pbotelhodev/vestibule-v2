@@ -28,9 +28,9 @@ export const formatPercent = (value) => value == null || !Number.isFinite(Number
 export const formatDuration = (value) => {
   const seconds = Number(value);
   if (value == null || !Number.isFinite(seconds)) return "—";
-  if (seconds > 0 && seconds < 60) return "< 1 min";
-  const minutes = Math.floor(Math.max(0, seconds) / 60);
-  return minutes >= 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}min` : `${minutes}min`;
+  const total = Math.floor(Math.max(0, seconds));
+  const hours = Math.floor(total / 3600), minutes = Math.floor(total / 60) % 60, remainder = total % 60;
+  return [hours ? hours + " h" : "", minutes ? minutes + " min" : "", remainder || (!hours && !minutes) ? remainder + " s" : ""].filter(Boolean).join(" ");
 };
 
 export const formatDate = (value) => {

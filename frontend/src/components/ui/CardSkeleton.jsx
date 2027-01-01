@@ -39,20 +39,20 @@ const Rows = ({ count = 4, tint }) => (
 );
 
 /** Neutral geometry and plan-tinted details; skeletons never look like real metric values. */
-export default function CardSkeleton({ layout = "dashboard", count = 4, student }) {
+export default function CardSkeleton({ layout = "dashboard", count = 4, student, showHeader = true }) {
   const context = useOutletContext();
   const tint = getPlanPalette((student ?? context?.student)?.planActive).soft;
   let body;
-  if (layout === "catalog") body = <><Header/><ShellCard className="flex flex-wrap gap-3"><Bar className="h-11 w-80 max-w-full"/><Bar className="h-11 w-36"/><Bar className="h-11 w-24"/></ShellCard><Grid count={count} tint={tint} kind="list" /></>;
-  else if (layout === "history") body = <><Header/><Grid count={Math.min(count,6)} tint={tint} kind="list" className="xl:grid-cols-3" /></>;
-  else if (layout === "ranking") body = <><Header/><Grid count={3} tint={tint} className="xl:grid-cols-3"/><Rows count={7} tint={tint}/></>;
-  else if (layout === "performance") body = <><Header/><Grid count={3} tint={tint} className="xl:grid-cols-3"/><div className="grid gap-4 lg:grid-cols-2"><Rows tint={tint}/><Rows tint={tint}/></div><Grid count={3} tint={tint} kind="list" className="xl:grid-cols-3"/></>;
-  else if (layout === "profile") body = <><Header/><div className="grid gap-4 lg:grid-cols-2"><Rows count={3} tint={tint}/><Rows count={3} tint={tint}/></div><Grid count={2} tint={tint} className="xl:grid-cols-2"/></>;
-  else if (layout === "result") body = <><Header/><Grid count={4} tint={tint}/><Rows count={3} tint={tint}/><Grid count={4} tint={tint} kind="list"/></>;
-  else if (layout === "exam") body = <><Header/><Rows count={5} tint={tint}/><Rows count={5} tint={tint}/></>;
-  else body = <><Header/><Grid count={4} tint={tint}/><div className="grid gap-4 lg:grid-cols-2"><Rows count={3} tint={tint}/><Rows count={3} tint={tint}/></div><Grid count={3} tint={tint} kind="list" className="xl:grid-cols-3"/></>;
+  if (layout === "catalog") body = <>{showHeader&&<Header/>}<ShellCard className="flex flex-wrap gap-3"><Bar className="h-11 w-80 max-w-full"/><Bar className="h-11 w-36"/><Bar className="h-11 w-24"/></ShellCard><Grid count={count} tint={tint} kind="list" /></>;
+  else if (layout === "history") body = <>{showHeader&&<Header/>}<Grid count={Math.min(count,6)} tint={tint} kind="list" className="xl:grid-cols-3" /></>;
+  else if (layout === "ranking") body = <>{showHeader&&<Header/>}<Grid count={3} tint={tint} className="xl:grid-cols-3"/><Rows count={7} tint={tint}/></>;
+  else if (layout === "performance") body = <>{showHeader&&<Header/>}<Grid count={3} tint={tint} className="xl:grid-cols-3"/><div className="grid gap-4 lg:grid-cols-2"><Rows tint={tint}/><Rows tint={tint}/></div><Grid count={3} tint={tint} kind="list" className="xl:grid-cols-3"/></>;
+  else if (layout === "profile") body = <>{showHeader&&<Header/>}<div className="grid gap-4 lg:grid-cols-2"><Rows count={3} tint={tint}/><Rows count={3} tint={tint}/></div><Grid count={2} tint={tint} className="xl:grid-cols-2"/></>;
+  else if (layout === "result") body = <>{showHeader&&<Header/>}<Grid count={4} tint={tint}/><Rows count={3} tint={tint}/><Grid count={4} tint={tint} kind="list"/></>;
+  else if (layout === "exam") body = <>{showHeader&&<Header/>}<Rows count={5} tint={tint}/><Rows count={5} tint={tint}/></>;
+  else body = <>{showHeader&&<Header/>}<Grid count={4} tint={tint}/><div className="grid gap-4 lg:grid-cols-2"><Rows count={3} tint={tint}/><Rows count={3} tint={tint}/></div><Grid count={3} tint={tint} kind="list" className="xl:grid-cols-3"/></>;
   return (
-    <div role="status" aria-busy="true" aria-label="Carregando conteúdo" className="mx-auto w-full max-w-450">
+    <div data-loading-kind="skeleton" role="status" aria-busy="true" aria-label="Carregando conteúdo" className="mx-auto w-full max-w-450">
       <p className="sr-only">Carregando conteúdo...</p>
       <div aria-hidden="true" className="pointer-events-none space-y-4 motion-safe:animate-pulse">{body}</div>
     </div>

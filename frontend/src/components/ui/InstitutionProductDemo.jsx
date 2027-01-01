@@ -58,6 +58,6 @@ export default function InstitutionProductDemo(){
    </div>
   </div>
   <div className="idp-progress" aria-hidden="true">{profiles.map(p=><span className={group===p.key?"idp-progress-active":""} key={p.key}/>)}</div>
-  <figcaption className="idp-caption">Telas reais da plataforma com dados de demonstração. A apresentação não acessa registros de alunos nem executa ações no sistema.</figcaption>
+
  </figure>;
 }

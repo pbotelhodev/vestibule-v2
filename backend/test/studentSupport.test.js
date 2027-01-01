@@ -15,10 +15,11 @@ test("refund eligibility preserves monthly requests across the seven-day calenda
  assert.equal(svc.eligibleInvoice({...bill,billing:"one_time"},now),false);
 });
 function fixture({invoice=bill,account={id:"student",role:"STUDENT",planActive:"PRO",planStartedAt:bill.paidAt,planExpiresAt:new Date("2030-01-01T00:00:00Z"),planPaidCents:bill.amountCents},newer=null}={}){
- const events=[],state={ticket:null,row:null,audit:events,account:{...account}};
+ const events=[],state={ticket:null,row:null,audit:events,messages:[],account:{...account}};
  const transaction={
   student:{findFirst:async({where})=>where.id==="student"?{id:"student"}:null,findUnique:async()=>({...state.account}),updateMany:async({data})=>{Object.assign(state.account,data);return {count:1}}},
   supportTicket:{count:async()=>0,create:async({data})=>{state.ticket={id:"ticket",status:"OPEN",assigneeId:null,...data};return state.ticket;},findMany:async({where})=>{assert.equal(where.subjectId,"student");assert.equal(where.createdBy,"student");return []},findUnique:async()=>({...state.ticket,refundRequest:state.row}),findFirst:async()=>({...state.ticket,refundRequest:state.row}),update:async({data})=>{Object.assign(state.ticket,data);return {...state.ticket,refundRequest:state.row}},updateMany:async({data})=>{Object.assign(state.ticket,data);return {count:1}}},
+  supportMessage:{findMany:async()=>state.messages,create:async({data})=>{const item={id:"message-"+state.messages.length,...data};state.messages.push(item);return item;}},
   billingInvoice:{findMany:async({where})=>{assert.equal(where.accountId,"student");assert.deepEqual(where.refundRequest,{is:null});return [bill]},findFirst:async({where})=>where.id?.not?newer:where.accountId==="student"&&where.id==="invoice"?{...invoice,refundRequest:state.row}:null},
   refundRequest:{create:async({data})=>{state.row={id:"refund",status:"REQUESTED",invoice:bill,...data};return state.row;},findUnique:async({where})=>where.ticketId==="ticket"||where.id==="refund"?{...state.row,ticket:state.ticket}:null,updateMany:async({where,data})=>{assert.equal(where.status,state.row.status);Object.assign(state.row,data);return {count:1}}},
   staffAccess:{findUnique:async({where})=>({active:true,role:where.studentId==="admin"?"ADMIN":"SALES",roles:[where.studentId==="admin"?"ADMIN":"SALES"],student:{status:"ACTIVE",name:"Staff"}})},
@@ -134,7 +135,39 @@ test("new refund evidence goes to authenticated local media references only afte
  await support.claimSupport(db,"sales","ticket","SALES");
  await svc.submitRefund(db,sales,"ticket",input,store);
  assert.equal(calls,1);
- assert.deepEqual(state.row.evidence,[{name:"comprovante.png",mime:"image/png",url:"/api/media/12345678-abcd-4abc-8abc-123456789abc"}]);
+ assert.deepEqual(state.row.evidence,[{name:"Imagem adicional 1",mime:"image/png",url:"/api/media/12345678-abcd-4abc-8abc-123456789abc"}]);
 });
 
 test("credit refund within seven days is eligible but never changes a subscription",async()=>{const invoice={...bill,billing:"one_time",description:"Vestibule - tentativa avulsa (SANDBOX)",amountCents:500,paidAt:new Date(+now-6*86400000)};assert(svc.eligibleInvoice(invoice,now));assert.equal(svc.eligibleInvoice({...invoice,paidAt:new Date(+now-8*86400000)},now),false);assert.equal((await svc.cancelPlanForRefund({},invoice,now)).status,"NOT_APPLICABLE");});
+
+
+test("essay support is a normal owned ticket with canonical title and no text in the audit",async()=>{
+ const {db,state}=fixture();
+ await svc.createOwnTicket(db,"student",{title:"REDACAO",description:"Dúvida sobre correção do tema de hoje."});
+ assert.equal(state.ticket.title,"Redação e revisão");
+ assert.equal(state.ticket.subjectId,"student");
+ assert.equal(state.ticket.source,"STUDENT");
+ assert.equal(state.audit[0].details.description,undefined);
+ await assert.rejects(svc.createOwnTicket(db,"someone-else",{title:"Redação",description:"Dúvida"}),{status:403});
+ await assert.rejects(svc.createOwnTicket(db,"student",{title:"Redação",description:"Dúvida",essayId:"other-student-essay"}),{status:400});
+});
+
+
+test("student can attach private images to refund request and commercial can explicitly reuse without copying bytes",async()=>{
+ const fs=require("node:fs/promises"),os=require("node:os"),path=require("node:path"),{createMediaStore}=require("../src/services/LocalMediaService");
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),"refund-evidence-qa-")),store=createMediaStore({root});
+ const png="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aP9sAAAAASUVORK5CYII=";
+ try{
+  const {db,state}=fixture();
+  await svc.createOwnRefund(db,"student",{invoiceId:"invoice",reason:"Refund requested",attachments:[{name:"private_name.png",mime:"image/png",data:png}]},now,store);
+  assert.equal(state.ticket.attachments.length,1);const img=state.ticket.attachments[0];assert.equal(img.name,"Imagem 1");assert.ok(!JSON.stringify(state.ticket).includes(png));assert.ok(!JSON.stringify(state.audit).includes(png));
+  await support.claimSupport(db,"sales","ticket","SALES");
+  assert.equal((await svc.refundDetail(db,sales,"ticket")).customerEvidence[0].url,img.url);
+  await svc.submitRefund(db,sales,"ticket",{commercialNote:"Conferi solicitação.",customerRequest:"Pediu estorno",evidence:[],useTicketEvidence:true,noEvidenceReason:""},store);
+  assert.equal(state.row.evidence[0].url,img.url);assert.equal(state.row.status,"PENDING_APPROVAL");
+  await assert.rejects(svc.decideRefund(db,sales,"ticket",{decision:"APPROVED",reason:"No authority"}),{status:403});
+  await svc.decideRefund(db,admin,"ticket",{decision:"REJECTED",reason:"Pedido não aprovado"});
+  await svc.contestOwnRefund(db,"student","ticket",{reason:"Solicito revisão baseada em nova evidência",attachments:[{name:"another.png",mime:"image/png",data:png}]},store);
+  assert.equal(state.messages.length,1);assert.equal(state.messages[0].attachments[0].stage,"APPEAL");assert.equal(state.row.status,"REQUESTED");
+ }finally{assert.ok(root.startsWith(os.tmpdir()));await fs.rm(root,{recursive:true,force:true});}
+});

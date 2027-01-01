@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 
 /* Components */
 import StudentSimulationExamContent from "../../../components/student/simulations/StudentSimulationExamContent";
-import Loading from "../../../components/ui/Loading";
+import CardSkeleton from "../../../components/ui/CardSkeleton";
 import SimulationStateCard from "../../../components/student/simulations/SimulationStateCard";
 
 /* Import Service */
@@ -56,7 +56,7 @@ const StudentSimulationExam = () => {
   }, [simulationId, student?.planActive, retry]);
 
   if (loading) {
-    return <Loading />;
+    return <CardSkeleton layout="exam" />;
   }
 
   if (completedBlocked) {
@@ -65,6 +65,12 @@ const StudentSimulationExam = () => {
         <Link className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-slate-700 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800" to={`/student/simulados/${simulationId}/resultado`}><History className="size-4" /> Ver tentativas anteriores</Link>
       </SimulationStateCard>
     );
+  }
+
+  if (simulation?.attemptAccess?.blockedReason === "PLAN_REQUIRED") {
+    const required=String(simulation.requiredPlan||"").toLowerCase();
+    const name=required==="premium"?"Premium":required==="pro"?"Pro":"necessário";
+    return <SimulationStateCard icon={LockKeyhole} eyebrow="Simulado bloqueado" title={`Disponível no plano ${name}`} description={`Seu plano atual não libera este simulado. Confira os planos ou escolha outra prova no catálogo.`}><Link className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-slate-700 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800" to="/planos">Comparar planos <ArrowRight className="size-4" /></Link></SimulationStateCard>;
   }
 
   if (limitReached) {
@@ -76,6 +82,7 @@ const StudentSimulationExam = () => {
       </SimulationStateCard>
     );
   }
+  if (simulation?.attemptAccess?.canStart===false) return <SimulationStateCard icon={LockKeyhole} eyebrow="Simulado indisponível" title="Simulado não liberado" description="Esta avaliação não está liberada para sua conta no momento. Volte ao catálogo para escolher outra prova."/>;
   if (!simulation) {
     const notFound = loadError === "not-found" || !loadError;
     return (

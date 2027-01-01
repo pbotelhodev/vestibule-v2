@@ -264,17 +264,17 @@ test("grant of a removed username or linked identity instructs restoration",asyn
   await assert.rejects(()=>service.grantCollaborator(backing,"admin",input),e=>e.status===409&&/Restaure/.test(e.message));
 });
 
-test("multiple roles grant one identity, canonical order, automatic coupon with commission suffix",async()=>{
+test("multiple roles grant one identity, canonical order, automatic coupon with buyer discount suffix",async()=>{
   let saved,checked=[];
   const db=dbTx({student:{findFirst:async()=>student},staffAccess:{findUnique:async q=>{
-    if(q.where.promoCode){checked.push(q.where.promoCode);return q.where.promoCode==="JUNINHO12P5"?{studentId:"existing"}:null}
+    if(q.where.promoCode){checked.push(q.where.promoCode);return q.where.promoCode==="JUNINHO5"?{studentId:"existing"}:null}
     return null;
   },create:async q=>{saved=q.data;secureSelect(q);return {...saved,passwordHash:undefined};}},staffAudit:{create:async()=>{}}});
   const item=await service.grantCollaborator(db,"admin",{email:"test@example.invalid",username:"Juninho_",password:"valid-password",roles:["CONTENT","AFFILIATE","SALES"],commissionBps:1250});
   assert.equal(item.role,"SALES");
   assert.deepEqual(item.roles,["SALES","AFFILIATE","CONTENT"]);
-  assert.deepEqual(checked,["JUNINHO12P5","JUNINHOA12P5"]);
-  assert.equal(item.promoCode,"JUNINHOA12P5");
+  assert.deepEqual(checked,["JUNINHO5","JUNINHOA5"]);
+  assert.equal(item.promoCode,"JUNINHOA5");
   assert.equal(saved.commissionBps,1250);
   await assert.rejects(()=>service.grantCollaborator(db,"admin",{email:"test@example.invalid",username:"admin2",password:"valid-password",roles:["ADMIN","CONTENT"]}),{status:400});
   await assert.rejects(()=>service.grantCollaborator(db,"admin",{email:"test@example.invalid",username:"nobody",password:"valid-password",roles:[]}),{status:400});
@@ -282,7 +282,7 @@ test("multiple roles grant one identity, canonical order, automatic coupon with 
 test("role set edits revoke staff session when secondary membership changes; existing coupon persists",async()=>{
   const before={role:"SALES",roles:["SALES","AFFILIATE"],active:true,username:"juninho",passwordHash:"hash",promoCode:"ORIGINAL",commissionBps:1000,removedAt:null};
   let saved,audit,revokes=0;
-  const db=dbTx({staffAccess:{findUnique:async q=>q.where.promoCode?null:before,update:async q=>{saved=q.data;secureSelect(q);return {...before,...saved};}},staffSession:{deleteMany:async()=>{revokes++;}},staffAudit:{create:async q=>{audit=q.data;}}});
+  const db=dbTx({staffAccess:{findUnique:async q=>(q.where.promoCode||q.where.legacyPromoCode)?null:before,update:async q=>{saved=q.data;secureSelect(q);return {...before,...saved};}},staffSession:{deleteMany:async()=>{revokes++;}},staffAudit:{create:async q=>{audit=q.data;}}});
   let item=await service.updateCollaborator(db,"admin","target",{roles:["CONTENT","SALES","AFFILIATE"]});
   assert.equal(item.role,"SALES");
   assert.deepEqual(item.roles,["SALES","AFFILIATE","CONTENT"]);
@@ -293,7 +293,7 @@ test("role set edits revoke staff session when secondary membership changes; exi
   assert.equal(item.promoCode,"ORIGINAL");
   assert.equal(revokes,1);
   item=await service.updateCollaborator(db,"admin","target",{commissionBps:1001,promoCode:""});
-  assert.equal(item.promoCode,"JUNINHO10P01");
+  assert.equal(item.promoCode,"JUNINHO5");
   item=await service.updateCollaborator(db,"admin","target",{roles:["SALES","CONTENT"]});
   assert.equal(item.promoCode,null);
   assert.equal(item.commissionBps,0);
@@ -332,19 +332,19 @@ test("commercial alone or with content cannot receive a code or commission; addi
   }
   assert.equal(checks.length,0,"no coupons are generated for non-affiliates");
   const mixed=await service.grantCollaborator(db,"admin",{...credentials,roles:["CONTENT","SALES","AFFILIATE"],commissionBps:1000});
-  assert.equal(mixed.promoCode,"COMERCIAL110");
+  assert.equal(mixed.promoCode,"COMERCIAL15");
   assert.equal(mixed.commissionBps,1000);
   assert.deepEqual(mixed.roles,["SALES","AFFILIATE","CONTENT"]);
 });
 test("affiliate membership controls coupon changes while preserving other roles and revoking old sessions",async()=>{
   const before={role:"SALES",roles:["SALES","CONTENT"],active:true,username:"comercial",passwordHash:"hash",removedAt:null,promoCode:null,commissionBps:0};
   let saved,revokes=0;
-  const db=dbTx({staffAccess:{findUnique:async q=>q.where.promoCode?null:before,update:async q=>{saved=q.data;secureSelect(q);return {...before,...saved};}},staffSession:{deleteMany:async()=>{revokes++;}},staffAudit:{create:async()=>{}}});
+  const db=dbTx({staffAccess:{findUnique:async q=>(q.where.promoCode||q.where.legacyPromoCode)?null:before,update:async q=>{saved=q.data;secureSelect(q);return {...before,...saved};}},staffSession:{deleteMany:async()=>{revokes++;}},staffAudit:{create:async()=>{}}});
   await assert.rejects(()=>service.updateCollaborator(db,"admin","target",{commissionBps:100}),{status:400});
   await assert.rejects(()=>service.updateCollaborator(db,"admin","target",{promoCode:"NOPE"}),{status:400});
   const mixed=await service.updateCollaborator(db,"admin","target",{roles:["SALES","AFFILIATE","CONTENT"],commissionBps:725});
   assert.equal(mixed.role,"SALES");
-  assert.equal(mixed.promoCode,"COMERCIAL7P25");
+  assert.equal(mixed.promoCode,"COMERCIAL5");
   assert.equal(mixed.commissionBps,725);
   assert.equal(revokes,1);
 });

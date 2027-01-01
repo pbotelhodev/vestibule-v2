@@ -1,4 +1,4 @@
-import BrandLoading from "../../components/ui/Loading";
+import DataSkeleton from "../../components/ui/DataSkeleton";
 import { useInfiniteList } from "../../services/useInfiniteList";
 import InfiniteListFooter from "../../components/ui/InfiniteListFooter";
 import {formatCnpj,formatPhone} from "../../services/formatters";
@@ -60,7 +60,7 @@ function Notice({children,kind="error"}){
  const tone=kind==="success"?"border-teal-200 bg-teal-50 text-teal-900":kind==="warning"?"border-amber-200 bg-amber-50 text-amber-900":"border-rose-200 bg-rose-50 text-rose-900";
  return <div role={kind==="success"?"status":"alert"} className={"flex items-start gap-2 rounded-xl border px-4 py-3 text-sm leading-6 "+tone}>{kind==="success"?<Check className="mt-1 size-4 shrink-0"/>:<CircleAlert className="mt-1 size-4 shrink-0"/>}<div className="min-w-0">{children}</div></div>;
 }
-function Loading({label="Carregando solicitações…"}){return <BrandLoading inline label={label}/>;}
+function Loading({label="Carregando solicitações…"}){return <DataSkeleton label={label}/>;}
 function maskedValue(key,value,reveal){
  const raw=clean(value),digits=raw.replace(/\D/g,"");
  if(key==="cnpj"){
@@ -198,7 +198,7 @@ export default function InstitutionApprovals({staffRole,historyOnly=false}){
           <button type="submit" className={primary} disabled={loading}>Buscar</button>
           {(query||search)&&<button type="button" onClick={clearSearch} className={secondary}>Limpar</button>}
         </form>
-        <button type="button" disabled={loading} aria-label="Atualizar solicitações" title="Atualizar" className={secondary+" !min-h-11"} onClick={refresh}><RefreshCw className={"size-4 "+(loading?"animate-spin":"")}/></button>
+        <button type="button" disabled={loading} aria-label="Atualizar solicitações" title="Atualizar" className={secondary+" !min-h-11"} onClick={refresh}><RefreshCw className="size-4"/></button>
       </div>
     </div>
     {!selected&&notice&&<div className="mb-4"><Notice kind="success">{notice}</Notice></div>}

@@ -1,4 +1,5 @@
 const {PERSONAL_MAX_QUESTIONS}=require("./simulationLimits");
+const {formatReferenceText}=require("./formatReferenceText");
 const fail=message=>Object.assign(new Error(message),{statusCode:400});
 const maxImage=600*1024,maxTotal=3*1024*1024;
 function rasterDataUrl(value,label){
@@ -32,7 +33,8 @@ function normalizeReferences(value,questionCount,imageUrl,maxQuestions=PERSONAL_
   if(uploaded)total+=uploaded.size;
   const url=uploaded?.url||imageUrl(raw,label+": imagem");
   if(!text&&!url)throw fail(label+": inclua texto ou imagem.");
-  return {from,to,title,text,imageUrl:url,imageAlt:alt};
+  const formatted=formatReferenceText(title,text);
+  return {from,to,title,text:formatted?.length>30000?text:formatted,imageUrl:url,imageAlt:alt};
  });
  if(total>maxTotal)throw fail("As imagens de referência somadas não podem ultrapassar 3 MB.");
  return refs.sort((a,b)=>a.from-b.from||(a.to??(maxQuestions+1))-(b.to??(maxQuestions+1)));

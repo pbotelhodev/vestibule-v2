@@ -1,4 +1,5 @@
-import BrandLoading from "./Loading";
+import ActionSpinner from "./ActionSpinner";
+import DataSkeleton from "./DataSkeleton";
 import {useEffect,useRef,useState} from "react";
 import {Search} from "lucide-react";
 const areas="AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO".split(" ");
@@ -56,17 +57,17 @@ export default function ProfileAddressCard({api,endpoint,panelClass=defaultPanel
   catch(e){setError(e.response?.data?.message||"Não foi possível salvar o endereço.");}finally{setBusy(false);}
  }
  return <section className={panelClass}><h2 className="text-lg font-bold text-slate-900">Endereço</h2><p className="mt-1 text-sm text-slate-500">Cadastro opcional. Digite seu CEP para localizar cidade, estado, rua e bairro automaticamente.</p>
- {loading?<BrandLoading inline compact label="Carregando…" />:loadFailed?<div className="mt-4 flex flex-wrap items-center gap-3"><p role="alert" className="text-sm text-rose-700">{error}</p><button type="button" className={buttonClass} onClick={()=>setRevision(v=>v+1)}>Tentar novamente</button></div>:<form onSubmit={save} className="mt-4 space-y-4">
+ {loading?<DataSkeleton compact label="Carregando…" />:loadFailed?<div className="mt-4 flex flex-wrap items-center gap-3"><p role="alert" className="text-sm text-rose-700">{error}</p><button type="button" className={buttonClass} onClick={()=>setRevision(v=>v+1)}>Tentar novamente</button></div>:<form onSubmit={save} className="mt-4 space-y-4">
   <div className="grid items-start gap-3 sm:grid-cols-6 xl:grid-cols-12">
    <div className="min-w-0 sm:col-span-3 xl:col-span-4">
     <label className="block text-xs font-semibold text-slate-600" htmlFor={endpoint.replace(/\W/g,"")+"-cep"}>CEP</label>
-    <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap"><input id={endpoint.replace(/\W/g,"")+"-cep"} className={inputClass+" min-w-0 flex-1"} value={cep(form.zipCode)} maxLength={9} autoComplete="postal-code" inputMode="numeric" placeholder="00000-000" onChange={e=>changeZip(e.target.value)} disabled={busy}/><button type="button" onClick={()=>consult(form.zipCode)} disabled={busy||lookup.status==="loading"||digits(form.zipCode).length!==8} className="mt-1 inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 px-2.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"><Search size={16}/> {lookup.status==="loading"?"Consultando…":"Consultar CEP"}</button></div>
-    {lookup.text&&<p role={lookup.status==="error"?"alert":"status"} className={"mt-2 text-xs "+(lookup.status==="error"?"text-amber-700":lookup.status==="success"?"text-emerald-700":"text-slate-500")}>{lookup.text}</p>}
+    <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap"><input id={endpoint.replace(/\W/g,"")+"-cep"} className={inputClass+" min-w-0 flex-1"} value={cep(form.zipCode)} maxLength={9} autoComplete="postal-code" inputMode="numeric" placeholder="00000-000" onChange={e=>changeZip(e.target.value)} disabled={busy}/><button type="button" onClick={()=>consult(form.zipCode)} disabled={busy||lookup.status==="loading"||digits(form.zipCode).length!==8} className="mt-1 inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 px-2.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"><Search size={16}/> Consultar CEP</button></div>
+    {lookup.status==="loading"?<DataSkeleton compact count={1} label="Consultando CEP"/>:lookup.text&&<p role={lookup.status==="error"?"alert":"status"} className={"mt-2 text-xs "+(lookup.status==="error"?"text-amber-700":lookup.status==="success"?"text-emerald-700":"text-slate-500")}>{lookup.text}</p>}
 
    </div>
    {fields.filter(([key])=>key!=="zipCode").map(([key,label,max,autocomplete])=><label key={key} className={"block min-w-0 text-xs font-semibold text-slate-600 "+({street:"sm:col-span-3 xl:col-span-6",number:"sm:col-span-2 xl:col-span-2",complement:"sm:col-span-4 xl:col-span-3",neighborhood:"sm:col-span-3 xl:col-span-3",city:"sm:col-span-2 xl:col-span-4",state:"sm:col-span-1 xl:col-span-2"}[key]||"")}>{label}{key==="state"?<select className={inputClass} value={form[key]} onChange={e=>setForm(v=>({...v,[key]:e.target.value}))} autoComplete={autocomplete} disabled={busy}><option value="">Selecione</option>{areas.map(uf=><option key={uf} value={uf}>{uf}</option>)}</select>:<input className={inputClass} value={form[key]} maxLength={max} autoComplete={autocomplete} onChange={e=>setForm(v=>({...v,[key]:e.target.value}))} disabled={busy}/>}</label>)}
   </div>
   {error&&<p role="alert" className="text-sm text-rose-700">{error}</p>}{notice&&<p role="status" className="text-sm text-emerald-700">{notice}</p>}
-  <div className="flex flex-wrap justify-end gap-2"><button type="button" disabled={busy} onClick={()=>{stopLookup();setForm(blank());setNotice("");setError("");}} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Limpar campos</button><button type="submit" disabled={busy||lookup.status==="loading"} className={buttonClass}>{busy?"Salvando…":"Salvar endereço"}</button></div>
+  <div className="flex flex-wrap justify-end gap-2"><button type="button" disabled={busy} onClick={()=>{stopLookup();setForm(blank());setNotice("");setError("");}} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Limpar campos</button><button type="submit" disabled={busy||lookup.status==="loading"} className={buttonClass}>{busy?"Salvando…":"Salvar endereço"}{busy&&<ActionSpinner label="Enviando solicitação"/>}</button></div>
  </form>}</section>;
 }

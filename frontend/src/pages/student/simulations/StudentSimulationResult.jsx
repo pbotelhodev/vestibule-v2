@@ -1,3 +1,4 @@
+import ContextSupportLink from "../../../components/ui/ContextSupportLink";
 import api from "../../../services/api";
 import {useInfiniteList} from "../../../services/useInfiniteList";
 import InfiniteListFooter from "../../../components/ui/InfiniteListFooter";
@@ -160,7 +161,7 @@ const StudentSimulationResult = () => {
     );
   }
 
-  return <StudentSimulationResultContent simulationId={simulationId} attemptId={attemptId} student={student} result={result} />;
+  return <><div className="flex justify-end px-4 pt-2"><ContextSupportLink category="QUESTOES">Ajuda com questões ou gabarito</ContextSupportLink></div><StudentSimulationResultContent simulationId={simulationId} attemptId={attemptId} student={student} result={result} /></>;
 };
 
 export default StudentSimulationResult;

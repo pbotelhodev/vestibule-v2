@@ -1,3 +1,4 @@
+import ActionSpinner from "../../components/ui/ActionSpinner";
 import { createElement, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Building2, UserRound, Calculator, Copy, CheckCircle2, X, MessageCircle, Sparkles } from "lucide-react";
@@ -5,6 +6,7 @@ import Logo from "../../components/ui/Logo.jsx";
 import IndividualPlanCards from "../../components/ui/IndividualPlanCards";
 import { referralFromSearch } from "../../services/referral";
 import api from "../../services/api";
+import { usePublicFeatures } from "../../services/usePublicFeatures";
 import { formatCnpj, formatPhone, digitsOnly } from "../../services/formatters";
 
 import { enterpriseBase, enterpriseMinimumStudents, enterpriseEvaluationModules, enterpriseSecondEvaluationPrice, hasEnterpriseEvaluation, hasBothEnterpriseEvaluations, enterpriseProposalSelection, toggleEnterpriseModule, enterpriseServices as serviceOptions, enterpriseRate, annualEnterpriseRate, money } from "../../services/pricing";
@@ -73,7 +75,11 @@ function UserPlans({referral}) {
 }
 function EnterprisePlans({initial}) {
   const [data, setData] = useState({ instituicao:"", institutionEmail:"", cnpj:"", zipCode:"", street:"", number:"", complement:"", neighborhood:"", city:"", state:"", alunos:initial.quantity, nome:"", cargo:"", email:"", whatsapp:"" });
-  const [selected, setSelected] = useState(() => initial.selected);
+  const [requestedModules, setSelected] = useState(() => initial.selected);
+  const {verified,essayAiAvailable}=usePublicFeatures();
+  const offerEssayAI=verified&&essayAiAvailable;
+  const visibleServices=serviceOptions.filter(o=>offerEssayAI||o.id!=="redacao_ia");
+  const selected=requestedModules.filter(id=>offerEssayAI||id!=="redacao_ia");
   const [billingCycle, setBillingCycle] = useState("monthly");
   const [summary, setSummary] = useState("");
   const [receipt, setReceipt] = useState(null);
@@ -111,7 +117,8 @@ function EnterprisePlans({initial}) {
   }
   const toggle = id => {
     if (busy) return;
-    setSelected(prev => toggleEnterpriseModule(prev,id));
+    if(id==="redacao_ia"&&!offerEssayAI)return;
+    setSelected(prev => toggleEnterpriseModule(prev.filter(x=>offerEssayAI||x!=="redacao_ia"),id));
     clearReceipt();
   };
   const chooseCycle = cycle => {
@@ -235,12 +242,12 @@ function EnterprisePlans({initial}) {
           <article className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-7">
             <h3 className="text-lg font-bold text-[#102b3b]">Recursos desejados</h3><p className="mt-2 text-xs leading-5 text-slate-600">Escolha ao menos uma modalidade de avaliação. Uma está incluída no plano base (a partir de R$ 7); as duas juntas acrescentam R$ 3 por aluno/mês.</p>
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
-              {serviceOptions.map(option => <label key={option.id} className={"flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-4 transition "+(selected.includes(option.id)?"border-teal-300 bg-teal-50":"border-slate-200 bg-white hover:border-teal-200")}>
+              {visibleServices.map(option => <label key={option.id} className={"flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-4 transition "+(selected.includes(option.id)?"border-teal-300 bg-teal-50":"border-slate-200 bg-white hover:border-teal-200")}>
                 <span className="flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" checked={selected.includes(option.id)} disabled={busy||(enterpriseEvaluationModules.includes(option.id)&&selected.includes(option.id)&&!bothEvaluations)} onChange={()=>toggle(option.id)} className="size-4 shrink-0 accent-teal-700"/><span>{option.label}{option.description&&<span className="mt-1 block text-xs font-normal leading-5 text-slate-500">{option.description}</span>}</span></span>
                 <span className="shrink-0 text-xs font-bold text-teal-800">{option.price === 0 ? (selected.includes(option.id) ? (bothEvaluations ? "Selecionado" : "Incluso") : "+ R$ 3 na dupla") : "+" + money(option.price)}</span>
               </label>)}
             </div>
-            <p className="mt-4 text-xs leading-5 text-slate-500">A base inclui gestão de turmas, ambiente exclusivo e implantação guiada. Uma modalidade de avaliação está inclusa; selecionar ambas acrescenta R$ 3 por aluno/mês. Escolha uma modalidade de redação, com ou sem IA. A análise automática depende da ativação do serviço.</p>
+            <p className="mt-4 text-xs leading-5 text-slate-500">A base inclui gestão de turmas, ambiente exclusivo e implantação guiada. Uma modalidade de avaliação está inclusa; selecionar ambas acrescenta R$ 3 por aluno/mês. {offerEssayAI?"Escolha uma modalidade de redação, com ou sem avaliação estimada por IA.":"A modalidade de redação oferecida nesta proposta utiliza a avaliação pela equipe pedagógica da instituição."}</p>
           </article>
         </div>
         <aside className="min-w-0 rounded-2xl bg-[#073D3B] p-6 text-white lg:sticky lg:top-24 sm:p-7">
@@ -265,7 +272,7 @@ function EnterprisePlans({initial}) {
           </fieldset>
           <button type="submit" disabled={busy || Boolean(receipt) || cepState==="Consultando…"} className="mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#9DEBDD] px-4 text-sm font-bold text-[#073D3B] hover:bg-teal-200 disabled:opacity-60">
             {busy ? "Enviando..." : receipt ? "Solicitação enviada" : "Enviar solicitação"}{receipt ? <CheckCircle2 className="size-4"/> : <ArrowRight className="size-4"/>}
-          </button>
+          {busy&&<ActionSpinner label="Enviando solicitação"/>}</button>
           {error && <p role="alert" className="mt-3 rounded-lg border border-rose-300/40 bg-rose-500/15 p-3 text-xs leading-5 text-rose-100">{error}</p>}
           <p className="mt-3 text-xs leading-5 text-teal-50/75">Ao enviar, autoriza o contato sobre esta proposta pelo WhatsApp informado.</p>
         </aside>

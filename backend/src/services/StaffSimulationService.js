@@ -2,8 +2,10 @@ const { randomUUID } = require("node:crypto");
 const { isIP } = require("node:net");
 const { hasStaffRole } = require("./staffRoles");
 const {normalizeReferences}=require("./simulationReferences");
+const {assertPrivateReviewCanPublish}=require("./privateReviewPolicy");
 const {PERSONAL_MAX_QUESTIONS}=require("./simulationLimits");
 const tri=require("./enemTri");
+const {formatQuestionText}=require("./formatQuestionText");
 const {isMediaReference,validateSimulationMedia}=require("./LocalMediaService");
 
 const SUBJECTS = new Set(["GERAL","MATEMATICA","PORTUGUES","FISICA","QUIMICA","BIOLOGIA","FILOSOFIA","SOCIOLOGIA","TECNOLOGIA","INGLES","ESPANHOL","HISTORIA","GEOGRAFIA"]);
@@ -53,7 +55,7 @@ function normalizeQuestions(input,maxQuestions=PERSONAL_MAX_QUESTIONS) {
       return {letter,text:string(a.text,label+": texto de alternativa",10000,Boolean(imageUrl))||"",imageUrl,imageCaption:string(a.imageCaption,label+": legenda de alternativa",500,true),isCorrect:boolean(a.isCorrect,label+": alternativa correta")};
     });
     if(alternatives.filter(a=>a.isCorrect).length!==1)throw bad(label+": marque exatamente uma alternativa correta.");
-    return {order:i+1,...(q.enemItemRef?{enemItemRef:tri.normalizeRef(q.enemItemRef,alternatives,label)}:{}),statement:string(q.statement,label+": enunciado",30000),subject:enumeration(q.subject,SUBJECTS,label+": matéria"),topic:string(q.topic,label+": assunto",200),imageUrl:image(q.imageUrl,label+": imagem"),imageCaption:string(q.imageCaption,label+": legenda",500,true),imageAlt:string(q.imageAlt,label+": descrição da imagem",500,true),statementAfterImage:string(q.statementAfterImage,label+": complemento",30000,true),alternatives};
+    return {order:i+1,...(q.enemItemRef?{enemItemRef:tri.normalizeRef(q.enemItemRef,alternatives,label)}:{}),statement:formatQuestionText(string(q.statement,label+": enunciado",30000)),subject:enumeration(q.subject,SUBJECTS,label+": matéria"),topic:string(q.topic,label+": assunto",200),imageUrl:image(q.imageUrl,label+": imagem"),imageCaption:string(q.imageCaption,label+": legenda",500,true),imageAlt:string(q.imageAlt,label+": descrição da imagem",500,true),statementAfterImage:formatQuestionText(string(q.statementAfterImage,label+": complemento",30000,true)),alternatives};
   });
   if(questions.some(q=>q.enemItemRef)&&questions.some(q=>q.alternatives.length!==5))throw bad("A TRI exige uma prova ENEM com cinco alternativas em todas as questões.");
   return questions;
@@ -183,6 +185,7 @@ async function updateSimulation(db,id,input,staff) {
       if(own(data,"references"))data.references=notes;
     }
     const directApproval=data.published===true;
+    if(directApproval)await assertPrivateReviewCanPublish(tx,id);
     if(questions!==undefined||own(data,"references")||directApproval)await validateSimulationMedia({questions:questions??previous.questions,references:data.references??previous.references},null);
     const unpublish=data.published===false&&(previous.published||previousStatus==="APPROVED");
     if(directApproval)validateComplete(questions??previous.questions,"publicar");
@@ -218,6 +221,7 @@ async function approveSimulation(db,id,staff) {
   const actorStudentId=guard(staff,true);
   return withLockedSimulation(db,id,async(tx,previous,previousStatus)=>{
     if(previousStatus!=="PENDING"||previous.published)throw bad("Apenas simulados aguardando análise podem ser aprovados.",409);
+    await assertPrivateReviewCanPublish(tx,id);
     validateComplete(previous.questions,"aprovar");
     tri.validateTriExam(previous.enemYear,previous.questions,previous.requiredPlan);
     normalizeReferences(previous.references??[],previous.questions.length,image);

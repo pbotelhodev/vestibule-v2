@@ -81,6 +81,6 @@ export default function ProductDemo(){
       </div>
     </div>
     <div className="pd-progress" aria-hidden="true">{["dashboard","catalog","exam","result"].map(item=><span key={item} className={group===item?"pd-progress-active":""}/>)}</div>
-    <figcaption className="mt-2 text-center text-[10px] leading-5 text-slate-500">Demonstração da interface com dados ilustrativos.</figcaption>
+    <figcaption className="mt-2 text-center text-[10px] leading-5 text-slate-500">Demonstração</figcaption>
   </figure>;
 }

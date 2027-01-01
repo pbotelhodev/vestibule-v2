@@ -223,7 +223,7 @@ function FinanceOverview({ totals: t, asOf, view, onSelect }) {
 
 function Skeleton({ overview = false }) {
   if (overview) return (
-    <div aria-label="Carregando financeiro" className="motion-safe:animate-pulse">
+    <div data-loading-kind="skeleton" aria-label="Carregando financeiro" className="motion-safe:animate-pulse">
       <div className="grid gap-4 xl:grid-cols-[1.35fr_1fr]">
         <div className="h-64 rounded-2xl bg-slate-200/80"/>
         <div className="h-64 rounded-2xl bg-slate-200/80"/>
@@ -235,7 +235,7 @@ function Skeleton({ overview = false }) {
     </div>
   );
   return (
-    <div role="status" aria-label="Carregando movimentações" className="motion-safe:animate-pulse space-y-2">
+    <div data-loading-kind="skeleton" role="status" aria-label="Carregando movimentações" className="motion-safe:animate-pulse space-y-2">
       {[1,2,3,4].map(n => <div key={n} className="h-14 rounded-lg bg-slate-100"/>)}
     </div>
   );
@@ -335,7 +335,7 @@ export default function StaffFinance() {
         <div className="flex flex-wrap items-center gap-3">
           {snapshot?.asOf && <span className="text-xs text-slate-500">Consulta: {date(snapshot.asOf)} às {time(snapshot.asOf)}</span>}
           {section !== "payouts"&&<button type="button" className={btn + " !min-h-11"} onClick={refresh} disabled={loading}>
-            <RefreshCw className={"size-4 " + (loading ? "animate-spin" : "")}/>Atualizar
+            <RefreshCw className="size-4"/>Atualizar
           </button>}
         </div>
       </header>

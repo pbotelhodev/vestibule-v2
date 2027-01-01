@@ -35,20 +35,20 @@ function fixture({group=false,recurring=false,newer=false}={}){
    create:async({data})=>{if(data.id){if(locks.has(data.id))throw Object.assign(Error("duplicate"),{code:"P2002"});locks.set(data.id,data);}audit.push(data);return data;},
   },
  };
- let paymentStatus="RECEIVED",afterPost="REFUNDED",postError=null,mismatch=false;
+ let paymentStatus="RECEIVED",afterPost="REFUNDED",postError=null,mismatch=false,refunds=[];
  const payment={id:"pay_fixture",customer:order.customerId,value:249,billingType:order.paymentMethod==="card"?"CREDIT_CARD":"PIX",externalReference:order.id,...(recurring?{subscription:"sub_fixture"}:{})};
  const api={
   async get(path){calls.push(["GET",path]);
    if(path.startsWith("/subscriptions/"))return {id:"sub_fixture",customer:order.customerId,status:"ACTIVE"};
-   if(group&&path.startsWith("/installments/"))return {data:["pay_one","pay_two"].map(id=>({...payment,id,installment:order.providerInstallmentId,value:mismatch?1:124.5,status:paymentStatus})),hasMore:false};
-   if(path==="/payments/pay_fixture")return {...payment,customer:mismatch?"wrong":payment.customer,status:paymentStatus};
+   if(group&&path.startsWith("/installments/"))return {data:["pay_one","pay_two"].map(id=>({...payment,id,installment:order.providerInstallmentId,value:mismatch?1:124.5,status:paymentStatus,refunds})),hasMore:false};
+   if(path==="/payments/pay_fixture")return {...payment,customer:mismatch?"wrong":payment.customer,status:paymentStatus,refunds};
    throw Error("unexpected GET "+path);
   },
   async post(path,body){calls.push(["POST",path,body]);if(postError)throw postError;paymentStatus=afterPost;return {status:afterPost};},
   async delete(path){calls.push(["DELETE",path]);return {deleted:true};}
  };
  const payload={confirmed:true,amountCents:24900,expectedUpdatedAt:start.toISOString(),reason:"Reembolso solicitado pelo cliente."};
- return {db,api,audit,calls,payload,get invoice(){return invoice;},get student(){return student;},get order(){return order;},get couponStatus(){return couponStatus;},set request(v){request=v;},set postError(v){postError=v;},set afterPost(v){afterPost=v;},set status(v){paymentStatus=v;},set mismatch(v){mismatch=v;},requestRefund(staff=admin,input=payload,options={}){return svc.requestRefund(db,staff,invoice.id,input,{env,api,now,...options});},checkRefund(){return svc.checkRefund(db,admin,invoice.id,{env,api,now});}};
+ return {db,api,audit,calls,payload,get invoice(){return invoice;},get student(){return student;},get order(){return order;},get couponStatus(){return couponStatus;},set request(v){request=v;},set postError(v){postError=v;},set afterPost(v){afterPost=v;},set status(v){paymentStatus=v;},set mismatch(v){mismatch=v;},set refunds(v){refunds=v;},requestRefund(staff=admin,input=payload,options={}){return svc.requestRefund(db,staff,invoice.id,input,{env,api,now,...options});},checkRefund(){return svc.checkRefund(db,admin,invoice.id,{env,api,now});}};
 }
 test("gateway reembolso exige administrador, confirmação, valor e versão corretos e decisão aprovada",async()=>{
  const f=fixture();
@@ -114,4 +114,12 @@ test("duas confirmações simultâneas não enviam a devolução duas vezes",asy
  assert.equal(f.calls.filter(c=>c[0]==="POST").length,1);
  assert.equal(f.audit.filter(a=>a.action==="GATEWAY_REFUND_REQUESTED").length,1);
  assert.ok(results.every(r=>["PROCESSING","UNCONFIRMED"].includes(r.status)));
+});
+test("pending critical authorization is visible, preserves access and prevents duplicate refunds",async()=>{
+ for(const group of [false,true]){const f=fixture({group});f.refunds=[{status:"AWAITING_CRITICAL_ACTION_AUTHORIZATION",value:249}];
+  const result=await f.checkRefund();assert.equal(result.status,"PROCESSING");assert.match(result.message,/autorização de segurança/);
+  assert.equal((await f.requestRefund()).status,"PROCESSING");assert.equal(f.calls.filter(c=>c[0]==="POST").length,0);assert.equal(f.invoice.status,"CONFIRMED");assert.equal(f.student.planActive,"PRO");}
+});
+ test("an existing completed partial or unknown refund requires review rather than another request",async()=>{
+ for(const status of ["DONE","UNRECOGNIZED"]){const f=fixture();f.refunds=[{status,value:5}];assert.equal((await f.requestRefund()).status,"REVIEW");assert.equal(f.calls.filter(c=>c[0]==="POST").length,0);assert.equal(f.invoice.status,"CONFIRMED");}
 });

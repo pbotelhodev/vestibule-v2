@@ -113,10 +113,11 @@ async function canReadMedia(db,actor,meta,simulationId){
   const profile=await db.institutionProfile.findUnique({where:{institutionId:meta.tenantId},select:{logoUrl:true,planStatus:true,planStartsAt:true,planEndsAt:true}});
   return currentRef(profile,"logoUrl",url)&&(actor.scope!=="student"||activeContract(profile));
  }
+ if(meta.kind==="support-evidence")return require("./SupportMessageService").canReadSupportEvidence(db,actor,meta);
  if(meta.kind==="evidence"){
   if(actor.scope!=="staff"||!hasStaffRole(actor.staff,"ADMIN","SALES"))return false;
-  const row=await db.refundRequest.findUnique({where:{ticketId:meta.relatedId},select:{evidence:true,previousReview:true,ticket:{select:{assigneeId:true}}}});
-  if(!row||!hasStaffRole(actor.staff,"ADMIN")&&row.ticket?.assigneeId!==actor.id)return false;
+  const row=await db.refundRequest.findUnique({where:{ticketId:meta.relatedId},select:{evidence:true,previousReview:true,ticket:{select:{assigneeId:true,status:true}}}});
+  if(!row||!hasStaffRole(actor.staff,"ADMIN")&&(row.ticket?.assigneeId!==actor.id||row.ticket?.status!=="IN_PROGRESS"))return false;
   return [...(Array.isArray(row.evidence)?row.evidence:[]),...(Array.isArray(row.previousReview?.evidence)?row.previousReview.evidence:[])].some(image=>image?.url===url);
  }
  if(meta.kind!=="exam")return false;
@@ -154,9 +155,15 @@ async function canReadMedia(db,actor,meta,simulationId){
  return Boolean(exam?.questions?.length);
 }
 async function readMedia(db,actor,id,simulationId,store=defaultStore){
- let meta;try{meta=await store.lookup(id);}catch(err){if(err.status===404)throw hidden();throw err;}
+ let meta,selectedStore=store;try{meta=await store.lookup(id);}catch(err){
+  if(err.status!==404)throw err;
+  if(store!==defaultStore)throw hidden();
+  selectedStore=require("./SupportEvidenceService").getSupportEvidenceStore();
+  try{meta=await selectedStore.lookup(id);}catch(e){if(e.status===404)throw hidden();throw e;}
+  if(!["support-evidence","evidence"].includes(meta.kind))throw hidden();
+ }
  if(!await canReadMedia(db,actor,meta,simulationId))throw hidden();
- return {meta,buffer:await store.read(meta)};
+ return {meta,buffer:await selectedStore.read(meta)};
 }
 // Dedicated endpoint: general avatar reads do not acquire this permission.
 async function readRankingAvatar(db,actor,id,store=defaultStore){

@@ -1,0 +1,6 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {NEWEST_ENEM_EDITION,officialEnemRequiredPlan}=require('../src/services/enemPlanPolicy');
+const {simulationAttemptAccess,canAccessPlan}=require('../src/services/attemptQuota');
+test('Only newest released official ENEM edition requires premium; earlier editions pro',()=>{assert.equal(NEWEST_ENEM_EDITION,2026);for(let year=2000;year<2026;year++)assert.equal(officialEnemRequiredPlan(year),'PRO');assert.equal(officialEnemRequiredPlan(2026),'PREMIUM');assert.throws(()=>officialEnemRequiredPlan(2027));});
+test('The personal access gate blocks Pro for 2026, opens previous years for Pro and Premium, Free remains locked',()=>{for(const year of [2005,2025,2026])for(const plan of ['free','pro','premium']){const requiredPlan=officialEnemRequiredPlan(year);const allowed=plan==='premium'||plan==='pro'&&year<2026;assert.equal(canAccessPlan(plan,requiredPlan),allowed);const access=simulationAttemptAccess({plan,quota:{unlimited:plan!=='free',remaining:1},simulation:{requiredPlan,ownerInstitutionId:null},entitlement:{allowed:true}});assert.equal(access.canStart,allowed);if(!allowed)assert.equal(access.blockedReason,'PLAN_REQUIRED');}});

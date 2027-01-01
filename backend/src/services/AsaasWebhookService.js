@@ -54,7 +54,7 @@ async function verifiedInstallment(order,api){
  const states=payments.map(p=>p.status);
  const status=states.every(s=>confirmed.has(s))?"CONFIRMED":states.every(s=>s==="REFUNDED")?"REFUNDED":states.every(s=>["CANCELED","DELETED"].includes(s))?"CANCELED":states.some(s=>["REFUNDED","PARTIALLY_REFUNDED","REFUND_REQUESTED","REFUND_IN_PROGRESS","CHARGEBACK_REQUESTED","CHARGEBACK_DISPUTE"].includes(s))?"PARTIALLY_REFUNDED":"PENDING";
  const nets=payments.map(netOf),known=nets.every(n=>n!==null);
- return {id:group,customer:order.customerId,installment:group,externalReference:order.id,billingType:"CREDIT_CARD",value:order.amountCents/100,status,aggregate:true,...(known?{netValue:nets.reduce((a,n)=>a+n,0)/100,receivedNetCents:payments.reduce((a,p,i)=>a+(p.status==="RECEIVED"?nets[i]:0),0)}:{})};
+ return {id:group,customer:order.customerId,installment:group,externalReference:order.id,billingType:"CREDIT_CARD",value:order.amountCents/100,status,aggregate:true,refunds:payments.flatMap(p=>Array.isArray(p.refunds)?p.refunds.filter(r=>typeof r?.status==="string").map(r=>({status:r.status})):[]),...(known?{netValue:nets.reduce((a,n)=>a+n,0)/100,receivedNetCents:payments.reduce((a,p,i)=>a+(p.status==="RECEIVED"?nets[i]:0),0)}:{})};
 }
 async function applyPayment(tx,order,payment,now,env){
  if(!allowlisted(order.accountId,env))throw fail("Conta fora da homologação.",403);

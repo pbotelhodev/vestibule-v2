@@ -1,4 +1,5 @@
-import BrandLoading from "../../components/ui/Loading";
+import ActionSpinner from "../../components/ui/ActionSpinner";
+import DataSkeleton from "../../components/ui/DataSkeleton";
 import { createElement, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, CreditCard, LockKeyhole, QrCode, Sparkles, Rocket, UserRound, Mail } from "lucide-react";
@@ -17,6 +18,7 @@ import { normalizePromoCode, requestCheckoutCoupon, applyCheckoutCoupon } from "
 import { referralFromSearch, referralPlansPath, withReferral } from "../../services/referral";
 import { usePublicFeatures } from "../../services/usePublicFeatures";
 import api from "../../services/api";
+import { rememberCouponCelebration, removeCouponCelebration } from "../../services/cookieConsent";
 import "./CheckoutCelebration.css";
 
 const tealTheme = {
@@ -38,7 +40,7 @@ export default function Checkout() {
   const selectedPlan = userPlansData.find(item => item.name.toLowerCase() === plan);
   const {essayAiAvailable,loading:featuresLoading,verified:featuresVerified}=usePublicFeatures();
   const aiAvailable=featuresVerified&&essayAiAvailable;
-  const visibleFeatures=selectedPlan?.features.map(feature=>feature==="Correção de redação com IA"&&!aiAvailable?"Prática de redação (correção por IA indisponível)":feature)??[];
+  const visibleFeatures=[...(selectedPlan?.features.filter(feature=>feature!=="Correção de redação com IA")??[]),...(aiAvailable&&plan==="premium"?["Avaliação estimada de redação por IA"]:[])];
   const [search, setSearch] = useSearchParams();
   const [student, setStudent] = useState(null);
   const [status, setStatus] = useState(() => getSessionToken() ? "loading" : "guest");
@@ -122,12 +124,12 @@ export default function Checkout() {
   useEffect(()=>{
     if(status!=="ready" || !shouldCheckCoupon || !["pro","premium"].includes(plan)) return;
     let active=true;
-    requestCheckoutCoupon(plan,billing,requestedCoupon,method,api).then(quote=>{if(active){setCouponResult({key:couponKey,quote});if(requestedCoupon&&quote?.code===requestedCoupon&&quote.couponDiscountCents>0&&!quote.retained){const mark="vestibule:coupon-celebrated:"+student.id+":"+quote.code;let already=celebrated.current.has(mark);try{already=already||sessionStorage.getItem(mark)==="1";if(!already)sessionStorage.setItem(mark,"1");}catch{/* storage unavailable */}if(!already){celebrated.current.add(mark);setFireworks(true);}}}}).catch(error=>{if(active)setCouponResult({key:couponKey,error:error.response?.data?.message || "Não foi possível conferir o cupom. Tente novamente."})});
+    requestCheckoutCoupon(plan,billing,requestedCoupon,method,api).then(quote=>{if(active){setCouponResult({key:couponKey,quote});if(requestedCoupon&&quote?.code===requestedCoupon&&quote.couponDiscountCents>0&&!quote.retained){const mark="vestibule:coupon-celebrated:"+student.id+":"+quote.code;const already=celebrated.current.has(mark)||rememberCouponCelebration(mark);if(!already){celebrated.current.add(mark);setFireworks(true);}}}}).catch(error=>{if(active)setCouponResult({key:couponKey,error:error.response?.data?.message || "Não foi possível conferir o cupom. Tente novamente."})});
     return ()=>{active=false};
   },[status,plan,billing,method,requestedCoupon,couponKey,shouldCheckCoupon,student?.id]);
   useEffect(()=>{if(!fireworks)return;const timer=window.setTimeout(()=>setFireworks(false),2000);return()=>window.clearTimeout(timer);},[fireworks]);
   const applyCoupon = () => {const code=normalizePromoCode(couponInput);if(!code)return;setPaymentNotice(false);setRequestedCoupon(code);setCouponInput(code);persistCoupon(code);const next=new URLSearchParams(search);next.delete("cupom");setSearch(next,{replace:true});setCouponAttempt(n=>n+1)};
-  const removeCoupon = () => {const mark="vestibule:coupon-celebrated:"+student?.id+":"+requestedCoupon;celebrated.current.delete(mark);try{sessionStorage.removeItem(mark)}catch{/* storage unavailable */}setFireworks(false);setPaymentNotice(false);setRequestedCoupon("");setCouponInput("");setCouponResult(null);persistCoupon("");const next=new URLSearchParams(search);next.delete("cupom");setSearch(next,{replace:true});};
+  const removeCoupon = () => {const mark="vestibule:coupon-celebrated:"+student?.id+":"+requestedCoupon;celebrated.current.delete(mark);removeCouponCelebration(mark);setFireworks(false);setPaymentNotice(false);setRequestedCoupon("");setCouponInput("");setCouponResult(null);persistCoupon("");const next=new URLSearchParams(search);next.delete("cupom");setSearch(next,{replace:true});};
 
   if (!theme || !selectedPlan || !path) return <Navigate to={referralPlansPath(requestedCoupon)} replace />;
 
@@ -175,7 +177,7 @@ export default function Checkout() {
             </div>
             <section ref={accountSection} className={card+" flex scroll-mt-4 flex-col justify-start border-t border-slate-200 pt-6 lg:pt-3"}>
             <h2 className="text-xl font-bold tracking-tight text-[#102b3b]">Sua conta</h2>
-            {status==="ready"&&(!availability?<BrandLoading inline compact label="Verificando disponibilidade do pagamento…" />:availability.error?<p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs leading-5 text-amber-900">Não conseguimos confirmar a disponibilidade do pagamento. <button type="button" onClick={()=>setPaymentCheck(n=>n+1)} className="cursor-pointer font-bold underline">Tentar novamente</button></p>:!paymentAllowed?<p role="status" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs leading-5 text-amber-900"><strong>Pagamento indisponível para esta conta no momento.</strong> Você continua com acesso ao seu plano atual, sem nova cobrança.</p>:null)}
+            {status==="ready"&&(!availability?<DataSkeleton compact label="Verificando disponibilidade do pagamento…" />:availability.error?<p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs leading-5 text-amber-900">Não conseguimos confirmar a disponibilidade do pagamento. <button type="button" onClick={()=>setPaymentCheck(n=>n+1)} className="cursor-pointer font-bold underline">Tentar novamente</button></p>:!paymentAllowed?<p role="status" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs leading-5 text-amber-900"><strong>Pagamento indisponível para esta conta no momento.</strong> Você continua com acesso ao seu plano atual, sem nova cobrança.</p>:null)}
             {status === "loading" ? <div aria-label="Carregando conta" className="mt-4 space-y-3 motion-safe:animate-pulse"><div className="h-4 w-3/5 rounded bg-slate-100"/><div className="h-4 w-4/5 rounded bg-slate-100"/></div> :
               status === "error" ? <div className="mt-4 rounded-xl border border-amber-100 bg-amber-50 p-4 text-sm text-amber-900">Não foi possível verificar sua conta. <button onClick={()=>setRetry(n=>n+1)} type="button" className="font-semibold underline">Tentar novamente</button></div> :
               status === "restricted" ? <div className="mt-4 rounded-xl border border-amber-100 bg-amber-50 p-4 text-sm text-amber-900">Esta assinatura precisa de uma conta individual. <button type="button" onClick={switchAccount} className="font-bold underline">Trocar conta</button></div> : status === "ready" ? <div className="mt-4 overflow-hidden rounded-2xl border border-teal-100 bg-white shadow-[0_4px_18px_-12px_rgba(7,61,59,.24)] lg:mt-3">
@@ -198,7 +200,7 @@ export default function Checkout() {
                     </div>
                   </div>
                   {missing.includes("email") && <p role="alert" className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">Confira seu e-mail cadastrado antes de continuar.</p>}
-                  {missing.includes("name")&&<form onSubmit={saveContact} className="space-y-2"><label className="block text-xs font-semibold text-slate-600">Nome completo<input required value={contactName} minLength={2} maxLength={120} autoComplete="name" onChange={e=>setContactName(e.target.value)} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-blue-950 outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-100"/></label>{contactError&&<p role="alert" className="text-xs text-rose-700">{contactError}</p>}<button type="submit" disabled={savingContact} className={"min-h-10 rounded-lg px-4 text-sm font-semibold text-white disabled:opacity-60 "+theme.button}>{savingContact?"Salvando...":"Salvar nome"}</button></form>}
+                  {missing.includes("name")&&<form onSubmit={saveContact} className="space-y-2"><label className="block text-xs font-semibold text-slate-600">Nome completo<input required value={contactName} minLength={2} maxLength={120} autoComplete="name" onChange={e=>setContactName(e.target.value)} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-blue-950 outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-100"/></label>{contactError&&<p role="alert" className="text-xs text-rose-700">{contactError}</p>}<button type="submit" disabled={savingContact} className={"min-h-10 rounded-lg px-4 text-sm font-semibold text-white disabled:opacity-60 "+theme.button}>{savingContact?"Salvando...":"Salvar nome"}{savingContact&&<ActionSpinner label="Enviando solicitação"/>}</button></form>}
 
                   {contactSaved && <p role="status" className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700"><CheckCircle2 size={14} aria-hidden="true"/>Dados atualizados.</p>}
                 </div>
@@ -259,7 +261,7 @@ export default function Checkout() {
               </div>
               <p className="mt-4 flex items-start gap-2 text-xs leading-5 text-slate-500 lg:mt-2"><LockKeyhole className="mt-0.5 size-3.5 shrink-0"/> Pagamento protegido. Seu acesso será liberado após a confirmação.</p>
             </fieldset>
-            {plan==="pro"&&!premiumToPro&&<div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-200 bg-teal-50/70 p-4"><div className="min-w-0 flex-1 text-left"><p className="text-sm font-bold text-[#073D3B]">Vá ainda mais longe com o Premium</p><p className="mt-1 text-xs leading-5 text-slate-600">{aiAvailable?"Correção de redação com IA, revisão inteligente e liberdade para refazer simulados.":"Revisão inteligente, liberdade para refazer simulados e prática de redação."}</p></div><Link to={withReferral(checkoutPath("premium",billing,method),requestedCoupon)} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1 rounded-lg bg-[#087E76] px-3 text-xs font-bold text-white hover:bg-[#076961]">Ver Premium <ArrowRight className="size-3.5"/></Link></div>}
+            {plan==="pro"&&!premiumToPro&&<div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-200 bg-teal-50/70 p-4"><div className="min-w-0 flex-1 text-left"><p className="text-sm font-bold text-[#073D3B]">Vá ainda mais longe com o Premium</p><p className="mt-1 text-xs leading-5 text-slate-600">{aiAvailable?"Avaliação estimada de redação por IA, revisão inteligente e liberdade para refazer simulados.":"Revisão inteligente, liberdade para refazer simulados e prática diária de redação."}</p></div><Link to={withReferral(checkoutPath("premium",billing,method),requestedCoupon)} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1 rounded-lg bg-[#087E76] px-3 text-xs font-bold text-white hover:bg-[#076961]">Ver Premium <ArrowRight className="size-3.5"/></Link></div>}
             </section>
           </div>
           <aside className="relative isolate flex min-w-0 flex-col overflow-hidden rounded-3xl lg:sticky lg:top-5 bg-[#073D3B] p-5 text-white sm:p-6 lg:p-5 xl:p-6">
@@ -280,7 +282,7 @@ export default function Checkout() {
             <ul className="my-4 grid gap-2.5 border-t border-white/15 pt-4 sm:grid-cols-2 lg:grid-cols-1 lg:my-3 lg:gap-2 lg:pt-3 text-sm leading-5 text-teal-50/90">
               {visibleFeatures.map(feature=><li key={feature} className="flex items-start gap-3"><Check className="mt-0.5 size-4 shrink-0 text-[#9DEBDD]" aria-hidden="true"/>{feature}</li>)}
             </ul>
-            {plan==="premium"&&!aiAvailable&&<p role="status" className="mb-4 rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-xs leading-5 text-teal-50">{featuresLoading?"Verificando se a correção de redação por IA está disponível.":"A correção automática de redações por IA não está disponível no momento. As atividades de prática estão incluídas; a contratação não garante a ativação futura da correção."}</p>}
+            {plan==="premium"&&!aiAvailable&&(featuresLoading?<DataSkeleton compact count={1} label="Verificando correção por IA"/>:<p role="status" className="mb-4 rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-xs leading-5 text-teal-50">A assinatura inclui prática diária de redação e histórico. A avaliação automatizada não integra a oferta atual.</p>)}
             <div className="mt-auto border-t border-white/15 pt-4 lg:pt-3">
               <div className="flex items-baseline justify-between gap-3 text-sm text-teal-50/75"><span>Assinatura {pricing.annual ? "anual" : "mensal"}</span><span>{selectedPlan.price}/mês</span></div>
               {pricing.annual && <div className="mt-3 flex items-center justify-between gap-3 text-sm font-semibold text-[#9DEBDD]"><span>Desconto de 2 mensalidades</span><span>− {money(pricing.savings)}</span></div>}
@@ -316,7 +318,7 @@ export default function Checkout() {
               </div>}
               {status === "guest" ? <button type="button" onClick={focusAccount} className={summaryAction}>Entrar ou criar conta <ArrowRight className="size-4"/></button> :
 
-              <button type="button" disabled={!accountComplete || savingContact || couponPending || Boolean(couponCurrent?.error) || !paymentAllowed} onClick={()=>setPaymentNotice(true)} className={summaryAction}>{status==="ready"&&!availability?"Verificando disponibilidade…":status==="ready"&&!paymentAllowed?"Pagamento indisponível":status==="ready"&&!accountComplete?"Complete seus dados":actionLabel}<ArrowRight className="size-4"/></button>}
+              <button type="button" disabled={!accountComplete || savingContact || couponPending || Boolean(couponCurrent?.error) || !paymentAllowed} onClick={()=>setPaymentNotice(true)} className={summaryAction}>{status==="ready"&&availability&&!paymentAllowed?"Pagamento indisponível":status==="ready"&&!accountComplete?"Complete seus dados":actionLabel}<ArrowRight className="size-4"/></button>}
 
               <p className="mt-3 text-center text-xs leading-5 text-teal-50/70 lg:mt-2">{renewing ? "A extensão só será registrada após confirmar o pagamento e o período vigente." : premiumToPro ? "O Premium será substituído somente após a confirmação do pagamento." : "Seu plano só será ativado após a confirmação do pagamento."}</p>
             </div>

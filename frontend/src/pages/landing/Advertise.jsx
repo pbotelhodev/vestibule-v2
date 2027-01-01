@@ -1,3 +1,4 @@
+import ActionSpinner from "../../components/ui/ActionSpinner";
 import {useEffect,useRef,useState} from "react";
 import {Link} from "react-router-dom";
 import {ArrowLeft,ArrowRight,Building2,CheckCircle2,Clipboard,MonitorPlay,ShieldCheck,UploadCloud} from "lucide-react";
@@ -93,7 +94,7 @@ export default function Advertise(){
             <label className="absolute left-[-10000px]" aria-hidden="true">Não preencher<input tabIndex={-1} autoComplete="off" value={form.honey} onChange={e=>change("honey",e.target.value)}/></label>
             <label className="flex items-start gap-3 text-xs leading-5 text-slate-600"><input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-teal-700" required checked={form.consent} onChange={e=>change("consent",e.target.checked)}/><span>Confirmo os direitos de uso do material, sua adequação ao público a partir de 13 anos e autorizo a análise e possível publicação da peça. Li os <Link to="/termos-e-privacidade" className="font-bold text-teal-800 underline">termos e a política de privacidade</Link>.</span></label>
             {error&&<p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm font-medium text-rose-800">{error}</p>}
-            <button className={primary} disabled={busy}>{busy?"Enviando campanha...":"Enviar para aprovação"} <ArrowRight className="size-4"/></button>
+            <button className={primary} disabled={busy}>{busy?"Enviando campanha...":"Enviar para aprovação"} <ArrowRight className="size-4"/>{busy&&<ActionSpinner label="Enviando solicitação"/>}</button>
           </form>}
         </article>
         <aside className="min-w-0 space-y-4">

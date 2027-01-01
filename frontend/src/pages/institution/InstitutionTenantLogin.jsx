@@ -90,6 +90,7 @@ export default function InstitutionTenantLogin(){
  }
  function choose(kind){if(choices.session)navigate(pathFor(kind),{replace:true});else void submit(null,kind);}
  if(!tenant)return null;
+ if(checking||busy)return <Loading label={checking?"Verificando sessão":"Entrando"}/>;
  return <main className="min-h-dvh bg-white text-slate-950 lg:grid lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
   {alert&&<Alert data={alert} onClose={()=>setAlert(null)}/>}
   <aside className="relative isolate hidden min-w-0 overflow-hidden bg-[var(--inst-dark)] px-10 py-10 text-white lg:flex lg:flex-col xl:px-16 xl:py-14 2xl:px-20">
@@ -104,7 +105,7 @@ export default function InstitutionTenantLogin(){
      <div className="flex h-20 w-[min(55vw,15rem)] items-center justify-center sm:h-24 [&_div]:h-full [&_div]:w-full [&_img]:h-full [&_img]:w-full [&_img]:object-contain">{tenant.logo?<img src={tenant.logo} alt={tenant.name} className="h-full w-full object-contain" referrerPolicy="no-referrer"/>:<Logo variant="teal"/>}</div>
      <p className="max-w-full break-words text-sm font-semibold leading-tight text-[var(--inst-primary)]">{institutionShortName(tenant.name)}</p>
     </header>
-    {checking?<Loading inline label="Verificando sessão…"/>:choices?<div>
+    {choices?<div>
      <h1 className="text-[30px] font-extrabold leading-tight tracking-[-.045em] text-[#102b3b] sm:text-[36px]">Qual acesso deseja utilizar?</h1>
      <p className="mt-2 text-sm leading-6 text-slate-500">Você possui dois acessos nesta instituição.</p>
      <div className="mt-6 grid gap-3">

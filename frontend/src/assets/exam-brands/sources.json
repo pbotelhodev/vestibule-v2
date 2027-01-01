@@ -1,0 +1,103 @@
+{
+  "enem": {
+    "url": "https://www.gov.br/inep/pt-br/imagens/botoes-capa/enem.png",
+    "file": "enem.webp",
+    "size": [
+      267,
+      178
+    ],
+    "bytes": 2426
+  },
+  "fuvest": {
+    "url": "https://www.fuvest.br/wp-content/uploads/img-logo-50anos-1.png",
+    "file": "fuvest.webp",
+    "size": [
+      455,
+      240
+    ],
+    "bytes": 34062
+  },
+  "uerj": {
+    "url": "https://www.uerj.br/wp-content/uploads/2025/05/Logo-Uerj.png",
+    "file": "uerj.webp",
+    "size": [
+      218,
+      240
+    ],
+    "bytes": 23494
+  },
+  "unimontes": {
+    "url": "https://unimontes.br/wp-content/uploads/2019/07/Logo-Horizontal-Unimontes-SVG.svg",
+    "file": "unimontes.svg",
+    "bytes": 16442
+  },
+  "cebraspe": {
+    "url": "https://cdn.cebraspe.org.br/wp-content/uploads/2018/12/logo-cebraspe.png",
+    "file": "cebraspe.webp",
+    "size": [
+      212,
+      50
+    ],
+    "bytes": 1576
+  },
+  "cesgranrio": {
+    "url": "https://www.cesgranrio.org.br/wp-content/uploads/2023/09/cesgranrio-mono-01.png",
+    "file": "cesgranrio.webp",
+    "size": [
+      480,
+      95
+    ],
+    "bytes": 12906
+  },
+  "fgv": {
+    "url": "https://conhecimento.fgv.br/sites/default/files/logo-conhecimento_0.png",
+    "file": "fgv.webp",
+    "size": [
+      330,
+      24
+    ],
+    "bytes": 1352
+  },
+  "fcc": {
+    "url": "https://www.concursosfcc.com.br/arquivos/concursos/publicWeb2/modelo/3/imagem/marca_fcc.jpg",
+    "file": "fcc.webp",
+    "size": [
+      200,
+      65
+    ],
+    "bytes": 13700
+  },
+  "ufmg": {
+    "url": "https://www.ufmg.br/app/uploads/2025/09/ufmg-logo.svg",
+    "file": "ufmg.svg",
+    "bytes": 4995
+  },
+  "senado": {
+    "url": "https://www.senado.leg.br/noticias/essencial/images/senado.svg",
+    "file": "senado.svg",
+    "bytes": 2900
+  },
+  "bb_manual": {
+    "url": "https://www.bb.com.br/docs/portal/dimac/Diretrizes-de-Marca-Banco-do-Brasil.pdf",
+    "error": "HTTP Error 403: Forbidden"
+  },
+  "bb": {
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Banco_do_Brasil_Logo.svg",
+    "resolvedUrl": "https://upload.wikimedia.org/wikipedia/commons/5/53/Banco_do_Brasil_Logo.svg?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=original",
+    "file": "bb.svg",
+    "bytes": 4531,
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Banco_do_Brasil_Logo.svg",
+    "note": "Public-domain textlogo per Commons, trademark remains. Used solely to identify the planned examination, no endorsement."
+  },
+  "caixa": {
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Caixa_Econ%C3%B4mica_Federal_logo_2026.svg",
+    "resolvedUrl": "https://upload.wikimedia.org/wikipedia/commons/1/1f/Caixa_Econ%C3%B4mica_Federal_logo_2026.svg?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=original",
+    "file": "caixa.svg",
+    "bytes": 1439
+  },
+  "ita": {
+    "file": "ita.webp",
+    "source": "gabarito oficial ITA Vestibular 2026, página 1, símbolo isolado (arquivo oficial local); somente a marca, sem gabarito",
+    "bytes": 2978
+  }
+}

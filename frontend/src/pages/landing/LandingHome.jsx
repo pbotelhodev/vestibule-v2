@@ -5,6 +5,8 @@ import Footer from "../../components/ui/Footer";
 import HeroMockup from "../../components/ui/HeroMockup";
 import BrandMotionLines from "../../components/ui/BrandMotionLines";
 import ProductDemo from "../../components/ui/ProductDemo";
+import { CatalogHeroStats } from "../../components/ui/CatalogBrandStrip";
+import { usePublicCatalogSummary } from "../../services/usePublicCatalogSummary";
 
 /* Icons */
 import { ChevronRight, Building2, GraduationCap, School, ChevronDown, ArrowRight, ArrowUpRight, Target, BarChart3, ListChecks, CalendarDays, FilePenLine } from "lucide-react";
@@ -18,14 +20,16 @@ import { Link } from "react-router-dom";
 import { usePublicFeatures } from "../../services/usePublicFeatures";
 
 const solutions = [
-  {key:"student", Icon:GraduationCap, label:"Para estudantes", headline:"Sua preparação, com direção.", description:"Treine com simulados, acompanhe sua evolução e entenda exatamente onde melhorar.", items:[["Metas","Acompanhe seu progresso."],["Revisão","Identifique conteúdos que precisam de atenção."],["Simulados","Treine com foco e clareza."]], button:"Acessar como aluno",to:"/signup"},
+  {key:"student", Icon:GraduationCap, label:"Para estudantes e concurseiros", headline:"Sua preparação, com direção.", description:"Treine com simulados, acompanhe sua evolução e entenda exatamente onde melhorar.", items:[["Metas","Acompanhe seu progresso."],["Revisão","Identifique conteúdos que precisam de atenção."],["Simulados","Treine com foco e clareza."]], button:"Começar a estudar",to:"/signup"},
   {key:"institution", Icon:School, label:"Para escolas e cursinhos", headline:"Resultados que orientam decisões.",description:"Crie simulados, acompanhe turmas e transforme resultados em decisões pedagógicas.",items:[["Turmas","Organize alunos por grupos."],["Provas","Crie e aplique simulados."],["Relatórios","Visualize resultados com clareza."]],button:"Solicitar acesso institucional",to:"/planos",state:{view:"enterprise"}},
 ];
 
 const primaryBtn = "inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-teal-800";
 
 const LandingPage = () => {
-  const {essayAiAvailable,verified} = usePublicFeatures();
+  const {essayAiAvailable,verified:essayFeatureVerified} = usePublicFeatures();
+  const essayCorrection=essayFeatureVerified&&essayAiAvailable;
+  const catalogSummary = usePublicCatalogSummary();
   const markups =
     "inline-flex h-7 w-[148px] shrink-0 items-center justify-center rounded-full bg-teal-100 px-3 text-center text-[10px] font-extrabold uppercase tracking-wide text-teal-800";
 
@@ -47,20 +51,22 @@ const LandingPage = () => {
 
 
               <h1 className="mt-5 text-3xl leading-[1.06] font-extrabold tracking-[-.045em] text-[#102b3b] sm:text-5xl lg:text-5xl xl:text-5xl 2xl:text-7xl">
-                Gabarite o ENEM e alcance a sua{" "}
+                Vestibulares e concursos, rumo à sua{" "}
                 <span className="text-[#087E76]">aprovação.</span>
               </h1>
 
               <p className="mx-auto mt-4 max-w-md text-sm leading-6 text-slate-500 sm:mt-5 sm:max-w-lg sm:text-base sm:leading-7 xl:mx-0 2xl:text-lg 2xl:leading-8">
-                Pratique com simulados, acompanhe seus acertos e transforme cada erro em uma chance de evoluir. Sua aprovação começa com a próxima questão.
+                Do ENEM às seleções públicas, pratique com simulados, acompanhe seus acertos e evolua a cada questão.
               </p>
 
-              <div className="mt-6 flex w-full flex-col items-center gap-3 sm:mt-8 sm:flex-row sm:justify-center xl:justify-start">
+              <CatalogHeroStats summary={catalogSummary} />
+
+              <div className="mt-5 flex w-full flex-col items-center gap-3 sm:mt-6 sm:flex-row sm:justify-center xl:justify-start">
                 <Link
                   to="/signup"
                   className="flex w-full items-center justify-center rounded-full bg-[#087E76] px-5 py-3 text-sm font-bold text-white shadow-lg shadow-teal-900/15 transition hover:-translate-y-0.5 hover:bg-[#076961] sm:w-fit sm:px-6"
                 >
-                  Começar como aluno
+                  Começar a estudar
                   <ChevronRight className="ml-1 size-4" />
                 </Link>
 
@@ -89,7 +95,7 @@ const LandingPage = () => {
     <div className="mx-auto w-full max-w-7xl px-5 sm:px-8 xl:px-12 2xl:max-w-360">
       <div className="mx-auto mb-4 max-w-3xl text-center sm:mb-5"><span className={markups}>Produto</span><h2 className="mt-4 text-3xl font-extrabold tracking-[-.035em] text-[#102b3b] sm:text-4xl lg:text-5xl">Seu desempenho, em foco.</h2><p className="mx-auto mt-4 max-w-xl text-sm leading-7 text-slate-600 sm:text-base">Simulados, histórico e análise por matéria em um único painel. Descubra onde melhorar e prepare-se com clareza.</p></div>
       <ProductDemo/>
-      <div className="mt-5 flex flex-col items-start justify-between gap-3 rounded-2xl border border-teal-100 bg-white px-5 py-4 sm:flex-row sm:items-center"><div><p className="text-xs font-semibold uppercase tracking-wide text-teal-700">Preparação para o ENEM</p><h3 className="mt-1 text-lg font-bold text-[#102b3b]">Além dos acertos: nota TRI estimada</h3><p className="mt-1 text-sm leading-6 text-slate-600">Acompanhe sua proficiência por área em simulados ENEM com parâmetros oficiais do INEP.</p></div><Link to="/signup" className={primaryBtn}>Começar a praticar <ArrowRight className="size-4"/></Link></div>
+      <div className="mt-5 flex flex-col items-start justify-between gap-3 rounded-2xl border border-teal-100 bg-white px-5 py-4 sm:flex-row sm:items-center"><div><p className="text-xs font-semibold uppercase tracking-wide text-teal-700">Preparação para o ENEM</p><h3 className="mt-1 text-lg font-bold text-[#102b3b]">Nota TRI estimada</h3><p className="mt-1 text-sm leading-6 text-slate-600">Acompanhe sua TRI estimada nos simulados ENEM compatíveis, nos planos Pro e Premium.</p></div><Link to="/signup" className={primaryBtn}>Começar a praticar <ArrowRight className="size-4"/></Link></div>
     </div>
   </section>
 
@@ -103,7 +109,7 @@ const LandingPage = () => {
             {[
               {title:"Defina sua meta",text:"Escolha seu objetivo e acompanhe a evolução da sua preparação.",Icon:Target},
               {title:"Pratique com simulados",text:"Encontre provas e questões que façam sentido para seus estudos.",Icon:ListChecks},
-              {title:"Entenda seu desempenho",text:"Veja acertos, resultados por matéria e a nota TRI estimada nos simulados ENEM compatíveis.",Icon:BarChart3},
+              {title:"Entenda seu desempenho",text:"Veja seus resultados por matéria e acompanhe sua evolução.",Icon:BarChart3},
               {title:"Estude com estratégia",text:"Use os resultados para priorizar o conteúdo que precisa de atenção.",Icon:CalendarDays},
             ].map((step,i)=><li key={step.title} className="min-w-0 border-b border-slate-100 py-6 last:border-b-0 sm:nth-last-[-n+2]:border-b-0 lg:border-b-0 lg:pt-8 lg:pb-0"><div className="flex items-center justify-between"><span aria-hidden="true" className="text-3xl font-extrabold tracking-tight tabular-nums text-[#087E76]/55">{String(i+1).padStart(2,"0")}</span><step.Icon aria-hidden="true" className="size-5 text-[#087E76]" strokeWidth={1.8}/></div><h3 className="mt-4 text-base font-bold tracking-tight text-[#102b3b] sm:text-lg">{step.title}</h3><p className="mt-2 max-w-[28ch] text-sm leading-6 text-slate-600">{step.text}</p></li>)}
           </ol>
@@ -129,7 +135,7 @@ const LandingPage = () => {
           </div>
           <article className="relative isolate mt-6 overflow-hidden rounded-2xl border border-teal-100 bg-[#073D3B] p-6 text-white sm:p-8">
             <BrandMotionLines dark className="-z-10"/>
-            <div className="relative grid items-center gap-6 md:grid-cols-[1fr_auto]"><div className="max-w-2xl"><p className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-[#9DEBDD]"><FilePenLine className="size-5"/> Vestibule Premium</p><h3 className="mt-3 text-2xl font-extrabold tracking-tight sm:text-3xl">{essayAiAvailable?"Redação com correção por IA.":"Pratique sua redação."}</h3><p className="mt-3 max-w-xl text-sm leading-7 text-teal-50/90 sm:text-base">{essayAiAvailable?"Pratique temas, envie suas redações e acompanhe a análise estimada por competência.":"Escolha temas originais e escreva no seu ritmo, com seus rascunhos e textos organizados em um só lugar."}</p>{!essayAiAvailable&&<p className="mt-2 text-xs font-semibold text-teal-100">{verified?"A correção automática por IA está indisponível no momento.":"Não foi possível confirmar a disponibilidade da correção por IA."}</p>}</div><Link to="/checkout/premium" className="inline-flex min-h-12 w-fit items-center justify-center gap-2 rounded-xl bg-[#9DEBDD] px-5 py-3 text-sm font-bold text-[#073D3B] transition hover:bg-[#BCF5EB]">Conhecer o Premium <ArrowRight className="size-4"/></Link></div>
+            <div className="relative grid items-center gap-6 md:grid-cols-[1fr_auto]"><div className="max-w-2xl"><p className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-[#9DEBDD]"><FilePenLine className="size-5"/> Vestibule Premium</p><h3 className="mt-3 text-2xl font-extrabold tracking-tight sm:text-3xl">{essayCorrection?"Prática de redação e avaliação estimada.":"Pratique sua redação."}</h3><p className="mt-3 max-w-xl text-sm leading-7 text-teal-50/90 sm:text-base">{essayCorrection?"Receba um tema diário e solicite uma avaliação estimada por competência.":"Receba um tema original por dia, escreva no editor e acompanhe seu histórico."}</p></div><Link to="/checkout/premium" className="inline-flex min-h-12 w-fit items-center justify-center gap-2 rounded-xl bg-[#9DEBDD] px-5 py-3 text-sm font-bold text-[#073D3B] transition hover:bg-[#BCF5EB]">Conhecer o Premium <ArrowRight className="size-4"/></Link></div>
           </article>
         </div>
       </section>

@@ -380,7 +380,7 @@ const ProDashboard = () => {
               </div>
 
               <h3 className="mt-3 text-lg font-bold tracking-tight">
-                Sua redação corrigida por IA
+                Pratique sua redação diariamente
               </h3>
 
               <p className="mt-2 text-sm leading-6 text-white/85">
