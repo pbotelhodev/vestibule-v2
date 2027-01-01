@@ -75,7 +75,87 @@ export function detectMarginColumn(blocks,imageWidth){
  if(cut<=quantile(best.map(c=>c.right),.5)||cut>imageWidth*.15)return null;
  return {cut,matched:best.length};
 }
-export async function recognizeImage(file,{onProgress=()=>{},onWorker=()=>{},isCancelled=()=>false}={}){
+
+// Only isolate blue ink when it dominates distributed dark strokes. Black/mixed
+// writing and uncertain photos stay unchanged. Neutral very dark marks are retained.
+export function isolateBlueInk(pixels,width,height){
+ if(!pixels||pixels.length!==width*height*4||width<100||height<100)return null;
+ const strong=(r,g,b)=>b-r>=15&&b-g>=10&&b<215&&Math.min(r,g)<150;
+ const weak=(r,g,b)=>b-r>=8&&b-g>=5&&b<230&&Math.min(r,g)<175;
+ let blue=0,other=0,innerBlue=0,innerDark=0;
+ const bands=new Array(12).fill(0),column=new Uint32Array(width),row=new Uint32Array(height),strongMap=new Uint8Array(width*height);
+ for(let i=0;i<pixels.length;i+=4){
+  const r=pixels[i],g=pixels[i+1],b=pixels[i+2],index=i/4,x=index%width,y=Math.floor(index/width);
+  const inner=x>width*.07&&x<width*.95&&y>height*.06&&y<height*.94;
+  if(strong(r,g,b)){blue++;if(inner)innerBlue++;strongMap[index]=1;column[x]++;row[y]++;bands[Math.min(11,Math.floor(y*12/height))]++;}
+  else if(Math.max(r,g,b)<145){other++;if(inner)innerDark++;}
+ }
+ if(blue<width*height*.003||innerBlue<blue*.8||innerDark>innerBlue*.25||bands.filter(n=>n>width*height*.00012).length<4)return null;
+ // A notebook binding/dark table may occupy the outer edge, without being ink.
+ // If darkness is substantial at the edges, skip color enhancement entirely.
+ // For sufficiently clean blue pages, preserve stroke bounds with padding.
+ const borderDark=other>blue*.25;
+ if(borderDark)return null; // Binding/table or mixed dark content: retain the unfiltered original.
+ const percentile=(hist,target)=>{let sum=0;for(let i=0;i<hist.length;i++){sum+=hist[i];if(sum>=target)return i;}return hist.length-1;};
+ const bounds={left:percentile(column,blue*.002)-width*.008,right:percentile(column,blue*.998)+width*.015,top:percentile(row,blue*.002)-height*.015,bottom:percentile(row,blue*.998)+height*.015};
+ // Real writing produces vertically thick rows of strokes. A ruled but otherwise
+ // blank page produces isolated thin horizontal bands, even when the paper is blue.
+ const textBands=[];let start=-1;
+ for(let y=0;y<=height;y++){
+  const active=y<height&&row[y]>=Math.max(5,width*.006);
+  if(active&&start<0)start=y;
+  if(!active&&start>=0){if(y-start>=6)textBands.push([start,y-1]);start=-1;}
+ }
+ if(textBands.length>=4){
+  bounds.top=Math.max(bounds.top,textBands[0][0]-height*.012);
+  bounds.bottom=Math.min(bounds.bottom,textBands.at(-1)[1]+height*.012);
+ }
+ const result=new Uint8ClampedArray(pixels.length);
+ for(let i=0;i<pixels.length;i+=4){
+  const r=pixels[i],g=pixels[i+1],b=pixels[i+2],index=i/4,x=index%width,y=Math.floor(index/width);
+  let near=strongMap[index]===1;
+  if(!near&&weak(r,g,b)){
+   for(let dy=-1;dy<=1&&!near;dy++)for(let dx=-1;dx<=1&&!near;dx++){
+    if(x+dx>=0&&x+dx<width&&y+dy>=0&&y+dy<height&&strongMap[index+dy*width+dx])near=true;
+   }
+  }
+  const inBlueBounds=x>=bounds.left&&x<=bounds.right&&y>=bounds.top&&y<=bounds.bottom;
+  const inWriting=innerDark>innerBlue*.12||inBlueBounds;
+  const keep=near&&inBlueBounds||inWriting&&Math.max(r,g,b)<80,v=keep?0:255;
+  result[i]=result[i+1]=result[i+2]=v;result[i+3]=255;
+ }
+ return {pixels:result,bounds};
+}
+// The OCR's physical line wraps are not user-authored paragraph breaks. Use
+// position of the written text, increased vertical spacing and explicit list
+// markers; never infer or correct words. TXT bypasses this function entirely.
+export function reconstructParagraphs(data,imageWidth){
+ const lines=(data?.blocks||[]).flatMap(b=>(b.paragraphs||[]).flatMap(p=>p.lines||[])).map(l=>{
+  const text=String(l.text||"").replace(/\s*\n\s*/g," ").trim();
+  const words=(l.words||[]).filter(w=>/[\p{L}\p{N}]/u.test(w.text||"")&&w.bbox);
+  let first=words[0];
+  const box=l.bbox||first?.bbox;
+  const second=words[1],lineHeight=box?.y1-box?.y0;
+  // An isolated tiny mark in the gutter may be read as "o." or "a".
+  // Use the next word for indentation geometry only; keep the recognised text intact.
+  if(first&&second&&String(first.text).length<=2&&/[^\p{L}\p{N}]/u.test(first.text)&&first.bbox.x1-first.bbox.x0<lineHeight*.75&&second.bbox.x0-first.bbox.x1>lineHeight*.65)first=second;
+  return {text,x:first?.bbox.x0??box?.x0,y:box?.y0,h:box?.y1-box?.y0};
+ }).filter(l=>l.text&&Number.isFinite(l.x)&&Number.isFinite(l.y)&&l.h>0).sort((a,b)=>a.y-b.y||a.x-b.x);
+ if(lines.length<3)return String(data?.text||"");
+ const quantile=(values,q)=>{const s=[...values].sort((a,b)=>a-b);return s[Math.floor((s.length-1)*q)];};
+ const left=quantile(lines.map(l=>l.x),.25),height=quantile(lines.map(l=>l.h),.5);
+ const distances=lines.slice(1).map((l,i)=>l.y-lines[i].y).filter(d=>d>height*.4);
+ const step=distances.length?quantile(distances,.5):height;
+ const indent=Math.max(imageWidth*.03,height*.85);
+ let text=lines[0].text;
+ for(let i=1;i<lines.length;i++){
+  const l=lines[i],prev=lines[i-1],list=/^(?:\d{1,3}[.)]|[•])\s/.test(l.text);
+  const newParagraph=l.x-left>=indent&&prev.x-left<indent || l.y-prev.y>step*1.6;
+  text+=(newParagraph?"\n\n":list?"\n":" ")+l.text;
+ }
+ return text;
+}
+export async function recognizeImage(file,{onProgress=()=>{},onWorker=()=>{},isCancelled=()=>false,enhanceInk=true}={}){
  const canvas=await prepareImage(file);
  if(isCancelled())throw Error("Leitura cancelada.");
  const {createWorker,OEM,PSM}=await import("tesseract.js");
@@ -86,18 +166,31 @@ export async function recognizeImage(file,{onProgress=()=>{},onWorker=()=>{},isC
   onWorker(worker);if(isCancelled())throw Error("Leitura cancelada.");
   await worker.setParameters({tessedit_pageseg_mode:PSM.SINGLE_BLOCK,preserve_interword_spaces:"0"});
   const {data}=await worker.recognize(canvas,{}, {text:true,blocks:true});
-  let final=data,marginRemoved=false;
-  const margin=detectMarginColumn(data.blocks,canvas.width);
-  if(margin&&!isCancelled()){
-   // Re-read only after the printed column is proven. The original photo preview remains untouched.
+  let final=data,marginRemoved=false,inkEnhanced=false,finalWidth=canvas.width;
+  const margin=detectMarginColumn(data.blocks,canvas.width),ctx=canvas.getContext("2d",{willReadFrequently:true});
+  const source=ctx.getImageData(0,0,canvas.width,canvas.height);
+  const enhanced=enhanceInk?isolateBlueInk(source.data,canvas.width,canvas.height):null;
+  if((margin||enhanced)&&!isCancelled()){
    const cropped=document.createElement("canvas");
-   cropped.width=canvas.width-margin.cut;cropped.height=canvas.height;
+   const left=Math.max(margin?.cut||0,enhanced?Math.floor(enhanced.bounds.left):0,0),top=enhanced?Math.max(0,Math.floor(enhanced.bounds.top)):0;
+   const right=enhanced?Math.min(canvas.width,Math.ceil(enhanced.bounds.right)):canvas.width,bottom=enhanced?Math.min(canvas.height,Math.ceil(enhanced.bounds.bottom)):canvas.height;
+   const width=right-left,height=bottom-top,pad=enhanced?12:0;
+   cropped.width=width+pad*2;cropped.height=height+pad*2;
    try{
-    cropped.getContext("2d").drawImage(canvas,margin.cut,0,cropped.width,cropped.height,0,0,cropped.width,cropped.height);
-    const result=await worker.recognize(cropped);
-    if(String(result.data.text||"").trim()){final=result.data;marginRemoved=true;}
+    const original=document.createElement("canvas");original.width=canvas.width;original.height=canvas.height;
+    try{
+     const originalCtx=original.getContext("2d");
+     if(enhanced)originalCtx.putImageData(new ImageData(enhanced.pixels,canvas.width,canvas.height),0,0);
+     else originalCtx.drawImage(canvas,0,0);
+     const cropCtx=cropped.getContext("2d");cropCtx.fillStyle="#fff";cropCtx.fillRect(0,0,cropped.width,cropped.height);cropCtx.drawImage(original,left,top,width,height,pad,pad,width,height);
+     const result=await worker.recognize(cropped,{}, {text:true,blocks:true});
+     const detectedText=String(result.data.text||"").trim();
+     if(detectedText&&(margin||detectedText.length>=String(data.text||"").trim().length*.65)){
+      final=result.data;finalWidth=cropped.width;marginRemoved=!!margin;inkEnhanced=!!enhanced;
+     }
+    }finally{original.width=original.height=1;}
    }finally{cropped.width=cropped.height=1;}
   }
-  return {text:String(final.text||""),confidence:Number.isFinite(final.confidence)?final.confidence:null,marginRemoved};
+  return {text:reconstructParagraphs(final,finalWidth),confidence:Number.isFinite(final.confidence)?final.confidence:null,marginRemoved,inkEnhanced};
  }finally{if(worker){onWorker(null);await worker.terminate().catch(()=>{});}canvas.width=canvas.height=1;}
 }

@@ -13,7 +13,7 @@ const token="x."+Buffer.from(JSON.stringify({exp:Math.floor(Date.now()/1000)+360
 const theme={id:"theme-qa",title:"Tema de treino QA",prompt:"Escreva um texto argumentativo original."};
 const features={aiConfigured:true,aiAvailable:true,aiProvider:"cloudflare"};
 const browser=await chromium.launch({executablePath:"C:/Program Files/Google/Chrome/Application/chrome.exe",headless:true,args:["--disable-gpu"]});
-async function run(width,height,filename,numbered=false){
+async function run(width,height,filename,numbered=false,plainHandwriting=false){
  const ctx=await browser.newContext({viewport:{width,height}});let writes=[],errors=[],external=[],ocrAssets=[];
  const item={id:"qa-essay",clientKey:"daily-qa",themeId:theme.id,themeTitle:theme.title,status:"DRAFT",body:"Texto original no editor.",updatedAt:new Date().toISOString()};
  await ctx.addInitScript(t=>{document.cookie="vestibule_consent=1.essential; path=/";sessionStorage.setItem("vestibule.session",t);},token);
@@ -46,9 +46,11 @@ async function run(width,height,filename,numbered=false){
   await dialog.getByLabel("Escolher arquivo de redação").setInputFiles(path.isAbsolute(filename)?filename:path.join(fixture,filename));
   const preview=dialog.getByRole("textbox",{name:/Texto para revisar/});await preview.waitFor();
   const read=await preview.inputValue();const normalized=read.toLocaleLowerCase("pt-BR");
-  if(numbered){
-   assert.ok(normalized.includes("envelhecimento")&&normalized.includes("isolamento")&&normalized.includes("idosos"),"Numbered sheet retained body text: "+read);
-   assert.ok(!/^\s*\d{1,2}[.)|,/]*\s/m.test(read),"Printed margin numbers absent: "+read); await dialog.getByText("Numeração de linhas detectada na margem e ignorada.",{exact:false}).waitFor();
+  if(numbered||plainHandwriting){
+   assert.ok(numbered?normalized.includes("envelhecimento")&&normalized.includes("isolamento")&&normalized.includes("idosos"):normalized.includes("brasil")&&normalized.includes("idosas")&&normalized.includes("dignidade")&&normalized.includes("acolhedora"),"Sheet retained body text: "+read);
+   if(numbered){assert.ok(!/^\s*\d{1,2}[.)|,/]*\s/m.test(read),"Printed margin numbers absent: "+read); await dialog.getByText("Numeração de linhas detectada na margem e ignorada.",{exact:false}).waitFor();}
+   assert.ok(!/Z PDA|MERDA Era|PAOnMiddo|DARI O|ARIADNE/i.test(read),"Ruling artifacts absent: "+read);
+   assert.equal(read.split(/\n\n+/).length,4,"Reconstructed four prose paragraphs: "+read); if(numbered)await dialog.getByText("A escrita azul foi realçada para reduzir a interferência das pautas.",{exact:false}).waitFor();
   }else assert.ok(normalized.includes("leitura")&&normalized.includes("sociedade"),"Real OCR result: "+read);
   assert.equal(await editor.inputValue(),item.body);
   assert.equal(await dialog.getByRole("button",{name:"Usar texto no editor"}).isDisabled(),true);
@@ -66,7 +68,7 @@ async function run(width,height,filename,numbered=false){
   assert.deepEqual(writes,[]);assert.deepEqual(errors,[]);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   assert.ok(!external.some(x=>/jsdelivr|tessdata/i.test(x)),"no OCR CDN");
-  console.log(JSON.stringify({width,filename,recognized:read.trim(),ocrAssets,externalBlocked:external.length,writes:writes.length}));
+  console.log(JSON.stringify({width,filename,paragraphs:read.split(/\n\n+/).length,recognized:read.trim(),ocrAssets,externalBlocked:external.length,writes:writes.length}));
  }finally{await ctx.close();}
 }
-try{await run(1440,900,"printed.png");await run(390,844,"simulated-handprint.png");if(process.env.ESSAY_NUMBERED_FIXTURE)await run(390,844,process.env.ESSAY_NUMBERED_FIXTURE,true);}finally{await browser.close();server.close();}
+try{await run(1440,900,"printed.png");await run(390,844,"simulated-handprint.png");if(process.env.ESSAY_NUMBERED_FIXTURE)await run(390,844,process.env.ESSAY_NUMBERED_FIXTURE,true);if(process.env.ESSAY_PLAIN_FIXTURE)await run(390,844,process.env.ESSAY_PLAIN_FIXTURE,false,true);}finally{await browser.close();server.close();}
