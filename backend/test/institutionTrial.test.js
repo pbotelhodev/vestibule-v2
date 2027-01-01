@@ -79,3 +79,44 @@ test("Staff and institution actual trial route handlers with isolated HTTP fixtu
   }finally{server.closeAllConnections();server.close();}
  }finally{if(previous)require.cache[dbPath]=previous;else delete require.cache[dbPath];}
 });
+test("actual Staff creation and contacted lead conversion endpoints preserve atomic trial + temporary password",async()=>{
+ const express=require("express"),app=express();app.use(express.json());
+ let state={schools:[],profiles:[],audits:[],lead:{id:"lead",status:"CONTACTED",institutionName:"QA Lead School",institutionEmail:"lead@example.invalid",email:"rep@example.invalid",representativeName:"Representative",city:"Montes Claros / MG",whatsapp:"+5538999990000",studentCount:50,moduleIds:["simulados"],billingCycle:"monthly",pricePerStudentCents:1000,totalCents:50000}};
+ let conflict=false;
+ const db={$transaction:async fn=>{const prior=structuredClone(state);try{return await fn(db)}catch(e){state=prior;throw e}},
+  student:{
+   findFirst:async q=>state.schools.find(s=>q.where.id?s.id===q.where.id:s.institutionCode===q.where.institutionCode?.equals)||null,
+   create:async q=>{const row={id:"school-"+(state.schools.length+1),...q.data};state.schools.push(row);const {institutionTeam,...safe}=row;return safe}
+  },
+  institutionProfile:{findUnique:async q=>state.profiles.find(x=>x.institutionId===q.where.institutionId)||null,
+   create:async q=>{state.profiles.push(q.data);return q.data},
+   upsert:async q=>{let row=state.profiles.find(x=>x.institutionId===q.where.institutionId);if(row)Object.assign(row,q.update);else{row=q.create;state.profiles.push(row)}return row}
+  },
+  enterpriseLead:{findUnique:async()=>({...state.lead}),updateMany:async q=>{if(conflict)return {count:0};Object.assign(state.lead,q.data);return {count:1}}},
+  staffAudit:{create:async q=>{state.audits.push(q.data)}}
+ };
+ const dbPath=require.resolve("../src/db/prisma"),previous=require.cache[dbPath];require.cache[dbPath]={id:dbPath,filename:dbPath,loaded:true,exports:db};
+ try{
+  app.use((req,res,next)=>{req.staff={...admin,role:req.get("x-role")||"ADMIN"};req.user={id:admin.studentId};next()});
+  app.use("/api/staff",require("../src/routes/StaffManagementRoute"));
+  const server=app.listen(0,"127.0.0.1");await once(server,"listening");
+  try{
+   const base="http://127.0.0.1:"+server.address().port+"/api/staff";
+   const post=(path,body,role="ADMIN")=>fetch(base+path,{method:"POST",headers:{"content-type":"application/json","x-role":role},body:JSON.stringify(body)});
+   const body={name:"Direct School",email:"direct@example.invalid",institutionCode:"direct-school"};
+   assert.equal((await post("/institutions",{...body,trialDurationDays:366})).status,400);
+   assert.equal((await post("/institutions",{...body,trialDurationDays:7},"SALES")).status,400);
+   assert.equal(state.schools.length,0);
+   const direct=await post("/institutions",{...body,trialDurationDays:14});assert.equal(direct.status,201);
+   const directItem=(await direct.json()).item;assert.equal(directItem.trial.status,"ACTIVE");assert.ok(directItem.temporaryPassword);assert.ok(!JSON.stringify(state).includes(directItem.temporaryPassword));assert.equal(state.schools[0].institutionTeam.create.mustChangePassword,true);
+   const without=await post("/institutions",{name:"No Trial School",email:"none@example.invalid",institutionCode:"no-trial-school"});assert.equal(without.status,201);const noItem=(await without.json()).item;assert.equal(noItem.trial,undefined);assert.ok(noItem.temporaryPassword);
+   const conversion="/leads/lead/convert";
+   assert.equal((await post(conversion,{trialDurationDays:"30"})).status,400);
+   conflict=true;assert.equal((await post(conversion,{trialDurationDays:30})).status,409);assert.equal(state.schools.length,2);assert.equal(state.lead.status,"CONTACTED");
+   conflict=false;const converted=await post(conversion,{trialDurationDays:30});assert.equal(converted.status,201);const item=(await converted.json()).item;
+   assert.equal(item.trial.status,"ACTIVE");assert.ok(item.temporaryPassword);assert.equal(state.lead.status,"CLOSED");assert.equal(state.lead.convertedInstitutionId,item.id);
+   assert.equal(+new Date(state.profiles.find(p=>p.institutionId===item.id).trialEndsAt)-+new Date(state.profiles.find(p=>p.institutionId===item.id).trialStartsAt),30*86400000);
+   assert.ok(!JSON.stringify(state).includes(item.temporaryPassword));assert.equal((await post(conversion,{trialDurationDays:30})).status,409);
+  }finally{server.closeAllConnections();server.close();}
+ }finally{if(previous)require.cache[dbPath]=previous;else delete require.cache[dbPath];}
+});

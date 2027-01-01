@@ -1,3 +1,5 @@
+import TrialDurationPicker from "./TrialDurationPicker";
+import {emptyTrialChoice,trialDurationDays} from "./trialDuration";
 import TemporaryPasswordDisclosure from "./TemporaryPasswordDisclosure";
 import "./StaffPanel.css";
 import BrandLoading from "../../components/ui/Loading";
@@ -1164,10 +1166,13 @@ function InstitutionEditor({ item, lead, staffRole, onSaved, onClose }) {
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const [temporaryCredentials,setTemporaryCredentials]=useState(null);
+  const [trialChoice,setTrialChoice]=useState(emptyTrialChoice);
+  const canGrantTrial=create&&staffRole==="ADMIN",trialDays=trialDurationDays(trialChoice);
   async function submit(e) {
     e.preventDefault();
     if (busy) return;
     setError("");
+    if(canGrantTrial&&!Number.isInteger(trialDays)){setError("Informe um período de teste de 1 a 365 dias ou selecione Sem teste.");return;}
     const price = create ? parseInstitutionPrice(priceText) : null;
     const seats = create && seatLimit!=="" ? Number(seatLimit) : null;
     if(seats!==null&&(!Number.isSafeInteger(seats)||seats<1||seats>100000)){setError("Informe uma quantidade de alunos entre 1 e 100.000.");return;}
@@ -1200,6 +1205,7 @@ function InstitutionEditor({ item, lead, staffRole, onSaved, onClose }) {
         ...(!create||clean(code)?{institutionCode:clean(code)}:{}),
         ...(create && price !== null ? { pricePerStudentCents: price } : {}),
         ...(create?{moduleIds}:{}),
+        ...(canGrantTrial&&trialDays>0?{trialDurationDays:trialDays}:{}),
         ...(create&&(price!==null||seats!==null||billingCycle==="annual")?{billingCycle,...(seats!==null?{seatLimit:seats}:{})}:{}),
         ...(create
           ? {
@@ -1249,6 +1255,7 @@ function InstitutionEditor({ item, lead, staffRole, onSaved, onClose }) {
     >
       <form onSubmit={submit} className="p-5 sm:p-6">
         {lead&&<p className="mb-4 rounded-xl border border-teal-100 bg-teal-50 p-3 text-sm leading-6 text-teal-900">Dados preenchidos com a proposta comercial. {lead.role&&<>Solicitante: {lead.role}. </>}{lead.institutionEmail?<>Confirme o e-mail institucional indicado para a conta master. </>:nonDirector&&<>Informe o e-mail do master confirmado pela instituição. </>}Ajuste os valores e módulos negociados antes de cadastrar. {lead.billingCycle==="annual"&&"O valor mensal inclui o desconto anual original da proposta."}</p>}
+        {canGrantTrial&&<div className="mb-5 rounded-xl border border-slate-200 p-4"><TrialDurationPicker value={trialChoice} onChange={setTrialChoice} disabled={busy}/></div>}
         <div className="grid gap-4 sm:grid-cols-2">
           <Label label="Nome da instituição" span>
             <input
@@ -1439,6 +1446,7 @@ function InstitutionEditor({ item, lead, staffRole, onSaved, onClose }) {
         <p className="mt-4 text-xs leading-relaxed text-slate-500">
           O cadastro não gera cobrança nem assinatura automaticamente.
         </p>
+        {create&&staffRole==="ADMIN"&&<p className="mt-3 rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-900">Após o cadastro, a senha temporária da conta master será exibida uma única vez. Copie-a para entrega segura à instituição; o primeiro acesso exige alteração de senha.</p>}
         {error && <Notice>{error}</Notice>}
         <FormActions
           onClose={onClose}

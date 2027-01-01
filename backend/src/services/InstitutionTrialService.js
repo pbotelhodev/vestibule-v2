@@ -7,6 +7,11 @@ async function transaction(db,fn){
  try{return await db.$transaction(fn,{isolationLevel:"Serializable"});}
  catch(e){if(["P2002","P2034","P2025"].includes(e.code))throw fail("Registro atualizado. Recarregue e confira o período de teste.",409);throw e;}
 }
+function validateTrialDuration(staff,durationDays){
+ if(!staff?.active||staff.removedAt||!staff.studentId||!hasStaffRole(staff,"ADMIN"))throw fail("Acesso exclusivo do administrador.",403);
+ if(!Number.isInteger(durationDays)||durationDays<1||durationDays>365)throw fail("Informe de 1 a 365 dias de teste.");
+ return durationDays;
+}
 async function grantTrial(db,staff,id,input,now=new Date()){
  if(!staff?.active||staff.removedAt||!staff.studentId||!hasStaffRole(staff,"ADMIN"))throw fail("Acesso exclusivo do administrador.",403);
  if(typeof id!=="string"||!id.trim()||id.length>120||!strict(input,"durationDays")||!Number.isInteger(input.durationDays)||input.durationDays<1||input.durationDays>365)throw fail("Informe de 1 a 365 dias de teste.");
@@ -39,4 +44,4 @@ async function selectTrialModules(db,member,input,now=new Date()){
   return {trial:trialInfo(saved,now)};
  });
 }
-module.exports={grantTrial,selectTrialModules};
+module.exports={grantTrial,selectTrialModules,validateTrialDuration};

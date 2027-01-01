@@ -136,15 +136,15 @@ test("collaborators filter and search by role and username",async()=>{
   assert.ok(where.OR.some(o=>o.username?.contains==="test"));
   assert.throws(()=>service.collaborators(db,{role:"UNAUTHORIZED"}),{status:400});
 });
-test("institution creation checks duplicate codes and does not issue credentials",async()=>{
+test("institution creation checks duplicate codes and issues hashed temporary master credentials",async()=>{
   let created;
   const db=dbTx({student:{findFirst:async()=>null,create:async q=>{created=q.data;secureSelect(q);return {...q.data,id:"new"};}},staffAudit:{create:async()=>{}}});
   const result=await service.createInstitution(db,"actor",{name:"School",email:"school@example.invalid",institutionCode:"school-1"});
   assert.equal(result.institutionCode,"school-1");
   assert.equal(result.role,"INSTITUTION");
   assert.equal(created.passwordHash,undefined);
-  assert.deepEqual(created.institutionTeam,{create:{name:"Conta master",email:"school@example.invalid",role:"ADMIN",isMaster:true,active:true}});
-  assert.equal(created.institutionTeam.create.passwordHash,undefined);
+  assert.deepEqual({...created.institutionTeam.create,passwordHash:undefined,temporaryPasswordExpiresAt:undefined},{name:"Conta master",email:"school@example.invalid",role:"ADMIN",isMaster:true,active:true,mustChangePassword:true,passwordHash:undefined,temporaryPasswordExpiresAt:undefined});assert.match(created.institutionTeam.create.passwordHash,/^\$2[aby]\$/);assert.ok(result.temporaryPassword);
+  assert.ok(await require("bcrypt").compare(result.temporaryPassword,created.institutionTeam.create.passwordHash));
 });
 test("institution update atomically migrates all current student codes without touching IDs or historical data",async()=>{
  const record={id:"inst",role:"INSTITUTION",institutionCode:"old-school",status:"ACTIVE"};
@@ -432,7 +432,7 @@ test("contacted commercial proposals convert exactly once and archive without de
   const db=dbTx({enterpriseLead:{findUnique:async()=>({...lead}),updateMany:async q=>{Object.assign(lead,q.data);return {count:1};}},student:{findFirst:async()=>null,create:async q=>({...q.data,id:"inst-1"})},institutionProfile:{create:async q=>{steps.push(q.data);return q.data;}},staffAudit:{create:async()=>{}}});
   const item=await service.convertLead(db,"admin",lead.id,{name:"School Negotiated",seatLimit:75,moduleIds:["simulados"]});
   assert.equal(item.name,"School Negotiated");
-  assert.deepEqual(item.institutionTeam,{create:{name:"Conta master",email:lead.institutionEmail,role:"ADMIN",isMaster:true,active:true}});
+  assert.deepEqual({...item.institutionTeam.create,passwordHash:undefined,temporaryPasswordExpiresAt:undefined},{name:"Conta master",email:lead.institutionEmail,role:"ADMIN",isMaster:true,active:true,mustChangePassword:true,passwordHash:undefined,temporaryPasswordExpiresAt:undefined});assert.ok(item.temporaryPassword);
   assert.equal(lead.status,"CLOSED");assert.equal(lead.convertedInstitutionId,"inst-1");
   assert.equal(steps[0].seatLimit,75);assert.equal(steps[0].pricePerStudentCents,900);assert.equal(steps[0].billingCycle,"annual");assert.deepEqual(steps[0].moduleIds,["simulados"]);
   await assert.rejects(service.convertLead(db,"admin",lead.id,{}),{status:409});

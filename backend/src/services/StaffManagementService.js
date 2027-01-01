@@ -266,9 +266,12 @@ function institutionCnpjValue(value){
   if(digits.length!==14)throw fail("Informe um CNPJ de 14 dígitos.");
   return digits;
 }
-async function createInstitution(db,actor,input){
+async function createInstitution(db,actor,input,{trialAdmin=null}={}){
+  const trialService=require("./InstitutionTrialService");
+  const wantsTrial=input&&Object.hasOwn(input,"trialDurationDays");
+  const durationDays=wantsTrial?trialService.validateTrialDuration(trialAdmin,input.trialDurationDays):null;
   const temporary=await require("./InstitutionTemporaryPassword").createTemporaryPassword();
-  const body=pickInput(input,["name","email","institutionCode","pricePerStudentCents","billingCycle","seatLimit","moduleIds","cnpj","city","responsibleName","phone"]);
+  const body=pickInput(input,["name","email","institutionCode","pricePerStudentCents","billingCycle","seatLimit","moduleIds","cnpj","city","responsibleName","phone","trialDurationDays"]);
   const name=nameValue(body.name), email=validEmail(body.email);
   const price=body.pricePerStudentCents??null;
   const billingCycle=body.billingCycle??null,seatLimit=body.seatLimit??null;
@@ -284,7 +287,9 @@ async function createInstitution(db,actor,input){
       institutionTeam:{create:{name:"Conta master",email,role:"ADMIN",isMaster:true,active:true,...temporary.data}}},select:userSelect});
     const contractData={...(price!==null?{pricePerStudentCents:price}:{}),...(billingCycle!==null?{billingCycle}:{}),...(seatLimit!==null?{seatLimit}:{}),...(moduleIds!==undefined?{moduleIds}:{})};
     if(Object.keys(contractData).length||Object.keys(contactData).length)await tx.institutionProfile.create({data:{institutionId:item.id,...contactData,...contractData,planStatus:Object.keys(contractData).length?"PROPOSED":"NOT_CONFIGURED"}});
-    await audit(tx,actor,"CREATE_INSTITUTION","INSTITUTION",item.id,{institutionCode,...contractData,...(Object.keys(contactData).length?{contactFields:Object.keys(contactData)}:{})});return {...item,...temporary.secret};
+    await audit(tx,actor,"CREATE_INSTITUTION","INSTITUTION",item.id,{institutionCode,...contractData,...(Object.keys(contactData).length?{contactFields:Object.keys(contactData)}:{})});
+    const trial=durationDays!==null?await trialService.grantTrial({$transaction:fn=>fn(tx)},trialAdmin,item.id,{durationDays}):null;
+    return {...item,...temporary.secret,...trial};
   });
 }
 async function updateInstitution(db,actor,id,input){
@@ -334,8 +339,8 @@ async function contactedLead(tx,id){
   if(lead.status!=="CONTACTED"||lead.archivedAt||lead.convertedInstitutionId)throw fail("A solicitação precisa estar contatada e disponível.",409);
   return lead;
 }
-async function convertLead(db,actor,id,input){
-  const body=pickInput(input,["name","email","institutionCode","pricePerStudentCents","billingCycle","seatLimit","moduleIds","cnpj","city","responsibleName","phone"]);
+async function convertLead(db,actor,id,input,options={}){
+  const body=pickInput(input,["name","email","institutionCode","pricePerStudentCents","billingCycle","seatLimit","moduleIds","cnpj","city","responsibleName","phone","trialDurationDays"]);
   return transact(db,async tx=>{
     const lead=await contactedLead(tx,id);
     // Annual public proposals already contain a discount; the negotiated monthly
@@ -347,7 +352,7 @@ async function convertLead(db,actor,id,input){
     const delegated=role.startsWith("supervisor")?"SUPERVISOR":role.startsWith("coordenador")?"COORDINATOR":null;
     const namedNonDirector=delegated||["professor","secretaria","outro"].some(prefix=>role.startsWith(prefix));
     if(namedNonDirector&&(!(body.email||lead.institutionEmail)||String(data.email).trim().toLowerCase()===lead.email.toLowerCase()))throw fail("Informe o e-mail confirmado da conta master, diferente do representante.",400);
-    const institution=await createInstitution({$transaction:fn=>fn(tx)},actor,data);
+    const institution=await createInstitution({$transaction:fn=>fn(tx)},actor,data,options);
     if(lead.address)await tx.institutionProfile.update({where:{institutionId:institution.id},data:{address:lead.address}});
     if(delegated)await tx.institutionTeamMember.create({data:{institutionId:institution.id,name:lead.representativeName,email:lead.email,phone:lead.whatsapp,role:"MANAGER",jobTitle:delegated,isMaster:false,active:false}});
     const updated=await tx.enterpriseLead.updateMany({where:{id,status:"CONTACTED",archivedAt:null,convertedInstitutionId:null},data:{status:"CLOSED",convertedInstitutionId:institution.id}});

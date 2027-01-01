@@ -101,10 +101,10 @@ function ensureAssociationChange(record,before){
 // Existing operations are all database-only. This adapter binds their transaction callback
 // to our outer, serializable transaction instead of letting them commit independently.
 const bound=tx=>({$transaction:async work=>{if(typeof work!=="function")throw fail("Operação inválida.",500);return work(tx);}});
-async function apply(tx,record,staff){
+async function apply(tx,record,staff,trialOption={}){
  const db=bound(tx),actor=staff.studentId,{action,payload,institutionId,resourceId}=record;
  switch(action){
- case "CREATE_INSTITUTION":return {item:await management.createInstitution(db,actor,payload)};
+ case "CREATE_INSTITUTION":return {item:await management.createInstitution(db,actor,{...payload,...(trialOption.durationDays!==undefined?{trialDurationDays:trialOption.durationDays}:{})},{trialAdmin:trialOption.admin})};
  case "UPDATE_INSTITUTION":return {item:await management.updateInstitution(db,actor,institutionId,payload)};
  case "UPDATE_PROFILE":return institutions.updateProfile(db,staff,institutionId,payload);
  case "CREATE_TEAM":return institutions.createTeamMember(db,staff,institutionId,payload);
@@ -112,7 +112,7 @@ async function apply(tx,record,staff){
  case "ASSIGN_SIMULATION":return institutions.assignSimulation(db,staff,institutionId,payload);
  case "UNASSIGN_SIMULATION":return institutions.unassignSimulation(db,staff,institutionId,resourceId);
  case "UPDATE_LEAD":return {item:await management.updateLead(db,actor,resourceId,payload)};
- case "CONVERT_LEAD":return {item:await management.convertLead(db,actor,resourceId,payload)};
+ case "CONVERT_LEAD":return {item:await management.convertLead(db,actor,resourceId,{...payload,...(trialOption.durationDays!==undefined?{trialDurationDays:trialOption.durationDays}:{})},{trialAdmin:trialOption.admin})};
  case "ARCHIVE_LEAD":return {item:await management.archiveLead(db,actor,resourceId)};
  default:throw fail("Solicitação inválida.");
  }
@@ -260,7 +260,10 @@ async function approveInstitutionChange(db,staff,id,input={}){
    catch(error){if([404,409].includes(error.status))throw fail("Os dados da instituição mudaram desde a solicitação. Revise ou rejeite a solicitação.",409);throw error;}
    if(!same(current,row.before))throw fail("Os dados da instituição mudaram desde a solicitação. Revise ou rejeite a solicitação.",409);
    ensureAssociationChange(record,current);
-   const applied=await apply(tx,record,requester);
+   const hasTrial=input&&Object.hasOwn(input,"trialDurationDays");
+   if(hasTrial&&!["CREATE_INSTITUTION","CONVERT_LEAD"].includes(row.action))throw fail("O teste está disponível somente para cadastro institucional.");
+   const durationDays=hasTrial?require("./InstitutionTrialService").validateTrialDuration(reviewer,input.trialDurationDays):undefined;
+   const applied=await apply(tx,record,requester,{durationDays,admin:reviewer});
    const {temporaryPassword,temporaryPasswordExpiresAt,...safeItem}=applied.item||{}; const result=serialize(applied.item?{...applied,item:safeItem}:applied);
    const updated=await tx.institutionChangeRequest.update({where:{id:row.id},data:{
      status:"APPROVED",reviewedAt:new Date(),reviewedBy:reviewerId,reason:null,result,

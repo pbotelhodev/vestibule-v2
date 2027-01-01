@@ -40,7 +40,7 @@ test("service guards deny noncommercial submission and nonadministrator approval
 });
 
 function fakeDb(){
- let state={schools:[],requests:[],audits:[]},saved=null,serial=0;
+ let state={schools:[],requests:[],audits:[],profiles:[]},saved=null,serial=0;
  const actors=new Map([admin,sales].map(x=>[x.studentId,x]));
  const clone=x=>x==null?null:structuredClone(x);
  const tx={
@@ -59,7 +59,7 @@ function fakeDb(){
    update:async({where,data})=>{const row=state.schools.find(s=>s.id===where.id);Object.assign(row,data,{updatedAt:new Date(+row.updatedAt+1000)});return clone(row)},
    findMany:async({where})=>[...state.schools,...[admin,sales].map(staff=>({id:staff.studentId,name:staff.studentId}))].filter(row=>where.id.in.includes(row.id)).map(row=>({id:row.id,name:row.name}))
   },
-  institutionProfile:{create:async()=>{throw Error("Unexpected profile")}},
+  institutionProfile:{create:async({data})=>{state.profiles.push(clone(data));return clone(data)},findUnique:async({where})=>clone(state.profiles.find(x=>x.institutionId===where.institutionId)),upsert:async({where,create,update})=>{let row=state.profiles.find(x=>x.institutionId===where.institutionId);if(row)Object.assign(row,update);else{row=create;state.profiles.push(clone(row))}return clone(row)}},
   institutionChangeRequest:{
    findFirst:async({where})=>clone(state.requests.find(row=>row.status===where.status&&row.action===where.action&&row.institutionId===where.institutionId&&row.resourceId===where.resourceId&&
      (where.payload.path?row.payload.email===where.payload.equals:JSON.stringify(row.payload)===JSON.stringify(where.payload.equals)))),
@@ -123,4 +123,19 @@ test("approved addenda history is admin-only, filters by action and outcome, pre
  const tx={institutionChangeRequest:{findMany:async({where,orderBy})=>{assert.equal(where.action,"CONTRACT_ADDENDUM");assert.equal(where.status,"APPROVED");assert.equal(orderBy[0].reviewedAt,"desc");return [row]},count:async({where})=>{assert.equal(where.status,"APPROVED");return 1}},student:{findMany:async()=>[{id:"school",name:"Renamed school"},{id:"reviewer",name:"Renamed approver"}]}};
  const result=await svc.listApprovedAddenda({$transaction:async fn=>fn(tx)},admin,{status:"PENDING"});
  assert.equal(result.total,1);assert.equal(result.items[0].institutionName,"Historic school");assert.equal(result.items[0].requesterName,"Historic manager");assert.equal(result.items[0].reviewerName,"Historic approver");
+});
+
+test("ADMIN can add trial when approving a queued institution, SALES cannot inject trial",async()=>{
+ const db=fakeDb(),payload={name:"Trial School",email:"trial@example.invalid"};
+ await assert.rejects(()=>svc.queueInstitutionChange(db,sales,"CREATE_INSTITUTION",{payload:{...payload,trialDurationDays:7}}),{status:400});
+ const {request}=await svc.queueInstitutionChange(db,sales,"CREATE_INSTITUTION",{payload});
+ for(const invalid of [0,366,"7",null])await assert.rejects(()=>svc.approveInstitutionChange(db,admin,request.id,{trialDurationDays:invalid}),{status:400});
+ await assert.rejects(()=>svc.approveInstitutionChange(db,sales,request.id,{trialDurationDays:7}),{status:403});
+ assert.equal(db.state().schools.length,0);
+ const result=await svc.approveInstitutionChange(db,admin,request.id,{trialDurationDays:30});
+ assert.equal(result.request.status,"APPROVED");assert.equal(result.request.result.item.trial.status,"ACTIVE");
+ assert.equal(+new Date(db.state().profiles[0].trialEndsAt)-+new Date(db.state().profiles[0].trialStartsAt),30*86400000);
+ assert.equal(db.state().audits.find(a=>a.action==="INSTITUTION_TRIAL_GRANTED").actorStudentId,admin.studentId);
+ assert.ok(result.temporaryPassword);assert.ok(!JSON.stringify(db.state()).includes(result.temporaryPassword));
+ await assert.rejects(()=>svc.approveInstitutionChange(db,admin,request.id,{trialDurationDays:30}),{status:409});
 });
