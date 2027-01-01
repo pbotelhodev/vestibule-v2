@@ -16,3 +16,24 @@ QA adicional: 5 testes unitários, E2E das duas imagens sintéticas anteriores e
 As imagens são lidas em linhas físicas; o editor recebe parágrafos inferidos por recuos e espaçamentos, unindo quebras automáticas de linha em espaços. TXT mantém as quebras originais. Quando há tinta azul forte, distribuída e dominante e pouca tinta escura concorrente, a leitura pode realçar a tinta para diminuir interferência de pautas. Fotografias com contorno escuro, espiral ou texto misto permanecem sem realce automático. A foto original fica intacta, e o aluno pode reler sem realçar. Não há correção linguística, remoção baseada em palavras ou substituição de palavras por IA.
 
 QA: 7 unitários, lint e build aprovados; navegador real em 1440 e 390 com 4 imagens fictícias, incluindo folha numerada e caderno comum (dois arquivos locais autorizados não incluídos no Git). Ambas folhas longas produziram quatro parágrafos, mantiveram erros de concordância e os ruídos específicos anteriores da primeira folha não apareceram. A primeira ainda apresentou ruído residual e palavras mal reconhecidas; a segunda usou o fallback sem realce e também preservou erros de leitura. Não há garantia de transcrição precisa; compare com a foto original. Nenhuma foto ou texto da prévia foi transmitido.
+## Leitura manuscrita atualizada: PP-OCRv6 tiny (2027-01-01)
+
+O leitor principal de imagens é o SDK oficial PaddleOCR.js 0.4.2 (Apache-2.0), com PP-OCRv6_tiny_det/rec e ONNX Runtime Web 1.24.3. Executa em um Worker dedicado, CPU/WASM (uma thread; sem exigir COOP/COEP), somente após escolher a imagem. A foto não sai do navegador; a transcrição permanece editável antes de qualquer envio. Se o motor principal não conseguir inicializar, falhar ou ultrapassar 75 segundos, usa o leitor Tesseract local anterior. Cancelamento encerra o Worker; não grava o texto ou a foto na API. Não corrige ortografia, gramática ou pontuação por IA generativa.
+
+Modelos oficiais arquivados em frontend/public/ocr/paddle; arquivos reproduzíveis via URL:
+- https://paddle-model-ecology.bj.bcebos.com/paddlex/official_inference_model/paddle3.0.0/PP-OCRv6_tiny_det_onnx_infer.tar — 1.792.000 bytes; SHA-256 ff6ab415b0a6e0c488550f2fb5d5046f1719848df220b2dc21b56402a65bc05d.
+- https://paddle-model-ecology.bj.bcebos.com/paddlex/official_inference_model/paddle3.0.0/PP-OCRv6_tiny_rec_onnx_infer.tar — 4.526.080 bytes; SHA-256 1e13b22717b1edd89d4cde4fda272b6c17d5b505c97c2baea99da1a3a2d54b29.
+
+A build valida os hashes, copia Worker, WASM JSEP 25 MB, módulo MJS e licenças, todos same-origin. Worker JS ~11 MB e SDK encapsulado em chunk lazy. O download inicial é maior que o Tesseract, mas não pesa a home; dispositivos incompatíveis usam o fallback. Referência: https://github.com/PaddlePaddle/PaddleOCR/blob/main/paddleocr-js/packages/core/README.md e https://github.com/PaddlePaddle/PaddleOCR/blob/main/docs/version3.x/inference_deployment/cross_platform/browser.en.md. Licenças/avisos redistribuídos junto aos assets. Nenhuma foto de QA entra no repositório.
+
+### Benchmark controlado local
+Dois textos sintéticos completos enviados para teste, referência humana visual fixada antes da comparação, sem dados de estudantes. WER é distância de edição por palavra; CER por caractere, incluindo acentos/pontuação, com espaços/quebras normalizados. Não representa uma taxa garantida para outras caligrafias.
+
+| Folha | Tesseract WER/CER | Paddle v6 tiny WER/CER |
+|---|---:|---:|
+| Manuscrita numerada | 5,57% / 3,14% | 3,14% / 0,36% |
+| Manuscrita caderno | 22,64% / 6,94% | 5,66% / 0,80% |
+
+Fluxo real browser: 4 parágrafos em ambas as folhas, números de linha reconhecidos em caixas separadas e eliminados somente com longa sequência alinhada, pequena e distinta do corpo escrito. Erros intencionais de concordância preservados, inclusive "muitos idoso", "não ajuda", "deve cria", "todas consegue", "pessoas acaba" e "não existe". Alguns erros de letra e acento persistem (ex: "nimero"/"saide"), portanto revisar com original continua indispensável. Teste do modelo isolado no i3: inicialização ~3 s, inferência de 6,4 s e 12,1 s. Sem acesso externo durante a inferência nem gravação na API. O teste browser cobre viewport desktop e mobile, não mede RAM/tempo de aparelho físico.
+
+O PP-OCRv5 Latin também foi testado no benchmark isolado, mas teve reconhecimento combinado da margem com o texto e latência superior. O v6 tiny é portanto a escolha principal. Caso a foto não seja adequada ou o dispositivo esteja sob baixa memória, a transcrição manual/TXT continua disponível.

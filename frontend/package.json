@@ -10,11 +10,13 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@paddleocr/paddleocr-js": "0.4.2",
     "@tailwindcss/vite": "^4.1.18",
     "@tesseract.js-data/por": "1.0.0",
     "axios": "^1.17.0",
     "katex": "0.19.4",
     "lucide-react": "^0.574.0",
+    "onnxruntime-web": "1.24.3",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-hook-form": "^7.77.0",

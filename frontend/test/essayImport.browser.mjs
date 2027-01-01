@@ -5,8 +5,8 @@ import {createServer} from "node:http";
 import {pathToFileURL} from "node:url";
 const {chromium}=await import(process.env.ESSAY_PLAYWRIGHT?pathToFileURL(process.env.ESSAY_PLAYWRIGHT).href:"playwright-core");
 const build=path.resolve(process.env.ESSAY_OCR_BUILD||"dist"),fixture=path.resolve("test/fixtures/essay-ocr");
-const mime={".html":"text/html",".js":"application/javascript",".css":"text/css",".gz":"application/octet-stream",".png":"image/png",".svg":"image/svg+xml"};
-const server=createServer(async(req,res)=>{try{const u=new URL(req.url,"http://127.0.0.1");let f=path.resolve(build,"."+decodeURIComponent(u.pathname));if(f!==build&&!f.startsWith(build+path.sep)){res.writeHead(403).end();return;}if(!path.extname(f))f=path.join(build,"app-shell.html");res.writeHead(200,{"content-type":mime[path.extname(f)]||"application/octet-stream"}).end(await fs.readFile(f));}catch{res.writeHead(404).end();}});
+const mime={".html":"text/html",".js":"application/javascript",".mjs":"application/javascript",".wasm":"application/wasm",".css":"text/css",".gz":"application/octet-stream",".png":"image/png",".svg":"image/svg+xml"};
+const server=createServer(async(req,res)=>{try{const u=new URL(req.url,"http://127.0.0.1");let f=path.resolve(build,"."+decodeURIComponent(u.pathname));if(f!==build&&!f.startsWith(build+path.sep)){res.writeHead(403).end();return;}if(!path.extname(f))f=path.join(build,"app-shell.html");const bytes=await fs.readFile(f);res.writeHead(200,{"content-type":mime[path.extname(f)]||"application/octet-stream"}).end(bytes);}catch(e){console.log("Missing",req.url);if(!res.headersSent)res.writeHead(404);res.end();}});
 await new Promise((resolve,reject)=>{server.once("error",reject);server.listen(0,"127.0.0.1",resolve)});
 const main="http://127.0.0.1:"+server.address().port,student={id:"essay-ocr-qa",name:"Aluno QA",email:"qa@example.invalid",role:"STUDENT",planActive:"PREMIUM",status:"ACTIVE"};
 const token="x."+Buffer.from(JSON.stringify({exp:Math.floor(Date.now()/1000)+3600})).toString("base64url")+".x";
@@ -28,6 +28,7 @@ async function run(width,height,filename,numbered=false,plainHandwriting=false){
   }
   if(u.origin!==main){external.push(u.hostname);return route.abort();}
   if(u.pathname.startsWith("/ocr/"))ocrAssets.push(u.pathname);
+  if(process.env.ESSAY_FORCE_FALLBACK&&u.pathname==="/ocr/paddle/PP-OCRv6_tiny_rec.tar")return route.fulfill({status:404});
   return route.continue();
  });
  const page=await ctx.newPage();page.setDefaultTimeout(120000);page.on("pageerror",e=>errors.push(e.message));
@@ -50,7 +51,7 @@ async function run(width,height,filename,numbered=false,plainHandwriting=false){
    assert.ok(numbered?normalized.includes("envelhecimento")&&normalized.includes("isolamento")&&normalized.includes("idosos"):normalized.includes("brasil")&&normalized.includes("idosas")&&normalized.includes("dignidade")&&normalized.includes("acolhedora"),"Sheet retained body text: "+read);
    if(numbered){assert.ok(!/^\s*\d{1,2}[.)|,/]*\s/m.test(read),"Printed margin numbers absent: "+read); await dialog.getByText("Numeração de linhas detectada na margem e ignorada.",{exact:false}).waitFor();}
    assert.ok(!/Z PDA|MERDA Era|PAOnMiddo|DARI O|ARIADNE/i.test(read),"Ruling artifacts absent: "+read);
-   assert.equal(read.split(/\n\n+/).length,4,"Reconstructed four prose paragraphs: "+read); if(numbered)await dialog.getByText("A escrita azul foi realçada para reduzir a interferência das pautas.",{exact:false}).waitFor();
+   assert.equal(read.split(/\n\n+/).length,4,"Reconstructed four prose paragraphs: "+read);
   }else assert.ok(normalized.includes("leitura")&&normalized.includes("sociedade"),"Real OCR result: "+read);
   assert.equal(await editor.inputValue(),item.body);
   assert.equal(await dialog.getByRole("button",{name:"Usar texto no editor"}).isDisabled(),true);
@@ -67,8 +68,12 @@ async function run(width,height,filename,numbered=false,plainHandwriting=false){
   assert.equal(await editor.inputValue(),item.body+"\n\nos aluno leem.");
   assert.deepEqual(writes,[]);assert.deepEqual(errors,[]);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-  assert.ok(!external.some(x=>/jsdelivr|tessdata/i.test(x)),"no OCR CDN");
-  console.log(JSON.stringify({width,filename,paragraphs:read.split(/\n\n+/).length,recognized:read.trim(),ocrAssets,externalBlocked:external.length,writes:writes.length}));
+  assert.ok(!external.some(x=>/jsdelivr|tessdata|paddle-model/i.test(x)),"no OCR CDN");
+  assert.ok(ocrAssets.includes("/ocr/paddle/worker.js")&&ocrAssets.includes("/ocr/paddle/PP-OCRv6_tiny_rec.tar"),"New OCR actually loaded");
+  assert.equal(ocrAssets.includes("/ocr/worker.min.js"),!!process.env.ESSAY_FORCE_FALLBACK,"Fallback only when requested");
+  if(numbered)assert.ok(read.includes("muitos idoso")&&read.includes("não ajuda")&&read.includes("deve cria"));
+  if(plainHandwriting)assert.ok(read.includes("todas consegue")&&read.includes("pessoas acaba")&&read.includes("não existe"));
+  const output=JSON.stringify({width,filename,paragraphs:read.split(/\n\n+/).length,recognized:read.trim(),ocrAssets,externalBlocked:external.length,writes:writes.length});console.log(output);if(process.env.ESSAY_RESULT_FILE)await fs.appendFile(process.env.ESSAY_RESULT_FILE,output+"\n","utf8");
  }finally{await ctx.close();}
 }
-try{await run(1440,900,"printed.png");await run(390,844,"simulated-handprint.png");if(process.env.ESSAY_NUMBERED_FIXTURE)await run(390,844,process.env.ESSAY_NUMBERED_FIXTURE,true);if(process.env.ESSAY_PLAIN_FIXTURE)await run(390,844,process.env.ESSAY_PLAIN_FIXTURE,false,true);}finally{await browser.close();server.close();}
+try{await run(1440,900,"printed.png");if(!process.env.ESSAY_FORCE_FALLBACK)await run(390,844,"simulated-handprint.png");if(process.env.ESSAY_NUMBERED_FIXTURE)await run(390,844,process.env.ESSAY_NUMBERED_FIXTURE,true);if(process.env.ESSAY_PLAIN_FIXTURE)await run(390,844,process.env.ESSAY_PLAIN_FIXTURE,false,true);}finally{await browser.close();server.close();}

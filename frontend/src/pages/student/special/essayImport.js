@@ -158,6 +158,10 @@ export function reconstructParagraphs(data,imageWidth){
 export async function recognizeImage(file,{onProgress=()=>{},onWorker=()=>{},isCancelled=()=>false,enhanceInk=true}={}){
  const canvas=await prepareImage(file);
  if(isCancelled())throw Error("Leitura cancelada.");
+ if(enhanceInk){
+  try{const {readWithPaddle}=await import("./essayPaddle");const result=await readWithPaddle(canvas,{onProgress,onWorker,isCancelled});canvas.width=canvas.height=1;return result;}
+  catch(error){if(isCancelled()){canvas.width=canvas.height=1;throw error;}onProgress(0);}
+ }
  const {createWorker,OEM,PSM}=await import("tesseract.js");
  const root=new URL("/ocr/",window.location.origin).href;
  let worker;
