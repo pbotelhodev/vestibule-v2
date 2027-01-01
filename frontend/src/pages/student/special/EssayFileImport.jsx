@@ -36,7 +36,15 @@ export default function EssayFileImport({body,onApply,disabled=false}){
   try{onApply(composeImportedText(body,text,mode));close();}catch(err){setError(err.message);}
  }
  const finalLength=(mode==="append"&&body?body.length+2:0)+text.length;
- return <><button type="button" disabled={disabled} className={secondary} onClick={()=>{reset();setOpen(true);}}><FileUp size={17}/> Importar texto de arquivo</button>
+ return <><section aria-label="Importar redação escrita no papel" className="w-full rounded-2xl border border-teal-200 bg-teal-50/70 p-4 sm:p-5">
+  <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+   <div className="flex min-w-0 items-start gap-3 sm:items-center">
+    <div className="grid size-12 shrink-0 place-items-center rounded-xl bg-white text-teal-700 ring-1 ring-teal-100"><Camera size={24} aria-hidden="true"/></div>
+    <div className="min-w-0"><h3 className="font-bold text-slate-900 sm:text-lg">Já escreveu no papel?</h3><p className="mt-1 text-sm leading-6 text-slate-600">Escolha uma foto, confira o texto e continue no editor.</p></div>
+   </div>
+   <button type="button" disabled={disabled} className={primary+" w-full shrink-0 sm:w-auto"} onClick={()=>{reset();setOpen(true);}}><FileUp size={18} aria-hidden="true"/> Importar texto de arquivo</button>
+  </div>
+ </section>
  <dialog ref={dialog} aria-labelledby="essay-import-title" onCancel={e=>{e.preventDefault();close();}} className="m-auto w-[calc(100%-1.5rem)] max-w-4xl max-h-[90dvh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-0 shadow-2xl backdrop:bg-slate-900/45">
   <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-slate-100 bg-white p-4 sm:p-6"><div><h2 id="essay-import-title" className="text-lg font-bold text-slate-900 sm:text-xl">Importar texto de arquivo</h2><p className="mt-1 text-sm text-slate-500">Leia uma foto ou carregue um TXT e revise antes de usar no editor.</p></div><button className="grid size-10 shrink-0 place-items-center rounded-xl text-slate-600 hover:bg-slate-100" type="button" aria-label="Fechar importação" onClick={close}><X size={19}/></button></div>
   <div className="space-y-4 p-4 sm:p-6"><div className="rounded-xl border border-teal-100 bg-teal-50/50 p-3 text-sm leading-6 text-slate-700"><p>O processamento acontece neste dispositivo. A foto ou arquivo não é enviado ao Vestibule nem a outros serviços.</p><p className="mt-1 font-semibold">Compare com o original e revise a leitura, principalmente em letra cursiva. A transcrição pode errar ou omitir palavras; preserve a escrita original, inclusive eventuais erros de ortografia.</p></div>

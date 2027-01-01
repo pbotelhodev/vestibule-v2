@@ -35,6 +35,12 @@ async function run(width,height,filename){
   await page.goto(main+"/student/reda%C3%A7%C3%A3o");await page.getByRole("button",{name:/Tema de treino QA/}).click();
   const editor=page.getByRole("textbox",{name:"Sua redação"});
   assert.equal(await editor.inputValue(),item.body);assert.equal(ocrAssets.length,0,"OCR is not loaded until a file is selected");
+  const card=page.getByRole("region",{name:"Importar redação escrita no papel"});
+  await card.getByText("Já escreveu no papel?",{exact:true}).waitFor();
+  await card.getByText("Escolha uma foto, confira o texto e continue no editor.",{exact:true}).waitFor();
+  const cardBounds=await card.boundingBox(),editorBounds=await editor.boundingBox(),buttonBounds=await card.getByRole("button",{name:"Importar texto de arquivo"}).boundingBox();
+  assert.ok(cardBounds.y<editorBounds.y && cardBounds.width>=editorBounds.width-5,"Full-width import card above editor");
+  if(width<500)assert.ok(buttonBounds.width>=cardBounds.width-40,"Import button uses mobile card width");
   await page.getByRole("button",{name:"Importar texto de arquivo"}).click();
   const dialog=page.getByRole("dialog",{name:"Importar texto de arquivo"});
   await dialog.getByLabel("Escolher arquivo de redação").setInputFiles(path.join(fixture,filename));
