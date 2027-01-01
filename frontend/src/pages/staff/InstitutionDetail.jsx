@@ -81,7 +81,7 @@ function Empty({title,subtitle,action}){
 function Label({children,label,span=false,description}) {
   return <label className={span?"sm:col-span-2":""}><span className="block text-sm font-semibold text-slate-700">{label}</span>{children}{description&&<span className="mt-1 block text-xs leading-5 text-slate-500">{description}</span>}</label>;
 }
-function Dialog({title,subtitle,children,onClose,busy=false}) {
+function Dialog({title,subtitle,children,onClose,busy=false,size="wide"}) {
   const ref=useRef(null);
   const closeRef=useRef(onClose);
   const busyRef=useRef(busy);
@@ -99,7 +99,7 @@ function Dialog({title,subtitle,children,onClose,busy=false}) {
     return ()=>{document.removeEventListener("keydown",keydown);previous?.focus?.();};
   },[]);
   return <div className="fixed inset-0 z-[90] flex items-center justify-center bg-[#102b3b]/45 p-3 backdrop-blur-sm sm:p-6">
-    <section ref={ref} role="dialog" aria-modal="true" aria-label={title} className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+    <section ref={ref} role="dialog" data-staff-modal={size} aria-modal="true" aria-label={title} className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
       <header className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-100 p-5 sm:px-6">
         <div><h2 className="text-lg font-bold tracking-tight text-slate-900">{title}</h2>{subtitle&&<p className="mt-1 text-xs leading-5 text-slate-500">{subtitle}</p>}</div>
         <button className="cursor-pointer rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 disabled:opacity-40" type="button" disabled={busy} aria-label="Fechar" onClick={onClose}><X className="size-5"/></button>
@@ -174,7 +174,7 @@ function ContractEditor({profile,path,staffRole,onClose,onSaved}) {
       onSaved(institutionWriteNotice(response,"Dados do contrato atualizados."));
     }catch(e){setError(errorText(e));}finally{setBusy(false);}
   }
-  return <Dialog title={staffRole==="ADMIN"?"Editar registro de contrato":"Preparar proposta de contrato"} subtitle="Registre os recursos contratados e sua vigência. Isso não gera cobrança nem altera a assinatura individual." onClose={onClose} busy={busy}><form onSubmit={submit} className="p-5 sm:p-6">
+  return <Dialog size="large" title={staffRole==="ADMIN"?"Editar registro de contrato":"Preparar proposta de contrato"} subtitle="Registre os recursos contratados e sua vigência. Isso não gera cobrança nem altera a assinatura individual." onClose={onClose} busy={busy}><form onSubmit={submit} className="p-5 sm:p-6">
     <div className="grid gap-4 sm:grid-cols-2">
       <Label label="Situação contratual"><select className={input} value={planStatus} onChange={e=>setPlanStatus(e.target.value)}>{choices.map(value=><option key={value} value={value}>{statuses[value]||value}</option>)}</select></Label>
       <Label label="Modalidade"><select className={input} value={billingCycle} onChange={e=>setBillingCycle(e.target.value)}><option value="">Não definida</option><option value="monthly">Mensal</option><option value="annual">Anual</option></select></Label>
@@ -213,7 +213,7 @@ function CatalogDialog({path,onClose,onSaved}) {
     try{const response=await api.post(path+"/simulations",{simulationId:item.id});setSuccess(institutionWriteNotice(response,"Simulado vinculado: "+item.title));setRevision(n=>n+1);onSaved(institutionWriteNotice(response,"Simulado associado à instituição."));}
     catch(e){setError(errorText(e));}finally{setBusy(null);}
   }
-  return <Dialog title="Vincular simulado do catálogo" subtitle="Selecione um simulado publicado para compor o acervo desta instituição. A disponibilidade depende do contrato vigente e do acesso individual do aluno." onClose={onClose} busy={!!busy}><div className="p-5 sm:p-6">
+  return <Dialog size="large" title="Vincular simulado do catálogo" subtitle="Selecione um simulado publicado para compor o acervo desta instituição. A disponibilidade depende do contrato vigente e do acesso individual do aluno." onClose={onClose} busy={!!busy}><div className="p-5 sm:p-6">
     <SearchBar resource={list} placeholder="Título ou código do simulado"/>
     {error&&<Notice>{error}</Notice>}{success&&<Notice success>{success}</Notice>}
     <div className="mt-4"><ResourceState resource={list} empty={<Empty title="Nenhum simulado encontrado" subtitle="Revise a busca ou publique um simulado no catálogo."/>}>{items=><div className="divide-y divide-slate-100 rounded-xl border border-slate-200">{items.map(item=><div key={item.id} className="flex flex-wrap items-center justify-between gap-3 p-3.5"><div className="min-w-0 flex-1"><p className="break-words text-sm font-semibold text-slate-900">{item.title}</p><p className="mt-1 text-xs text-slate-500">{item.subject||"Sem matéria"} · {planNames[item.requiredPlan]||item.requiredPlan||"—"}</p></div><button type="button" className={item.assigned?secondary:primary} disabled={!!busy||item.assigned} onClick={()=>assign(item)}>{item.assigned?<><CheckCircle2 className="size-4"/>Vinculado</>:busy===item.id?<LoaderCircle className="size-4 animate-spin"/>:<><Plus className="size-4"/>Vincular</>}</button></div>)}</div>}</ResourceState></div>
@@ -265,7 +265,7 @@ function Simulations({path,revision,onChanged,staffRole}) {
     <div className="mt-5"><ResourceState resource={list} empty={<Empty Icon={ClipboardList} title={list.query?"Nenhum simulado encontrado":"Nenhum simulado registrado"} subtitle={list.query?"Tente outro termo de pesquisa.":"Vincule um simulado publicado ou acompanhe as provas assim que forem realizadas."} action={!list.query&&<button type="button" className={secondary} onClick={()=>setCatalog(true)}><Plus className="size-4"/>Vincular simulado</button>}/>}>{items=><Table columns={["Simulado","Plano","Vínculo","Tentativas","Ações"]} rows={items.map(item=><tr key={item.id}><td className={td}><p className="font-semibold text-slate-900">{item.title||"—"}</p><p className="mt-1 text-xs text-slate-500">{item.subject||"—"} · {item.published?"Publicado":"Não publicado"}</p></td><td className={td}><Badge value={item.requiredPlan}/></td><td className={td}><Badge value={item.owned||item.assigned?"ACTIVE":"NOT_CONFIGURED"} label={item.owned?"Próprio":item.assigned?"Vinculado":"Histórico"}/>{item.assignedAt&&<p className="mt-1 text-xs text-slate-500">{fmtDate(item.assignedAt)}</p>}</td><td className={td+" tabular-nums"}>{count(item.attemptCount)}</td><td className={td}>{item.owned&&staffRole==="ADMIN"?<button type="button" className={secondary+" text-xs"} onClick={()=>setPreview(item)}>Ver prova</button>:item.assigned&&!item.owned?<button type="button" className={secondary+" text-xs"} onClick={()=>{setError("");setRemoval(item);}}>Desvincular</button>:<span className="text-xs text-slate-400">—</span>}</td></tr>)}/>}</ResourceState></div>
     {preview&&<InstitutionExamPreview path={path} item={preview} onClose={()=>setPreview(null)}/>}
     {catalog&&<CatalogDialog path={path} onClose={()=>setCatalog(false)} onSaved={onChanged}/>}
-    {removal&&<Dialog title="Desvincular simulado?" subtitle="A associação será removida; o simulado original e as tentativas existentes serão preservados." onClose={()=>setRemoval(null)} busy={busy}><form className="p-5 sm:p-6" onSubmit={e=>{e.preventDefault();remove();}}><p className="font-semibold text-slate-900">{removal.title}</p>{error&&<Notice>{error}</Notice>}<Actions busy={busy} onClose={()=>setRemoval(null)}>Confirmar desvínculo</Actions></form></Dialog>}
+    {removal&&<Dialog size="compact" title="Desvincular simulado?" subtitle="A associação será removida; o simulado original e as tentativas existentes serão preservados." onClose={()=>setRemoval(null)} busy={busy}><form className="p-5 sm:p-6" onSubmit={e=>{e.preventDefault();remove();}}><p className="font-semibold text-slate-900">{removal.title}</p>{error&&<Notice>{error}</Notice>}<Actions busy={busy} onClose={()=>setRemoval(null)}>Confirmar desvínculo</Actions></form></Dialog>}
   </section>;
 }
 function Team({path,revision,onChanged,staffRole}) {

@@ -2,3 +2,116 @@
 body:has([aria-modal="true"], dialog:modal) [data-staff-scroll] {
   overflow: hidden;
 }
+
+/* Staff dialogs share responsive sizes; keep confirmatory actions compact and
+   let complex forms/record reviews use the desktop viewport. Explicit markers
+   also cover portals and native dialogs outside the staff scroll container. */
+[data-staff-modal] {
+  --staff-dialog-width: 37rem;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: var(--staff-dialog-width);
+  max-height: calc(100dvh - 2rem);
+  border-radius: 1.25rem;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 24px 80px -25px rgb(15 23 42 / .42), 0 10px 28px -20px rgb(15 23 42 / .22);
+  overscroll-behavior: contain;
+}
+[data-staff-modal="compact"] { --staff-dialog-width: 32rem; }
+[data-staff-modal="medium"] { --staff-dialog-width: 50rem; }
+[data-staff-modal="wide"] { --staff-dialog-width: 66rem; }
+[data-staff-modal="large"] { --staff-dialog-width: 76rem; }
+div:has(> [data-staff-modal][role="dialog"]) {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 1rem;
+  background-color: rgb(15 23 42 / .48);
+}
+dialog[data-staff-modal] {
+  inset: 0;
+  margin: auto;
+  width: calc(100% - 2rem);
+}
+dialog[data-staff-modal]::backdrop {
+  background: rgb(15 23 42 / .48);
+  backdrop-filter: blur(3px);
+}
+[data-staff-modal]:not(.overflow-hidden) {
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+[data-staff-modal] > header {
+  flex-shrink: 0;
+  min-width: 0;
+  background-color: white;
+}
+[data-staff-modal].overflow-hidden > footer {
+  flex-shrink: 0;
+  background-color: white;
+}
+[data-staff-modal].overflow-hidden > .overflow-y-auto,
+[data-staff-modal].overflow-hidden > .overflow-auto {
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+[data-staff-modal]:not(.overflow-hidden):not([data-staff-modal="compact"]) > header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+[data-staff-modal] :is(input, select, textarea, fieldset) { min-width: 0; max-width: 100%; }
+[data-staff-modal] :is(h2, h3, p, dd) { overflow-wrap: anywhere; }
+@media (min-width: 768px) {
+  div:has(> [data-staff-modal][role="dialog"]) { padding: 2rem; }
+  [data-staff-modal] { max-height: calc(100dvh - 4rem); }
+  dialog[data-staff-modal] { width: calc(100% - 4rem); }
+}
+@media (max-width: 639px) {
+  div:has(> [data-staff-modal][role="dialog"]) { padding: .5rem; }
+  [data-staff-modal] {
+    max-height: calc(100dvh - 1rem);
+    border-radius: 1rem;
+    scrollbar-gutter: auto;
+  }
+  dialog[data-staff-modal] { width: calc(100% - 1rem); }
+}
+
+/* Registration has one scroll container. Desktop actions remain accessible while
+   reviewing long pricing and module sections; mobile keeps the natural flow. */
+@media (min-width: 768px) {
+  .staff-institution-form > footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    margin-inline: -1.5rem;
+    margin-bottom: 0;
+    padding: 1rem 1.5rem 1.5rem;
+    background: white;
+    box-shadow: 0 -10px 20px -19px rgb(15 23 42 / .35);
+  }
+}
+
+@media (min-width: 1024px) {
+  .staff-institution-modules > fieldset > .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Pricing is a small row of controls, not a stack of full-width slabs. */
+@media (min-width: 768px) {
+  .staff-institution-form fieldset:has(> label > select) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+    align-items: start;
+  }
+  .staff-institution-form fieldset:has(> label > select) > * {
+    margin-block: 0;
+  }
+  .staff-institution-form fieldset:has(> label > select) > :is(p, [aria-live], [role="status"]) {
+    grid-column: 1 / -1;
+  }
+}

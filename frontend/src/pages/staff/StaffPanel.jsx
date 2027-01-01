@@ -2,6 +2,7 @@ import TrialDurationPicker from "./TrialDurationPicker";
 import {emptyTrialChoice,trialDurationDays} from "./trialDuration";
 import TemporaryPasswordDisclosure from "./TemporaryPasswordDisclosure";
 import "./StaffPanel.css";
+import useStaffDialogFocus from "./useStaffDialogFocus";
 import BrandLoading from "../../components/ui/Loading";
 import DataSkeleton from "../../components/ui/DataSkeleton";
 import { referralUrl } from "../../services/referral";
@@ -490,7 +491,7 @@ function Label({ label, children, span = false }) {
     </label>
   );
 }
-function FormModal({ title, subtitle, onClose, children }) {
+function FormModal({ title, subtitle, onClose, children, size = "medium" }) {
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === "Escape") onClose();
@@ -509,6 +510,7 @@ function FormModal({ title, subtitle, onClose, children }) {
     >
       <section
         role="dialog"
+        data-staff-modal={size}
         aria-modal="true"
         aria-labelledby="staff-form-title"
         className="w-full min-w-0 max-w-165 max-h-[92dvh] overflow-y-auto rounded-t-2xl border border-slate-200 bg-white shadow-2xl sm:rounded-2xl"
@@ -911,6 +913,7 @@ function UserEditor({ user, staffRole, onClose, onSaved }) {
   }
   return (
     <FormModal
+      size="wide"
       title={create ? "Cadastrar usuário" : "Editar usuário"}
       subtitle={
         create
@@ -1155,17 +1158,17 @@ function InstitutionEditor({ item, lead, staffRole, onSaved, onClose }) {
     [error, setError] = useState("");
   const [temporaryCredentials,setTemporaryCredentials]=useState(null);
   const [trialChoice,setTrialChoice]=useState(emptyTrialChoice);
-  const canGrantTrial=create&&staffRole==="ADMIN",trialDays=trialDurationDays(trialChoice);
+  const canGrantTrial=create&&staffRole==="ADMIN",trialDays=trialDurationDays(trialChoice),trialMode=canGrantTrial&&trialChoice.choice!=="none";
   async function submit(e) {
     e.preventDefault();
     if (busy) return;
     setError("");
     if(canGrantTrial&&!Number.isInteger(trialDays)){setError("Informe um período de teste de 1 a 365 dias ou selecione Sem teste.");return;}
 
-    const seats = create && seatLimit!=="" ? Number(seatLimit) : null;
+    const seats = create && !trialMode && seatLimit!=="" ? Number(seatLimit) : null;
     if(seats!==null&&(!Number.isSafeInteger(seats)||seats<1||seats>100000)){setError("Informe uma quantidade de alunos entre 1 e 100.000.");return;}
-    if(lead&&seats===null){setError("Informe a previsão de alunos.");return;}
-    const parsed=create?pricingPayload(pricing,billingCycle,{required:Boolean(lead),seatLimit:seats}):{payload:{}};
+    if(lead&&!trialMode&&seats===null){setError("Informe a previsão de alunos.");return;}
+    const parsed=create&&!trialMode?pricingPayload(pricing,billingCycle,{required:Boolean(lead),seatLimit:seats}):{payload:{}};
     if(parsed.error){setError(parsed.error);return;}
     const hasPrice=parsed.payload.pricePerStudentCents!=null||parsed.payload.fixedAnnualCents!=null;
     if (create && cnpj && digitsOnly(cnpj).length !== 14) {
@@ -1190,10 +1193,10 @@ function InstitutionEditor({ item, lead, staffRole, onSaved, onClose }) {
         name: clean(name),
         email: clean(email),
         ...(!create||clean(code)?{institutionCode:clean(code)}:{}),
-        ...(create?parsed.payload:{}),
-        ...(create?{moduleIds}:{}),
+        ...(create&&!trialMode?parsed.payload:{}),
+        ...(create&&!trialMode?{moduleIds}:{}),
         ...(canGrantTrial&&trialDays>0?{trialDurationDays:trialDays}:{}),
-        ...(create&&(hasPrice||seats!==null||billingCycle==="annual")?{billingCycle,...(seats!==null?{seatLimit:seats}:{})}:{}),
+        ...(create&&!trialMode&&(hasPrice||seats!==null||billingCycle==="annual")?{billingCycle,...(seats!==null?{seatLimit:seats}:{})}:{}),
         ...(create
           ? {
               ...(cnpj ? { cnpj: digitsOnly(cnpj) } : {}),
@@ -1208,7 +1211,7 @@ function InstitutionEditor({ item, lead, staffRole, onSaved, onClose }) {
           : {}),
       };
       const response = lead
-        ? await api.post("/staff/leads/"+encodeURIComponent(lead.id)+"/convert",{...data,cnpj:cnpj?digitsOnly(cnpj):null,city:clean(city)?clean(city)+(uf?" / "+uf:""):null,responsibleName:clean(responsibleName)||null,phone:phone?digitsOnly(phone):null,moduleIds})
+        ? await api.post("/staff/leads/"+encodeURIComponent(lead.id)+"/convert",{...data,cnpj:cnpj?digitsOnly(cnpj):null,city:clean(city)?clean(city)+(uf?" / "+uf:""):null,responsibleName:clean(responsibleName)||null,phone:phone?digitsOnly(phone):null,...(!trialMode?{moduleIds}:{})})
         : create
         ? await api.post("/staff/institutions", data)
         : await api.patch(
@@ -1232,6 +1235,7 @@ function InstitutionEditor({ item, lead, staffRole, onSaved, onClose }) {
   if(temporaryCredentials)return <TemporaryPasswordDisclosure credentials={temporaryCredentials} onDone={()=>{setTemporaryCredentials(null);onSaved("Instituição cadastrada.");}}/>;
   return (
     <FormModal
+      size="large"
       title={lead?"Cadastrar a partir da solicitação":create ? "Cadastrar instituição" : "Editar instituição"}
       subtitle={
         staffRole === "SALES"
@@ -1240,10 +1244,26 @@ function InstitutionEditor({ item, lead, staffRole, onSaved, onClose }) {
       }
       onClose={onClose}
     >
-      <form onSubmit={submit} className="p-5 sm:p-6">
-        {lead&&<p className="mb-4 rounded-xl border border-teal-100 bg-teal-50 p-3 text-sm leading-6 text-teal-900">Dados preenchidos com a proposta comercial. {lead.role&&<>Solicitante: {lead.role}. </>}{lead.institutionEmail?<>Confirme o e-mail institucional indicado para a conta master. </>:nonDirector&&<>Informe o e-mail do master confirmado pela instituição. </>}Ajuste os valores e módulos negociados antes de cadastrar. {lead.billingCycle==="annual"&&"O valor mensal inclui o desconto anual original da proposta."}</p>}
-        {canGrantTrial&&<div className="mb-5 rounded-xl border border-slate-200 p-4"><TrialDurationPicker value={trialChoice} onChange={setTrialChoice} disabled={busy}/></div>}
-        <div className="grid gap-4 sm:grid-cols-2">
+      <form onSubmit={submit} className="staff-institution-form p-5 sm:p-6">
+        {lead&&<div className="mb-4 flex items-start gap-3 rounded-xl bg-teal-50/80 p-3 text-teal-900"><BadgeCheck className="mt-0.5 size-5 shrink-0 text-teal-700"/><div><p className="text-sm font-semibold">Dados importados da proposta{lead.role?" · "+lead.role:""}</p><p className="mt-1 text-xs leading-5">{lead.institutionEmail?"Confirme o e-mail da conta master.":nonDirector?"Informe o e-mail da conta master.":"Confira os dados institucionais."}{!trialMode&&" Revise as condições negociadas antes de cadastrar."}</p></div></div>}
+
+        {canGrantTrial&&<section className="mb-6 rounded-2xl bg-[#f5f9f8] p-4 sm:p-5" aria-labelledby="access-heading">
+          <div className="mb-3 flex items-center gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-teal-100 text-teal-800"><ShieldCheck className="size-5"/></span><div><h3 id="access-heading" className="font-semibold text-[#17332f]">Tipo de acesso</h3><p className="text-xs text-slate-500">Escolha como a instituição começa.</p></div></div>
+          <div className="grid gap-3 sm:grid-cols-2" role="group" aria-label="Tipo de acesso institucional">
+            <button type="button" disabled={busy} aria-pressed={trialMode} onClick={()=>{if(!trialMode)setTrialChoice({choice:"7",custom:""});}} className={"flex min-w-0 items-center gap-3 rounded-xl border p-4 text-left transition "+(trialMode?"border-teal-500 bg-white shadow-sm ring-1 ring-teal-500/25":"border-slate-200 bg-white hover:border-teal-300")}>
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-teal-50 text-teal-700"><BookOpenCheck className="size-5"/></span><span className="min-w-0 flex-1"><strong className="block text-sm text-slate-800">Teste gratuito</strong><span className="mt-0.5 block text-xs text-slate-500">Todos os recursos; sem cobrança.</span></span>{trialMode&&<Check className="size-5 shrink-0 text-teal-700"/>}
+            </button>
+            <button type="button" disabled={busy} aria-pressed={!trialMode} onClick={()=>setTrialChoice(emptyTrialChoice)} className={"flex min-w-0 items-center gap-3 rounded-xl border p-4 text-left transition "+(!trialMode?"border-blue-500 bg-white shadow-sm ring-1 ring-blue-500/25":"border-slate-200 bg-white hover:border-blue-300")}>
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-700"><FileText className="size-5"/></span><span className="min-w-0 flex-1"><strong className="block text-sm text-slate-800">Cadastro com contrato</strong><span className="mt-0.5 block text-xs text-slate-500">Recursos e condições comerciais.</span></span>{!trialMode&&<Check className="size-5 shrink-0 text-blue-700"/>}
+            </button>
+          </div>
+          {trialMode&&<div className="mt-4 rounded-xl bg-white p-4"><TrialDurationPicker value={trialChoice} onChange={setTrialChoice} disabled={busy} optional={false} compact/>{Number.isFinite(trialDays)&&trialDays>0&&<div className="mt-4 flex items-start gap-3 rounded-xl bg-teal-50 px-4 py-3 text-teal-900"><BadgeCheck className="mt-0.5 size-6 shrink-0 text-teal-700"/><div><p className="font-semibold">Todos os recursos disponíveis durante {trialDays} {trialDays===1?"dia":"dias"}</p><p className="mt-1 text-xs leading-5">Ativação no cadastro · até {new Intl.DateTimeFormat("pt-BR",{dateStyle:"short",timeZone:"America/Sao_Paulo"}).format(Date.now()+trialDays*86400000)} (previsão). Sem cobrança e sem contrato automático.</p></div></div>}</div>}
+        </section>}
+
+        <div className="grid gap-6">
+          <section className="min-w-0 border-b border-slate-100 pb-6">
+          <div className="mb-4 flex items-center gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-700"><Building2 className="size-5"/></span><div><h3 className="font-semibold text-[#17332f]">Dados institucionais</h3><p className="text-xs text-slate-500">Identificação e contato da conta master.</p></div></div>
+          <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Label label="Nome da instituição" span>
             <input
               required
@@ -1357,14 +1377,6 @@ function InstitutionEditor({ item, lead, staffRole, onSaved, onClose }) {
               </Label>
             </>
           )}
-          {create && (
-            <>
-            <Label label="Tipo de contrato"><select className={field} value={billingCycle} onChange={e=>setBillingCycle(e.target.value)}><option value="monthly">Mensal</option><option value="annual">Anual</option></select></Label>
-            <Label label="Previsão de alunos (sem limite)"><input className={field} type="number" min="1" max="100000" step="1" value={seatLimit} onChange={e=>setSeatLimit(e.target.value)} placeholder="100"/></Label>
-            <ContractPricingFields value={pricing} onChange={setPricing} billingCycle={billingCycle} seatLimit={seatLimit===""?null:Number(seatLimit)} disabled={busy} required={Boolean(lead)} legacyLead={Boolean(lead)}/>
-            <InstitutionContractModules value={moduleIds} onChange={setModuleIds} disabled={busy}/>
-            </>
-          )}
           {!create && (
             <Label label="Status">
               <select
@@ -1380,8 +1392,21 @@ function InstitutionEditor({ item, lead, staffRole, onSaved, onClose }) {
               </select>
             </Label>
           )}
+          </div>
+          </section>
+          {create && !trialMode && (
+            <section className="min-w-0 border-b border-slate-100 pb-6">
+              <div className="mb-4 flex items-center gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-amber-50 text-amber-700"><Wallet className="size-5"/></span><div><h3 className="font-semibold text-[#17332f]">Condições comerciais</h3><p className="text-xs text-slate-500">Defina modalidade, quantidade e preço negociado.</p></div></div>
+              <div className="grid gap-4 sm:grid-cols-2">
+            <Label label="Tipo de contrato"><select className={field} value={billingCycle} onChange={e=>setBillingCycle(e.target.value)}><option value="monthly">Mensal</option><option value="annual">Anual</option></select></Label>
+            <Label label="Previsão de alunos (sem limite)"><input className={field} type="number" min="1" max="100000" step="1" value={seatLimit} onChange={e=>setSeatLimit(e.target.value)} placeholder="100"/></Label>
+            <ContractPricingFields value={pricing} onChange={setPricing} billingCycle={billingCycle} seatLimit={seatLimit===""?null:Number(seatLimit)} disabled={busy} required={Boolean(lead)} legacyLead={Boolean(lead)}/>
+              </div>
+            </section>
+          )}
+          {create && !trialMode && <section className="staff-institution-modules min-w-0 border-b border-slate-100 pb-6"><div className="mb-4 flex items-center gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-teal-50 text-teal-700"><ClipboardList className="size-5"/></span><div><h3 className="font-semibold text-[#17332f]">Recursos contratados</h3><p className="text-xs text-slate-500">Selecione somente os módulos negociados.</p></div></div><InstitutionContractModules value={moduleIds} onChange={setModuleIds} disabled={busy} compact/></section>}
         </div>
-        {create && (
+        {create && !trialMode && (
           <section
             aria-label="Contrato assinado"
             className="mt-5 rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-4"
@@ -1402,9 +1427,7 @@ function InstitutionEditor({ item, lead, staffRole, onSaved, onClose }) {
             </div>
           </section>
         )}
-        <p className="mt-4 text-xs leading-relaxed text-slate-500">
-          O cadastro não gera cobrança nem assinatura automaticamente.
-        </p>
+        {!trialMode&&<p className="mt-4 text-xs leading-relaxed text-slate-500">O cadastro não gera cobrança nem assinatura automaticamente.</p>}
         {create&&staffRole==="ADMIN"&&<p className="mt-3 rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-900">Após o cadastro, a senha temporária da conta master será exibida uma única vez. Copie-a para entrega segura à instituição; o primeiro acesso exige alteração de senha.</p>}
         {error && <Notice>{error}</Notice>}
         <FormActions
@@ -1414,7 +1437,7 @@ function InstitutionEditor({ item, lead, staffRole, onSaved, onClose }) {
           createLabel={
             staffRole === "SALES"
               ? "Solicitar cadastro"
-              : "Cadastrar instituição"
+              : trialMode ? "Criar acesso de teste" : "Cadastrar instituição"
           }
           update={
             staffRole === "SALES"
@@ -1616,7 +1639,7 @@ function Institutions({ staffRole, onOpen, initialSection="institutions" }) {
       {selectedLead&&(()=>{
         const l=selectedLead;
         const facts=[["Responsável",l.representativeName],["Função",l.role],["E-mail",l.email],["Contato institucional",l.institutionEmail],["Telefone",l.whatsapp],["CNPJ",formatCnpj(l.cnpj)],["Cidade",l.city],["Endereço",[l.address?.street,l.address?.number,l.address?.neighborhood,l.address?.zipCode].filter(Boolean).join(", ")],["Previsão de alunos",l.studentCount],["Modalidade",l.billingCycle==="annual"?"Anual":l.billingCycle==="monthly"?"Mensal":"—"],["Valor por aluno",fmtMoney(l.pricePerStudentCents)],["Total da proposta",fmtMoney(l.totalCents)],["Cadastro",fmtDate(l.createdAt)]];
-        return <FormModal title={l.institutionName||"Solicitação comercial"} subtitle="Informações e ações da proposta" onClose={()=>{if(!saving)setSelectedLead(null);}}>
+        return <FormModal size="wide" title={l.institutionName||"Solicitação comercial"} subtitle="Informações e ações da proposta" onClose={()=>{if(!saving)setSelectedLead(null);}}>
           <div className="p-5 sm:p-6"><div className="mb-4 flex items-center gap-2"><Badge value={l.archivedAt?"Excluída":l.convertedInstitutionId?"Convertida":l.status}/>{l.pendingAction&&<span className="text-xs font-semibold text-amber-700">Aguardando aprovação</span>}</div>
             <dl className="grid gap-4 sm:grid-cols-2">{facts.map(([label,value])=><div key={label} className="min-w-0"><dt className="text-xs font-semibold text-slate-500">{label}</dt><dd className="mt-1 break-words text-sm text-slate-800">{value??"—"}</dd></div>)}</dl>
             {error&&<Notice>{error}</Notice>}<div className="mt-5 border-t border-slate-100 pt-4">
@@ -1644,7 +1667,7 @@ function Institutions({ staffRole, onOpen, initialSection="institutions" }) {
           </div>
         </FormModal>;
       })()}
-      {archiveTarget&&<FormModal title="Excluir solicitação comercial?" subtitle={"A solicitação de "+archiveTarget.institutionName+" sairá da lista ativa. O histórico será preservado."} onClose={()=>setArchiveTarget(null)}><div className="flex flex-wrap justify-end gap-2 p-5"><button type="button" className={secondary} disabled={Boolean(saving)} onClick={()=>setArchiveTarget(null)}>Cancelar</button><button type="button" className={primary+" !bg-rose-700 hover:!bg-rose-800"} disabled={Boolean(saving)} onClick={archive}>{staffRole==="SALES"?"Solicitar exclusão":"Excluir solicitação"}</button></div></FormModal>}
+      {archiveTarget&&<FormModal size="compact" title="Excluir solicitação comercial?" subtitle={"A solicitação de "+archiveTarget.institutionName+" sairá da lista ativa. O histórico será preservado."} onClose={()=>setArchiveTarget(null)}><div className="flex flex-wrap justify-end gap-2 p-5"><button type="button" className={secondary} disabled={Boolean(saving)} onClick={()=>setArchiveTarget(null)}>Cancelar</button><button type="button" className={primary+" !bg-rose-700 hover:!bg-rose-800"} disabled={Boolean(saving)} onClick={archive}>{staffRole==="SALES"?"Solicitar exclusão":"Excluir solicitação"}</button></div></FormModal>}
       {editor && (
         <InstitutionEditor
           key={editor.lead?.id || editor.id || "new"}
@@ -1894,6 +1917,7 @@ function Commissions({ isAdmin }) {
   );
 }
 export default function StaffPanel() {
+  useStaffDialogFocus();
   const [staff, setStaff] = useState(null),
     [status, setStatus] = useState(() =>
       getStaffSessionToken() ? "loading" : "login",

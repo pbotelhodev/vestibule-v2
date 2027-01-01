@@ -51,7 +51,7 @@ export default function FinanceMovement({item,isCommission,onClose,onSaved}) {
    }catch(e){setError(e.response?.data?.message||"Não foi possível registrar a movimentação. Atualize e tente novamente.");}
    finally{setBusy(false);}
  }
- return <dialog ref={dialogRef} onCancel={e=>{e.preventDefault();if(!busy)onClose();}} aria-labelledby="movement-title" className="fixed inset-0 m-auto max-h-[92dvh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-xl backdrop:bg-slate-950/50 backdrop:backdrop-blur-sm sm:p-6">
+ return <dialog data-staff-modal="wide" ref={dialogRef} onCancel={e=>{e.preventDefault();if(!busy)onClose();}} aria-labelledby="movement-title" className="fixed inset-0 m-auto max-h-[92dvh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-xl backdrop:bg-slate-950/50 backdrop:backdrop-blur-sm sm:p-6">
   <header className="flex items-start justify-between gap-4">
    <div className="min-w-0"><h2 id="movement-title" className="text-xl font-semibold tracking-tight text-[#17332f]">{isCommission?"Detalhes da comissão":"Detalhes da cobrança"}</h2><p className="mt-1 break-words text-sm text-slate-500">{isCommission?(item.seller?.student?.name||item.seller?.username):(item.account?.name||"Cliente")}</p></div>
    <button aria-label="Fechar" type="button" onClick={onClose} disabled={busy} className={button}><X className="size-4"/></button>

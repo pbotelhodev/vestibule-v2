@@ -23,7 +23,7 @@ function Modal({title,body,requireReason=false,showReason=true,reasonLabel="Moti
  async function submit(e){e.preventDefault();if(busy||requireReason&&!reason.trim())return;setBusy(true);setError("");try{await onSubmit(reason.trim());onClose();}catch(e){setError(errorText(e));}finally{setBusy(false);}}
  return createPortal(
   <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/45 p-3 backdrop-blur-[2px] sm:p-6" onKeyDown={e=>{if(e.key==="Escape"&&!busy)onClose()}}>
-   <section role="dialog" aria-modal="true" aria-label={title} className="flex max-h-[calc(100dvh-1.5rem)] w-full min-w-0 max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl sm:max-h-[calc(100dvh-3rem)]">
+   <section role="dialog" data-staff-modal="compact" aria-modal="true" aria-label={title} className="flex max-h-[calc(100dvh-1.5rem)] w-full min-w-0 max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl sm:max-h-[calc(100dvh-3rem)]">
     <header className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
      <h2 className="min-w-0 break-words text-lg font-bold tracking-tight text-[#17332f] sm:text-xl">{title}</h2>
      <button type="button" aria-label="Fechar" disabled={busy} className="shrink-0 cursor-pointer rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 disabled:opacity-40" onClick={onClose}><X className="size-5"/></button>

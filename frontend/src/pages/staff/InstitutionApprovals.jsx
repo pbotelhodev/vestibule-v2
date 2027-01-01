@@ -138,7 +138,7 @@ function Dialog({request,busy,onClose,children}){
   }
   document.addEventListener("keydown",keydown);return()=>{document.removeEventListener("keydown",keydown);old?.focus?.();};
  },[]);
- return <div className="fixed inset-0 z-[90] flex items-center justify-center bg-[#102b3b]/45 p-3 backdrop-blur-sm sm:p-6"><section role="dialog" aria-modal="true" aria-label="Detalhes da solicitação" ref={ref} className="flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+ return <div className="fixed inset-0 z-[90] flex items-center justify-center bg-[#102b3b]/45 p-3 backdrop-blur-sm sm:p-6"><section role="dialog" data-staff-modal="large" aria-modal="true" aria-label="Detalhes da solicitação" ref={ref} className="flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
    <header className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-100 p-5 sm:px-6"><div className="min-w-0"><div className="mb-2 flex flex-wrap items-center gap-2"><p className="text-xs font-semibold text-teal-700">Aprovação institucional</p><Badge status={request.status}/></div><h2 className="break-words text-lg font-bold tracking-tight text-slate-950 sm:text-xl">{actionText(request)}</h2><p className="mt-1 break-words text-sm text-slate-500">{institutionText(request)}</p></div><button type="button" onClick={onClose} disabled={busy} className="cursor-pointer rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-40" aria-label="Fechar"><X className="size-5"/></button></header>
    <div className="min-h-0 overflow-y-auto overscroll-contain">{children}</div>
  </section></div>;

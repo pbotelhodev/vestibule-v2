@@ -9,7 +9,7 @@ export default function TemporaryPasswordDisclosure({credentials,onDone}){
   try{await navigator.clipboard.writeText(credentials.temporaryPassword);setCopied(true);}
   catch{secretRef.current?.select();}
  }
- return <dialog ref={dialog} onCancel={e=>e.preventDefault()} aria-labelledby="temporary-password-title" className="fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-2xl border-0 bg-white p-6 shadow-2xl backdrop:bg-slate-950/50">
+ return <dialog data-staff-modal="compact" ref={dialog} onCancel={e=>e.preventDefault()} aria-labelledby="temporary-password-title" className="fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-2xl border-0 bg-white p-6 shadow-2xl backdrop:bg-slate-950/50">
   <div className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-xl bg-teal-50 text-teal-700"><KeyRound size={22}/></span><h2 id="temporary-password-title" className="text-xl font-bold text-slate-900">Senha temporária gerada</h2></div>
   <p className="mt-4 text-sm leading-6 text-slate-600">Repasse ao responsável da instituição por um canal seguro. A senha será exibida apenas nesta tela e deverá ser trocada no primeiro acesso.</p>
   <label className="mt-4 block text-sm font-semibold text-slate-700" htmlFor="temporary-password-value">Senha temporária</label>
