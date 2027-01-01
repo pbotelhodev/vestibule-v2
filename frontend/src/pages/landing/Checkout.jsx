@@ -1,7 +1,7 @@
 import ActionSpinner from "../../components/ui/ActionSpinner";
 import DataSkeleton from "../../components/ui/DataSkeleton";
 import { createElement, useEffect, useRef, useState } from "react";
-import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, CreditCard, LockKeyhole, QrCode, Sparkles, Rocket, UserRound, Mail } from "lucide-react";
 import Logo from "../../components/ui/Logo";
 import { usePageTitle } from "../../components/hooks/usePageTitle";
@@ -42,6 +42,7 @@ export default function Checkout() {
   const aiAvailable=featuresVerified&&essayAiAvailable;
   const visibleFeatures=[...(selectedPlan?.features.filter(feature=>feature!=="Correção de redação com IA")??[]),...(aiAvailable&&plan==="premium"?["Avaliação estimada de redação por IA"]:[])];
   const [search, setSearch] = useSearchParams();
+  const navigate = useNavigate();
   const [student, setStudent] = useState(null);
   const [status, setStatus] = useState(() => getSessionToken() ? "loading" : "guest");
   const [retry, setRetry] = useState(0);
@@ -52,7 +53,9 @@ export default function Checkout() {
   const switchAccount=async()=>{setStatus("loading");try{await logoutStudent();}catch{/* local session cleared by logoutStudent */}finally{setRetry(n=>n+1);}};
   const [paymentNotice, setPaymentNotice] = useState(false);
   const returnOrderId=/^[a-f0-9]{32}$/.test(search.get("order")||"")?search.get("order"):null;
-  const closePayment=(settled=false)=>{setPaymentNotice(false);if(returnOrderId){const next=new URLSearchParams(search);next.delete("order");setSearch(next,{replace:true});}if(settled){setStatus("loading");setRetry(n=>n+1);}};
+  const paymentActive = useRef(false);
+  useEffect(()=>{paymentActive.current=paymentNotice||Boolean(returnOrderId);},[paymentNotice,returnOrderId]);
+  const closePayment=(settled=false)=>{setPaymentNotice(false);if(settled){navigate("/student/dashboard",{replace:true});return;}if(returnOrderId){const next=new URLSearchParams(search);next.delete("order");setSearch(next,{replace:true});}};
   const [couponInput,setCouponInput] = useState(()=>referralFromSearch(search)||readPendingCoupon());
   const [requestedCoupon,setRequestedCoupon] = useState(()=>referralFromSearch(search)||readPendingCoupon());
   const [couponResult,setCouponResult] = useState(null);
@@ -100,7 +103,7 @@ export default function Checkout() {
     let active = true;
     const onExpired = () => { if(active) {setStudent(null);setStatus("guest");setContactName("");setPaymentNotice(false);} };
     window.addEventListener("vestibule:session-expired", onExpired);
-    const verifyExpiry = () => { if (!getSessionToken()) { onExpired(); return; } getMe().then(account => { if(active && account.accountScope==="PERSONAL" && account.role==="STUDENT") setStudent(account); }).catch(error=>{ if(active && error.response?.status === 401) onExpired(); }); };
+    const verifyExpiry = () => { if (!getSessionToken()) { onExpired(); return; } if(paymentActive.current)return; getMe().then(account => { if(active && !paymentActive.current && account.accountScope==="PERSONAL" && account.role==="STUDENT") setStudent(account); }).catch(error=>{ if(active && error.response?.status === 401) onExpired(); }); };
     window.addEventListener("focus", verifyExpiry);
     if (getSessionToken()) {
       setStatus("loading");

@@ -1,7 +1,6 @@
 import DataSkeleton from "../../components/ui/DataSkeleton";
 import { useEffect, useRef, useState, createElement } from "react";
 import { ArrowRight, CheckCircle2, Copy, CreditCard, LoaderCircle, LockKeyhole, QrCode, RefreshCw, X } from "lucide-react";
-import { Link } from "react-router-dom";
 import api from "../../services/api";
 import { digitsOnly } from "../../services/formatters";
 import { money } from "../../services/pricing";
@@ -36,7 +35,8 @@ function PaymentReceipt({order,actionClass,onContinue}){
      {rows.map(([label,value])=><div key={label} className="flex items-start justify-between gap-4 py-2.5"><dt className="shrink-0 text-slate-500">{label}</dt><dd className="min-w-0 text-right font-semibold text-slate-800">{value}</dd></div>)}
      <div className="pt-3"><dt className="text-xs text-slate-500">Protocolo do pedido</dt><dd className="mt-1 break-all font-mono text-xs font-medium text-slate-700">{order.id}</dd></div>
    </dl>
-   {attempt?<button type="button" onClick={onContinue} className={actionClass}>Continuar estudando <ArrowRight size={16}/></button>:<Link to="/portal" className={actionClass}>Acessar plataforma <ArrowRight size={16}/></Link>}
+   <button type="button" onClick={onContinue} className={actionClass}>{attempt?"Continuar estudando":"Acessar plataforma"} <ArrowRight size={16}/></button>
+   {!attempt&&<p className="text-center text-xs text-slate-500">Você será direcionado ao seu painel em instantes.</p>}
  </section>;
 }
 export default function AsaasPaymentModal({open,onClose,plan,method,pricing,mode,upgradeQuote,requestedCoupon,returnOrderId,payerNameDefault="",product="subscription",onMethodChange}){
@@ -55,12 +55,15 @@ export default function AsaasPaymentModal({open,onClose,plan,method,pricing,mode
  const orderAmount=Number.isSafeInteger(order?.amountCents)?order.amountCents/100:null;
  const displayTotal=orderAmount??(annualUpgrade?estimate:pricing.total);
  const qr=qrSource(order?.qr?.encodedImage),payload=typeof order?.qr?.payload==="string"?order.qr.payload:"";
- const orderId=order?.id,orderPending=pending(order),effectiveMethod=order?.paymentMethod||paymentMethod,effectiveRecurring=order?.recurring??recurring;
+ const orderId=order?.id,orderPending=pending(order),orderConfirmed=confirmed(order),effectiveMethod=order?.paymentMethod||paymentMethod,effectiveRecurring=order?.recurring??recurring;
  useEffect(()=>{if(!open)return;let active=true;api.get("/student/billing-document").then(({data})=>{if(active){setSavedDocument(data);setUseSavedCpf(Boolean(data?.saved));setSaveBillingCpf(false);}}).catch(()=>{if(active){setSavedDocument(null);setUseSavedCpf(false);}});return()=>{active=false;};},[open]);
  useEffect(()=>{if(!open||method!=="card")return;let active=true;api.get(providerPath+"/saved-card").then(({data})=>{if(active){setSavedCardInfo(data);setUseSavedCard(Boolean(data.card&&data.verification));setSaveCard(false);setVerification("");setCodeSent(false);}}).catch(()=>{if(active){setSavedCardInfo(null);setUseSavedCard(false);}});return()=>{active=false;};},[open,method,revision]);
  async function requestCardCode(){if(cardActionBusy||!selectedCard)return;setCardActionBusy(true);setError("");try{await api.post(providerPath+"/saved-card/code",{cardId:selectedCard.id});setCodeSent(true);}catch(e){setError(errorText(e));}finally{setCardActionBusy(false);}}
  async function forgetCard(){if(cardActionBusy||!window.confirm("Remover o cartão salvo? As assinaturas já contratadas não serão canceladas."))return;setCardActionBusy(true);setError("");try{const {data}=await api.delete(providerPath+"/saved-card");setSavedCardInfo(data);setUseSavedCard(false);setVerification("");key.current=null;}catch(e){setError(errorText(e));}finally{setCardActionBusy(false);}}
  useEffect(()=>{const node=dialog.current;if(!node)return;if(open&&!node.open)node.showModal();else if(!open&&node.open)node.close();},[open]);
+ // Keep the confirmation visible briefly, then use the same close/continue path.
+ // Pending, failed and attempt-credit orders must never navigate automatically.
+ useEffect(()=>{if(!open||attempt||!orderId||!orderConfirmed)return;const timer=window.setTimeout(()=>{if(dialog.current?.open)dialog.current.close();},5000);return()=>window.clearTimeout(timer);},[open,attempt,orderId,orderConfirmed]);
  useEffect(()=>{
   if(!open)return;let active=true;setOrdersReady(false);setConfigError("");
   api.get(providerPath+"/config").then(async({data})=>{
