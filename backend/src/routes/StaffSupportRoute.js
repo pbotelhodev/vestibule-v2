@@ -3,6 +3,7 @@ const {rateLimit}=require("express-rate-limit");
 const messages=require("../services/SupportMessageService");
 const {supportDashboard}=require("../services/SupportDashboardService");
 const service=require("../services/StaffSupportService");
+const essayRetry=require("../services/StaffEssaySupportService");
 const refund=require("../services/StudentSupportService");
 const {hasStaffRole,operationRole}=require("../services/staffRoles");
 const db=()=>require("../db/prisma");
@@ -21,6 +22,8 @@ router.get("/support",commercial,handle(async(req,res)=>res.json(await service.l
 router.post("/support",commercial,handle(async(req,res)=>res.status(201).json({item:await service.createSupport(db(),req.user.id,req.body,operationRole(req.staff))})));
 router.post("/support/:id/claim",commercial,handle(async(req,res)=>res.json({item:await service.claimSupport(db(),req.user.id,req.params.id,operationRole(req.staff))})));
 router.patch("/support/:id",commercial,handle(async(req,res)=>res.json({item:await service.updateSupport(db(),req.user.id,req.params.id,req.body,operationRole(req.staff))})));
+router.get("/support/:id/essay-retry",commercial,handle(async(req,res)=>res.json(await essayRetry.get(db(),req.user.id,operationRole(req.staff),req.params.id))));
+router.post("/support/:id/essay-retry",commercial,handle(async(req,res)=>res.json(await essayRetry.change(db(),req.user.id,operationRole(req.staff),req.params.id,req.body))));
 router.get("/support/:id/refund",commercial,handle(async(req,res)=>res.json({item:await refund.refundDetail(db(),req.staff,req.params.id)})));
 router.post("/support/:id/refund/submit",commercial,handle(async(req,res)=>res.json({item:await refund.submitRefund(db(),req.staff,req.params.id,req.body)})));
 router.post("/support/:id/refund/decision",commercial,handle(async(req,res)=>res.json(await refund.decideAndDispatchRefund(db(),req.staff,req.params.id,req.body))));

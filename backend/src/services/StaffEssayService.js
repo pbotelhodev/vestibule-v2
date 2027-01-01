@@ -48,7 +48,11 @@ async function read(db,actor,id){
 async function permitRetry(db,actor,id,input){
  authorized(actor);
  if(input?.confirm!==true||!reasons.includes(input?.reason))throw fail("Confirme a autorização e informe o motivo.");
- return db.$transaction(async tx=>{
+ return db.$transaction(tx=>permitRetryTx(tx,actor,id,input),{isolationLevel:"Serializable"});
+}
+async function permitRetryTx(tx,actor,id,input,ticketId=null){
+ authorized(actor);
+ if(input?.confirm!==true||!reasons.includes(input?.reason))throw fail("Confirme a autorização e informe o motivo.");
   const item=await tx.essaySubmission.findFirst({where:{id,status:{in:states}},select:detail});
   if(!item)throw fail("Redação não encontrada.",404);
   const student=await tx.student.findUnique({where:{id:item.studentId},select:{status:true,deletedAt:true,role:true}});
@@ -57,9 +61,8 @@ async function permitRetry(db,actor,id,input){
   if(!eligibility.allowed)throw fail(eligibility.reason,409);
   const {scope,date,attempt}=eligibility;
   const newRow=await tx.essaySubmission.create({data:{...scope,clientKey:dailyKey(scope,date,attempt),themeId:item.themeId,themeTitle:item.themeTitle,status:"DRAFT",body:""}});
-  await audit(tx,actor,"ESSAY_RETRY_ALLOWED",id,{newEssayId:newRow.id,date,attempt,reason:input.reason});
+  await audit(tx,actor,"ESSAY_RETRY_ALLOWED",id,{newEssayId:newRow.id,date,attempt,reason:input.reason,...(ticketId?{ticketId}:{})});
   return {allowed:true,newEssayId:newRow.id,attempt};
- },{isolationLevel:"Serializable"});
 }
 async function archive(db,actor,id,input){
  authorized(actor);
@@ -82,4 +85,4 @@ async function restore(db,actor,id,input){
   await audit(tx,actor,"ESSAY_RESTORE",id,{});return {restored:true};
  },{isolationLevel:"Serializable"});
 }
-module.exports={list,read,permitRetry,retryEligibility,archive,restore,filters,reasons};
+module.exports={list,read,permitRetry,permitRetryTx,retryEligibility,archive,restore,filters,reasons};

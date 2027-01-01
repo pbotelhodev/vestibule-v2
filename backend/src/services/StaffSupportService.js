@@ -1,6 +1,7 @@
 const {pagination,actualStudentWhere}=require("./StaffManagementService");
 const {hasStaffRole}=require("./staffRoles");
-const {canonicalSupportTitle,supportCategoryFilter,entries:supportCategories}=require("./supportCategories");
+const {canonicalSupportTitle,supportCategoryFilter,isEssayTitle,entries:supportCategories}=require("./supportCategories");
+const {retryStates,pendingTicketIds}=require("./StaffEssaySupportService");
 const {refundSummary}=require("./StudentSupportService");
 const {normalizeAttachments,saveEvidence,withEvidence}=require("./SupportEvidenceService");
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
@@ -59,6 +60,7 @@ async function listSupport(db,query={},role="ADMIN",actor=null){
     const filter=supportCategoryFilter(query.category);if(!filter)throw fail("Categoria inválida.");
     Object.assign(where,filter);
   }
+  if(query.essayRetryPending!=null&&query.essayRetryPending!==""){if(role!=="ADMIN")throw fail("Fila exclusiva da administra\u00e7\u00e3o.",403);if(query.essayRetryPending!=="true")throw fail("Filtro inv\u00e1lido.");where.id={in:await pendingTicketIds(db)};Object.assign(where,supportCategoryFilter("REDACAO"));}
   if(query.status!=null&&query.status!=="")where.status=enumValue(query.status,statuses,"Status");
   if(role==="SALES"&&where.status==="RESOLVED"&&actor)where.assigneeId=actor;
   if(query.refundStatus!=null&&query.refundStatus!==""){if(role!=="ADMIN")throw fail("Fila de aprovação exclusiva da administração.",403);where.refundRequest={is:{status:enumValue(query.refundStatus,["REQUESTED","PENDING_APPROVAL","APPROVED","REJECTED"],"Status do estorno")}};}
@@ -88,7 +90,8 @@ async function listSupport(db,query={},role="ADMIN",actor=null){
     role==="ADMIN"?count({refundRequest:{is:{status:"PENDING_APPROVAL"}}}):Promise.resolve(null),
     count({status:{in:["OPEN","IN_PROGRESS"]},priority:"HIGH"})
   ]);
-  return {items:items.map(item=>present(item,actor,role)),total,page:p.page,pageSize:p.pageSize,canReviewRefunds:role==="ADMIN",summary:{open,mine,others,resolved,approvals,urgent}};
+  const states=await retryStates(db,items.filter(item=>isEssayTitle(item.title)).map(item=>item.id));
+  return {items:items.map(item=>({...present(item,actor,role),essayRetryState:states.get(item.id)?.status||null})),total,page:p.page,pageSize:p.pageSize,canReviewRefunds:role==="ADMIN",summary:{open,mine,others,resolved,approvals,urgent}};
 }
 async function createSupport(db,actor,input,role="ADMIN",store){
   access(role);
@@ -134,7 +137,7 @@ async function updateSupport(db,actor,id,input,role="ADMIN"){
   if(Object.hasOwn(body,"priority"))data.priority=enumValue(body.priority,priorities,"Prioridade");
   const legacyReply=Object.hasOwn(body,"studentResponse")?textField(body.studentResponse,"Resposta ao cliente",3,4000):null;
   return transact(db,async tx=>{
-    const current=await tx.supportTicket.findFirst({where:{id,subject:{is:subjects}},select:{id:true,subjectId:true,status:true,priority:true,assigneeId:true,source:true,studentResponse:true,refundRequest:{select:{status:true}}}});
+    const current=await tx.supportTicket.findFirst({where:{id,subject:{is:subjects}},select:{id:true,subjectId:true,title:true,status:true,priority:true,assigneeId:true,source:true,studentResponse:true,refundRequest:{select:{status:true}}}});
     if(!current)throw fail("Chamado não encontrado.",404);
     if(current.refundRequest)throw fail("Use o fluxo específico de análise de estorno.",409);
     const studentCreated=["STUDENT","ACCOUNT_ACCESS","INSTITUTION_PORTAL"].includes(current.source);
@@ -142,6 +145,7 @@ async function updateSupport(db,actor,id,input,role="ADMIN"){
     if(!studentCreated&&Object.hasOwn(body,"studentResponse"))throw fail("Este atendimento não foi aberto pelo solicitante.",409);
     if(current.status!=="IN_PROGRESS"||current.assigneeId!==actor)throw fail("Somente o responsável pode editar um chamado pendente.",403);
     await activeAgent(tx,actor);
+    if(isEssayTitle(current.title)&&(data.status==="RESOLVED"||data.title&&!isEssayTitle(data.title))&&(await retryStates(tx,[id])).get(id)?.status==="REQUESTED")throw fail("Aguarde a decis\u00e3o da nova tentativa antes de concluir ou alterar o assunto.",409);
     if(studentCreated&&data.status==="RESOLVED"&&!legacyReply&&!current.studentResponse){
       const previous=await tx.supportMessage.findFirst({where:{ticketId:id,authorType:"STAFF"},select:{id:true}});
       if(!previous)throw fail("Informe o retorno ao aluno antes de concluir.",409);
