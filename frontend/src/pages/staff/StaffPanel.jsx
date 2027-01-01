@@ -1,3 +1,4 @@
+import "./StaffPanel.css";
 import BrandLoading from "../../components/ui/Loading";
 import DataSkeleton from "../../components/ui/DataSkeleton";
 import { referralUrl } from "../../services/referral";
@@ -10,7 +11,7 @@ import { StudentRemovalAction, StudentRemovalRequests, StudentTrash } from "./St
 import ContractValuePreview from "./ContractValuePreview";
 import EmailChangeButton from "../../components/ui/EmailChangeButton";
 import { accountStatusReasons } from "../../services/accountStatusReasons";
-import { createElement, useEffect, useState } from "react";
+import { createElement, useEffect, useState, useRef } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import {
   Activity,
@@ -490,11 +491,8 @@ function FormModal({ title, subtitle, onClose, children }) {
     const onKey = (e) => {
       if (e.key === "Escape") onClose();
     };
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
     document.addEventListener("keydown", onKey);
     return () => {
-      document.body.style.overflow = prev;
       document.removeEventListener("keydown", onKey);
     };
   }, [onClose]);
@@ -1985,6 +1983,7 @@ export default function StaffPanel() {
       ),
     }))
     .filter((g) => g.tabs.length);
+  const scrollRef = useRef(null);
   const available = availableGroups.flatMap((g) => g.tabs);
   const tab=requested==="profile"&&membership.length>0?"profile":available.some((t) => t.id === requested)
     ? requested
@@ -1992,7 +1991,7 @@ export default function StaffPanel() {
   useEffect(() => {
     const name=tab==="profile"?"Meu perfil":available.find((t) => t.id === tab)?.label;
     if (name) document.title = name + " | Vestibule";
-    window.scrollTo(0, 0);
+    scrollRef.current?.scrollTo(0, 0);
   }, [tab, institutionId]); // eslint-disable-line react-hooks/exhaustive-deps
   const onTab = (id) => {
     if(id==="profile"&&membership.length>0){setParams({view:"profile"});setMobileMenu(false);return;}
@@ -2125,8 +2124,8 @@ export default function StaffPanel() {
   const fullName=staff.displayName || staff.student?.name || staff.username || "Colaborador",
     tabLabel=tab==="profile"?"Meu perfil":available.find((t) => t.id === tab)?.label || "Gestão";
   return (
-    <main data-staff-shell className="min-h-dvh min-w-0 w-full bg-[#f7faf9] text-slate-900">
-      <aside className="z-30 border-b border-slate-200/90 bg-white lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:w-[270px] lg:flex-col lg:border-b-0 lg:border-r">
+    <main data-staff-shell className="flex h-dvh min-w-0 w-full flex-col overflow-hidden lg:block bg-[#f7faf9] text-slate-900">
+      <aside className="z-30 shrink-0 border-b border-slate-200/90 bg-white lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:w-[270px] lg:flex-col lg:border-b-0 lg:border-r">
         <div className="flex min-h-[72px] min-w-0 items-center justify-between gap-3 px-4 py-3 sm:min-h-[84px] sm:px-5 lg:px-6">
           <Link
             to="/staff"
@@ -2215,7 +2214,7 @@ export default function StaffPanel() {
           </div>
         </div>
       </aside>
-      <div className="min-w-0 lg:ml-[270px]">
+      <div ref={scrollRef} data-staff-scroll role="region" aria-label="Conteúdo da gestão" tabIndex={0} className="min-h-0 min-w-0 flex-1 overflow-auto overscroll-contain outline-none lg:ml-[270px] lg:h-full">
         <header className="border-b border-slate-200/80 bg-white px-5 py-3.5 md:px-8 lg:px-10">
           <div className="mx-auto flex max-w-[1500px] items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-2 text-xs font-medium text-slate-400 sm:text-sm">

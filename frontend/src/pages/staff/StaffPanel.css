@@ -1,0 +1,4 @@
+/* The staff shell owns its viewport scroll, independent of body locks. */
+body:has([aria-modal="true"], dialog:modal) [data-staff-scroll] {
+  overflow: hidden;
+}
