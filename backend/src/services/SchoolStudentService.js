@@ -1,5 +1,5 @@
 const {scheduled,audienceWhere,assertAudience,scheduleStatus,startRun,runFor}=require("./InstitutionExamSchedule");
-const {activeInstitutionAccess,effectiveInstitutionModules,TRIAL_SELECT,simulationSource,schoolOnlyPolicy}=require("./institutionContract");
+const {activeInstitutionAccess,effectiveInstitutionModules,TRIAL_SELECT,institutionProfileWithRenewal,simulationSource,schoolOnlyPolicy}=require("./institutionContract");
 const {COLORS}=require("./InstitutionBrandingService");
 const {findSimulationExam,scopeFor}=require("./SimulationService");
 const {createAttempt,getAttemptResult}=require("./AttemptService");
@@ -23,7 +23,7 @@ async function schoolContext(db,student,tenantCode=null){
   if(pending){school=pending.institution;status="PENDING";}
  }
  if(!school)return {status:"UNLINKED",school:null,contractActive:false,modules:[],source:"NONE"};
- const profile=await db.institutionProfile.findUnique({where:{institutionId:school.id},select:{...TRIAL_SELECT,moduleIds:true,brandColor:true,logoUrl:true,planStatus:true,planStartsAt:true,planEndsAt:true}});
+ const profile=await institutionProfileWithRenewal(db,school.id,{...TRIAL_SELECT,moduleIds:true,brandColor:true,logoUrl:true,planStatus:true,planStartsAt:true,planEndsAt:true});
  const active=status==="APPROVED"&&activeInstitutionAccess(profile);
  const modules=active?effectiveInstitutionModules(profile):[];
  return {status,school:{id:school.id,name:school.name,code:school.institutionCode,color:COLORS.includes(profile?.brandColor)?profile.brandColor:"teal",hasLogo:!!profile?.logoUrl},contractActive:active,modules,source:simulationSource(modules)};

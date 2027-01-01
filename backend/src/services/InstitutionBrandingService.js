@@ -34,8 +34,8 @@ async function studentBranding(db,student,membership,now=new Date()){
  const institution=membership.institution;
  const link=await db.institutionMembershipRequest.findFirst({where:{studentId:student.id,institutionId:institution.id,status:"APPROVED",institution:{role:"INSTITUTION",status:"ACTIVE",deletedAt:null,institutionCode:{equals:student.institutionCode,mode:"insensitive"}}},select:{id:true}});
  if(!link)return null;
- const {TRIAL_SELECT,activeInstitutionAccess}=require("./institutionContract");
- const profile=await db.institutionProfile.findUnique({where:{institutionId:institution.id},select:{...TRIAL_SELECT,brandColor:true,logoUrl:true,planStatus:true,planStartsAt:true,planEndsAt:true,updatedAt:true}});
+ const {TRIAL_SELECT,activeInstitutionAccess,institutionProfileWithRenewal}=require("./institutionContract");
+ const profile=await institutionProfileWithRenewal(db,institution.id,{...TRIAL_SELECT,brandColor:true,logoUrl:true,planStatus:true,planStartsAt:true,planEndsAt:true,updatedAt:true},now);
  if(!activeInstitutionAccess(profile,now))return null;
  return {id:institution.id,name:institution.name,...normalize(profile),...(profile.updatedAt?{revision:new Date(profile.updatedAt).toISOString()}:{})};
 }

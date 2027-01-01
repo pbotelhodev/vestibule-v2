@@ -76,6 +76,10 @@ app.patch("/api/institution/simulations/:id",institutionIdentity,requireInstitut
 const advertisingRoutes=require("./routes/AdvertisingRoute");
 app.use("/api/advertising",advertisingRoutes.publicRoute);
 app.use("/api/student/advertising",advertisingRoutes.student);
+// Renewal documents are private and bounded. Authenticate before accepting the larger body.
+const renewalUploadLimit=require("express-rate-limit").rateLimit({windowMs:15*60*1000,limit:40,keyGenerator:req=>req.staff?.studentId?"staff-renewal:"+req.staff.studentId:"institution-renewal:"+req.member?.id,standardHeaders:"draft-7",legacyHeaders:false});
+app.put("/api/staff/renewals/:id/documents/:kind",supportStaffIdentity.staffIdentity,supportStaffIdentity.requireStaffRole("ADMIN","SALES"),renewalUploadLimit,express.json({limit:"5mb",strict:true}));
+app.put("/api/institution/renewals/:id/documents/PAYMENT_PROOF",institutionIdentity,requireInstitutionRole("ADMIN"),renewalUploadLimit,express.json({limit:"5mb",strict:true}));
 app.use(express.json());
 const {createProfileAddressRouter}=require("./routes/ProfileAddressRoute");
 app.use("/api/student/address",require("./middlewares/attemptIdentity"),createProfileAddressRouter("student"));
@@ -85,7 +89,7 @@ app.use("/api/institution-auth",require("./routes/InstitutionAuthRoute"));
 app.use("/api/institution/unlink-requests",institutionIdentity,require("./routes/InstitutionUnlinkRequestsRoute"));
 app.use("/api/institution/reports",institutionIdentity,require("./routes/InstitutionReportsRoute"));
 app.use("/api/institution/support",require("./routes/InstitutionSupportRoute"));
-app.use("/api/institution",institutionIdentity,require("./routes/InstitutionPeopleRoute"),require("./routes/InstitutionSimulationRoute"),require("./routes/InstitutionBrandingRoute"),require("./routes/InstitutionAccountRoute"),require("./routes/InstitutionDiagnosticsRoute"));
+app.use("/api/institution",institutionIdentity,require("./routes/InstitutionPeopleRoute"),require("./routes/InstitutionSimulationRoute"),require("./routes/InstitutionBrandingRoute"),require("./routes/InstitutionAccountRoute"),require("./routes/InstitutionDiagnosticsRoute"),require("./routes/InstitutionRenewalRoute").tenantRouter);
 const phoneRoutes=require("./routes/PhoneVerificationRoute");
 app.use("/api/auth/phone/signup",phoneRoutes.signup);
 app.use("/api/student/phone",phoneRoutes.student);
@@ -125,6 +129,7 @@ app.use("/api/staff",
   require("./routes/InstitutionOversightRoute"),
   require("./routes/StaffInstitutionRoute"),
   require("./routes/StaffInstitutionApprovalRoute"),
+  require("./routes/InstitutionRenewalRoute").staffRouter,
   require("./routes/StaffCommissionRoute"),
   require("./routes/AffiliateApplicationRoute").staff,
   advertisingRoutes.staff,

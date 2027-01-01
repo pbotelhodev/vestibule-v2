@@ -2,7 +2,7 @@ const {effectivePlan}=require("./subscriptionPeriod");
 const {hasStaffRole}=require("./staffRoles");
 const TEAM_ROLES=["TEACHER","MANAGER","ADMIN"];
 const PLAN_STATUSES=["NOT_CONFIGURED","PROPOSED","ACTIVE","SUSPENDED","ENDED"];
-const {normalizeContractModules,TRIAL_SELECT,trialInfo}=require("./institutionContract");
+const {normalizeContractModules,TRIAL_SELECT,trialInfo,institutionProfileWithRenewal}=require("./institutionContract");
 const {billableStudentWhere,billingProjection}=require("./institutionBilling");
 const {PRICING_FIELDS,pricingShape,normalizePricingPatch,validatePricing}=require("./institutionPricing"); const contactFields=["cnpj","city","phone","responsibleName"];
 const planFields=[...PRICING_FIELDS,"seatLimit","moduleIds","billingCycle","pricePerStudentCents","planStatus","planStartsAt","planEndsAt"];
@@ -252,8 +252,21 @@ async function updateProfile(db,staff,id,input){
   guard(staff);
   return writeTx(db,async tx=>{
     await institutionById(tx,id);
-    const previous=await tx.institutionProfile.findUnique({where:{institutionId:id},select:profileSelect})??emptyProfile(id);
+    const previous=await institutionProfileWithRenewal(tx,id,profileSelect)??emptyProfile(id);
     const data=profilePatch(staff,previous,input);
+    // Existing form uses date-only controls. An unchanged calendar day must
+    // preserve the exact (paid) timestamp rather than silently move midnight.
+    for(const field of ["planStartsAt","planEndsAt"]){
+      if(typeof input[field]==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(input[field])&&previous[field]&&new Date(previous[field]).toISOString().slice(0,10)===input[field])data[field]=previous[field];
+    }
+    const next={...previous,...data},now=new Date();
+    const priorTrial=trialInfo(previous,now).status!=="NONE";
+    const trialNotConverted=priorTrial&&["NOT_CONFIGURED","PROPOSED"].includes(previous.planStatus);
+    const issuedAnnual=previous.billingCycle==="annual"&&previous.planStartsAt&&previous.planEndsAt&&["ACTIVE","ENDED","SUSPENDED"].includes(previous.planStatus);
+    const annualTermChanged=issuedAnnual&&(next.billingCycle!==previous.billingCycle||
+      +new Date(next.planStartsAt)!==+new Date(previous.planStartsAt)||+new Date(next.planEndsAt)!==+new Date(previous.planEndsAt)||
+      ["NOT_CONFIGURED","PROPOSED"].includes(next.planStatus));
+    if(next.planStatus==="ACTIVE"&&trialNotConverted||annualTermChanged)throw fail("Use a aba Renovações. A nova vigência só pode ser liberada após a conciliação do pagamento.",409);
     const profile=await tx.institutionProfile.upsert({where:{institutionId:id},create:{institutionId:id,...data},update:data,select:profileSelect});
     await audit(tx,staff,"UPDATE_INSTITUTION_PROFILE","INSTITUTION",id,{fields:Object.keys(data),previousPlanStatus:previous.planStatus,planStatus:profile.planStatus});
     return {profile};

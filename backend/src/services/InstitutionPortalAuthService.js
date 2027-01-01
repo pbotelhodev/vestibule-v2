@@ -2,7 +2,7 @@ const bcrypt=require("bcrypt");
 const {temporaryAllowed}=require("./InstitutionTemporaryPassword");
 const {createHash}=require("node:crypto");
 const {issueInstitutionToken,verifyInstitutionToken}=require("./institutionJwt");
-const {simulationSource,activeInstitutionContract,activeInstitutionAccess,effectiveInstitutionModules,trialInfo,TRIAL_SELECT}=require("./institutionContract");
+const {simulationSource,activeInstitutionContract,activeInstitutionAccess,effectiveInstitutionModules,trialInfo,TRIAL_SELECT,institutionProfileWithRenewal}=require("./institutionContract");
 const {visibleJobTitle}=require("./institutionJobTitle");
 const ROLES=Object.freeze(["ADMIN","MANAGER","TEACHER"]);
 const SUBJECTS=Object.freeze(["GERAL","MATEMATICA","PORTUGUES","FISICA","QUIMICA","BIOLOGIA","FILOSOFIA","SOCIOLOGIA","TECNOLOGIA","INGLES","ESPANHOL","HISTORIA","GEOGRAFIA"]);
@@ -71,7 +71,7 @@ async function contextFor(db,memberId,institutionId,now=new Date(),{allowTempora
  if(!isEligible(member,now)||member.mustChangePassword===true&&!allowTemporary)return null;
  const school=await resolveSchool(db,member.institutionId);
  if(!school)return null;
- if(member.mustChangePassword===true)return {member:{id:member.id,institutionId:member.institutionId,email:member.email,role:member.role,isMaster:member.isMaster,active:true,name:"Conta master",mustChangePassword:true,temporaryPasswordExpiresAt:member.temporaryPasswordExpiresAt},institution:{id:school.id,name:school.name,institutionCode:school.institutionCode,status:school.status},contract:null,permissions:{}}; const profile=await db.institutionProfile.findUnique({where:{institutionId:school.id},select:contractSelect});
+ if(member.mustChangePassword===true)return {member:{id:member.id,institutionId:member.institutionId,email:member.email,role:member.role,isMaster:member.isMaster,active:true,name:"Conta master",mustChangePassword:true,temporaryPasswordExpiresAt:member.temporaryPasswordExpiresAt},institution:{id:school.id,name:school.name,institutionCode:school.institutionCode,status:school.status},contract:null,permissions:{}}; const profile=await institutionProfileWithRenewal(db,school.id,contractSelect,now);
  const contract=publicContract(profile??{institutionId:school.id},now),safeMember=publicMember(member,contract.logoUrl);
  // Teachers need resource availability, not the institution billing terms.
  const visibleContract=member.role==="TEACHER"?{...contract,seatLimit:null,billingCycle:null,pricePerStudentCents:null,pricingMode:null,fixedAnnualCents:null,discountBasisPoints:null,discountCents:null}:contract;

@@ -1,6 +1,6 @@
 const {hasStaffRole}=require("./staffRoles");
 const {simulationImageUrls,defaultStore}=require("./LocalMediaService");
-const {simulationSource,activeInstitutionAccess,effectiveInstitutionModules,TRIAL_SELECT,trialInfo}=require("./institutionContract");
+const {simulationSource,activeInstitutionAccess,effectiveInstitutionModules,TRIAL_SELECT,trialInfo,institutionProfileWithRenewal}=require("./institutionContract");
 const {PERSONAL}=require("./StudentAccountScopes");
 const fail=(message,status=403)=>Object.assign(new Error(message),{status,statusCode:status});
 const hidden=()=>fail("Imagem não encontrada.",404);
@@ -12,7 +12,7 @@ async function approvedStudentTenant(db,student,tenantId){
 }
 const activeContract=activeInstitutionAccess;
 async function assertInstitutionExamUpload(db,tenantId){
- const profile=await db.institutionProfile.findUnique({where:{institutionId:tenantId},select:{...TRIAL_SELECT,planStatus:true,planStartsAt:true,planEndsAt:true,moduleIds:true}});
+ const profile=await institutionProfileWithRenewal(db,tenantId,{...TRIAL_SELECT,planStatus:true,planStartsAt:true,planEndsAt:true,moduleIds:true});
  const now=Date.now();
  if(!activeContract(profile,now)||!["OWN","BOTH"].includes(simulationSource(effectiveInstitutionModules(profile))))throw fail("O contrato não inclui a criação de simulados próprios.");
 }
@@ -83,7 +83,7 @@ async function canReadMedia(db,actor,meta,simulationId){
    if(actor.scope==="staff")return hasStaffRole(actor.staff,"ADMIN");
    if(actor.scope==="institution"&&await approvedStudentTenant(db,student,actor.tenantId)){
     if(["ADMIN","MANAGER"].includes(actor.member.role))return true;
-    const profile=await db.institutionProfile.findUnique({where:{institutionId:actor.tenantId},select:{...TRIAL_SELECT,planStatus:true,planStartsAt:true,planEndsAt:true}});
+    const profile=await institutionProfileWithRenewal(db,actor.tenantId,{...TRIAL_SELECT,planStatus:true,planStartsAt:true,planEndsAt:true});
     return actor.member.role==="TEACHER"&&activeContract(profile);
    }
    return false;
@@ -93,7 +93,7 @@ async function canReadMedia(db,actor,meta,simulationId){
    return currentRef(await db.staffAccess.findUnique({where:{studentId:meta.ownerId},select:{avatarUrl:true}}),"avatarUrl",url);
   }
   if(actor.scope==="student"&&await approvedStudentTenant(db,actor.student,meta.tenantId)){
-   const profile=await db.institutionProfile.findUnique({where:{institutionId:meta.tenantId},select:{...TRIAL_SELECT,planStatus:true,planStartsAt:true,planEndsAt:true,moduleIds:true}});
+   const profile=await institutionProfileWithRenewal(db,meta.tenantId,{...TRIAL_SELECT,planStatus:true,planStartsAt:true,planEndsAt:true,moduleIds:true});
    if(!activeContract(profile)||!["OWN","BOTH"].includes(simulationSource(effectiveInstitutionModules(profile))))return false;
    const member=await db.institutionTeamMember.findFirst({where:{id:meta.ownerId,institutionId:meta.tenantId,active:true,isMaster:false},select:{id:true,avatarUrl:true}});
    if(!currentRef(member,"avatarUrl",url))return false;
@@ -107,7 +107,7 @@ async function canReadMedia(db,actor,meta,simulationId){
    ||actor.scope==="staff"&&hasStaffRole(actor.staff,"ADMIN","SALES")
    ||actor.scope==="student"&&await approvedStudentTenant(db,actor.student,meta.tenantId);
   if(!permitted)return false;
-  const profile=await db.institutionProfile.findUnique({where:{institutionId:meta.tenantId},select:{...TRIAL_SELECT,logoUrl:true,planStatus:true,planStartsAt:true,planEndsAt:true}});
+  const profile=await institutionProfileWithRenewal(db,meta.tenantId,{...TRIAL_SELECT,logoUrl:true,planStatus:true,planStartsAt:true,planEndsAt:true});
   return currentRef(profile,"logoUrl",url)&&(actor.scope!=="student"||activeContract(profile));
  }
  if(meta.kind==="support-evidence")return require("./SupportMessageService").canReadSupportEvidence(db,actor,meta);
@@ -135,7 +135,7 @@ async function canReadMedia(db,actor,meta,simulationId){
   if(own&&simulationImageUrls(own).includes(url))return true;
   // A contracted question bank allows authorized teachers to preview only images
   // of questions in their assigned subjects from published exams in this school.
-  const profile=await db.institutionProfile.findUnique({where:{institutionId:actor.tenantId},select:{...TRIAL_SELECT,moduleIds:true,planStatus:true,planStartsAt:true,planEndsAt:true}});
+  const profile=await institutionProfileWithRenewal(db,actor.tenantId,{...TRIAL_SELECT,moduleIds:true,planStatus:true,planStartsAt:true,planEndsAt:true});
   if(!activeContract(profile)||!effectiveInstitutionModules(profile).includes("questoes")||!["OWN","BOTH"].includes(simulationSource(effectiveInstitutionModules(profile)))||!actor.member.subjects?.length)return false;
   const shared=await db.simulation.findFirst({where:{OR:[{id:simulationId},{publicId:simulationId}],ownerInstitutionId:actor.tenantId,published:true,reviewStatus:"APPROVED",deletedAt:null},select:{references:true,questions:{where:{subject:{in:actor.member.subjects}},select:{order:true,imageUrl:true,alternatives:{select:{imageUrl:true}}}}}});
   if(!shared)return false;

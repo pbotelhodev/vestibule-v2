@@ -151,3 +151,15 @@ test("administrator changes only approved school's student ACTIVE/SUSPENDED stat
  await svc.setStudentStatus(db,admin,"school","learner",{status:"ACTIVE"});assert.deepEqual(saved,{status:"ACTIVE",statusReason:null});
  assert.deepEqual(sessionIds,["learner","learner"]);assert.deepEqual(grantIds,sessionIds);
 });
+test("trial activation and annual term extension cannot bypass reconciled renewal",async()=>{
+ const expired={...empty,trialStartsAt:new Date("2026-11-01"),trialEndsAt:new Date("2026-12-01"),moduleIds:[]};
+ const fixture=previous=>dbFor({institutionProfile:{findUnique:async()=>previous,upsert:async q=>({...previous,...q.update})},staffAudit:{create:async()=>{}}});
+ const active={seatLimit:20,moduleIds:["simulados"],billingCycle:"annual",pricePerStudentCents:1000,planStatus:"ACTIVE",planStartsAt:"2027-01-01",planEndsAt:"2028-01-01"};
+ await assert.rejects(()=>svc.updateProfile(fixture(expired),admin,"school",active),{status:409});
+ const old={...active,planStartsAt:new Date("2027-01-01T13:30:00Z"),planEndsAt:new Date("2028-01-01T13:30:00Z")};
+ await assert.rejects(()=>svc.updateProfile(fixture(old),admin,"school",{planEndsAt:"2029-01-01"}),{status:409});
+ await assert.rejects(()=>svc.updateProfile(fixture(old),admin,"school",{planStatus:"PROPOSED"}),{status:409});
+ await assert.rejects(()=>svc.updateProfile(fixture(old),admin,"school",{billingCycle:"monthly"}),{status:409});
+ const result=await svc.updateProfile(fixture(old),admin,"school",{pricePerStudentCents:1100,planStartsAt:"2027-01-01",planEndsAt:"2028-01-01"});
+ assert.equal(+result.profile.planStartsAt,+old.planStartsAt);assert.equal(+result.profile.planEndsAt,+old.planEndsAt);assert.equal(result.profile.pricePerStudentCents,1100);
+});

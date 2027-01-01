@@ -24,6 +24,7 @@ import {
   ArrowUpRight,
   BadgeCheck,
   Building2,
+  CalendarClock,
   Check,
   ChevronRight,
   CircleHelp,
@@ -65,6 +66,7 @@ import StudentUnlinkButton from "./StudentUnlinkButton";
 import SupportPage from "./SupportPage";
 import InstitutionDetail from "./InstitutionDetail";
 import InstitutionApprovals from "./InstitutionApprovals";
+import StaffInstitutionRenewals from "./StaffInstitutionRenewals";
 import BrandMotionLines from "../../components/ui/BrandMotionLines";
 import VestibuleLogo from "../../assets/vestibule-logo-green.png";
 import { digitsOnly, formatCnpj, formatPhone } from "../../services/formatters";
@@ -135,6 +137,12 @@ const groups = [
         id: "institutions",
         label: "Instituições",
         Icon: Building2,
+        roles: ["ADMIN", "SALES"],
+      },
+      {
+        id: "renewals",
+        label: "Renovações",
+        Icon: CalendarClock,
         roles: ["ADMIN", "SALES"],
       },
       {
@@ -2059,6 +2067,7 @@ export default function StaffPanel() {
   const contents = {
     overview: <Overview staff={staff} onTab={onTab} />,
     users: <UsersView staffRole={effectiveRole} />,
+    renewals: <StaffInstitutionRenewals staffRole={effectiveRole} />,
 
     institutions: (
       <>

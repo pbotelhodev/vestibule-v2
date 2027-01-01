@@ -38,6 +38,18 @@ function activeInstitutionContract(profile,now=new Date()){
  const start=+new Date(profile.planStartsAt),end=+new Date(profile.planEndsAt),time=+new Date(now);
  return [start,end,time].every(Number.isFinite)&&start<=time&&end>time;
 }
+// Every institutional access resolves a paid scheduled renewal at the exact
+// term boundary. A no-op is read-only; the renewal service independently
+// checks source term, payment reconciliation and serializes activation.
+async function institutionProfileWithRenewal(db,institutionId,select,now=new Date()){
+ const lookup=()=>db.institutionProfile.findUnique({where:{institutionId},select});
+ const profile=await lookup();
+ if(!profile||!db.institutionRenewal||activeInstitutionAccess(profile,now))return profile;
+ const ended=profile.planEndsAt&&+new Date(profile.planEndsAt)<=+now||trialInfo(profile,now).status==="EXPIRED";
+ if(!ended)return profile;
+ const activated=await require("./InstitutionRenewalService").activateDueRenewal(db,institutionId,now);
+ return activated?lookup():profile;
+}
 const ownMode=policy=>Boolean(policy?.institutionId&&["OWN","BOTH"].includes(policy.mode));
 async function institutionSimulationPolicy(db,student,now=new Date()){
  const personalPlan=effectivePlan(student,now);
@@ -48,7 +60,7 @@ async function institutionSimulationPolicy(db,student,now=new Date()){
  const memberships=await db.institutionMembershipRequest.findMany({where:{studentId:student.id,status:"APPROVED",institution:{role:"INSTITUTION",status:"ACTIVE",deletedAt:null,institutionCode:{equals:student.institutionCode,mode:"insensitive"}}},select:{institutionId:true},take:2});
  if(memberships.length!==1)return personal;
  const institutionId=memberships[0].institutionId;
- const profile=await db.institutionProfile.findUnique({where:{institutionId},select:{...TRIAL_SELECT,moduleIds:true,planStatus:true,planStartsAt:true,planEndsAt:true}});
+ const profile=await institutionProfileWithRenewal(db,institutionId,{...TRIAL_SELECT,moduleIds:true,planStatus:true,planStartsAt:true,planEndsAt:true},now);
  if(!activeInstitutionAccess(profile,now))return personal;
  return {mode:simulationSource(effectiveInstitutionModules(profile,now)),institutionId,personalPlan};
 }
@@ -91,4 +103,4 @@ async function simulationEntitlement(db,policy,simulation){
 async function canUseInstitutionSimulation(db,policy,simulation){
  return (await simulationEntitlement(db,policy,simulation)).allowed;
 }
-module.exports={TRIAL_SELECT,TRIAL_MODULES,trialModules,trialInfo,activeInstitutionAccess,effectiveInstitutionModules,BASE_MODULES,SIMULATION_SOURCES,MODULES,normalizeContractModules,simulationSource,activeInstitutionContract,ownMode,institutionSimulationPolicy,schoolOnlyPolicy,personalOnlyPolicy,simulationScopeWhere,simulationEntitlement,canUseInstitutionSimulation};
+module.exports={institutionProfileWithRenewal,TRIAL_SELECT,TRIAL_MODULES,trialModules,trialInfo,activeInstitutionAccess,effectiveInstitutionModules,BASE_MODULES,SIMULATION_SOURCES,MODULES,normalizeContractModules,simulationSource,activeInstitutionContract,ownMode,institutionSimulationPolicy,schoolOnlyPolicy,personalOnlyPolicy,simulationScopeWhere,simulationEntitlement,canUseInstitutionSimulation};
