@@ -1,4 +1,5 @@
 const {submissionWindow}=require("./InstitutionExamSchedule");
+const revision=require("./ContentRevisionService");
 const { effectivePlan } = require("./subscriptionPeriod");
 const {institutionSimulationPolicy,schoolOnlyPolicy,personalOnlyPolicy,simulationEntitlement}=require("./institutionContract");
 const {scopeFor,linkageSelect}=require("./SimulationService");
@@ -123,8 +124,11 @@ const createAttempt = async (publicId, data, authenticatedStudent, database=db, 
     throw createError("Seu plano não permite realizar este simulado.", 403);
   }
 
+  const revisionScope={userId:access.studentId,simulationId:simulation.id,institutionId:entitlement.institutionId??null};
+  const selectedRevision=await revision.resolveSubmission(database,simulation,revisionScope,data.contentRevisionToken);
+  const versionedQuestions=selectedRevision?revision.readRevision(selectedRevision,simulation.id).questions:simulation.questions;
   const questionsById = new Map(
-    simulation.questions.map((question) => [question.id, question]),
+    versionedQuestions.map((question) => [question.id, question]),
   );
 
   for (const questionId of Object.keys(data.answers)) {
@@ -143,7 +147,7 @@ const createAttempt = async (publicId, data, authenticatedStudent, database=db, 
     }
   }
 
-  const answers = simulation.questions.map((question) => {
+  const answers = versionedQuestions.map((question) => {
     const alternativeId = data.answers[question.id] ?? null;
 
     if (alternativeId !== null) {
@@ -186,6 +190,9 @@ const createAttempt = async (publicId, data, authenticatedStudent, database=db, 
           const currentEntitlement=await simulationEntitlement(tx,currentPolicy,current);
           if(!currentEntitlement.allowed)throw createError("Este simulado não está mais disponível.",403);
           if(currentAccess.plan!==access.plan||currentEntitlement.institutionId!==entitlement.institutionId)throw createError("Seu acesso foi alterado. Atualize a página antes de continuar.",409);
+          // Re-resolve under the same Simulation lock. A token-bearing draft may pin an older immutable revision.
+          const lockedRevision=await revision.resolveSubmission(tx,{...simulation,...current},revisionScope,data.contentRevisionToken);
+          if((lockedRevision?.id??null)!==(selectedRevision?.id??null))throw createError("A edição da prova mudou. Atualize antes de enviar.",409);
           const schoolAttempt=Boolean(currentEntitlement.institutionId);
           const verifiedWindow=schoolAttempt?await submissionWindow(tx,current,access.studentId,currentEntitlement.institutionId,finishReason,registeredAt):null;
           if(!schoolAttempt&&!canAccessPlan(currentAccess.plan,current.requiredPlan))throw createError("Seu plano não permite realizar este simulado.",403);
@@ -205,6 +212,7 @@ const createAttempt = async (publicId, data, authenticatedStudent, database=db, 
             data: {
               studentId: access.studentId,
               simulationId: simulation.id,
+              ...(lockedRevision?{contentRevisionId:lockedRevision.id}:{}),
               startedAt:verifiedWindow?.startedAt??startedAt,
               finishedAt:verifiedWindow?.finishedAt??finishedAt,
               finishedReason:verifiedWindow?.finishedReason??finishReason,
@@ -408,7 +416,7 @@ const getAttemptResult = async (
 
   const access = await getStudentAccess(authenticatedStudent);
 
-  const attempt = await db.attempt.findFirst({
+  let attempt = await db.attempt.findFirst({
     where: {
       id: attemptId,
       deletedAt:null,
@@ -419,6 +427,7 @@ const getAttemptResult = async (
       },
     },
     include: {
+      contentRevision:true,
       simulation: {
         select: {
           id: true,
@@ -476,6 +485,7 @@ const getAttemptResult = async (
   const resultPolicy=await (options.schoolOnly?schoolOnlyPolicy:options.personalOnly?personalOnlyPolicy:institutionSimulationPolicy)(db,access.student);
   const currentEntitlement=await simulationEntitlement(db,resultPolicy,attempt.simulation);
   const retryAccess=simulationAttemptAccess({plan:access.plan,quota,count:1,simulation:attempt.simulation,entitlement:currentEntitlement});
+  attempt=revision.bindResult(attempt);
   const answersByQuestion = new Map(
     attempt.answers.map((answer) => [answer.questionId, answer]),
   );

@@ -172,6 +172,7 @@ async function updateSimulation(db,id,input,staff) {
   if(input?.published===true&&!admin)throw bad("Somente o administrador pode aprovar e publicar um simulado.",403);
   const {questions,...data}=normalizeSimulation(input,true);
   return withLockedSimulation(db,id,async(tx,previous,previousStatus)=>{
+    if(await require("./ContentRevisionService").getHead(tx,id))throw bad("Este caderno possui revisão imutável. Use o fluxo de revisão versionada.",409);
     if(!admin&&(!["DRAFT","REJECTED"].includes(previousStatus)||previous.published))throw bad("Um simulado em análise ou já aprovado não pode ser alterado pelo colaborador.",403);
     if(previousStatus==="PENDING")throw bad("Este simulado está em análise. Aprove ou rejeite antes de alterar.",409);
     const substantiveKeys=["subject","requiredPlan","timePerQuestionsSecond","totalTimeSeconds","questions","references","enemYear"];

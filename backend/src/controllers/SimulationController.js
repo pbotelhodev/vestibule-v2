@@ -15,19 +15,17 @@ const listSimulations = async (req, res) => {
 
 const simulationExam  = async (req, res) => {
   try {
-    const showExam = await findSimulationExam(req.params.publicId, req.user,undefined,{personalOnly:true});
+    const showExam = await findSimulationExam(req.params.publicId, req.user,undefined,{personalOnly:true,contentRevisionToken:req.get("X-Content-Revision-Token")||null});
     if (!showExam) {
       return res.status(404).json({
         error: "Simulado não encontrado",
       });
     }
-    return res.status(200).json(showExam);
+    return res.set("Cache-Control","no-store").status(200).json(showExam);
   } catch (error) {
     console.error("Erro ao buscar simulado:", error);
 
-    return res.status(500).json({
-      error: "Erro ao buscar o simulado",
-    });
+    return res.status(error.statusCode||500).json({error:error.statusCode?error.message:"Erro ao buscar o simulado"});
   }
 
 }

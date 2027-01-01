@@ -1,3 +1,4 @@
+import {revisionDraftKey,readRevisionDraft,writeRevisionDraft,clearRevisionDraft} from "../../../services/simulations/contentRevisionDraft";
 import SimulationSourceCredit from "../../ui/SimulationSourceCredit";
 /* eslint-disable no-unused-vars */
 import { useState, useEffect, useRef } from "react";
@@ -87,13 +88,18 @@ function ExamAlternative({alternative,letter,isSelected,onSelect,theme,simulatio
 
 const StudentSimulationContent = ({ simulation, student, schoolMode=false, submitAttempt=setAttemptExam, basePath="/student" }) => {
   const serverRun=schoolMode&&simulation?.attemptStartedAt&&simulation?.deadlineAt;
-  const [instructions, setInstructions] = useState(!serverRun);
-  const runStorageKey=serverRun?"vestibule.exam:"+student?.id+":"+simulation.publicId+":"+simulation.attemptStartedAt:null;
-  const [answers, setAnswers] = useState(()=>{try{return runStorageKey?JSON.parse(sessionStorage.getItem(runStorageKey)||"{}"):{};}catch{return {};}});
+  const versioned=Boolean(simulation?.contentRevisionId&&simulation?.contentRevisionToken);
+  const draftKey=versioned?revisionDraftKey(student?.id,simulation.publicId,schoolMode):null;
+  const [pinnedDraft]=useState(()=>{const d=readRevisionDraft(draftKey);return d?.revisionId===simulation.contentRevisionId&&d?.token===simulation.contentRevisionToken?d:null;});
+  const [instructions, setInstructions] = useState(!serverRun&&!pinnedDraft);
+  // Unversioned institutional behavior remains unchanged; never mix an old unpinned school's answers with a revision.
+  const runStorageKey=serverRun&&!versioned?"vestibule.exam:"+student?.id+":"+simulation.publicId+":"+simulation.attemptStartedAt:null;
+  const [answers, setAnswers] = useState(()=>{try{return pinnedDraft?.answers??(runStorageKey?JSON.parse(sessionStorage.getItem(runStorageKey)||"{}"):{});}catch{return {};}});
   useEffect(()=>{if(runStorageKey){try{sessionStorage.setItem(runStorageKey,JSON.stringify(answers))}catch{/* local storage unavailable */}}},[answers,runStorageKey]);
-  const [review, setReview] = useState({});
+  const [review, setReview] = useState(pinnedDraft?.review||{});
   const [checkout, setCheckout] = useState(false);
-  const [startedAt, setStartedAt] = useState(serverRun?simulation.attemptStartedAt:null);
+  const [startedAt, setStartedAt] = useState(serverRun?simulation.attemptStartedAt:pinnedDraft?.startedAt??null);
+  useEffect(()=>{if(draftKey&&startedAt)writeRevisionDraft(draftKey,{revisionId:simulation.contentRevisionId,token:simulation.contentRevisionToken,startedAt,answers,review});},[draftKey,startedAt,answers,review,simulation.contentRevisionId,simulation.contentRevisionToken]);
   const clockOffset=useRef(serverRun?Date.parse(simulation.serverNow)-Date.now():0);
   const sendingRef = useRef(false);
   const [sending, setSending] = useState(false);
@@ -181,19 +187,21 @@ const StudentSimulationContent = ({ simulation, student, schoolMode=false, submi
       startedAt,
       finishedAt: new Date().toISOString(),
       finishReason: reason,
+      ...(simulation.contentRevisionToken?{contentRevisionToken:simulation.contentRevisionToken}:{}),
     };
 
     try {
       const response = await submitAttempt(publicId, dataExam);
       if(runStorageKey){try{sessionStorage.removeItem(runStorageKey)}catch{/* no local draft */}}
+      clearRevisionDraft(draftKey);
 
       // Navega somente após o banco confirmar o registro
       navigate(`${basePath}/simulados/${publicId}/${response.attemptId}`, {
-        state: { dataExam },
+        state: { dataExam:{answers,review,startedAt,finishedAt:dataExam.finishedAt,finishReason:reason} },
         replace: true,
       });
     } catch (error) {
-      console.error("Erro completo:", error);
+      console.error("Erro na entrega:",error.response?.status);
       console.error("Status HTTP:", error.response?.status);
       console.error("Resposta do backend:", error.response?.data);
 

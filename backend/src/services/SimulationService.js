@@ -55,11 +55,12 @@ async function findPersonalCatalogPage(database=db,student,query={}) {
  const items=rows.map(({_count,ownerInstitutionId,...row})=>{const access=simulationAttemptAccess({plan,quota,count:_count.attempts,simulation:{...row,ownerInstitutionId},entitlement:{allowed:true,institutionId:null}});return {...row,catalogSubject:catalogSubject(row),...access,questionCount:_count.questions,attemptsUsed:_count.attempts,alreadyDone:_count.attempts>0,attemptPlan:plan,monthlyBlocked:access.blockedReason==='FREE_LIMIT'};});
  return {items,total,page,pageSize,counts:{all,available:availableCount,done:doneCount,locked:lockedCount},quota:{...quota,plan}};
 }
+const revision=require("./ContentRevisionService");
 const findSimulationExam=async(publicId,student,database=db,options={})=>{
  const policy=await (options.schoolOnly?schoolOnlyPolicy:options.personalOnly?personalOnlyPolicy:institutionSimulationPolicy)(database,student),scope=scopeFor(policy);
  const metadata=await database.simulation.findFirst({
   where:{publicId,...scope},
-  select:{id:true,publicId:true,title:true,description:true,subject:true,timePerQuestionsSecond:true,totalTimeSeconds:true,requiredPlan:true,ownerInstitutionId:true,...linkageSelect(policy)}
+  select:{id:true,publicId:true,title:true,description:true,subject:true,timePerQuestionsSecond:true,totalTimeSeconds:true,requiredPlan:true,ownerInstitutionId:true,createdByInstitutionMemberId:true,audienceClassId:true,enemYear:true,...linkageSelect(policy)}
  });
  if(!metadata)return null;
  const entitlement=await simulationEntitlement(database,policy,metadata);
@@ -82,6 +83,11 @@ const findSimulationExam=async(publicId,student,database=db,options={})=>{
    }
   }
  });
- return exam?{...info,...exam}:null;
+ if(!exam)return null;
+ const revisionScope={userId:student.id,simulationId:metadata.id,institutionId:entitlement.institutionId??null};
+ const full={...info,...exam};
+ const head=await revision.getHead(database,metadata.id);
+ if(head&&!revision.allowed(metadata))throw Object.assign(Error("Revisão não autorizada."),{status:403,statusCode:403});
+ return head?revision.examFor(database,full,revisionScope,{token:options.contentRevisionToken,metadata}):full;
 };
 module.exports={findPersonalCatalogPage,findSimulationCatalog,findSimulationExam,scopeFor,linkageSelect};

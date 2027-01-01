@@ -145,6 +145,9 @@ async function canReadMedia(db,actor,meta,simulationId){
  }
  if(actor.scope!=="student"||typeof simulationId!=="string"||!simulationId||simulationId.length>120)return false;
  const sim=await db.simulation.findFirst({where:{OR:[{id:simulationId},{publicId:simulationId}]},select:{id:true,publicId:true,ownerInstitutionId:true,references:true,questions:{select:{imageUrl:true,alternatives:{select:{imageUrl:true}}}}}});
+ // Content revisions may reposition existing media only; their invariant preserves the
+ // exact per-question URL set of the frozen canonical rows. Never grant a new URL
+ // from a revision payload or a token; the existing tenant/entitlement filters remain.
  if(!sim||(sim.ownerInstitutionId||null)!==meta.tenantId||!simulationImageUrls(sim).includes(url))return false;
  // A student's own accessible result stays readable even when the institution
  // unlinks them or the exam is unpublished; no other person's result grants access.

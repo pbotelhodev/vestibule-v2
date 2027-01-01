@@ -14,8 +14,8 @@ export const getSimulations = async () => {
    CONSULTAR SIMULADO
 ====================================================== */
 
-export const getSimulationExam = async (publicId) => {
-  const response = await api.get(`/simulations/${publicId}`);
+export const getSimulationExam = async (publicId,headers={}) => {
+  const response = await api.get(`/simulations/${publicId}`,{headers});
 
   return response.data;
 };

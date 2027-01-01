@@ -9,6 +9,7 @@ import CardSkeleton from "../../../components/ui/CardSkeleton";
 import SimulationStateCard from "../../../components/student/simulations/SimulationStateCard";
 
 /* Import Service */
+import {revisionDraftKey,revisionHeaders,clearRevisionDraft} from "../../../services/simulations/contentRevisionDraft";
 import { getSimulationExam, getAttemptOverview } from "../../../services/simulations/serviceSimulations";
 
 const StudentSimulationExam = () => {
@@ -34,7 +35,7 @@ const StudentSimulationExam = () => {
     setLoadError(null);
     const loadSimulationExam = async (publicId) => {
       try {
-        const data = await getSimulationExam(publicId);
+        const data = await getSimulationExam(publicId,revisionHeaders(revisionDraftKey(student?.id,publicId)));
         const overview = await getAttemptOverview();
         const reason=data?.attemptAccess?.blockedReason??overview.perSimulation?.[publicId]?.blockedReason;
         const institution=data?.institutional===true;
@@ -45,15 +46,15 @@ const StudentSimulationExam = () => {
         setSimulation(data);
       } catch (error) {
         setSimulation(null);
-        setLoadError(error.response?.status === 404 ? "not-found" : "load");
-        console.error("Erro ao buscar o simulado", error);
+        setLoadError(error.response?.status === 404 ? "not-found" : error.response?.status===409?"revision":"load");
+        console.error("Erro ao buscar o simulado",error.response?.status);
       } finally {
         setLoading(false);
       }
     };
 
     loadSimulationExam(simulationId);
-  }, [simulationId, student?.planActive, retry]);
+  }, [simulationId, student?.id, student?.planActive, retry]);
 
   if (loading) {
     return <CardSkeleton layout="exam" />;
@@ -87,13 +88,14 @@ const StudentSimulationExam = () => {
     const notFound = loadError === "not-found" || !loadError;
     return (
       <SimulationStateCard icon={notFound ? FileSearch : RotateCcw} eyebrow={notFound ? "Simulado indisponível" : "Falha ao carregar"} title={notFound ? "Simulado não encontrado" : "Não foi possível carregar o simulado"} description={notFound ? "Este simulado não está disponível. Volte ao catálogo para encontrar outra prova." : "Não conseguimos buscar a prova agora. Tente novamente em instantes."}>
+        {loadError==="revision"&&<button type="button" className="rounded-lg border px-4 py-2 text-sm" onClick={()=>{if(window.confirm("Descartar o rascunho da edição anterior e abrir uma nova prova?")){clearRevisionDraft(revisionDraftKey(student?.id,simulationId));setRetry(value=>value+1);}}}>Descartar rascunho e atualizar</button>}
         {!notFound && <button onClick={() => setRetry(value => value + 1)} type="button" className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-violet-600 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-700"><RotateCcw className="size-4" /> Tentar novamente</button>}
       </SimulationStateCard>
     );
   }
 
   return (
-    <StudentSimulationExamContent simulation={simulation} student={{ ...student, planActive: plan ?? student?.planActive }} />
+    <StudentSimulationExamContent key={student?.id+":"+simulation.publicId+":"+(simulation.contentRevisionId||"legacy")} simulation={simulation} student={{ ...student, planActive: plan ?? student?.planActive }} />
   );
 };
 

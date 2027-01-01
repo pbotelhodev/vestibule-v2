@@ -141,6 +141,8 @@ model StudentSession {
 }
 
 model Simulation {
+  contentRevisions SimulationContentRevision[]
+  contentHead SimulationContentHead?
   id                     String   @id @default(uuid())
   publicId               String   @unique 
   title                  String
@@ -219,6 +221,8 @@ model Alternative {
 }
 
 model Attempt {
+  contentRevisionId String?
+  contentRevision SimulationContentRevision? @relation(fields:[contentRevisionId,simulationId], references:[id,simulationId], onDelete:Restrict)
   id             String   @id @default(uuid())
   studentId      String
   simulationId   String
@@ -1148,4 +1152,32 @@ model InstitutionGoogleLoginGrant {
   member InstitutionTeamMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
   @@index([memberId])
   @@index([expiresAt])
+}
+
+model SimulationContentRevision {
+  id String @id @default(uuid())
+  simulationId String
+  simulation Simulation @relation(fields:[simulationId], references:[id], onDelete:Restrict)
+  versionNumber Int
+  contentHash String
+  payload Json
+  evidence Json
+  createdAt DateTime @default(now())
+  reviewedBy String
+  activeHeads SimulationContentHead[] @relation("ContentActive")
+  baselineHeads SimulationContentHead[] @relation("ContentBaseline")
+  attempts Attempt[]
+  @@unique([simulationId,versionNumber])
+  @@unique([simulationId,contentHash])
+  @@unique([id,simulationId])
+}
+model SimulationContentHead {
+  simulationId String @id
+  simulation Simulation @relation(fields:[simulationId],references:[id],onDelete:Restrict)
+  activeRevisionId String
+  activeRevision SimulationContentRevision @relation("ContentActive",fields:[activeRevisionId,simulationId],references:[id,simulationId],onDelete:Restrict)
+  baselineRevisionId String
+  baselineRevision SimulationContentRevision @relation("ContentBaseline",fields:[baselineRevisionId,simulationId],references:[id,simulationId],onDelete:Restrict)
+  requireToken Boolean @default(false)
+  updatedAt DateTime @updatedAt
 }

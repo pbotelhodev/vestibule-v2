@@ -102,13 +102,13 @@ async function overview(db,student,tenantCode){
  const history=attempts.slice(0,30).map(historyEntry);
  return {...visible,summary:summarize(attempts),subjects:ctx.modules.includes("relatorios")?subjectsPerformance(attempts):[],history,catalog};
 }
-async function schoolExam(db,student,tenantCode,publicId,{start=false}={}){
+async function schoolExam(db,student,tenantCode,publicId,{start=false,contentRevisionToken=null}={}){
  const ctx=await schoolContext(db,student,tenantCode);
  if(ctx.status!=="APPROVED"||!ctx.contractActive||ctx.source==="NONE")throw fail("A avaliação institucional está indisponível.");
  // All institutional starts and simulation edits use the same row lock.
  return db.$transaction(async tx=>{
   await tx.$queryRaw`SELECT "id" FROM "Simulation" WHERE "publicId" = ${publicId} AND ("ownerInstitutionId" IS NULL OR "ownerInstitutionId" = ${ctx.school.id}) FOR UPDATE`;
-  const exam=await findSimulationExam(publicId,student,tx,{schoolOnly:true});
+  const exam=await findSimulationExam(publicId,student,tx,{schoolOnly:true,contentRevisionToken});
   if(!exam?.institutional)throw fail("Simulado não encontrado nesta instituição.",404);
   const row=await tx.simulation.findUnique({where:{publicId},select:{id:true,ownerInstitutionId:true,opensAt:true,closesAt:true,audienceClassId:true,totalTimeSeconds:true,timePerQuestionsSecond:true,_count:{select:{questions:true}}}});
   const now=new Date(),run=await runFor(tx,row,student.id,ctx.school.id);

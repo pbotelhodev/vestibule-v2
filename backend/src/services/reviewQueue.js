@@ -1,3 +1,4 @@
+const {readRevision}=require("./ContentRevisionService");
 const { effectivePlan } = require("./subscriptionPeriod");
 const { normalizePlan } = require("./attemptQuota");
 
@@ -21,16 +22,18 @@ const listReviewQueue = async (db, user, query = {}) => {
     orderBy: [{ attempt: { finishedAt: "desc" } }, { question: { order: "asc" } }, { id: "asc" }],
     select: {
       id: true,
-      attempt: { select: { id: true, finishedAt: true, simulation: { select: { publicId: true, title: true } } } },
+      attempt: { select: { id: true, finishedAt: true, simulationId:true,contentRevisionId:true,contentRevision:true,simulation: { select: { publicId: true, title: true } } } },
       question: { select: { id: true, order: true, subject: true, topic: true, statement: true } },
     },
   });
-  const questions=answers.map(({id, attempt, question}) => ({
+  const questions=answers.map(({id, attempt, question}) => {
+    if(attempt.contentRevisionId){const q=readRevision(attempt.contentRevision,attempt.simulationId).questions.find(q=>q.id===question.id);if(!q)throw err("Revisão indisponível.",409);question=q;}
+    return {
     id, attemptId: attempt.id, finishedAt: attempt.finishedAt,
     simulationId: attempt.simulation.publicId, simulationTitle: attempt.simulation.title,
     questionId: question.id, order: question.order, subject: question.subject, topic: question.topic,
-    excerpt: question.statement.slice(0, 480),
-  }));
+    excerpt: (question.statement||question.statementAfterImage||"").slice(0, 480),
+  };});
   return query.pageSize!=null?{questions,total:await db.attemptAnswer.count({where:pendingWhere(user)}),page,pageSize}:questions;
 };
 
