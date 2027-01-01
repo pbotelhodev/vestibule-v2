@@ -50,7 +50,7 @@ export default function StudentAdvertising({stretch = false}) {
             <div className="relative flex flex-col items-start gap-1.5 @sm:gap-3">
               <span className="text-[10px] font-semibold tracking-wide text-indigo-200 sm:text-xs">Vestibule Pro</span>
               <h2 className="max-w-[80%] text-base font-bold leading-tight tracking-tight @xs:text-xl @md:text-2xl">Mais simulados.<br />Mais preparação.</h2>
-              <p className="text-xs text-indigo-100 @md:text-sm">Simulados à vontade · {planPrice("pro")}/mês</p>
+              <p className="text-xs text-indigo-100 @md:text-sm">Simulados distintos ilimitados · {planPrice("pro")}/mês</p>
               <span className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-indigo-950">Conhecer o Pro <ArrowRight className="size-3.5" /></span>
             </div>
           </Link>
