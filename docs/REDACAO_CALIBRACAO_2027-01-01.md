@@ -1,0 +1,14 @@
+# Calibração da correção de redação — 01/01/2027
+
+Referência pedagógica: [INEP, A Redação do Enem 2026 — Cartilha do(a) participante](https://www.gov.br/inep/pt-br/centrais-de-conteudo/acervo-linha-editorial/publicacoes-institucionais/avaliacoes-e-exames-da-educacao-basica/a-redacao-do-enem-2026-cartilha-do-a-participante). A correção Vestibule é uma estimativa pedagógica, não uma nota oficial homologada. Não houve nova chamada ao provedor nesta revisão; os testes usaram respostas simuladas e trechos autorais sintéticos.
+
+## Ajustes
+- C1: verificar núcleo do sujeito e oração completa antes de propor correção. Em “o número de pessoas idosas aumenta”, o núcleo é singular; a mudança para “aumentam” é indevida. O filtro local é deliberadamente estreito, não um analisador gramatical geral: protege construções quantificadoras singulares inequívocas, conserva erros reais e não eleva automaticamente a nota. Uma transcrição incerta como “problema de saide” não deve ser convertida em “saída” sem evidência contextual. Exemplos indevidos são removidos também do parecer e próximos passos.
+- C3: explicitar a cadeia causal que já existe; distinguir profundidade limitada de ausência de relação causal. Exemplo didático: a dificuldade de locomoção reduz a autonomia e o convívio social. Não inventar dados ou fontes.
+- C4: valorizar a função efetiva de conectores de sequência, adição, causa, consequência e conclusão; não contar palavras nem elevar a pontuação por quantidade. Uma avaliação baixa precisa identificar a inadequação ou falha de articulação observável.
+- C5: um meio/modo também pode ser introduzido por um gerúndio instrumental ligado à mesma ação, como “organizar encontros [...] oferecendo oficinas e atividades físicas”. A validação local só recupera construções explícitas e próximas à ação/mesmo agente, sem usar gerúndio de finalidade/efeito ou outra frase como meio. Se houver detalhe “com profissionais preparados”, não repeti-lo como meio. Quando os cinco elementos válidos e articulados forem encontrados, C5 é 200, sujeito aos demais limites de tema e direitos humanos.
+
+## Regressões
+Com a resposta simulada que omitia o meio explícito, C5 passa de 160 para 200, sem alterar C3 ou C4. Em C1, o comentário deixa de sugerir “pessoas idosas aumentam” e “saída”, mas preserva a correção real “todas conseguem”. A mesma construção plural fora de um sujeito quantificador singular continua elegível como erro. Testes verificam que finalidade e duas ações independentes não se tornam meios, e que não há dupla contagem de detalhamento.
+
+As notas C1–C4 continuam estimativas do modelo; o filtro não presume competência humana nem corrige automaticamente notas de redações antigas. Para aferir a eficácia da nova instrução no modelo, repetir a comparação cega com fixtures autorais quando houver autorização e cota disponível. Não reenviar redações reais ou mudar consentimentos.

@@ -408,3 +408,35 @@ test("didactic examples suppress invented statistics outside the text",()=>{
  const result={summary:"Parecer",competencies:Array.from({length:5},()=>({score:200,comment:"Comentário"})),nextSteps:[{title:"Repertório",action:"Confira fontes",example:"Segundo a OMS, 30% dos idosos estão em risco."},{title:"Argumentação",action:"Explique a ligação",example:"A falta de transporte dificulta a convivência."}]};
  const validated=svc.normalizedFeedback(result,"O transporte é necessário.");assert.doesNotMatch(validated.feedback.nextSteps[0].example,/30%|OMS/);assert.match(validated.feedback.nextSteps[0].example,/\[fonte\]/);assert.equal(validated.feedback.nextSteps[1].example,result.nextSteps[1].example);
 });
+
+test("AI C1 rejects false plural correction of singular quantifier, keeps real errors",()=>{
+ const body="O número de pessoas idosas aumenta a cada ano, porém nem todas consegue viver com dignidade. Quem mora sozinho pode possuir algum problema de saide.";
+ const result={summary:"Revise pessoas idosas aumentam.",competencies:[80,120,120,120,160].map(score=>({score,comment:"Modelo"})),languageIssues:[{original:"pessoas idosas aumenta",correction:"pessoas idosas aumentam"},{original:"saide",correction:"saída"},{original:"todas consegue",correction:"todas conseguem"}],nextSteps:[{title:"Concordância",action:"Revise a oração",example:"pessoas idosas aumentam"},{title:"Revisão",action:"Confira o contexto da palavra",example:"Confira o original."}]};
+ const validated=svc.normalizedFeedback(result,body);
+ assert.match(validated.feedback.competencies[0].comment,/todas conseguem/);
+ assert.doesNotMatch(validated.feedback.competencies[0].comment,/idosas aumentam|saída/);
+ assert.doesNotMatch(validated.feedback.summary,/idosas aumentam/);
+ assert.doesNotMatch(validated.feedback.nextSteps[0].example,/idosas aumentam/);
+ // Same phrase can be erroneous when the plural noun actually is the subject.
+ const genuine=svc.normalizedFeedback({...result,summary:"Parecer",languageIssues:[{original:"pessoas idosas aumenta",correction:"pessoas idosas aumentam"}]},"As pessoas idosas aumenta a cada ano.");
+ assert.match(genuine.feedback.competencies[0].comment,/idosas aumentam/);
+});
+
+test("C5 recovers explicit instrumental gerund without double-counting detail or consequence",()=>{
+ const body="Portanto, as prefeituras devem organizar encontros semanais nos centros comunitários, oferecendo oficinas e atividades físicas com profissionais preparados. Com essas ações, será possível melhorar a qualidade de vida.";
+ const result={summary:"Parecer",competencies:[80,120,120,120,160].map(score=>({score,comment:"Modelo"})),interventionEvidence:{agent:"as prefeituras",action:"organizar encontros semanais",means:"",purpose:"melhorar a qualidade de vida",detail:"com profissionais preparados",respectsRights:true,onTopic:true,tangency:false},languageIssues:[]};
+ const validated=svc.normalizedFeedback(result,body);
+ assert.equal(validated.feedback.competencies[4].score,200);
+ assert.match(validated.feedback.competencies[4].comment,/Meio: [“"]oferecendo oficinas e atividades físicas[”"]/);
+ assert.match(validated.feedback.competencies[4].comment,/Detalhamento: [“"]com profissionais preparados[”"]/);
+ assert.equal(validated.feedback.competencies[2].score,120);
+ assert.equal(validated.feedback.competencies[3].score,120);
+ const noMeans="As prefeituras devem organizar encontros semanais, melhorando a qualidade de vida.";
+ const missing=svc.normalizedFeedback({...result,interventionEvidence:{...result.interventionEvidence,detail:"",purpose:"melhorando a qualidade de vida"}},noMeans);
+ assert.equal(missing.feedback.competencies[4].score,120);
+ assert.doesNotMatch(missing.feedback.competencies[4].comment,/Meio: /);
+ const duplicate=svc.normalizedFeedback({...result,interventionEvidence:{...result.interventionEvidence,detail:"oferecendo oficinas e atividades físicas"}},body);
+ assert.equal(duplicate.feedback.competencies[4].score,160);
+ const independent=svc.normalizedFeedback({...result,interventionEvidence:{...result.interventionEvidence,detail:""}}, "As prefeituras devem organizar encontros semanais. A escola, oferecendo oficinas e atividades físicas, pode melhorar a qualidade de vida.");
+ assert.equal(independent.feedback.competencies[4].score,120);
+});
