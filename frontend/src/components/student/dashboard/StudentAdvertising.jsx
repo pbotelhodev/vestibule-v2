@@ -4,7 +4,7 @@ import { ArrowRight } from "lucide-react";
 import { planPrice } from "../../../services/pricing";
 import api from "../../../services/api";
 
-export default function StudentAdvertising() {
+export default function StudentAdvertising({stretch = false}) {
   const [ad, setAd] = useState(null);
   const [failedId, setFailedId] = useState("");
   useEffect(() => {
@@ -24,8 +24,8 @@ export default function StudentAdvertising() {
   const creativeUrl = ad && ad.id !== failedId ? api.defaults.baseURL.replace(/\/$/, "") + "/advertising/media/" + encodeURIComponent(ad.id) : null;
 
   return (
-    <article aria-label="Publicidade" className="min-w-0 self-start">
-      <div className="@container relative aspect-video w-full overflow-hidden rounded-2xl bg-slate-950 shadow-sm ring-1 ring-slate-900/10">
+    <article aria-label="Publicidade" className={`min-w-0 self-start ${stretch ? "xl:flex xl:h-full xl:flex-col xl:self-stretch" : ""}`}>
+      <div className={`@container relative aspect-video w-full overflow-hidden bg-slate-950 ring-1 ring-slate-900/10 ${stretch ? "rounded-xl xl:aspect-auto xl:min-h-[245px] xl:flex-1" : "rounded-2xl shadow-sm"}`}>
         {creativeUrl ? (ad.mediaType.startsWith("video/") ? (
           <video
             key={ad.id}

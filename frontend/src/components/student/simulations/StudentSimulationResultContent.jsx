@@ -405,7 +405,7 @@ const StudentSimulationResultContent = ({
             FOCO DE REVISÃO — PREMIUM
         ====================================================== */}
 
-        {plan === "free" ? <StudentAdvertising /> : (
+        {plan === "free" ? <StudentAdvertising stretch /> : (
         <aside
           className={`flex min-w-0 flex-col rounded-xl border p-4 sm:p-5 ${
             isPremium ? "border-teal-100 bg-white" : "border-slate-200 bg-white"
