@@ -43,7 +43,15 @@ async function aiEntitled(db,identity,tenant,school){
  if(!school)return true;
  try{await studentScope(db,identity,tenant,school,true);return true;}catch(e){if(e.status===403)return false;throw e;}
 }
-async function aiStatus(db,identity,tenant,school){
+const exactPilotIds=key=>new Set(String(process.env[key]||"").split(",").map(x=>x.trim()).filter(x=>/^[A-Za-z0-9_-]{1,128}$/.test(x)));
+function pilotCloud(identity,tenant,school,essayId){
+ // Pilot never enables public availability; both exact account and reviewed synthetic essay must be approved.
+ if(aiReady()||process.env.ESSAY_AI_PILOT_ENABLED!=="true"||process.env.ESSAY_AI_PILOT_VALIDATED!=="true"||tenant||school||!exactPilotIds("ESSAY_AI_PILOT_STUDENT_IDS").has(identity?.id)||!exactPilotIds("ESSAY_AI_PILOT_ESSAY_IDS").has(essayId))return null;
+ return cloud.config({validationProbe:true});
+}
+async function aiStatus(db,identity,tenant,school,essayId=null){
+ const pilot=pilotCloud(identity,tenant,school,essayId);
+ if(pilot)return {aiConfigured:true,aiAvailable:cloud.quotaAvailable(pilot),aiProvider:"cloudflare",aiFallbackLocal:false,aiPilot:true};
  const configured=aiReady();
  if(!configured)return {aiConfigured:false,aiAvailable:false,aiProvider:null,aiFallbackLocal:false};
  const entitled=await aiEntitled(db,identity,tenant,school);
@@ -109,7 +117,7 @@ async function read(db,identity,tenant,school,id){
  const scope=await studentScope(db,identity,tenant,school);const item=await db.essaySubmission.findFirst({where:{...scope,id,archivedAt:null}});
  if(!item)throw fail("Redação não encontrada.",404);
  const today=await currentDaily(db,scope,dayKey());
- return {item:publicEssay(item),theme:themeFor(item.themeId),isToday:today.item?.id===item.id,criteria,...await aiStatus(db,identity,tenant,school)};
+ return {item:publicEssay(item),theme:themeFor(item.themeId),isToday:today.item?.id===item.id,criteria,...await aiStatus(db,identity,tenant,school,item.id)};
 }
 async function save(db,identity,tenant,school,input){
  const {clientKey,themeId,body,submit=false}=input||{};
@@ -152,8 +160,9 @@ async function provider(item){
 async function correctAI(db,identity,tenant,school,id,input,run=provider){
  const scope=await studentScope(db,identity,tenant,school,school);
  if(input?.consent!==true)throw fail("É necessário autorizar o processamento do texto para correção.");
- if(cloud.config()&&input?.cloudConsent!==true)throw fail("É necessário autorizar o envio do texto à Cloudflare para correção pedagógica.");
- if(!aiReady()||run===provider&&!await providerAvailable())throw fail("A correção automática ainda não está disponível.",503);
+ const pilot=pilotCloud(identity,tenant,school,id);
+ if((cloud.config()||pilot)&&input?.cloudConsent!==true)throw fail("É necessário autorizar o envio do texto à Cloudflare para correção pedagógica.");
+ if(pilot?run===provider&&!cloud.quotaAvailable(pilot):!aiReady()||run===provider&&!await providerAvailable())throw fail("A correção automática ainda não está disponível.",503);
  const item=await db.essaySubmission.findFirst({where:{...scope,id,archivedAt:null}});
  if(!item)throw fail("Redação não encontrada.",404);
  if(item.status==="REVIEWED")return {item:publicEssay(item)};
@@ -165,7 +174,7 @@ async function correctAI(db,identity,tenant,school,id,input,run=provider){
  const claim=await db.essaySubmission.updateMany({where:{...scope,id,archivedAt:null,OR:[{status:"PENDING"},{status:"REVIEWING",updatedAt:{lt:new Date(Date.now()-120000)}}]},data:{status:"REVIEWING"}});
  if(!claim.count)throw fail("A correção já está em andamento.",409);
  try{
-  const result=await run(item);
+  const result=pilot&&run===provider?normalizedFeedback(await cloud.run(pilot,messagesFor(item),feedbackFormat)):await run(item);
   await db.essaySubmission.updateMany({where:{...scope,id,status:"REVIEWING",archivedAt:null},data:{...result,status:"REVIEWED",reviewSource:"AI",reviewedAt:new Date()}});
  }catch(e){await db.essaySubmission.updateMany({where:{...scope,id,status:"REVIEWING",archivedAt:null},data:{status:"PENDING"}});throw fail("Não foi possível corrigir agora. A redação permanece na fila.",503);}
  return read(db,identity,tenant,school,id);
@@ -188,4 +197,4 @@ async function reviewManual(db,actor,id,input){
   return {item:publicEssay(await tx.essaySubmission.findUnique({where:{id}}))};
  },{isolationLevel:"Serializable"});
 }
-module.exports={dayKey,dailyKey,currentDaily,MAX_DAILY_ATTEMPTS,selectTheme,localAI,localAvailable,providerAvailable,providerDisclosure,provider,list,read,save,correctAI,reviewList,reviewRead,reviewManual,normalizedFeedback,studentScope,aiReady,themes,criteria};
+module.exports={dayKey,dailyKey,currentDaily,MAX_DAILY_ATTEMPTS,selectTheme,localAI,localAvailable,providerAvailable,providerDisclosure,pilotCloud,provider,list,read,save,correctAI,reviewList,reviewRead,reviewManual,normalizedFeedback,studentScope,aiReady,themes,criteria};

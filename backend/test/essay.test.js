@@ -300,3 +300,34 @@ test("ineligible account receives plan rejection before AI configuration or cons
  const db=fake({...profile,planActive:"PRO"});
  await assert.rejects(()=>svc.correctAI(db,profile,null,false,"unknown",{}),{status:403});
 });
+
+test("isolated AI pilot only permits exact personal student and synthetic attempt, independent from public features",async()=>{
+ const cf=require("../src/services/EssayCloudflareProvider"),old={...process.env},config=cf.config,quota=cf.quotaAvailable,invoke=cf.run;
+ let calls=0,available=true;
+ try{
+  Object.assign(process.env,{ESSAY_AI_ENABLED:"false",ESSAY_AI_PILOT_ENABLED:"true",ESSAY_AI_PILOT_VALIDATED:"true",ESSAY_AI_PILOT_STUDENT_IDS:"p",ESSAY_AI_PILOT_ESSAY_IDS:"row"});
+  cf.config=({validationProbe}={})=>validationProbe?{cap:8000,token:"synthetic"}:null;
+  cf.quotaAvailable=()=>available;
+  cf.run=async(c,messages)=>{calls++;assert.equal(c.token,"synthetic");assert.equal(JSON.parse(messages[1].content).essay,"Texto original de teste.");return {summary:"Parecer fictício",competencies:[120,120,120,120,120].map(score=>({score,comment:"Teste"}))};};
+  const db=fake(),input=await todayInput(db);await svc.save(db,profile,null,false,{...input,submit:true});
+  assert.equal(svc.aiReady(),false);assert.equal((await svc.list(db,profile,null,false,{})).aiAvailable,false);
+  assert.equal((await svc.read(db,profile,null,false,"row")).aiPilot,true);
+  assert.equal(svc.pilotCloud({id:"other"},null,false,"row"),null);
+  assert.equal(svc.pilotCloud(profile,null,false,"row2"),null);
+  assert.equal(svc.pilotCloud(profile,"school",false,"row"),null);
+  assert.equal(svc.pilotCloud(profile,null,true,"row"),null);
+  await assert.rejects(()=>svc.correctAI(db,profile,null,false,"row",{consent:true}),{status:400});
+  await assert.rejects(()=>svc.correctAI(db,profile,null,false,"row",{cloudConsent:true}),{status:400});
+  const consent={consent:true,cloudConsent:true};
+  await assert.rejects(()=>svc.correctAI(db,profile,null,false,"row2",consent),{status:503});
+  await assert.rejects(()=>svc.correctAI(db,{id:"other"},null,false,"row",consent),{status:503});
+  process.env.ESSAY_AI_PILOT_VALIDATED="false";await assert.rejects(()=>svc.correctAI(db,profile,null,false,"row",consent),{status:503});process.env.ESSAY_AI_PILOT_VALIDATED="true";
+  available=false;await assert.rejects(()=>svc.correctAI(db,profile,null,false,"row",consent),{status:503});available=true;
+  assert.equal(calls,0);assert.equal(db.rows[0].status,"PENDING");
+  const reviewed=await svc.correctAI(db,profile,null,false,"row",consent);assert.equal(reviewed.item.status,"REVIEWED");assert.equal(reviewed.item.score,600);assert.equal(calls,1);assert.equal(svc.aiReady(),false);
+ }finally{
+  cf.config=config;cf.quotaAvailable=quota;cf.run=invoke;
+  for(const key of Object.keys(process.env)){if(!(key in old))delete process.env[key];}
+  Object.assign(process.env,old);
+ }
+});
