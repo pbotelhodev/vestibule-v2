@@ -1425,13 +1425,9 @@ function InstitutionEditor({ item, lead, staffRole, onSaved, onClose }) {
                   Contrato assinado
                 </h3>
                 <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                  O envio de documentos ainda não está disponível.
+                  Este cadastro não recebe anexos. Na aba Renovações, o contrato e as instruções de pagamento são enviados com a proposta.
                 </p>
               </div>
-              <button type="button" disabled className={secondary}>
-                <FileText className="size-4" />
-                Anexar contrato
-              </button>
             </div>
           </section>
         )}
