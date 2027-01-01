@@ -279,7 +279,7 @@ const StudentSimulationResultContent = ({
           RESULTADO PRINCIPAL
       ====================================================== */}
 
-      <div className={`grid items-stretch gap-4 ${isPro ? "xl:grid-cols-[minmax(0,1fr)_minmax(19rem,0.42fr)]" : "grid-cols-1"} 2xl:gap-5`}>
+      <div className="grid items-stretch gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(19rem,0.42fr)] 2xl:gap-5">
         <main className="flex min-w-0 flex-col justify-center rounded-xl border border-slate-200 bg-white p-3.5">
           <div className="grid items-center gap-4 md:grid-cols-[11rem_minmax(0,1fr)] 2xl:grid-cols-[13rem_minmax(0,1fr)] 2xl:gap-5">
             {/* Aproveitamento */}
@@ -405,7 +405,7 @@ const StudentSimulationResultContent = ({
             FOCO DE REVISÃO — PREMIUM
         ====================================================== */}
 
-        {isPro && (
+        {plan === "free" ? <StudentAdvertising /> : (
         <aside
           className={`flex min-w-0 flex-col rounded-xl border p-4 sm:p-5 ${
             isPremium ? "border-teal-100 bg-white" : "border-slate-200 bg-white"
@@ -861,7 +861,7 @@ const StudentSimulationResultContent = ({
       </section>
       )}
 
-      {plan === "free" && <div className="mx-auto w-full max-w-xl"><StudentAdvertising /></div>}
+
     </section>
   );
 };
