@@ -7,7 +7,7 @@ const teacherSubjects=new Set(["CONTA","PERFIL","SIMULADOS","QUESTOES","DESEMPEN
 export const institutionSupportSubjectsForRole=role=>supportCategories.filter(c=>c.scopes.includes("INSTITUICAO")&&(["ADMIN","MANAGER"].includes(role)||role==="TEACHER"&&teacherSubjects.has(c.id))).map(c=>c.label);
 export const supportCategoryTitle=(id,scope)=>supportCategories.find(c=>c.id===id&&(!scope||c.scopes.includes(scope)))?.label||"";
 export const supportGuidance=subject=>({
-  "Redação e revisão":"Informe o tema, a data, o código da redação (se houver) e o problema. Não copie seu texto integral.",
+  "Redação e revisão":"Informe o tema, a data e o que aconteceu. Não é preciso copiar sua redação inteira.",
   "Questões e gabaritos":"Informe o nome/ano da prova e o número da questão. Não cole o conteúdo integral da questão.",
   "Simulados e resultados":"Informe a prova, a data e o comportamento esperado.",
   "Tentativas e exclusões":"Informe a prova e a data; use o pedido específico de exclusão no perfil quando disponível.",

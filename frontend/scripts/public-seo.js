@@ -7,6 +7,7 @@ const meta = (name, value, property = false) => `<meta ${property ? "property" :
 const pageHead = (page) => [
   `<title>${esc(page.title)}</title>`,
   meta("description", page.description),
+  ...(page.path === "/" ? [meta("google-site-verification", "BYptt7NsK5AJ4e38KyjTFFh0qoCaat-aX9d52YfCHZk")] : []),
   meta("robots", "index, follow, max-image-preview:large"),
   `<link rel="canonical" href="${esc(page.url)}" />`,
   meta("og:type","website",true), meta("og:site_name","Vestibule",true), meta("og:locale","pt_BR",true),

@@ -17,6 +17,7 @@ for(const slug of pages) {
   assert.equal(html.match(/rel="canonical"/g)?.length,1);
   assert(html.includes(`href="${page.url}"`));
   assert(html.includes('name="robots" content="index, follow'));
+  assert.equal(html.includes('name="google-site-verification" content="BYptt7NsK5AJ4e38KyjTFFh0qoCaat-aX9d52YfCHZk"'),slug==="/");
   assert(html.includes('property="og:image"'));
   assert(html.match(/<h1>.+?<\/h1>/));
   assert(html.includes('id="root"><main'));
