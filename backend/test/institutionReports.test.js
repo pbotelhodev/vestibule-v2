@@ -89,6 +89,32 @@ test("export route returns actual file bytes and denies unauthorized role",async
   // Contract is active both in fixture's controlled time and current runtime.
   const result=await invoke("xlsx");
   assert.equal(result.status,200);assert.equal(result.headers["Cache-Control"],"no-store");assert.match(result.headers["Content-Disposition"],/\.xlsx"/);assert(Buffer.isBuffer(result.body));assert.equal(result.body.readUInt32LE(0),0x04034b50);
-  assert.equal((await invoke("csv")).status,400);
+  const csv=await invoke("csv");assert.equal(csv.status,200);assert.equal(csv.headers["Cache-Control"],"no-store");
+  assert.equal(csv.headers["Content-Type"],"text/csv; charset=utf-8");assert.match(csv.headers["Content-Disposition"],/\.csv"/);
+  assert.ok(Buffer.isBuffer(csv.body));assert.deepEqual([...csv.body.subarray(0,3)],[239,187,191]);
+  assert.match(csv.body.toString("utf8"),/Matemática/);assert.doesNotMatch(csv.body.toString("utf8"),/Física/);
+  assert.equal((await invoke("json")).status,400);
  }finally {delete require.cache[path];}
+});
+test("CSV is UTF-8 BOM, semicolon-delimited, decimal-comma, rectangular and safe against spreadsheet formulas",()=>{
+ const report=makeReport(),row=report.rows[0];
+ const payload=files.csv({...report,rows:[
+  {...row,student:'João; "Nome"\r\nSobrenome',classNames:' =HYPERLINK("evil")',accuracy:33.3},
+  {...row,student:"\t@SUM(A1)",classNames:"＋1+2",accuracy:0},
+  {...row,student:"  -1+2",classNames:"\u200b=1+2",accuracy:null},
+  {...row,student:"normal",classNames:'x";=1+1',accuracy:100},
+ ]});
+ assert.deepEqual([...payload.subarray(0,3)],[239,187,191]);
+ const body=payload.toString("utf8");
+ assert.ok(body.startsWith('\ufeff"Aluno";"Turma(s) atual(is)";"Matéria";"Avaliações";"Questões";"Acertos";"Em branco";"Aproveitamento (%)"\r\n'));
+ assert.ok(body.includes("\"João; \"\"Nome\"\"\r\nSobrenome\";\"' =HYPERLINK(\"\"evil\"\")\""));
+ assert.ok(body.includes("\"'\t@SUM(A1)\";\"'＋1+2\""));
+ assert.ok(body.includes("\"'  -1+2\";\"'​=1+2\""));
+ assert.ok(body.includes('"normal";"x"";=1+1"'));
+ assert.match(body,/;33,3\r\n/);
+ assert.match(body,/;0\r\n/);
+ assert.match(body,/;""\r\n/);
+ assert.match(body,/;100\r\n/);
+ const empty=files.csv({...report,rows:[]}).toString("utf8");
+ assert.equal(empty.split("\r\n").length,2);assert.equal(empty,body.slice(0,body.indexOf("\r\n")+2));
 });

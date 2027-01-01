@@ -4,7 +4,7 @@ import { useInfiniteList } from "../../services/useInfiniteList";
 import InfiniteListFooter from "../../components/ui/InfiniteListFooter";
 import {AttemptRemovalRequests} from "./AttemptManagement";
 import { useEffect, useState } from "react";
-import { Eye, LoaderCircle, Pencil, Plus, RefreshCw, Search, UserCheck, X } from "lucide-react";
+import { Eye, LoaderCircle, Pencil, Plus, RefreshCw, Search, UserCheck, X, LayoutDashboard, Inbox, PenLine, CircleDot, Users, CircleCheck, Globe, ClipboardList, Layers } from "lucide-react";
 import { staffApi as api } from "../../services/staffAuth";
 import RefundTicketForm from "./RefundTicketForm";
 import TicketProtocol from "../../components/ui/TicketProtocol";
@@ -19,6 +19,7 @@ const panel="min-w-0 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-
 const field="min-h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 outline-none transition placeholder:font-normal placeholder:text-slate-400 hover:border-slate-300 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15 disabled:bg-slate-50 disabled:text-slate-500";
 const primary="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#087E76] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#06655f] disabled:cursor-not-allowed disabled:opacity-50";
 const secondary="inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800 disabled:cursor-not-allowed disabled:opacity-40";
+const queueIcons={DASHBOARD:LayoutDashboard,ALL:Layers,ESSAYS:PenLine,OPEN:CircleDot,MINE:UserCheck,OTHERS:Users,RESOLVED:CircleCheck,PUBLIC_CONTACTS:Globe,REQUESTS:ClipboardList};
 const queueViews={
   DASHBOARD:{label:"Visão geral",heading:"Visão geral",description:"Indicadores do atendimento",params:{}},
   ALL:{label:"Todos",heading:"Todos os chamados",description:"Histórico de todas as etapas",params:{}},
@@ -111,11 +112,14 @@ export default function SupportPage({initialQueue="DASHBOARD"}={}){
   return <>
     <header className="mb-4 flex flex-wrap items-end justify-between gap-4"><div><h1 className="text-[clamp(1.65rem,3vw,2.25rem)] font-semibold leading-tight tracking-[-.04em] text-[#17332f]">Chamados</h1><p className="mt-2 text-sm leading-relaxed text-slate-500">Registre e acompanhe os atendimentos de estudantes e instituições.</p></div><button type="button" className={primary} onClick={()=>setEditor({create:true,initialTitle:status==="ESSAYS"?"Redação e revisão":""})}><Plus className="size-4"/>Novo chamado</button></header>
     {roleKnown&&!isAdmin&&!inRequests&&status!=="PUBLIC_CONTACTS"&&<div className="mb-5"><SupportAnalytics version={version} isAdmin={false}/></div>}
-    {roleKnown&&<nav aria-label="Etapas dos chamados" className={"mb-4 grid w-full min-w-0 gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm "+(isAdmin?"grid-cols-2 sm:grid-cols-4 min-[1440px]:grid-cols-9":"grid-cols-2 sm:grid-cols-3 min-[1100px]:grid-cols-6")}>{tabs.map(([id,label])=>{
-      const selected=id==="REQUESTS"?inRequests:id===status;
-      const layout="";
-      return <button key={id} type="button" aria-pressed={selected} onClick={()=>selectMainTab(id)} className={"min-h-11 min-w-0 cursor-pointer rounded-xl px-2.5 py-2.5 text-center text-sm font-semibold leading-5 transition "+layout+(selected?"bg-[#087E76] text-white shadow-sm":"text-slate-600 hover:bg-teal-50 hover:text-teal-800")}>{label}</button>;
-    })}</nav>}
+    {roleKnown&&<nav aria-label="Etapas dos chamados" className="mb-4 flex min-w-0 flex-wrap items-center gap-1.5 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm sm:gap-2 sm:p-2.5">
+      <span className="hidden items-center gap-1.5 px-2 text-xs font-semibold uppercase tracking-wide text-slate-400 lg:inline-flex"><Inbox className="size-4"/> Filas</span>
+      {tabs.map(([id,label])=>{
+        const selected=id==="REQUESTS"?inRequests:id===status;
+        const Icon=queueIcons[id];
+        return <button key={id} type="button" aria-pressed={selected} onClick={()=>selectMainTab(id)} className={"inline-flex min-h-10 max-w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-semibold leading-5 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 sm:px-3 sm:text-sm "+(selected?"border-teal-200 bg-[#087E76] text-white shadow-sm":"border-transparent bg-slate-50/90 text-slate-600 hover:border-teal-100 hover:bg-teal-50 hover:text-teal-800")}>{Icon&&<Icon className="size-4 shrink-0" aria-hidden="true"/>}<span>{label}</span></button>;
+      })}
+    </nav>}
     {inRequests&&<section className="mb-4 min-w-0 rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-sm sm:px-6">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-4">
         <div className="min-w-0 flex-1"><h2 className="text-lg font-semibold tracking-tight text-[#17332f]">Central de solicitações</h2><p className="mt-1 text-xs leading-relaxed text-slate-500">{isAdmin?"Analise pedidos que exigem uma decisão administrativa.":"Analise pedidos de exclusão de tentativas e encaminhe para aprovação."}</p></div>

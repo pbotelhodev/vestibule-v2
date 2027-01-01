@@ -9,10 +9,10 @@ const handle=fn=>async(req,res,next)=>{res.set("Cache-Control","no-store");try{a
 router.get("/options",roles,handle(async(req,res)=>res.json(await service.options(require("../db/prisma"),req.member,req.query))));
 router.get("/preview",roles,throttle,handle(async(req,res)=>{const result=await service.report(require("../db/prisma"),req.member,req.query);return res.json({...result,rowCount:result.rows.length,rows:result.rows.slice(0,100)});}));
 router.get("/export",roles,throttle,handle(async(req,res)=>{
- const format=req.query.format;if(!["pdf","xlsx"].includes(format))return res.status(400).json({message:"Formato inválido."});
+ const format=req.query.format;if(!["pdf","xlsx","csv"].includes(format))return res.status(400).json({message:"Formato inválido."});
  const report=await service.report(require("../db/prisma"),req.member,req.query);
  const bytes=files[format](report);
- res.set("Content-Type",format==="pdf"?"application/pdf":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+ res.set("Content-Type",format==="pdf"?"application/pdf":format==="csv"?"text/csv; charset=utf-8":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
  res.set("Content-Disposition",'attachment; filename="vestibule-relatorio-'+report.period.start+'-'+report.period.end+'.'+format+'"');
  return res.send(bytes);
 }));

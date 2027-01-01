@@ -57,4 +57,17 @@ function pdf(report){
  const xref=Buffer.byteLength(result,"ascii");result+="xref\n0 "+objects.length+"\n0000000000 65535 f \n"+offsets.slice(1).map(n=>String(n).padStart(10,"0")+" 00000 n \n").join("")+"trailer\n<< /Size "+objects.length+" /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF\n";
  return Buffer.from(result,"ascii");
 }
-module.exports={xlsx,pdf};
+// CSV is a single rectangular data table, including a header for an empty
+// authorized recorte. UTF-8 BOM, semicolon and decimal comma match pt-BR Excel.
+// Quote every text cell; double quotes and CR/LF are preserved by CSV parsing.
+// CSV quoting alone does not neutralize spreadsheet formulas.
+const csvCell=value=>{
+ if(typeof value==="number"&&Number.isFinite(value))return String(value).replace(".",",");
+ let text=String(value??"").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g,"");
+ if(/^[\t\r\n]/.test(text)||/^[\s\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]*[=+\-@＝＋－＠]/u.test(text))text="'"+text;
+ return '"'+text.replace(/"/g,'""')+'"';
+};
+function csv(report){
+ return Buffer.from("\ufeff"+[headers,...report.rows.map(values)].map(row=>row.map(csvCell).join(";")).join("\r\n")+"\r\n","utf8");
+}
+module.exports={xlsx,pdf,csv};
