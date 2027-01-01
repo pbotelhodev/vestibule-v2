@@ -41,6 +41,7 @@ const footerColumns = [
       { label: "Seja um divulgador", href: "/divulgadores" },
       { label: "Contato", href: "/contato" },
       { label: "Anuncie conosco", href: "/anunciar" },
+      { label: "Aprenda a usar", href: "/ajuda/guias" },
       { label: "Ajuda", href: "/ajuda" },
       { label: "Dúvidas frequentes", href: "/#perguntas" },
       { label: "Termos e privacidade", href: "/termos-e-privacidade" },

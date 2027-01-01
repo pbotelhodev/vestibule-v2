@@ -15,6 +15,7 @@ const InstitutionTenantShell=lazy(()=>import("./pages/institution/InstitutionTen
 /* Landing Page */
 import LandingHome from "./pages/landing/LandingHome";
 const publicPage=name=>lazy(()=>import('./pages/landing/PublicPages').then(module=>({default:module[name]})));
+const HelpCenter=lazy(()=>import("./pages/help/HelpCenter"));
 const SupportPage=publicPage('SupportPage'),TermsAndPrivacyPage=publicPage('TermsAndPrivacyPage'),AboutPage=publicPage('AboutPage'),ContactPage=publicPage('ContactPage');
 import ErrorPage from "./pages/landing/ErrorPage";
 const LoginPage=lazy(()=>import("./pages/landing/Login"));
@@ -72,6 +73,7 @@ export default function App() {
     <Route path="/credenciais/recuperar" element={page(ForgetPass)}/>
     <Route path="/credenciais/trocar-email" element={page(EmailChange)}/>
     <Route path="/credenciais/trocar-email-institucional" element={page(InstitutionMemberEmailConfirm)}/>
+    <Route path="/ajuda/guias" element={page(HelpCenter)}/>
     <Route path="/aluno/*" element={page(SchoolStudentPortal)}/>
 
     <Route path="/instituicao/*" element={page(InstitutionPortal)}/>
@@ -99,6 +101,7 @@ export default function App() {
       <Route path="/portal" element={<Navigate to="/student/dashboard" replace />} />
       <Route path="/faq" element={<Navigate to="/#perguntas" replace />} />
       <Route path="/ajuda" element={page(SupportPage)}/>
+      <Route path="/ajuda/guias" element={page(HelpCenter)}/>
       <Route path="/termos-e-privacidade" element={page(TermsAndPrivacyPage)}/>
       <Route path="/sobre" element={page(AboutPage)}/>
       <Route path="/contato" element={page(ContactPage)}/>

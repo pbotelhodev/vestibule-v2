@@ -10,6 +10,7 @@ import {
   BarChart3,
   BookOpenCheck,
   LayoutDashboard,
+  HelpCircle,
   LogOut,
   Menu,
   Notebook,
@@ -101,6 +102,7 @@ const navItems = [
     Icon: UserRound,
     minPlan: 1,
   },
+  {label:"Ajuda",path:"/ajuda/guias",Icon:HelpCircle,minPlan:1},
 ];
 
 const PanelAside = ({ student }) => {

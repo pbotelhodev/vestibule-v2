@@ -25,8 +25,8 @@ const navItems = [
     path: "#planos",
   },
   {
-    label: "FAQs",
-    path: "#perguntas",
+    label: "Ajuda",
+    path: "/ajuda/guias",
   },
   {
     label: "Instituições",
