@@ -11,7 +11,8 @@ import InstitutionContractModules from "./InstitutionContractModules";
 import MediaImage from "../../components/ui/MediaImage";
 import { InstitutionRemovalAction, InstitutionRemovalRequests, InstitutionTrash } from "./InstitutionRemoval";
 import { StudentRemovalAction, StudentRemovalRequests, StudentTrash } from "./StudentRemoval";
-import ContractValuePreview from "./ContractValuePreview";
+import ContractPricingFields from "./ContractPricingFields";
+import {pricingForm,pricingPayload} from "../../services/institutionPricing";
 import EmailChangeButton from "../../components/ui/EmailChangeButton";
 import { accountStatusReasons } from "../../services/accountStatusReasons";
 import { createElement, useEffect, useState, useRef } from "react";
@@ -1130,19 +1131,6 @@ function UsersView({ staffRole }) {
     </>
   );
 }
-function parseInstitutionPrice(value) {
-  const raw = clean(value).replace(/^R\$\s*/i, "");
-  if (!raw) return null;
-  const normalized = /^\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?$/.test(raw)
-    ? raw.replace(/\./g, "").replace(",", ".")
-    : raw.replace(",", ".");
-  if (!/^\d+(?:\.\d{1,2})?$/.test(normalized)) return NaN;
-  const [integer, decimal = ""] = normalized.split(".");
-  const cents = Number(integer) * 100 + Number(decimal.padEnd(2, "0"));
-  return Number.isSafeInteger(cents) && cents >= 0 && cents <= 100000000
-    ? cents
-    : NaN;
-}
 function InstitutionEditor({ item, lead, staffRole, onSaved, onClose }) {
   const create = !item;
   const leadRole=String(lead?.role||"").normalize("NFD").replace(/\p{Diacritic}/gu,"").toLowerCase();
@@ -1154,7 +1142,7 @@ function InstitutionEditor({ item, lead, staffRole, onSaved, onClose }) {
     [email, setEmail] = useState(item?.email || lead?.institutionEmail || (!nonDirector?lead?.email:"") || ""),
     [code, setCode] = useState(item?.institutionCode || ""),
     [status, setStatus] = useState(item?.status || "ACTIVE"),
-    [priceText, setPriceText] = useState(Number.isSafeInteger(originalMonthly)?(originalMonthly/100).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2}):""),
+    [pricing,setPricing]=useState(()=>pricingForm({pricePerStudentCents:originalMonthly})),
     [billingCycle,setBillingCycle]=useState(lead?.billingCycle||"monthly"),
     [seatLimit,setSeatLimit]=useState(lead?.studentCount!=null?String(lead.studentCount):""),
     [moduleIds,setModuleIds]=useState(lead?.moduleIds||[]),
@@ -1173,14 +1161,13 @@ function InstitutionEditor({ item, lead, staffRole, onSaved, onClose }) {
     if (busy) return;
     setError("");
     if(canGrantTrial&&!Number.isInteger(trialDays)){setError("Informe um período de teste de 1 a 365 dias ou selecione Sem teste.");return;}
-    const price = create ? parseInstitutionPrice(priceText) : null;
+
     const seats = create && seatLimit!=="" ? Number(seatLimit) : null;
     if(seats!==null&&(!Number.isSafeInteger(seats)||seats<1||seats>100000)){setError("Informe uma quantidade de alunos entre 1 e 100.000.");return;}
-    if(lead&&(price===null||seats===null)){setError("Informe o valor mensal e a previsão de alunos.");return;}
-    if (Number.isNaN(price)) {
-      setError("Informe um valor válido, de R$ 0,00 até R$ 1.000.000,00.");
-      return;
-    }
+    if(lead&&seats===null){setError("Informe a previsão de alunos.");return;}
+    const parsed=create?pricingPayload(pricing,billingCycle,{required:Boolean(lead),seatLimit:seats}):{payload:{}};
+    if(parsed.error){setError(parsed.error);return;}
+    const hasPrice=parsed.payload.pricePerStudentCents!=null||parsed.payload.fixedAnnualCents!=null;
     if (create && cnpj && digitsOnly(cnpj).length !== 14) {
       setError("Informe o CNPJ completo, com 14 dígitos.");
       return;
@@ -1203,10 +1190,10 @@ function InstitutionEditor({ item, lead, staffRole, onSaved, onClose }) {
         name: clean(name),
         email: clean(email),
         ...(!create||clean(code)?{institutionCode:clean(code)}:{}),
-        ...(create && price !== null ? { pricePerStudentCents: price } : {}),
+        ...(create?parsed.payload:{}),
         ...(create?{moduleIds}:{}),
         ...(canGrantTrial&&trialDays>0?{trialDurationDays:trialDays}:{}),
-        ...(create&&(price!==null||seats!==null||billingCycle==="annual")?{billingCycle,...(seats!==null?{seatLimit:seats}:{})}:{}),
+        ...(create&&(hasPrice||seats!==null||billingCycle==="annual")?{billingCycle,...(seats!==null?{seatLimit:seats}:{})}:{}),
         ...(create
           ? {
               ...(cnpj ? { cnpj: digitsOnly(cnpj) } : {}),
@@ -1374,36 +1361,8 @@ function InstitutionEditor({ item, lead, staffRole, onSaved, onClose }) {
             <>
             <Label label="Tipo de contrato"><select className={field} value={billingCycle} onChange={e=>setBillingCycle(e.target.value)}><option value="monthly">Mensal</option><option value="annual">Anual</option></select></Label>
             <Label label="Previsão de alunos (sem limite)"><input className={field} type="number" min="1" max="100000" step="1" value={seatLimit} onChange={e=>setSeatLimit(e.target.value)} placeholder="100"/></Label>
-            <Label label="Valor mensal contratado por aluno (R$)" span>
-              <div className="relative">
-                <span className="pointer-events-none absolute left-3.5 top-3.5 text-sm font-semibold text-slate-500">
-                  R$
-                </span>
-                <input
-                  className={field + " pl-10"}
-                  inputMode="decimal"
-                  value={priceText}
-                  onChange={(e) => setPriceText(e.target.value)}
-                  onBlur={() => {
-                    const cents = parseInstitutionPrice(priceText);
-                    if (cents !== null && Number.isFinite(cents))
-                      setPriceText(
-                        (cents / 100).toLocaleString("pt-BR", {
-                          minimumFractionDigits: 2,
-                          maximumFractionDigits: 2,
-                        }),
-                      );
-                  }}
-                  placeholder="0,00"
-                  maxLength={24}
-                />
-              </div>
-              <span className="mt-1.5 block text-xs font-normal leading-relaxed text-slate-500">
-                Informe o valor mensal já negociado por aluno. O contrato anual soma 12 meses.
-              </span>
-            </Label>
+            <ContractPricingFields value={pricing} onChange={setPricing} billingCycle={billingCycle} seatLimit={seatLimit===""?null:Number(seatLimit)} disabled={busy} required={Boolean(lead)} legacyLead={Boolean(lead)}/>
             <InstitutionContractModules value={moduleIds} onChange={setModuleIds} disabled={busy}/>
-            <ContractValuePreview monthlyCents={parseInstitutionPrice(priceText)} billingCycle={billingCycle} seatLimit={seatLimit===""?null:Number(seatLimit)}/>
             </>
           )}
           {!create && (

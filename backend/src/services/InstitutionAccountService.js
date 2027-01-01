@@ -4,9 +4,9 @@ const {profilePatch,updateProfile}=require("./StaffInstitutionService");
 const {hasStaffRole}=require("./staffRoles");
 const {normalizeInstitutionSlug}=require("./institutionSlug");
 const {updateInstitution}=require("./StaffManagementService");
-const ACTION="CONTRACT_ADDENDUM";
+const {PRICING_FIELDS,pricingShape,normalizePricingPatch}=require("./institutionPricing"); const ACTION="CONTRACT_ADDENDUM";
 const contacts=["responsibleName","phone","city"];
-const terms=["seatLimit","moduleIds","billingCycle","pricePerStudentCents","planStatus","planStartsAt","planEndsAt"];
+const terms=[...PRICING_FIELDS,"seatLimit","moduleIds","billingCycle","pricePerStudentCents","planStatus","planStartsAt","planEndsAt"];
 const selectProfile={institutionId:true,cnpj:true,...Object.fromEntries([...contacts,...terms,"updatedAt"].map(k=>[k,true]))};
 const selectTerms=Object.fromEntries(terms.map(k=>[k,true]));
 const selectRequest={id:true,status:true,payload:true,before:true,result:true,reason:true,createdAt:true,reviewedAt:true};
@@ -108,16 +108,19 @@ async function requestAddendum(db,actor,input){
 }
 async function applyAddendum(tx,row,staff,input){
  if(staff?.active!==true||staff.removedAt||!hasStaffRole(staff,"ADMIN"))throw fail("Apenas o administrador do Vestibule pode aprovar aditivos.",403);
- const body=pick(input,["confirmContract","pricePerStudentCents"],{requireFields:true});
- if(body.confirmContract!==true||!Number.isSafeInteger(body.pricePerStudentCents)||body.pricePerStudentCents<0||body.pricePerStudentCents>100000000)throw fail("Confirme as condições do aditivo e informe o valor mensal por aluno negociado.");
+ const body=pick(input,["confirmContract","pricePerStudentCents",...PRICING_FIELDS],{requireFields:true});
+ const pricingPatch=normalizePricingPatch(body);
+ const hasRate=Object.hasOwn(body,"pricePerStudentCents")&&body.pricePerStudentCents!==null;
+ const hasFixed=Number.isSafeInteger(pricingPatch.fixedAnnualCents);
+ if(body.confirmContract!==true||!hasRate&&!hasFixed||hasRate&&(!Number.isSafeInteger(body.pricePerStudentCents)||body.pricePerStudentCents<0||body.pricePerStudentCents>100000000))throw fail("Confirme as condições do aditivo e informe o preço negociado.");
  const id=row.institutionId;
  // Resolve the original requester from the database again, not from an untrusted body.
  const ctx=await contextFor(tx,row.requestedBy,id);
  if(!manager(ctx))throw fail("O solicitante não possui acesso ativo de gestor. Rejeite e solicite novo envio.",409);
  const profile=await tx.institutionProfile.findUnique({where:{institutionId:id},select:selectTerms});
- if(!profile||!row.before?.profile||JSON.stringify(terms.filter(k=>k!=="seatLimit").map(k=>serialize(profile[k])))!==JSON.stringify(terms.filter(k=>k!=="seatLimit").map(k=>row.before.profile[k])))throw fail("O contrato mudou desde o envio. Rejeite e solicite um novo aditivo.",409);
+ if(!profile||!row.before?.profile||JSON.stringify(terms.filter(k=>k!=="seatLimit").map(k=>serialize(({...profile,...pricingShape(profile)})[k])))!==JSON.stringify(terms.filter(k=>k!=="seatLimit").map(k=>(({...row.before.profile,...pricingShape(row.before.profile)})[k]))))throw fail("O contrato mudou desde o envio. Rejeite e solicite um novo aditivo.",409);
  const payload=validateRequest(row.payload,profile);
  const bound={$transaction:async fn=>fn(tx)};
- return updateProfile(bound,staff,id,{moduleIds:payload.moduleIds,pricePerStudentCents:body.pricePerStudentCents});
+ return updateProfile(bound,staff,id,{moduleIds:payload.moduleIds,...pricingPatch,...(Object.hasOwn(body,"pricePerStudentCents")?{pricePerStudentCents:body.pricePerStudentCents}:{})});
 }
 module.exports={ACTION,getAccount,updateContact,changeCode,listAddenda,requestAddendum,applyAddendum,validateRequest,effectiveModules,normalizeContact,addendumContact};

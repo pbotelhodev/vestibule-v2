@@ -1,3 +1,6 @@
+import ContractPricingFields from "./ContractPricingFields";
+import ContractValuePreview from "./ContractValuePreview";
+import {pricingForm,pricingPayload,pricingDescription,discountDescription} from "../../services/institutionPricing";
 import TrialDurationPicker from "./TrialDurationPicker";
 import {emptyTrialChoice,trialDurationDays} from "./trialDuration";
 import TemporaryPasswordDisclosure from "./TemporaryPasswordDisclosure";
@@ -34,7 +37,7 @@ const tones={PENDING:"border-amber-200 bg-amber-50 text-amber-800",APPROVED:"bor
 const fieldNames={
   name:"Nome",email:"E-mail",institutionCode:"Código institucional",
   cnpj:"CNPJ",city:"Cidade / UF",phone:"Telefone / WhatsApp",responsibleName:"Responsável institucional",
-  pricePerStudentCents:"Valor mensal contratado por aluno",seatLimit:"Previsão de alunos",billingCycle:"Modalidade de cobrança",moduleIds:"Módulos disponíveis",
+  pricePerStudentCents:"Valor bruto mensal por aluno",pricingMode:"Modelo de preço",fixedAnnualCents:"Total anual final fixo",discountBasisPoints:"Desconto percentual",discountCents:"Desconto fixo no ciclo",seatLimit:"Previsão de alunos",billingCycle:"Modalidade de cobrança",moduleIds:"Módulos disponíveis",
   planStatus:"Situação do contrato",planStartsAt:"Início do contrato",planEndsAt:"Término do contrato",
   status:"Situação",role:"Função institucional",active:"Acesso ativo",requestReason:"Motivo da solicitação"
 };
@@ -44,7 +47,7 @@ const enumLabels={
   ACTIVE:"Ativo",PENDING:"Pendente",SUSPENDED:"Suspenso",NOT_CONFIGURED:"Não configurado",PROPOSED:"Proposta",
   ENDED:"Encerrado",CLOSED:"Encerrado",CANCELLED:"Cancelado",EXPIRED:"Expirado",PENDING_CONTACT:"Aguardando contato",CONTACTED:"Contatado",
   TEACHER:"Professor",MANAGER:"Gestor",ADMIN:"Administrador institucional",monthly:"Mensal",annual:"Anual",
-  simulados:"Simulados",provas:"Provas",relatorios:"Relatórios",questoes:"Banco de questões",redacao:"Redação sem IA",redacao_ia:"Redação com IA"
+  PER_STUDENT:"Por aluno",FIXED_ANNUAL:"Total anual fixo",simulados:"Simulados",provas:"Provas",relatorios:"Relatórios",questoes:"Banco de questões",redacao:"Redação sem IA",redacao_ia:"Redação com IA"
 };
 const clean=value=>String(value??"").trim();
 const fmtDate=value=>value&&Number.isFinite(+new Date(value))?new Date(value).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short",timeZone:"America/Sao_Paulo"}):"—";
@@ -81,7 +84,8 @@ function maskedValue(key,value,reveal){
 function displayValue(key,value,reveal,missing="—"){
  if(value==null||value==="")return missing;
  if(sensitiveKeys.includes(key))return maskedValue(key,value,reveal);
- if(key==="pricePerStudentCents")return money(value);
+ if(["pricePerStudentCents","fixedAnnualCents","discountCents"].includes(key))return money(value);
+ if(key==="discountBasisPoints")return (value/100).toLocaleString("pt-BR",{maximumFractionDigits:2})+"%";
  if(key==="planStartsAt"||key==="planEndsAt")return dateOnly(value);
  if(key==="active")return value===true?"Sim":value===false?"Não":"—";
  if(key==="seatLimit")return Number.isFinite(Number(value))?Number(value).toLocaleString("pt-BR"):"—";
@@ -101,7 +105,8 @@ function comparison(request){
  const convertedOriginal=lead?{name:lead.institutionName,email:lead.institutionEmail||lead.email,cnpj:lead.cnpj,city:lead.city,responsibleName:lead.representativeName,phone:lead.whatsapp,seatLimit:lead.studentCount,moduleIds:lead.moduleIds,billingCycle:lead.billingCycle,pricePerStudentCents:lead.billingCycle==="annual"?Math.round(lead.totalCents/(12*lead.studentCount)):lead.pricePerStudentCents}:null;
  const creation=["CREATE_INSTITUTION","CREATE_TEAM"].includes(request.action);
  const original=request.action==="UPDATE_INSTITUTION"?before.institution:["UPDATE_PROFILE","CONTRACT_ADDENDUM"].includes(request.action)?before.profile:request.action==="UPDATE_TEAM"?before.member:request.action==="UPDATE_LEAD"?before.lead:request.action==="CONVERT_LEAD"?convertedOriginal:null;
- const rows=fieldOrder.filter(key=>Object.hasOwn(payload,key)).map(key=>({key,label:fieldNames[key],before:original?.[key],after:payload[key],same:!creation&&JSON.stringify(original?.[key]??null)===JSON.stringify(payload[key]??null)}));
+ const fixed=(payload.pricingMode??original?.pricingMode)==="FIXED_ANNUAL";
+ const rows=fieldOrder.filter(key=>Object.hasOwn(payload,key)&&!(fixed&&["discountBasisPoints","discountCents","pricePerStudentCents"].includes(key)&&payload[key]==null)).map(key=>({key,label:fieldNames[key],before:original?.[key],after:payload[key],same:!creation&&JSON.stringify(original?.[key]??null)===JSON.stringify(payload[key]??null)}));
  return {rows,creation,unknown:!actions[request.action]||Object.keys(payload).some(key=>!fieldNames[key])||rows.length===0};
 }
 function AddendumContacts({data}){
@@ -144,7 +149,7 @@ export default function InstitutionApprovals({staffRole,historyOnly=false}){
  const [temporaryCredentials,setTemporaryCredentials]=useState(null);
  const [status,setStatus]=useState(historyOnly?"APPROVED":"PENDING"),[query,setQuery]=useState(""),[search,setSearch]=useState("");
  const [selected,setSelected]=useState(null),[detailVersion,setDetailVersion]=useState(0),[detail,setDetail]=useState({key:null,request:null,error:""});
- const [price,setPrice]=useState(""),[termsConfirmed,setTermsConfirmed]=useState(false);
+ const [pricing,setPricing]=useState(null),[termsConfirmed,setTermsConfirmed]=useState(false);
  const [trialChoice,setTrialChoice]=useState(emptyTrialChoice);
  const [working,setWorking]=useState(""),[actionError,setActionError]=useState(""),[conflict,setConflict]=useState(false),[rejecting,setRejecting]=useState(false),[reason,setReason]=useState(""),[notice,setNotice]=useState(""),[reveal,setReveal]=useState(false);
  const list=useInfiniteList({api,path:historyOnly?"/staff/institution-approvals/approved-addenda":"/staff/institution-approvals",params:{...(!historyOnly&&status!=="ALL"?{status}:{}),...(search?{search}:{})},errorText});
@@ -154,15 +159,17 @@ export default function InstitutionApprovals({staffRole,historyOnly=false}){
  const canDecide=isAdmin&&!historyOnly&&!detailLoading&&!detail.error&&current?.status==="PENDING";
  const unknown=current?comparison(current).unknown:true,addendum=current?.action==="CONTRACT_ADDENDUM";
  const trialCreation=["CREATE_INSTITUTION","CONVERT_LEAD"].includes(current?.action),trialDays=trialDurationDays(trialChoice);
- const enteredPrice=/^\d{1,7}(?:[.,]\d{1,2})?$/.test(price.trim())?Math.round(Number(price.trim().replace(",","."))*100):null;
- const validPrice=enteredPrice!=null&&enteredPrice>=0&&enteredPrice<=100000000;
+ const beforeProfile=current?.before?.profile||{},effectivePricing=pricing||pricingForm(beforeProfile);
+ const parsedPricing=pricingPayload(effectivePricing,beforeProfile.billingCycle,{required:true,seatLimit:beforeProfile.seatLimit});
+ const validPrice=Boolean(parsedPricing.payload);
+ const proposedPricing=["CREATE_INSTITUTION","CONVERT_LEAD","UPDATE_PROFILE"].includes(current?.action)?{...beforeProfile,...current?.payload}:null;
  useEffect(()=>{
   if(!selectedId)return;
   const controller=new AbortController();
   api.get("/staff/institution-approvals/"+encodeURIComponent(selectedId),{signal:controller.signal}).then(({data:result})=>{if(!controller.signal.aborted)setDetail({key:detailKey,request:result.request,error:result.request?.id===selectedId?"":"Solicitação não confirmada pelo servidor."});}).catch(e=>{if(!controller.signal.aborted)setDetail({key:detailKey,request:null,error:errorText(e)});});
   return()=>controller.abort();
  },[selectedId,detailKey]);
- const resetDecision=()=>{setActionError("");setConflict(false);setRejecting(false);setReason("");setReveal(false);setPrice("");setTermsConfirmed(false);setTrialChoice(emptyTrialChoice)};
+ const resetDecision=()=>{setActionError("");setConflict(false);setRejecting(false);setReason("");setReveal(false);setPricing(null);setTermsConfirmed(false);setTrialChoice(emptyTrialChoice)};
  const open=item=>{setSelected(item);setDetailVersion(v=>v+1);resetDecision();setNotice("")};
  const close=()=>{if(working)return;setSelected(null);resetDecision()};
  const refresh=()=>{setVersion(v=>v+1)};
@@ -176,10 +183,10 @@ export default function InstitutionApprovals({staffRole,historyOnly=false}){
   const trimmed=clean(reason);if(action==="reject"&&(!trimmed||trimmed.length>500)){setActionError("Informe o motivo da rejeição com até 500 caracteres.");return;}
   if(action==="approve"&&trialCreation&&!Number.isInteger(trialDays)){setActionError("Informe um período de teste de 1 a 365 dias ou selecione Sem teste.");return;}
   if(action==="approve"&&addendum&&(!validPrice||!termsConfirmed)){setActionError("Confirme as condições contratuais e informe o preço final negociado.");return;}
-  if(!window.confirm(action==="approve"?(addendum?"Aprovar o aditivo, aplicar os novos recursos e registrar o valor de "+money(enteredPrice)+" por aluno ao mês? Esta operação não gera cobrança.":trialCreation&&trialDays>0?"Aprovar o cadastro e conceder teste gratuito de "+trialDays+" dias? Não haverá cobrança automática.":"Aprovar esta solicitação? As alterações propostas serão aplicadas ao cadastro institucional agora."):"Rejeitar esta solicitação? As alterações propostas não serão aplicadas."))return;
+  if(!window.confirm(action==="approve"?(addendum?"Aprovar o aditivo, aplicar os novos recursos e registrar as condições de preço exibidas? Esta operação não gera cobrança.":trialCreation&&trialDays>0?"Aprovar o cadastro e conceder teste gratuito de "+trialDays+" dias? Não haverá cobrança automática.":"Aprovar esta solicitação? As alterações propostas serão aplicadas ao cadastro institucional agora."):"Rejeitar esta solicitação? As alterações propostas não serão aplicadas."))return;
   setWorking(action);setActionError("");setConflict(false);
   try{
-   const {data:result}=await api.post("/staff/institution-approvals/"+encodeURIComponent(selectedId)+"/"+action,action==="reject"?{reason:trimmed}:addendum?{confirmContract:true,pricePerStudentCents:enteredPrice}:trialCreation&&trialDays>0?{trialDurationDays:trialDays}:{});
+   const {data:result}=await api.post("/staff/institution-approvals/"+encodeURIComponent(selectedId)+"/"+action,action==="reject"?{reason:trimmed}:addendum?{confirmContract:true,...parsedPricing.payload}:trialCreation&&trialDays>0?{trialDurationDays:trialDays}:{});
    const request=result?.request, expected=action==="approve"?"APPROVED":"REJECTED";
    if(request?.id!==selectedId||request.status!==expected){setActionError("O servidor não confirmou a decisão. Atualize o registro para verificar.");setDetailVersion(v=>v+1);refresh();return;}
    if(result?.temporaryPassword){setTemporaryCredentials({temporaryPassword:result.temporaryPassword,temporaryPasswordExpiresAt:result.temporaryPasswordExpiresAt});setSelected(null);setNotice("Solicitação aprovada. Instituição cadastrada.");refresh();return;}
@@ -215,7 +222,7 @@ export default function InstitutionApprovals({staffRole,historyOnly=false}){
       <div className="w-full overflow-x-auto rounded-xl border border-slate-100">
         <table className="w-full min-w-155 border-collapse text-left text-sm">
           <thead className="bg-[#f5f9f8]"><tr className="border-b border-slate-100 text-[11px] font-semibold uppercase tracking-[.09em] text-slate-500">
-            {(historyOnly?["Instituição","Solicitante","Aprovado por","Solicitado em","Aprovado em","Valor mensal/aluno","Ações"]:["Instituição",...(isAdmin?["Solicitante"]:[]),"Alteração","Cadastro","Status","Ações"]).map(label=><th key={label} scope="col" className="whitespace-nowrap px-4 py-3.5">{label}</th>)}
+            {(historyOnly?["Instituição","Solicitante","Aprovado por","Solicitado em","Aprovado em","Valor contratado","Ações"]:["Instituição",...(isAdmin?["Solicitante"]:[]),"Alteração","Cadastro","Status","Ações"]).map(label=><th key={label} scope="col" className="whitespace-nowrap px-4 py-3.5">{label}</th>)}
           </tr></thead>
           <tbody>{data.items.map(item=><tr key={item.id} onClick={e=>{e.stopPropagation();open(item);}} className="cursor-pointer border-b border-slate-100 align-middle last:border-0 hover:bg-teal-50/40">
             <td className="px-4 py-4 text-slate-700"><p className="font-semibold text-[#17332f]">{institutionText(item)}</p></td>
@@ -242,7 +249,9 @@ export default function InstitutionApprovals({staffRole,historyOnly=false}){
     <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-bold text-slate-900">Alterações solicitadas</h3><p className="mt-1 text-xs leading-5 text-slate-500">Compare os valores registrados no momento da solicitação com a proposta.</p></div><button type="button" className={secondary} onClick={()=>setReveal(value=>!value)}>{reveal?<EyeOff className="size-4"/>:<Eye className="size-4"/>}{reveal?"Ocultar dados":"Exibir dados completos"}</button></div>
     {addendum&&<AddendumContacts data={current.before?.contact}/>}
     {current.action==="CONVERT_LEAD"&&current.before?.lead&&<section className="rounded-xl border border-slate-200 bg-white p-4 text-sm"><h3 className="font-bold text-slate-900">Representante da proposta</h3><p className="mt-2 text-slate-700">{current.before.lead.representativeName} · {current.before.lead.role||"Cargo não informado"}</p><p className="mt-1 break-all text-xs text-slate-500">{current.before.lead.email}</p>{current.before.lead.address&&<p className="mt-1 text-xs text-slate-500">{Object.values(current.before.lead.address).filter(Boolean).join(", ")}</p>}<p className="mt-2 text-xs text-slate-600">Conta master: {current.payload?.email||current.before.lead.institutionEmail||current.before.lead.email}</p>{/^(supervisor|coordenador)/i.test(current.before.lead.role||"")&&<p className="mt-1 text-xs text-slate-600">O representante terá perfil separado, inativo até a liberação da conta pelo master.</p>}</section>}<Comparison request={current} reveal={reveal}/>
-    {addendum&&<section className="space-y-3 rounded-xl border border-teal-100 bg-teal-50/50 p-4"><h3 className="font-bold text-slate-900">Condições contratuais</h3><p className="text-xs leading-5 text-slate-600">Valor mensal atual por aluno: <strong>{money(current.before?.profile?.pricePerStudentCents)}</strong>. O aditivo não altera a modalidade, a vigência nem gera cobrança automática.</p>{current.status==="APPROVED"&&<p className="text-sm font-semibold text-teal-800">Valor mensal por aluno aprovado: {money(current.result?.profile?.pricePerStudentCents)}</p>}{canDecide&&<><label className="block space-y-1.5 text-xs font-semibold text-slate-700">Novo valor mensal negociado por aluno (R$)<input className={field} required type="text" inputMode="decimal" placeholder="Ex.: 17,00" value={price} maxLength={10} onChange={e=>{setPrice(e.target.value);setTermsConfirmed(false);}} disabled={Boolean(working)} /></label><label className="flex items-start gap-2 text-xs leading-5 text-slate-700"><input className="mt-0.5 size-4 shrink-0 accent-teal-700" type="checkbox" checked={termsConfirmed} onChange={e=>setTermsConfirmed(e.target.checked)} disabled={!validPrice||Boolean(working)}/>Confirmo que as condições foram negociadas e que este valor e os recursos devem constar do contrato registrado.</label></>}{!isAdmin&&current.status==="PENDING"&&<p className="text-xs text-slate-500">A negociação pode ser acompanhada pelo comercial; a decisão final cabe ao administrador.</p>}</section>}
+    {proposedPricing&&<ContractValuePreview terms={proposedPricing} seatLimit={proposedPricing.seatLimit}/>}
+    {addendum&&<section className="space-y-3 rounded-xl border border-teal-100 bg-teal-50/50 p-4"><h3 className="font-bold text-slate-900">Condições contratuais</h3><p className="text-xs leading-5 text-slate-600">Modelo atual: <strong>{pricingDescription(beforeProfile)}</strong>. {beforeProfile.pricingMode==="FIXED_ANNUAL"?"Valor anual final:":"Valor bruto:"} <strong>{money(beforeProfile.pricingMode==="FIXED_ANNUAL"?beforeProfile.fixedAnnualCents:beforeProfile.pricePerStudentCents)}</strong>. {beforeProfile.pricingMode!=="FIXED_ANNUAL"&&<>Desconto: {discountDescription(beforeProfile)}. </>} O aditivo não altera a vigência ou modalidade de cobrança e não gera cobrança automática.</p>{current.status==="APPROVED"&&current.result?.profile&&<ContractValuePreview terms={current.result.profile} seatLimit={current.result.profile.seatLimit}/>}
+    {canDecide&&<><ContractPricingFields value={effectivePricing} onChange={next=>{setPricing(next);setTermsConfirmed(false);}} billingCycle={beforeProfile.billingCycle} seatLimit={beforeProfile.seatLimit} required disabled={Boolean(working)}/><label className="flex items-start gap-2 text-xs leading-5 text-slate-700"><input className="mt-0.5 size-4 shrink-0 accent-teal-700" type="checkbox" checked={termsConfirmed} onChange={e=>setTermsConfirmed(e.target.checked)} disabled={!validPrice||Boolean(working)}/>Confirmo que as condições foram negociadas e que o preço, desconto e recursos devem constar do contrato registrado.</label></>}{!isAdmin&&current.status==="PENDING"&&<p className="text-xs text-slate-500">A negociação pode ser acompanhada pelo comercial; a decisão final cabe ao administrador.</p>}</section>}
     {canDecide&&trialCreation&&!rejecting&&<section className="space-y-3 rounded-xl border border-slate-200 p-4"><TrialDurationPicker value={trialChoice} onChange={setTrialChoice} disabled={Boolean(working)} startsOnApproval/><p className="rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-900">A senha temporária da conta master será exibida uma única vez após a aprovação. Copie-a para entrega segura.</p></section>}
     {canDecide&&rejecting&&<form onSubmit={e=>{e.preventDefault();decide("reject")}} className="space-y-3 rounded-xl border border-rose-200 bg-rose-50 p-4"><p className="text-sm font-bold text-rose-900">Motivo da rejeição</p><label className="block"><span className="sr-only">Motivo da rejeição</span><textarea required maxLength={500} rows={4} value={reason} onChange={e=>setReason(e.target.value)} disabled={Boolean(working)} className={field+" resize-y"} placeholder="Explique o que precisa ser corrigido." /></label><div className="flex flex-wrap justify-end gap-2"><button type="button" onClick={()=>{setRejecting(false);setReason("")}} disabled={Boolean(working)} className={secondary}>Cancelar</button><button type="submit" className={danger} disabled={Boolean(working)||!clean(reason)}>{working==="reject"?<LoaderCircle className="size-4 animate-spin"/>:<X className="size-4"/>} Confirmar rejeição</button></div></form>}
     <footer className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-white pt-4"><button type="button" onClick={refreshDetails} disabled={Boolean(working)||detailLoading} className={secondary}><RefreshCw className="size-4"/> Atualizar detalhes</button><div className="flex flex-wrap gap-2"><button type="button" onClick={close} disabled={Boolean(working)} className={secondary}>Fechar</button>{canDecide&&!rejecting&&<><button type="button" disabled={Boolean(working)} onClick={()=>setRejecting(true)} className={danger}><X className="size-4"/> Rejeitar</button><button type="button" disabled={Boolean(working)||unknown||trialCreation&&!Number.isInteger(trialDays)||addendum&&(!validPrice||!termsConfirmed)} onClick={()=>decide("approve")} className={primary}>{working==="approve"?<LoaderCircle className="size-4 animate-spin"/>:<Check className="size-4"/>} {addendum?"Aprovar aditivo":"Aprovar alterações"}</button></>}</div></footer>

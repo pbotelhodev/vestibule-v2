@@ -24,7 +24,7 @@ function dbFor(read={}){
 }
 test("dossier counts only actual linked students, union of assigned and attempted simulations",async()=>{
  const result=await svc.getDetail(dbFor(),admin,"school");
- assert.deepEqual(result.profile,{...empty,trial:{status:"NONE",startsAt:null,endsAt:null,remainingDays:0,selectedModuleIds:[],requestedAt:null}});
+ assert.deepEqual(result.profile,{...empty,pricingMode:"PER_STUDENT",fixedAnnualCents:null,discountBasisPoints:null,discountCents:null,trial:{status:"NONE",startsAt:null,endsAt:null,remainingDays:0,selectedModuleIds:[],requestedAt:null}});
  assert.deepEqual(result.stats,{totalStudents:2,activeStudents:1,billableStudents:1,participatingStudents:1,totalAttempts:3,totalSimulations:3,assignedSimulations:2,totalTeamMembers:3,activeTeamMembers:2});
  assert.equal(result.institution.id,"school");
 });

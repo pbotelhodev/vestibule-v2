@@ -422,6 +422,10 @@ model InstitutionProfile {
   moduleIds String[] @default([])
   billingCycle String?
   pricePerStudentCents Int?
+  pricingMode String @default("PER_STUDENT")
+  fixedAnnualCents Int?
+  discountBasisPoints Int?
+  discountCents Int?
   planStatus InstitutionPlanStatus @default(NOT_CONFIGURED)
   planStartsAt DateTime?
   planEndsAt DateTime?

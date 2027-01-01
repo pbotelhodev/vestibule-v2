@@ -500,3 +500,13 @@ test("users list contains only personal profiles; explicit support lookup includ
  await service.users(db,{purpose:"support",search:"shared",page:1,pageSize:30});
  assert.equal(seen[1].accountScope,undefined);assert.equal(seen[1].role,"STUDENT");
 });
+
+test("direct institution registration persists final annual total, rejects conflicting stale rate or discount",async()=>{
+ const input={name:"School",email:"school-fixed@example.invalid",institutionCode:"school-fixed",pricingMode:"FIXED_ANNUAL",fixedAnnualCents:1200001,discountCents:null,billingCycle:"annual",seatLimit:100,pricePerStudentCents:null};
+ const steps=[];const db=dbTx({student:{findFirst:async()=>null,create:async q=>({id:"fixed-school",role:"INSTITUTION",institutionCode:q.data.institutionCode})},institutionProfile:{create:async q=>{steps.push(q.data);return q.data;}},staffAudit:{create:async q=>{steps.push(q.data.details);}}});
+ await service.createInstitution(db,"admin",input);
+ assert.deepEqual(steps[0],{institutionId:"fixed-school",pricingMode:"FIXED_ANNUAL",fixedAnnualCents:1200001,billingCycle:"annual",seatLimit:100,planStatus:"PROPOSED"});
+ assert.equal(steps[1].discountCents,undefined); await assert.rejects(()=>service.createInstitution(db,"admin",{...input,discountCents:0}),{status:400});
+ await assert.rejects(()=>service.createInstitution(db,"admin",{...input,pricePerStudentCents:1700}),{status:400});
+ await assert.rejects(()=>service.createInstitution(db,"admin",{...input,billingCycle:"monthly"}),{status:400});
+});

@@ -11,7 +11,7 @@ const dummyHash="$2b$12$C6UzMDM.H6dfI/f/IKcEe.9DwkQxM15W7sk28eZmcE2ozs1uyRQ6W";
 const tokenHash=token=>createHash("sha256").update(token).digest("hex");
 const memberSelect={id:true,institutionId:true,name:true,email:true,phone:true,avatarUrl:true,role:true,jobTitle:true,isMaster:true,subjects:true,active:true,passwordHash:true,mustChangePassword:true,temporaryPasswordExpiresAt:true,createdAt:true,updatedAt:true};
 const schoolSelect={id:true,name:true,email:true,institutionCode:true,status:true,role:true,deletedAt:true};
-const contractSelect={...TRIAL_SELECT,institutionId:true,seatLimit:true,moduleIds:true,planStatus:true,planStartsAt:true,planEndsAt:true,billingCycle:true,pricePerStudentCents:true,brandColor:true,logoUrl:true};
+const {PRICING_SELECT,pricingShape}=require("./institutionPricing"); const contractSelect={...TRIAL_SELECT,...PRICING_SELECT,institutionId:true,seatLimit:true,moduleIds:true,planStatus:true,planStartsAt:true,planEndsAt:true,billingCycle:true,pricePerStudentCents:true,brandColor:true,logoUrl:true};
 const allowedSchool={role:"INSTITUTION",status:"ACTIVE",deletedAt:null};
 function pick(input,fields,{requireFields=false}={}){
  if(!input||typeof input!=="object"||Array.isArray(input)||Object.keys(input).some(field=>!fields.includes(field))||requireFields&&!Object.keys(input).length)throw fail("Dados inválidos.");
@@ -47,7 +47,7 @@ function publicContract(profile,now=new Date()){
  return {
   institutionId:profile?.institutionId??null,seatLimit:profile?.seatLimit??null,moduleIds:effectiveInstitutionModules(profile,now),paidModuleIds:Array.isArray(profile?.moduleIds)?profile.moduleIds:[],paidActive:activeInstitutionContract(profile,now),trial:trialInfo(profile,now),
   planStatus:profile?.planStatus??"NOT_CONFIGURED",planStartsAt:profile?.planStartsAt??null,planEndsAt:profile?.planEndsAt??null,
-  billingCycle:profile?.billingCycle??null,pricePerStudentCents:profile?.pricePerStudentCents??null,
+  billingCycle:profile?.billingCycle??null,pricePerStudentCents:profile?.pricePerStudentCents??null,...pricingShape(profile),
   brandColor:profile?.brandColor??"teal",logoUrl:profile?.logoUrl??null,active:activeInstitutionAccess(profile,now),
  };
 }
@@ -74,7 +74,7 @@ async function contextFor(db,memberId,institutionId,now=new Date(),{allowTempora
  if(member.mustChangePassword===true)return {member:{id:member.id,institutionId:member.institutionId,email:member.email,role:member.role,isMaster:member.isMaster,active:true,name:"Conta master",mustChangePassword:true,temporaryPasswordExpiresAt:member.temporaryPasswordExpiresAt},institution:{id:school.id,name:school.name,institutionCode:school.institutionCode,status:school.status},contract:null,permissions:{}}; const profile=await db.institutionProfile.findUnique({where:{institutionId:school.id},select:contractSelect});
  const contract=publicContract(profile??{institutionId:school.id},now),safeMember=publicMember(member,contract.logoUrl);
  // Teachers need resource availability, not the institution billing terms.
- const visibleContract=member.role==="TEACHER"?{...contract,seatLimit:null,billingCycle:null,pricePerStudentCents:null}:contract;
+ const visibleContract=member.role==="TEACHER"?{...contract,seatLimit:null,billingCycle:null,pricePerStudentCents:null,pricingMode:null,fixedAnnualCents:null,discountBasisPoints:null,discountCents:null}:contract;
  return {member:safeMember,institution:publicInstitution(school,contract),contract:visibleContract,permissions:permissionsFor(safeMember,contract)};
 }
 async function institutionLogin(db,input){

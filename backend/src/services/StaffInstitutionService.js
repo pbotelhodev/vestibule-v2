@@ -4,8 +4,8 @@ const TEAM_ROLES=["TEACHER","MANAGER","ADMIN"];
 const PLAN_STATUSES=["NOT_CONFIGURED","PROPOSED","ACTIVE","SUSPENDED","ENDED"];
 const {normalizeContractModules,TRIAL_SELECT,trialInfo}=require("./institutionContract");
 const {billableStudentWhere,billingProjection}=require("./institutionBilling");
-const contactFields=["cnpj","city","phone","responsibleName"];
-const planFields=["seatLimit","moduleIds","billingCycle","pricePerStudentCents","planStatus","planStartsAt","planEndsAt"];
+const {PRICING_FIELDS,pricingShape,normalizePricingPatch,validatePricing}=require("./institutionPricing"); const contactFields=["cnpj","city","phone","responsibleName"];
+const planFields=[...PRICING_FIELDS,"seatLimit","moduleIds","billingCycle","pricePerStudentCents","planStatus","planStartsAt","planEndsAt"];
 const profileFields=[...contactFields,...planFields];
 const institutionSelect={id:true,name:true,email:true,status:true,institutionCode:true,createdAt:true,updatedAt:true};
 const studentSelect={id:true,name:true,nickname:true,email:true,status:true,planActive:true,planExpiresAt:true,createdAt:true,lastLoginAt:true};
@@ -75,7 +75,7 @@ function institutionAttemptStats(groups){
 }
 function emptyProfile(id){
   return {institutionId:id,cnpj:null,city:null,phone:null,responsibleName:null,
-    seatLimit:null,moduleIds:[],billingCycle:null,pricePerStudentCents:null,
+    seatLimit:null,moduleIds:[],billingCycle:null,pricePerStudentCents:null,...pricingShape(null),
     planStatus:"NOT_CONFIGURED",planStartsAt:null,planEndsAt:null};
 }
 async function getDetail(db,staff,id){
@@ -238,14 +238,14 @@ function profilePatch(staff,previous,input){
     planStatus:v=>{if(!PLAN_STATUSES.includes(v))throw fail("Status do plano inválido.");return v;}
   }))if(Object.hasOwn(body,field))data[field]=validator(body[field]);
 
-  const actualChanges=Object.keys(data).filter(key=>JSON.stringify(data[key])!==JSON.stringify(previous[key]));
+  Object.assign(data,normalizePricingPatch(body)); const actualChanges=Object.keys(data).filter(key=>JSON.stringify(data[key])!==JSON.stringify(previous[key]));
   const changingTerms=planFields.some(key=>actualChanges.includes(key));
   if(hasStaffRole(staff,"SALES")&&changingTerms&&(!["NOT_CONFIGURED","PROPOSED"].includes(previous.planStatus)||!["NOT_CONFIGURED","PROPOSED"].includes(data.planStatus??previous.planStatus)))throw fail("Somente o administrador pode alterar contratos ativos, encerrados ou suspensos.",403);
   // SALES must not write ACTIVE, ENDED or SUSPENDED even when redundant.
   if(hasStaffRole(staff,"SALES")&&Object.hasOwn(data,"planStatus")&&!["NOT_CONFIGURED","PROPOSED"].includes(data.planStatus))throw fail("Somente o administrador pode registrar este status.",403);
   const next={...previous,...data};
   if(next.planStartsAt&&next.planEndsAt&&+new Date(next.planEndsAt)<=+new Date(next.planStartsAt))throw fail("A data final deve ser posterior à data inicial.");
-  if(next.planStatus==="ACTIVE"&&(!next.billingCycle||next.pricePerStudentCents==null||!next.planStartsAt||!next.planEndsAt))throw fail("Preencha o valor, modalidade e vigência antes de registrar um contrato ativo.");
+  validatePricing(next,{requirePrice:next.planStatus==="ACTIVE"}); if(next.planStatus==="ACTIVE"&&(!next.billingCycle||!next.planStartsAt||!next.planEndsAt))throw fail("Preencha o valor, modalidade e vigência antes de registrar um contrato ativo.");
   return data;
 }
 async function updateProfile(db,staff,id,input){

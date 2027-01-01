@@ -3,14 +3,14 @@ const institutions = require("./StaffInstitutionService");
 const account = require("./InstitutionAccountService");
 const {hasStaffRole} = require("./staffRoles");
 
-const ACTION_FIELDS=Object.freeze({
- CREATE_INSTITUTION:["name","email","institutionCode","pricePerStudentCents","billingCycle","seatLimit","moduleIds","cnpj","city","responsibleName","phone"],
+const {PRICING_FIELDS,PRICING_SELECT,pricingShape}=require("./institutionPricing"); const ACTION_FIELDS=Object.freeze({
+ CREATE_INSTITUTION:[...PRICING_FIELDS,"name","email","institutionCode","pricePerStudentCents","billingCycle","seatLimit","moduleIds","cnpj","city","responsibleName","phone"],
  UPDATE_INSTITUTION:["name","email","institutionCode","status"],
- UPDATE_PROFILE:["cnpj","city","phone","responsibleName","seatLimit","moduleIds","billingCycle","pricePerStudentCents","planStatus","planStartsAt","planEndsAt"],
+ UPDATE_PROFILE:[...PRICING_FIELDS,"cnpj","city","phone","responsibleName","seatLimit","moduleIds","billingCycle","pricePerStudentCents","planStatus","planStartsAt","planEndsAt"],
  CREATE_TEAM:["name","email","phone","role","active"],
  UPDATE_TEAM:["name","email","phone","role","active"],
  ASSIGN_SIMULATION:["simulationId"],UNASSIGN_SIMULATION:[],UPDATE_LEAD:["status"],
- CONVERT_LEAD:["name","email","institutionCode","pricePerStudentCents","billingCycle","seatLimit","moduleIds","cnpj","city","responsibleName","phone"],ARCHIVE_LEAD:[]
+ CONVERT_LEAD:[...PRICING_FIELDS,"name","email","institutionCode","pricePerStudentCents","billingCycle","seatLimit","moduleIds","cnpj","city","responsibleName","phone"],ARCHIVE_LEAD:[]
 });
 const ACTIONS=[...Object.keys(ACTION_FIELDS),account.ACTION];
 const STATUSES=["PENDING","APPROVED","REJECTED"];
@@ -23,7 +23,7 @@ function canonical(value){
  if(value&&typeof value==="object")return Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])]));
  return value;
 }
-const same=(a,b)=>JSON.stringify(canonical(a))===JSON.stringify(canonical(b));
+const snapshotPricing=value=>value?.profile?{...value,profile:{...value.profile,...pricingShape(value.profile)}}:value; const same=(a,b)=>JSON.stringify(canonical(snapshotPricing(a)))===JSON.stringify(canonical(snapshotPricing(b)));
 const idOrNull=value=>value==null?null:validId(value)?value:(()=>{throw fail("Identificador inválido.");})();
 const staffOk=staff=>staff?.active===true&&!staff.removedAt&&validId(staff.studentId);
 function guard(staff,role){
@@ -67,7 +67,7 @@ function normalizeEnvelope(action,envelope){
  return {action,institutionId,resourceId,payload};
 }
 const institutionFields={id:true,name:true,email:true,status:true,institutionCode:true,updatedAt:true};
-const profileFields={institutionId:true,cnpj:true,city:true,phone:true,responsibleName:true,seatLimit:true,moduleIds:true,billingCycle:true,pricePerStudentCents:true,planStatus:true,planStartsAt:true,planEndsAt:true,updatedAt:true};
+const profileFields={...PRICING_SELECT,institutionId:true,cnpj:true,city:true,phone:true,responsibleName:true,seatLimit:true,moduleIds:true,billingCycle:true,pricePerStudentCents:true,planStatus:true,planStartsAt:true,planEndsAt:true,updatedAt:true};
 const teamFields={id:true,institutionId:true,name:true,email:true,phone:true,role:true,active:true,updatedAt:true};
 const simulationFields={id:true,title:true,subject:true,requiredPlan:true,published:true,reviewStatus:true,updatedAt:true};
 const leadFields={id:true,institutionName:true,status:true,archivedAt:true,convertedInstitutionId:true,updatedAt:true};
