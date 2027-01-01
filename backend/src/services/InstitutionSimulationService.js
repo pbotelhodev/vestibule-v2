@@ -1,4 +1,4 @@
-const {normalizeSchedule,scheduleKeys,validateSchedule}=require("./InstitutionExamSchedule");
+const {normalizeSchedule,scheduleKeys,validateSchedule,audienceIds}=require("./InstitutionExamSchedule");
 const {randomUUID}=require("node:crypto");
 const {normalizeSimulation,normalizeSimulationReferences,validateComplete}=require("./StaffSimulationService");
 const {INSTITUTION_MAX_QUESTIONS}=require("./simulationLimits");
@@ -11,10 +11,12 @@ const ROLES=["ADMIN","MANAGER","TEACHER"];
 const leader=actor=>["ADMIN","MANAGER"].includes(actor?.member?.role);
 const fail=(message,status=400)=>Object.assign(new Error(message),{status,statusCode:status});
 const has=(v,key)=>Object.hasOwn(v,key);
-const detailInclude={_count:{select:{questions:true,attempts:true,institutions:true,scheduledRuns:true}},questions:{orderBy:{order:"asc"},include:{alternatives:{orderBy:{letter:"asc"}}}}};
+const audienceInclude={include:{institutionClass:{select:{id:true,name:true,archivedAt:true}}},orderBy:{classId:"asc"}};const detailInclude={audienceClasses:audienceInclude,_count:{select:{questions:true,attempts:true,institutions:true,scheduledRuns:true}},questions:{orderBy:{order:"asc"},include:{alternatives:{orderBy:{letter:"asc"}}}}};
 const reviewFields={reviewStatus:true,submittedAt:true,submittedBy:true,reviewedAt:true,reviewedBy:true,rejectionReason:true};
-const listSelect={id:true,publicId:true,title:true,description:true,subject:true,timePerQuestionsSecond:true,totalTimeSeconds:true,requiredPlan:true,published:true,deletedAt:true,createdAt:true,updatedAt:true,ownerInstitutionId:true,createdByInstitutionMemberId:true,opensAt:true,closesAt:true,audienceClassId:true,audienceClass:{select:{id:true,name:true}},...reviewFields,_count:{select:{questions:true,attempts:true,institutions:true,scheduledRuns:true}}};
+const listSelect={id:true,publicId:true,title:true,description:true,subject:true,timePerQuestionsSecond:true,totalTimeSeconds:true,requiredPlan:true,published:true,deletedAt:true,createdAt:true,updatedAt:true,ownerInstitutionId:true,createdByInstitutionMemberId:true,opensAt:true,closesAt:true,audienceClassId:true,audienceClass:{select:{id:true,name:true}},audienceClasses:audienceInclude,...reviewFields,_count:{select:{questions:true,attempts:true,institutions:true,scheduledRuns:true}}};
 const draftReview=()=>({reviewStatus:"DRAFT",published:false,submittedAt:null,submittedBy:null,reviewedAt:null,reviewedBy:null,rejectionReason:null});
+const splitAudience=data=>{const {audienceClassIds,...fields}=data;const ids=audienceClassIds??(has(data,"audienceClassId")?(data.audienceClassId?[data.audienceClassId]:[]):undefined);return {fields,ids};};
+async function replaceAudience(tx,simulationId,institutionId,ids){if(ids===undefined)return;await tx.simulationAudienceClass.deleteMany({where:{simulationId,institutionId}});if(ids.length)await tx.simulationAudienceClass.createMany({data:ids.map(classId=>({simulationId,classId,institutionId}))});}
 const nested=questions=>questions.map(({alternatives,...q})=>({...q,alternatives:{create:alternatives}}));
 function guard(actor,adminOnly=false){
  if(!actor?.institution?.id||actor.institution.status!=="ACTIVE"||actor?.member?.active!==true||actor.member.institutionId!==actor.institution.id||!ROLES.includes(actor.member.role)||!actor.member.id||adminOnly&&!leader(actor))throw fail("Você não tem permissão para esta operação.",403);
@@ -154,7 +156,8 @@ async function createSimulation(db,actor,input){
   if(data.published===true)validateComplete(questions,"publicar",INSTITUTION_MAX_QUESTIONS);
   await validateSimulationMedia({questions,references:data.references},live.institution.id);
   const review=data.published===true?{...draftReview(),published:true,reviewStatus:"APPROVED",reviewedAt:new Date(),reviewedBy:live.member.id}:draftReview();
-  const simulation=await tx.simulation.create({data:{...data,...review,ownerInstitutionId:live.institution.id,createdByInstitutionMemberId:live.member.id,publicId:randomUUID(),requiredPlan:"FREE",questions:{create:nested(questions)}},include:detailInclude});
+  const {fields,ids}=splitAudience(data);let simulation=await tx.simulation.create({data:{...fields,...review,ownerInstitutionId:live.institution.id,createdByInstitutionMemberId:live.member.id,publicId:randomUUID(),requiredPlan:"FREE",questions:{create:nested(questions)}},include:detailInclude});
+  await replaceAudience(tx,simulation.id,live.institution.id,ids);if(ids!==undefined)simulation=await getDirect(tx,live,simulation.id);
   await audit(tx,live,"INSTITUTION_SIMULATION_CREATE",simulation.id,{published:simulation.published,questionCount:questions.length});
   return {simulation};
  });
@@ -170,7 +173,7 @@ async function updateSimulation(db,actor,id,input){
   const substantive=["subject","requiredPlan","timePerQuestionsSecond","totalTimeSeconds","questions","references",...scheduleKeys].some(key=>has(input,key));
   if(substantive&&(previous._count.attempts>0||previous._count.scheduledRuns>0))throw fail("Este simulado possui tentativas. Apenas título, descrição ou publicação podem ser alterados.",409);
   if(previous.published&&substantive&&data.published===undefined)throw fail("Confirme a publicação ou retire o simulado do ar antes de editar questões.",409);
-  await validateSchedule(tx,live.institution.id,{...previous,...data},{publish:data.published===true&&!previous.published||scheduleKeys.some(k=>has(data,k))&&data.published===true});
+  const {fields,ids}=splitAudience(data);await validateSchedule(tx,live.institution.id,{...previous,...data,...(ids!==undefined?{audienceClassIds:ids}:{})},{publish:data.published===true&&!previous.published||scheduleKeys.some(k=>has(data,k))&&data.published===true});
   const nextQuestions=questions??previous.questions;
   validateTeacherSubjects(live,data.subject??previous.subject,nextQuestions);
   if(questions!==undefined||has(data,"references")||data.published===true){
@@ -185,7 +188,8 @@ async function updateSimulation(db,actor,id,input){
    await tx.alternative.deleteMany({where:{question:{simulationId:id}}});
    await tx.question.deleteMany({where:{simulationId:id}});
   }
-  const simulation=await tx.simulation.update({where:{id,ownerInstitutionId:live.institution.id},data:{...data,...review,...(questions!==undefined?{questions:{create:nested(questions)}}:{})},include:detailInclude});
+  let simulation=await tx.simulation.update({where:{id,ownerInstitutionId:live.institution.id},data:{...fields,...review,...(questions!==undefined?{questions:{create:nested(questions)}}:{})},include:detailInclude});
+  await replaceAudience(tx,id,live.institution.id,ids);if(ids!==undefined)simulation=await getDirect(tx,live,id);
   await audit(tx,live,"INSTITUTION_SIMULATION_UPDATE",id,{fields:Object.keys(input),published:simulation.published,previousReviewStatus:status,reviewStatus:simulation.reviewStatus});
   return {simulation};
  });

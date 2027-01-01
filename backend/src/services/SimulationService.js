@@ -1,3 +1,4 @@
+const {audienceWhere}=require('./InstitutionExamSchedule');
 const {effectivePlan}=require("./subscriptionPeriod");
 const {institutionSimulationPolicy,schoolOnlyPolicy,personalOnlyPolicy,simulationScopeWhere,simulationEntitlement}=require("./institutionContract");
 const {getQuota,simulationAttemptAccess}=require("./attemptQuota");
@@ -5,6 +6,7 @@ const db=require("../db/prisma");
 const {subjects,subjectWhere,planWhere,catalogSubject,mixedCatalogRows,mixedRowsInMemory,recentOrder}=require("./personalCatalogOrder");
 
 const scopeFor=policy=>({published:true,reviewStatus:"APPROVED",deletedAt:null,...simulationScopeWhere(policy)});
+const studentScope=(policy,student)=>policy.institutionId?{...scopeFor(policy),AND:[audienceWhere(student.id,policy.institutionId)]}:scopeFor(policy);
 const linkageSelect=policy=>policy.mode==="OWN"&&policy.institutionId?
  {institutions:{where:{institutionId:policy.institutionId},select:{institutionId:true},take:1}}:{};
 const publicExam=async(database,policy,row)=>{
@@ -18,7 +20,7 @@ const findSimulationCatalog=async(database=db,student,options={})=>{
  const policy=await (options.schoolOnly?schoolOnlyPolicy:options.personalOnly?personalOnlyPolicy:institutionSimulationPolicy)(database,student);
  const filters=options.personalOnly?[subjectWhere(options.subject),planWhere(options.plan)].filter(Boolean):[];
  const simulations=await database.simulation.findMany({
-   where:filters.length?{AND:[scopeFor(policy),...filters]}:scopeFor(policy),
+   where:filters.length?{AND:[studentScope(policy,student),...filters]}:studentScope(policy,student),
    orderBy:[{reviewedAt:{sort:"desc",nulls:"last"}},{createdAt:"desc"},{id:"asc"}],
    select:{
      id:true,publicId:true,title:true,description:true,published:true,ownerInstitutionId:true,
@@ -56,7 +58,7 @@ async function findPersonalCatalogPage(database=db,student,query={}) {
  return {items,total,page,pageSize,counts:{all,available:availableCount,done:doneCount,locked:lockedCount},quota:{...quota,plan}};
 }
 const findSimulationExam=async(publicId,student,database=db,options={})=>{
- const policy=await (options.schoolOnly?schoolOnlyPolicy:options.personalOnly?personalOnlyPolicy:institutionSimulationPolicy)(database,student),scope=scopeFor(policy);
+ const policy=await (options.schoolOnly?schoolOnlyPolicy:options.personalOnly?personalOnlyPolicy:institutionSimulationPolicy)(database,student),scope=studentScope(policy,student);
  const metadata=await database.simulation.findFirst({
   where:{publicId,...scope},
   select:{id:true,publicId:true,title:true,description:true,subject:true,timePerQuestionsSecond:true,totalTimeSeconds:true,requiredPlan:true,ownerInstitutionId:true,...linkageSelect(policy)}

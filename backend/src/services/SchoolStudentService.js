@@ -57,7 +57,7 @@ async function catalogPage(db,student,tenantCode,query={}){
  if(subject!=="all")filters.push({subject});
  if(term){const staff=await db.institutionTeamMember.findMany({where:{institutionId:ctx.school.id,name:{contains:term,mode:"insensitive"}},select:{id:true}});filters.push({OR:[{title:{contains:term,mode:"insensitive"}},{description:{contains:term,mode:"insensitive"}},...(staff.length?[{ownerInstitutionId:ctx.school.id,createdByInstitutionMemberId:{in:staff.map(m=>m.id)}}]:[])]});}
  const where={AND:filters};
- const [rows,total]=await db.$transaction([db.simulation.findMany({where,select:{id:true,publicId:true,title:true,description:true,subject:true,timePerQuestionsSecond:true,totalTimeSeconds:true,ownerInstitutionId:true,opensAt:true,closesAt:true,audienceClassId:true,_count:{select:{questions:true}}},skip,take:pageSize,orderBy:[{reviewedAt:{sort:"desc",nulls:"last"}},{createdAt:"desc"},{id:"asc"}]}),db.simulation.count({where})]);
+ const [rows,total]=await db.$transaction([db.simulation.findMany({where,select:{id:true,publicId:true,title:true,description:true,subject:true,timePerQuestionsSecond:true,totalTimeSeconds:true,ownerInstitutionId:true,opensAt:true,closesAt:true,audienceClassId:true,audienceClasses:{select:{classId:true}},_count:{select:{questions:true}}},skip,take:pageSize,orderBy:[{reviewedAt:{sort:"desc",nulls:"last"}},{createdAt:"desc"},{id:"asc"}]}),db.simulation.count({where})]);
  const attempts=rows.length?await db.attempt.findMany({where:{studentId:student.id,institutionId:ctx.school.id,deletedAt:null,simulationId:{in:rows.map(r=>r.id)}},select:{id:true,simulationId:true},orderBy:[{registeredAt:"desc"},{id:"desc"}]}):[];
  const completed=new Map();for(const a of attempts)if(!completed.has(a.simulationId))completed.set(a.simulationId,a.id);
  const scheduledIds=rows.filter(scheduled).map(row=>row.id);
@@ -110,7 +110,7 @@ async function schoolExam(db,student,tenantCode,publicId,{start=false}={}){
   await tx.$queryRaw`SELECT "id" FROM "Simulation" WHERE "publicId" = ${publicId} AND ("ownerInstitutionId" IS NULL OR "ownerInstitutionId" = ${ctx.school.id}) FOR UPDATE`;
   const exam=await findSimulationExam(publicId,student,tx,{schoolOnly:true});
   if(!exam?.institutional)throw fail("Simulado não encontrado nesta instituição.",404);
-  const row=await tx.simulation.findUnique({where:{publicId},select:{id:true,ownerInstitutionId:true,opensAt:true,closesAt:true,audienceClassId:true,totalTimeSeconds:true,timePerQuestionsSecond:true,_count:{select:{questions:true}}}});
+  const row=await tx.simulation.findUnique({where:{publicId},select:{id:true,ownerInstitutionId:true,opensAt:true,closesAt:true,audienceClassId:true,audienceClasses:{select:{classId:true}},totalTimeSeconds:true,timePerQuestionsSecond:true,_count:{select:{questions:true}}}});
   const now=new Date(),run=await runFor(tx,row,student.id,ctx.school.id);
   if(!run)await assertAudience(tx,row,student.id,ctx.school.id);
   const status=scheduleStatus(row,now,run);

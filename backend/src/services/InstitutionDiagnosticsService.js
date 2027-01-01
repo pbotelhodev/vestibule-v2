@@ -59,7 +59,7 @@ async function diagnostics(db,actor,query={},now=new Date()){
     SELECT cl.id,cl.name FROM "InstitutionClass" cl
     WHERE cl."institutionId"=${id} AND cl."archivedAt" IS NULL
       AND (NOT ${teacher} OR EXISTS(SELECT 1 FROM enrollments en JOIN "Attempt" a ON a."studentId"=en.student_id JOIN exams sm ON sm.id=a."simulationId" WHERE en.id=cl.id AND a."institutionId"=${id} AND a."deletedAt" IS NULL)
-        OR EXISTS(SELECT 1 FROM exams sm WHERE sm."audienceClassId"=cl.id))
+        OR EXISTS(SELECT 1 FROM exams sm WHERE sm."audienceClassId"=cl.id) OR EXISTS(SELECT 1 FROM "SimulationAudienceClass" ac JOIN exams sm ON sm.id=ac."simulationId" WHERE ac."classId"=cl.id))
    ), class_validation AS (
     SELECT (${f.classId} IN ('all','unassigned') OR EXISTS(SELECT 1 FROM classes c WHERE c.id=${f.classId})) AS allowed
    ), filtered AS (

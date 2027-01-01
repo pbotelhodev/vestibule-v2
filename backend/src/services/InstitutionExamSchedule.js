@@ -1,10 +1,15 @@
 const fail=(message,statusCode=400)=>Object.assign(new Error(message),{statusCode});
-const fields=["opensAt","closesAt","audienceClassId"];
+const fields=["opensAt","closesAt","audienceClassId","audienceClassIds"];
 const scheduleKeys=fields;
 function normalizeSchedule(input){
  const result={};
+ if(Object.hasOwn(input,"audienceClassIds")){
+  const ids=input.audienceClassIds;
+  if(!Array.isArray(ids)||ids.length>500||ids.some(id=>typeof id!=="string"||!id.trim()||id.length>120)||new Set(ids).size!==ids.length||Object.hasOwn(input,"audienceClassId")&&(input.audienceClassId??null)!==(ids[0]??null))throw fail("Selecione turmas válidas, sem duplicatas.");
+  result.audienceClassIds=[...ids];result.audienceClassId=ids[0]??null;
+ }
  for(const key of fields){
-  if(!Object.hasOwn(input,key))continue;
+  if(key==="audienceClassIds"||key==="audienceClassId"&&Object.hasOwn(input,"audienceClassIds")||!Object.hasOwn(input,key))continue;
   const value=input[key];
   if(value===null||value===""){result[key]=null;continue;}
   if(key==="audienceClassId"){if(typeof value!=="string"||value.length>120)throw fail("Turma inválida.");result[key]=value;continue;}
@@ -13,16 +18,20 @@ function normalizeSchedule(input){
  }
  return result;
 }
+const audienceIds=exam=>Object.hasOwn(exam,"audienceClassIds")?exam.audienceClassIds:[...new Set([...(exam.audienceClasses||[]).map(c=>c.classId),...(exam.audienceClassId?[exam.audienceClassId]:[])])];
+const audienceSelect={audienceClassId:true,audienceClasses:{select:{classId:true}}};
 const scheduled=exam=>Boolean(exam.opensAt&&exam.closesAt);
 async function validateSchedule(db,institutionId,exam,{publish=false,now=new Date()}={}){
  if(Boolean(exam.opensAt)!==Boolean(exam.closesAt)||scheduled(exam)&&+new Date(exam.closesAt)<=+new Date(exam.opensAt))throw fail("Informe abertura e encerramento; o encerramento deve ser posterior à abertura.");
  if(publish&&scheduled(exam)&&+new Date(exam.closesAt)<=+now)throw fail("O encerramento precisa estar no futuro para publicar.");
- if(exam.audienceClassId&&!await db.institutionClass.findFirst({where:{id:exam.audienceClassId,institutionId,archivedAt:null},select:{id:true}}))throw fail("Turma indisponível nesta instituição.",403);
+ const ids=audienceIds(exam);
+ if(ids.length){const matching=await db.institutionClass.findMany({where:{id:{in:ids},institutionId,archivedAt:null},select:{id:true}});if(matching.length!==ids.length)throw fail("Turmas inválidas ou indisponíveis nesta instituição.",403);}
 }
-const audienceWhere=(studentId,institutionId)=>({OR:[{audienceClassId:null},{audienceClass:{institutionId,archivedAt:null,enrollments:{some:{studentId}}}},{scheduledRuns:{some:{studentId,institutionId}}}]});
+const audienceWhere=(studentId,institutionId)=>({OR:[{ownerInstitutionId:null},{ownerInstitutionId:institutionId,audienceClassId:null,audienceClasses:{none:{}}},{ownerInstitutionId:institutionId,audienceClass:{institutionId,archivedAt:null,enrollments:{some:{studentId}}}},{ownerInstitutionId:institutionId,audienceClasses:{some:{institutionId,institutionClass:{institutionId,archivedAt:null,enrollments:{some:{studentId}}}}}},{ownerInstitutionId:institutionId,scheduledRuns:{some:{studentId,institutionId}}}]});
 async function assertAudience(db,exam,studentId,institutionId){
  if(exam.ownerInstitutionId&&exam.ownerInstitutionId!==institutionId)throw fail("Avaliação indisponível.",404);
- if(exam.audienceClassId&&!await db.institutionClassEnrollment.findFirst({where:{classId:exam.audienceClassId,studentId,institutionClass:{institutionId,archivedAt:null}},select:{classId:true}}))throw fail("Avaliação não encontrada nesta turma.",404);
+ const ids=audienceIds(exam);
+ if(ids.length&&!await db.institutionClassEnrollment.findFirst({where:{classId:{in:ids},studentId,institutionClass:{institutionId,archivedAt:null}},select:{classId:true}}))throw fail("Avaliação não encontrada nesta turma.",404);
 }
 function scheduleStatus(exam,now=new Date(),run=null){
  if(run)return +now>=+new Date(run.deadlineAt)?"ENDED":"IN_PROGRESS";
@@ -60,4 +69,4 @@ async function submissionWindow(db,exam,studentId,institutionId,reason,now=new D
  if(+now<+new Date(run.startedAt))throw fail("Horário da avaliação inválido.",409);
  return {startedAt:run.startedAt,finishedAt:new Date(Math.min(+now,deadline)),finishedReason:+now>=deadline?"TIMEOUT":reason};
 }
-module.exports={scheduleKeys,normalizeSchedule,validateSchedule,scheduled,audienceWhere,assertAudience,scheduleStatus,deadlineFor,runFor,startRun,submissionWindow};
+module.exports={audienceIds,audienceSelect,scheduleKeys,normalizeSchedule,validateSchedule,scheduled,audienceWhere,assertAudience,scheduleStatus,deadlineFor,runFor,startRun,submissionWindow};

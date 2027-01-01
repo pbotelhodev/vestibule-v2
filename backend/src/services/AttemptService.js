@@ -179,7 +179,7 @@ const createAttempt = async (publicId, data, authenticatedStudent, database=db, 
           const registeredAt = new Date();
           // Serialize with exam editing, archiving and approval before recording answers.
           await tx.$queryRaw`SELECT "id" FROM "Simulation" WHERE "id" = ${simulation.id} FOR UPDATE`;
-          const current=await tx.simulation.findUnique({where:{id:simulation.id},select:{id:true,requiredPlan:true,ownerInstitutionId:true,published:true,reviewStatus:true,deletedAt:true,updatedAt:true,opensAt:true,closesAt:true,audienceClassId:true}});
+          const current=await tx.simulation.findUnique({where:{id:simulation.id},select:{id:true,requiredPlan:true,ownerInstitutionId:true,published:true,reviewStatus:true,deletedAt:true,updatedAt:true,opensAt:true,closesAt:true,audienceClassId:true,audienceClasses:{select:{classId:true}}}});
           if(!current||!current.published||current.reviewStatus!=="APPROVED"||current.deletedAt||+new Date(current.updatedAt)!==+new Date(simulation.updatedAt))throw createError("O simulado foi alterado. Atualize a página e tente novamente.",409);
           const currentAccess=await getStudentAccess(authenticatedStudent,tx);
           const currentPolicy=await resolvePolicy(tx,currentAccess.student,registeredAt);
