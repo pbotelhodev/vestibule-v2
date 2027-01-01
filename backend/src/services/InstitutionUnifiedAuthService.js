@@ -4,7 +4,7 @@ const scopes=require("./StudentAccountScopes");
 const auth=require("./InstitutionPortalAuthService");
 const invalid=()=>auth.fail("E-mail ou senha inválidos.",401);
 const dummyHash="$2b$12$C6UzMDM.H6dfI/f/IKcEe.9DwkQxM15W7sk28eZmcE2ozs1uyRQ6W";
-const activeMember=row=>Boolean(row?.active===true&&row.passwordHash&&auth.ROLES.includes(row.role));
+const activeMember=row=>Boolean(row?.active===true&&row.passwordHash&&require("./InstitutionTemporaryPassword").temporaryAllowed(row)&&auth.ROLES.includes(row.role));
 async function candidates(db,code,email){
  const school=await schoolForCode(db,code);if(!school)throw invalid();
  const [students,members]=await Promise.all([
@@ -37,7 +37,7 @@ async function googleRoles(db,code,email){
  const {students,member}=await candidates(db,code,email);
  const learner=students.length===1?students[0]:null;
  const student=Boolean(learner&&learner.status==="ACTIVE"&&!learner.deletedAt&&await studentAllowedOnTenant(db,learner,code));
- const staff=activeMember(member);
+ const staff=activeMember(member)&&member.mustChangePassword!==true;
  return {student,staff,hasStudent:Boolean(learner),hasStaff:Boolean(member)};
 }
 module.exports={login,googleRoles};

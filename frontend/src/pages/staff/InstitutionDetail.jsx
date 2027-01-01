@@ -1,3 +1,4 @@
+import StaffInstitutionTrial from "./StaffInstitutionTrial";
 import ActionSpinner from "../../components/ui/ActionSpinner";
 import DataSkeleton from "../../components/ui/DataSkeleton";
 import { useInfiniteList } from "../../services/useInfiniteList";
@@ -327,7 +328,7 @@ function InstitutionContent({institutionId,staffRole,onBack}) {
       {tab==="membership"&&<InstitutionMembershipRequests path={path} revision={revision} staffRole={staffRole} onChanged={onChanged}/>}
       {tab==="simulations"&&<Simulations path={path} revision={revision} staffRole={staffRole} onChanged={onChanged}/>}
       {tab==="team"&&<Team path={path} revision={revision} staffRole={staffRole} onChanged={onChanged}/>}
-      {tab==="plan"&&<Contract profile={profile} billing={detail.billing} staffRole={staffRole} onEdit={()=>setEditor("contract")}/>}
+      {tab==="plan"&&<><StaffInstitutionTrial profile={profile} staffRole={staffRole} institution={institution} path={path} onChanged={onChanged}/><Contract profile={profile} billing={detail.billing} staffRole={staffRole} onEdit={()=>setEditor("contract")}/></>}
       {editor==="contact"&&<ContactEditor profile={profile} path={path} onClose={()=>setEditor(null)} onSaved={saved}/>}
       {editor==="contract"&&<ContractEditor profile={profile} path={path} staffRole={staffRole} onClose={()=>setEditor(null)} onSaved={saved}/>}
     </>}

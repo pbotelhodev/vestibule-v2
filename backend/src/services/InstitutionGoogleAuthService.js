@@ -5,7 +5,7 @@ const {contextFor,ROLES,fail,clientInstitutionContext}=require("./InstitutionPor
 const {issueInstitutionToken}=require("./institutionJwt");
 const hash=v=>createHash("sha256").update(v).digest("hex");
 const fingerprint=member=>hash(JSON.stringify([member.id,member.institutionId,member.email?.toLowerCase(),member.passwordHash,member.role,member.isMaster===true]));
-const eligible=m=>Boolean(m?.active===true&&ROLES.includes(m.role)&&m.email&&m.passwordHash);
+const eligible=m=>Boolean(m?.active===true&&m.mustChangePassword!==true&&ROLES.includes(m.role)&&m.email&&m.passwordHash);
 const invalid=()=>fail("O acesso Google não está autorizado para esta instituição. Utilize o e-mail cadastrado pela escola.",403);
 const expired=()=>fail("A autenticação Google expirou. Entre novamente.",401);
 const validGrant=value=>typeof value==="string"&&/^[a-f0-9]{64}$/.test(value);

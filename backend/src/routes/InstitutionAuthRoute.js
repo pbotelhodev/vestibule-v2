@@ -1,6 +1,6 @@
 const router=require("express").Router();
 const {rateLimit}=require("express-rate-limit");
-const {institutionIdentity}=require("../middlewares/institutionIdentity");
+const {institutionIdentity,passwordChangeIdentity}=require("../middlewares/institutionIdentity");
 const {institutionLogin,logoutInstitution,changeInstitutionPassword,clientInstitutionContext}=require("../services/InstitutionPortalAuthService");
 const authLimit=rateLimit({windowMs:15*60*1000,limit:30,standardHeaders:"draft-7",legacyHeaders:false,message:{message:"Muitas tentativas. Aguarde alguns minutos."}});
 const db=()=>require("../db/prisma");
@@ -10,7 +10,7 @@ router.post("/access",authLimit,handle(req=>require("../services/InstitutionUnif
 router.post("/google/redeem",authLimit,handle(req=>require("../services/InstitutionGoogleAuthService").redeem(db(),req.tenantCode,req.body)));
 router.post("/email-change/start",authLimit,institutionIdentity,handle(req=>require("../services/InstitutionMemberEmailChangeService").start(db(),req.member,req.body)));
 router.post("/email-change/confirm",authLimit,handle(req=>require("../services/InstitutionMemberEmailChangeService").confirm(db(),req.tenantCode,req.body)));
-router.get("/me",institutionIdentity,handle(req=>clientInstitutionContext({member:req.member,institution:req.institution,contract:req.institutionContract,permissions:req.institutionPermissions})));
-router.post("/logout",institutionIdentity,handle(req=>logoutInstitution(db(),req.member.id,req.institutionSessionId)));
-router.post("/change-password",authLimit,institutionIdentity,handle(req=>changeInstitutionPassword(db(),req.member,req.body)));
+router.get("/me",passwordChangeIdentity,handle(req=>clientInstitutionContext({member:req.member,institution:req.institution,contract:req.institutionContract,permissions:req.institutionPermissions})));
+router.post("/logout",passwordChangeIdentity,handle(req=>logoutInstitution(db(),req.member.id,req.institutionSessionId)));
+router.post("/change-password",authLimit,passwordChangeIdentity,handle(req=>changeInstitutionPassword(db(),req.member,req.body)));
 module.exports=router;

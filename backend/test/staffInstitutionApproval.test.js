@@ -78,7 +78,7 @@ test("queue preflight leaves only approval request/audit, generated institution 
  assert.equal(db.state().schools.length,0);
  assert.deepEqual(db.state().audits.map(row=>row.action),["INSTITUTION_CHANGE_REQUEST_SUBMITTED"]);
  await assert.rejects(()=>svc.queueInstitutionChange(db,sales,"CREATE_INSTITUTION",{payload}),{status:409});
- const {request:approved}=await svc.approveInstitutionChange(db,admin,request.id);
+ const {request:approved,temporaryPassword,temporaryPasswordExpiresAt}=await svc.approveInstitutionChange(db,admin,request.id); assert.match(temporaryPassword,/^[A-Za-z0-9_-]{32}$/); assert.ok(+new Date(temporaryPasswordExpiresAt)>Date.now()); assert.equal(approved.result?.item?.temporaryPassword,undefined); assert.equal(JSON.stringify(db.state()).includes(temporaryPassword),false); assert.equal(JSON.stringify(approved).includes(temporaryPassword),false);
  assert.equal(approved.status,"APPROVED");assert.equal(approved.reviewedBy,admin.studentId);assert.equal(approved.institutionId,db.state().schools[0].id);assert.equal(db.state().schools[0].institutionCode,request.payload.institutionCode);
  assert.deepEqual(db.state().audits.map(row=>row.action),["INSTITUTION_CHANGE_REQUEST_SUBMITTED","CREATE_INSTITUTION","INSTITUTION_CHANGE_REQUEST_APPROVED"]);
  assert.equal(db.state().audits[1].actorStudentId,sales.studentId);

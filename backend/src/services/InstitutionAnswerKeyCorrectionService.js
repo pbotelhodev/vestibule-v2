@@ -1,10 +1,11 @@
 const {contextFor}=require("./InstitutionPortalAuthService");
+const {trialInfo,activeInstitutionAccess,effectiveInstitutionModules,simulationSource}=require("./institutionContract");
 const {requireWrite,teacherScope}=require("./InstitutionSimulationService");
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
 const manager=a=>["ADMIN","MANAGER"].includes(a.member.role);
 const validId=v=>typeof v==="string"&&v.length>0&&v.length<=120;
 const reasonOf=v=>{if(typeof v!=="string"||!v.trim()||v.trim().length>500)throw fail("Informe uma justificativa de até 500 caracteres.");return v.trim();};
-function guard(a){if(!a?.member||!a?.institution?.id||a.member.institutionId!==a.institution.id||!a.member.active||a.institution.status!=="ACTIVE"||!["TEACHER","MANAGER","ADMIN"].includes(a.member.role))throw fail("Acesso negado.",403);}
+function guard(a){if(!a?.member||!a?.institution?.id||a.member.institutionId!==a.institution.id||!a.member.active||a.institution.status!=="ACTIVE"||!["TEACHER","MANAGER","ADMIN"].includes(a.member.role))throw fail("Acesso negado.",403);if(trialInfo(a.contract).status==="EXPIRED"&&(!activeInstitutionAccess(a.contract)||!["OWN","BOTH"].includes(simulationSource(effectiveInstitutionModules(a.contract)))))throw fail("O período de teste terminou.",403);}
 async function transact(db,a,fn){
  guard(a);
  try{return await db.$transaction(async tx=>{

@@ -1,6 +1,6 @@
 const {hasStaffRole}=require("./staffRoles");
 const {simulationImageUrls,defaultStore}=require("./LocalMediaService");
-const {simulationSource}=require("./institutionContract");
+const {simulationSource,activeInstitutionAccess,effectiveInstitutionModules,TRIAL_SELECT,trialInfo}=require("./institutionContract");
 const {PERSONAL}=require("./StudentAccountScopes");
 const fail=(message,status=403)=>Object.assign(new Error(message),{status,statusCode:status});
 const hidden=()=>fail("Imagem não encontrada.",404);
@@ -10,19 +10,16 @@ async function approvedStudentTenant(db,student,tenantId){
  const membership=await db.institutionMembershipRequest.findFirst({where:{studentId:student.id,institutionId:tenantId,status:"APPROVED",institution:{role:"INSTITUTION",status:"ACTIVE",deletedAt:null,institutionCode:{equals:student.institutionCode,mode:"insensitive"}}},select:{id:true}});
  return Boolean(membership);
 }
-function activeContract(profile,now=Date.now()){
- const start=+new Date(profile?.planStartsAt),end=+new Date(profile?.planEndsAt);
- return profile?.planStatus==="ACTIVE"&&Boolean(profile.planStartsAt&&profile.planEndsAt)&&Number.isFinite(start)&&Number.isFinite(end)&&start<=now&&end>now;
-}
+const activeContract=activeInstitutionAccess;
 async function assertInstitutionExamUpload(db,tenantId){
- const profile=await db.institutionProfile.findUnique({where:{institutionId:tenantId},select:{planStatus:true,planStartsAt:true,planEndsAt:true,moduleIds:true}});
+ const profile=await db.institutionProfile.findUnique({where:{institutionId:tenantId},select:{...TRIAL_SELECT,planStatus:true,planStartsAt:true,planEndsAt:true,moduleIds:true}});
  const now=Date.now();
- if(!activeContract(profile,now)||!["OWN","BOTH"].includes(simulationSource(profile.moduleIds)))throw fail("O contrato não inclui a criação de simulados próprios.");
+ if(!activeContract(profile,now)||!["OWN","BOTH"].includes(simulationSource(effectiveInstitutionModules(profile))))throw fail("O contrato não inclui a criação de simulados próprios.");
 }
 function actorFromRequest(scope,req){
  if(scope==="student"&&req.user?.id&&req.user.role==="STUDENT"&&req.user.status==="ACTIVE")return {scope,id:req.user.id,student:req.user};
  if(scope==="staff"&&req.staff?.studentId&&req.staff.active===true&&!req.staff.removedAt&&hasStaffRole(req.staff,"ADMIN","SALES","AFFILIATE","CONTENT"))return {scope,id:req.staff.studentId,staff:req.staff};
- if(scope==="institution"&&req.member?.id&&req.member.active===true&&req.institution?.id&&req.institution.status==="ACTIVE"&&req.member.institutionId===req.institution.id&&["ADMIN","MANAGER","TEACHER"].includes(req.member.role))return {scope,id:req.member.id,tenantId:req.institution.id,member:req.member};
+ if(scope==="institution"&&req.member?.id&&req.member.active===true&&req.institution?.id&&req.institution.status==="ACTIVE"&&req.member.institutionId===req.institution.id&&["ADMIN","MANAGER","TEACHER"].includes(req.member.role))return {scope,id:req.member.id,tenantId:req.institution.id,member:req.member,contract:req.institutionContract};
  throw fail("Sessão inválida.",401);
 }
 async function uploadMedia(db,actor,kind,dataUrl,store=defaultStore){
@@ -86,7 +83,7 @@ async function canReadMedia(db,actor,meta,simulationId){
    if(actor.scope==="staff")return hasStaffRole(actor.staff,"ADMIN");
    if(actor.scope==="institution"&&await approvedStudentTenant(db,student,actor.tenantId)){
     if(["ADMIN","MANAGER"].includes(actor.member.role))return true;
-    const profile=await db.institutionProfile.findUnique({where:{institutionId:actor.tenantId},select:{planStatus:true,planStartsAt:true,planEndsAt:true}});
+    const profile=await db.institutionProfile.findUnique({where:{institutionId:actor.tenantId},select:{...TRIAL_SELECT,planStatus:true,planStartsAt:true,planEndsAt:true}});
     return actor.member.role==="TEACHER"&&activeContract(profile);
    }
    return false;
@@ -96,8 +93,8 @@ async function canReadMedia(db,actor,meta,simulationId){
    return currentRef(await db.staffAccess.findUnique({where:{studentId:meta.ownerId},select:{avatarUrl:true}}),"avatarUrl",url);
   }
   if(actor.scope==="student"&&await approvedStudentTenant(db,actor.student,meta.tenantId)){
-   const profile=await db.institutionProfile.findUnique({where:{institutionId:meta.tenantId},select:{planStatus:true,planStartsAt:true,planEndsAt:true,moduleIds:true}});
-   if(!activeContract(profile)||!["OWN","BOTH"].includes(simulationSource(profile.moduleIds)))return false;
+   const profile=await db.institutionProfile.findUnique({where:{institutionId:meta.tenantId},select:{...TRIAL_SELECT,planStatus:true,planStartsAt:true,planEndsAt:true,moduleIds:true}});
+   if(!activeContract(profile)||!["OWN","BOTH"].includes(simulationSource(effectiveInstitutionModules(profile))))return false;
    const member=await db.institutionTeamMember.findFirst({where:{id:meta.ownerId,institutionId:meta.tenantId,active:true,isMaster:false},select:{id:true,avatarUrl:true}});
    if(!currentRef(member,"avatarUrl",url))return false;
    return Boolean(await db.simulation.findFirst({where:{ownerInstitutionId:meta.tenantId,createdByInstitutionMemberId:meta.ownerId,published:true,reviewStatus:"APPROVED",deletedAt:null},select:{id:true}}));
@@ -110,7 +107,7 @@ async function canReadMedia(db,actor,meta,simulationId){
    ||actor.scope==="staff"&&hasStaffRole(actor.staff,"ADMIN","SALES")
    ||actor.scope==="student"&&await approvedStudentTenant(db,actor.student,meta.tenantId);
   if(!permitted)return false;
-  const profile=await db.institutionProfile.findUnique({where:{institutionId:meta.tenantId},select:{logoUrl:true,planStatus:true,planStartsAt:true,planEndsAt:true}});
+  const profile=await db.institutionProfile.findUnique({where:{institutionId:meta.tenantId},select:{...TRIAL_SELECT,logoUrl:true,planStatus:true,planStartsAt:true,planEndsAt:true}});
   return currentRef(profile,"logoUrl",url)&&(actor.scope!=="student"||activeContract(profile));
  }
  if(meta.kind==="support-evidence")return require("./SupportMessageService").canReadSupportEvidence(db,actor,meta);
@@ -130,14 +127,16 @@ async function canReadMedia(db,actor,meta,simulationId){
  }
  if(actor.scope==="institution"){
   if(meta.scope!=="institution"||actor.tenantId!==meta.tenantId)return false;
+  const accessProfile=actor.contract;
+  if(trialInfo(accessProfile).status==="EXPIRED"&&(!activeContract(accessProfile)||!["OWN","BOTH"].includes(simulationSource(effectiveInstitutionModules(accessProfile)))))return false;
   if(["ADMIN","MANAGER"].includes(actor.member.role)||actor.id===meta.ownerId)return true;
   if(actor.member.role!=="TEACHER"||typeof simulationId!=="string"||!simulationId||simulationId.length>120)return false;
   const own=await db.simulation.findFirst({where:{OR:[{id:simulationId},{publicId:simulationId}],ownerInstitutionId:actor.tenantId,createdByInstitutionMemberId:actor.id,subject:{in:actor.member.subjects||[]},questions:{every:{subject:{in:actor.member.subjects||[]}}},deletedAt:null},select:{references:true,questions:{select:{imageUrl:true,alternatives:{select:{imageUrl:true}}}}}});
   if(own&&simulationImageUrls(own).includes(url))return true;
   // A contracted question bank allows authorized teachers to preview only images
   // of questions in their assigned subjects from published exams in this school.
-  const profile=await db.institutionProfile.findUnique({where:{institutionId:actor.tenantId},select:{moduleIds:true,planStatus:true,planStartsAt:true,planEndsAt:true}});
-  if(!activeContract(profile)||!profile.moduleIds?.includes("questoes")||!["OWN","BOTH"].includes(simulationSource(profile.moduleIds))||!actor.member.subjects?.length)return false;
+  const profile=await db.institutionProfile.findUnique({where:{institutionId:actor.tenantId},select:{...TRIAL_SELECT,moduleIds:true,planStatus:true,planStartsAt:true,planEndsAt:true}});
+  if(!activeContract(profile)||!effectiveInstitutionModules(profile).includes("questoes")||!["OWN","BOTH"].includes(simulationSource(effectiveInstitutionModules(profile)))||!actor.member.subjects?.length)return false;
   const shared=await db.simulation.findFirst({where:{OR:[{id:simulationId},{publicId:simulationId}],ownerInstitutionId:actor.tenantId,published:true,reviewStatus:"APPROVED",deletedAt:null},select:{references:true,questions:{where:{subject:{in:actor.member.subjects}},select:{order:true,imageUrl:true,alternatives:{select:{imageUrl:true}}}}}});
   if(!shared)return false;
   const references=(Array.isArray(shared.references)?shared.references:[]).filter(note=>shared.questions.some(q=>note.from<=q.order&&(note.to==null||note.to>=q.order)));

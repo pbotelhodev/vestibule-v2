@@ -2,7 +2,7 @@ const {effectivePlan}=require("./subscriptionPeriod");
 const {hasStaffRole}=require("./staffRoles");
 const TEAM_ROLES=["TEACHER","MANAGER","ADMIN"];
 const PLAN_STATUSES=["NOT_CONFIGURED","PROPOSED","ACTIVE","SUSPENDED","ENDED"];
-const {normalizeContractModules}=require("./institutionContract");
+const {normalizeContractModules,TRIAL_SELECT,trialInfo}=require("./institutionContract");
 const {billableStudentWhere,billingProjection}=require("./institutionBilling");
 const contactFields=["cnpj","city","phone","responsibleName"];
 const planFields=["seatLimit","moduleIds","billingCycle","pricePerStudentCents","planStatus","planStartsAt","planEndsAt"];
@@ -11,7 +11,7 @@ const institutionSelect={id:true,name:true,email:true,status:true,institutionCod
 const studentSelect={id:true,name:true,nickname:true,email:true,status:true,planActive:true,planExpiresAt:true,createdAt:true,lastLoginAt:true};
 const simulationSelect={id:true,publicId:true,title:true,subject:true,requiredPlan:true,published:true,ownerInstitutionId:true};
 const teamSelect={id:true,name:true,email:true,phone:true,role:true,jobTitle:true,isMaster:true,active:true,subjects:true,avatarUrl:true,createdAt:true,updatedAt:true};
-const profileSelect={institutionId:true,brandColor:true,logoUrl:true,address:true,...Object.fromEntries(profileFields.map(field=>[field,true]))};
+const profileSelect={...TRIAL_SELECT,institutionId:true,brandColor:true,logoUrl:true,address:true,...Object.fromEntries(profileFields.map(field=>[field,true]))};
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
 const contains=value=>({contains:value,mode:"insensitive"});
 const validId=value=>typeof value==="string"&&value.length>=1&&value.length<=120&&value.trim()===value&&!/[\p{Cc}\p{Cf}]/u.test(value);
@@ -95,7 +95,7 @@ async function getDetail(db,staff,id){
     const groups=await groupedAttempts(tx,ids,["studentId","simulationId"],id);
     const attemptStats=institutionAttemptStats(groups);
     const allSimulations=new Set([...assigned.map(a=>a.simulationId),...owned.map(x=>x.id),...attemptStats.simulations.keys()]);
-    return {institution,profile:profile??emptyProfile(id),billing:billingProjection(profile,billableStudents,new Date(),institution.status==="ACTIVE"),stats:{totalStudents:ids.length,activeStudents,billableStudents,
+    return {institution,profile:{...(profile??emptyProfile(id)),trial:trialInfo(profile)},billing:billingProjection(profile,billableStudents,new Date(),institution.status==="ACTIVE"),stats:{totalStudents:ids.length,activeStudents,billableStudents,
       participatingStudents:attemptStats.participatingStudents,totalAttempts:attemptStats.totalAttempts,
       totalSimulations:allSimulations.size,assignedSimulations:assigned.length,totalTeamMembers:teamCount,activeTeamMembers}};
   });

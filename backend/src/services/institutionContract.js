@@ -3,6 +3,20 @@ const {canAccessPlan}=require("./attemptQuota");
 const BASE_MODULES=Object.freeze(["simulados","provas","relatorios","questoes","redacao","redacao_ia"]);
 const SIMULATION_SOURCES=Object.freeze(["simulados_vestibule","simulados_proprios"]);
 const MODULES=Object.freeze([...BASE_MODULES,...SIMULATION_SOURCES]);
+const TRIAL_SELECT=Object.freeze({trialStartsAt:true,trialEndsAt:true,trialSelectedModuleIds:true,trialRequestedAt:true});
+const TRIAL_MODULES=Object.freeze(MODULES.filter(id=>id!=="redacao_ia"));
+function trialInfo(profile,now=new Date()){
+ const startsAt=profile?.trialStartsAt??profile?.trial?.startsAt??null,endsAt=profile?.trialEndsAt??profile?.trial?.endsAt??null;
+ const start=+new Date(startsAt),end=+new Date(endsAt),time=+new Date(now);
+ const valid=Boolean(startsAt&&endsAt)&&[start,end,time].every(Number.isFinite)&&start<end;
+ const status=!valid?"NONE":time>=end?"EXPIRED":time>=start?"ACTIVE":"SCHEDULED";
+ return {status,startsAt:valid?startsAt:null,endsAt:valid?endsAt:null,remainingDays:status==="ACTIVE"?Math.ceil((end-time)/86400000):0,selectedModuleIds:profile?.trialSelectedModuleIds??profile?.trial?.selectedModuleIds??[],requestedAt:profile?.trialRequestedAt??profile?.trial?.requestedAt??null};
+}
+const activeInstitutionAccess=(profile,now=new Date())=>activeInstitutionContract(profile,now)||trialInfo(profile,now).status==="ACTIVE";
+function effectiveInstitutionModules(profile,now=new Date()){
+ const paid=Array.isArray(profile?.paidModuleIds)?profile.paidModuleIds:Array.isArray(profile?.moduleIds)?profile.moduleIds:[];
+ return trialInfo(profile,now).status==="ACTIVE"?MODULES.filter(id=>TRIAL_MODULES.includes(id)||activeInstitutionContract(profile,now)&&paid.includes(id)):paid;
+}
 const invalid=()=>Object.assign(new Error("Selecione recursos contratuais válidos."),{status:400,statusCode:400});
 function normalizeContractModules(value){
  if(!Array.isArray(value)||value.length>MODULES.length||value.some(id=>!MODULES.includes(id))||new Set(value).size!==value.length)throw invalid();
@@ -32,9 +46,9 @@ async function institutionSimulationPolicy(db,student,now=new Date()){
  const memberships=await db.institutionMembershipRequest.findMany({where:{studentId:student.id,status:"APPROVED",institution:{role:"INSTITUTION",status:"ACTIVE",deletedAt:null,institutionCode:{equals:student.institutionCode,mode:"insensitive"}}},select:{institutionId:true},take:2});
  if(memberships.length!==1)return personal;
  const institutionId=memberships[0].institutionId;
- const profile=await db.institutionProfile.findUnique({where:{institutionId},select:{moduleIds:true,planStatus:true,planStartsAt:true,planEndsAt:true}});
- if(!activeInstitutionContract(profile,now))return personal;
- return {mode:simulationSource(profile.moduleIds),institutionId,personalPlan};
+ const profile=await db.institutionProfile.findUnique({where:{institutionId},select:{...TRIAL_SELECT,moduleIds:true,planStatus:true,planStartsAt:true,planEndsAt:true}});
+ if(!activeInstitutionAccess(profile,now))return personal;
+ return {mode:simulationSource(effectiveInstitutionModules(profile,now)),institutionId,personalPlan};
 }
 const personalOnlyPolicy=(_db,student)=>({mode:"PERSONAL",institutionId:null,personalPlan:effectivePlan(student)});
 async function schoolOnlyPolicy(db,student,now=new Date()){const policy=await institutionSimulationPolicy(db,student,now);return {...policy,mode:policy.institutionId?policy.mode:"NONE",personalPlan:"free",schoolOnly:true};}
@@ -75,4 +89,4 @@ async function simulationEntitlement(db,policy,simulation){
 async function canUseInstitutionSimulation(db,policy,simulation){
  return (await simulationEntitlement(db,policy,simulation)).allowed;
 }
-module.exports={BASE_MODULES,SIMULATION_SOURCES,MODULES,normalizeContractModules,simulationSource,activeInstitutionContract,ownMode,institutionSimulationPolicy,schoolOnlyPolicy,personalOnlyPolicy,simulationScopeWhere,simulationEntitlement,canUseInstitutionSimulation};
+module.exports={TRIAL_SELECT,TRIAL_MODULES,trialInfo,activeInstitutionAccess,effectiveInstitutionModules,BASE_MODULES,SIMULATION_SOURCES,MODULES,normalizeContractModules,simulationSource,activeInstitutionContract,ownMode,institutionSimulationPolicy,schoolOnlyPolicy,personalOnlyPolicy,simulationScopeWhere,simulationEntitlement,canUseInstitutionSimulation};

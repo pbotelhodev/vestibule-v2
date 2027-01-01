@@ -267,6 +267,7 @@ function institutionCnpjValue(value){
   return digits;
 }
 async function createInstitution(db,actor,input){
+  const temporary=await require("./InstitutionTemporaryPassword").createTemporaryPassword();
   const body=pickInput(input,["name","email","institutionCode","pricePerStudentCents","billingCycle","seatLimit","moduleIds","cnpj","city","responsibleName","phone"]);
   const name=nameValue(body.name), email=validEmail(body.email);
   const price=body.pricePerStudentCents??null;
@@ -280,10 +281,10 @@ async function createInstitution(db,actor,input){
   return transact(db,async tx=>{
     const institutionCode=await allocateInstitutionSlug(tx,name,body.institutionCode);
     const item=await tx.student.create({data:{name,email,accountScope:"NON_STUDENT",role:"INSTITUTION",status:"ACTIVE",studentType:"INSTITUTIONAL",institutionCode,
-      institutionTeam:{create:{name:"Conta master",email,role:"ADMIN",isMaster:true,active:true}}},select:userSelect});
+      institutionTeam:{create:{name:"Conta master",email,role:"ADMIN",isMaster:true,active:true,...temporary.data}}},select:userSelect});
     const contractData={...(price!==null?{pricePerStudentCents:price}:{}),...(billingCycle!==null?{billingCycle}:{}),...(seatLimit!==null?{seatLimit}:{}),...(moduleIds!==undefined?{moduleIds}:{})};
     if(Object.keys(contractData).length||Object.keys(contactData).length)await tx.institutionProfile.create({data:{institutionId:item.id,...contactData,...contractData,planStatus:Object.keys(contractData).length?"PROPOSED":"NOT_CONFIGURED"}});
-    await audit(tx,actor,"CREATE_INSTITUTION","INSTITUTION",item.id,{institutionCode,...contractData,...(Object.keys(contactData).length?{contactFields:Object.keys(contactData)}:{})});return item;
+    await audit(tx,actor,"CREATE_INSTITUTION","INSTITUTION",item.id,{institutionCode,...contractData,...(Object.keys(contactData).length?{contactFields:Object.keys(contactData)}:{})});return {...item,...temporary.secret};
   });
 }
 async function updateInstitution(db,actor,id,input){

@@ -1,3 +1,4 @@
+import TemporaryPasswordDisclosure from "./TemporaryPasswordDisclosure";
 import DataSkeleton from "../../components/ui/DataSkeleton";
 import { useInfiniteList } from "../../services/useInfiniteList";
 import InfiniteListFooter from "../../components/ui/InfiniteListFooter";
@@ -138,6 +139,7 @@ function Dialog({request,busy,onClose,children}){
 
 export default function InstitutionApprovals({staffRole,historyOnly=false}){
  const isAdmin=staffRole==="ADMIN";
+ const [temporaryCredentials,setTemporaryCredentials]=useState(null);
  const [status,setStatus]=useState(historyOnly?"APPROVED":"PENDING"),[query,setQuery]=useState(""),[search,setSearch]=useState("");
  const [selected,setSelected]=useState(null),[detailVersion,setDetailVersion]=useState(0),[detail,setDetail]=useState({key:null,request:null,error:""});
  const [price,setPrice]=useState(""),[termsConfirmed,setTermsConfirmed]=useState(false);
@@ -175,10 +177,12 @@ export default function InstitutionApprovals({staffRole,historyOnly=false}){
    const {data:result}=await api.post("/staff/institution-approvals/"+encodeURIComponent(selectedId)+"/"+action,action==="reject"?{reason:trimmed}:addendum?{confirmContract:true,pricePerStudentCents:enteredPrice}:{});
    const request=result?.request, expected=action==="approve"?"APPROVED":"REJECTED";
    if(request?.id!==selectedId||request.status!==expected){setActionError("O servidor não confirmou a decisão. Atualize o registro para verificar.");setDetailVersion(v=>v+1);refresh();return;}
+   if(result?.temporaryPassword){setTemporaryCredentials({temporaryPassword:result.temporaryPassword,temporaryPasswordExpiresAt:result.temporaryPasswordExpiresAt});setSelected(null);setNotice("Solicitação aprovada. Instituição cadastrada.");refresh();return;}
    setDetail({key:detailKey,request,error:""});setSelected(request);setRejecting(false);setReason("");setNotice(action==="approve"?"Solicitação aprovada. Alterações aplicadas pelo servidor.":"Solicitação rejeitada. Nenhuma alteração proposta foi aplicada.");refresh();
   }catch(e){setActionError(errorText(e));if(e?.response?.status===409){setConflict(true);refresh();}}finally{setWorking("")}
  }
  return <>
+  {temporaryCredentials&&<TemporaryPasswordDisclosure credentials={temporaryCredentials} onDone={()=>setTemporaryCredentials(null)}/>}
   <section className={panel}>
     <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
       <div className="min-w-0 flex-1">

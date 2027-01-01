@@ -17,6 +17,7 @@ const institutionChange=(action,details,direct)=>handle(async(req,res)=>{
 });
 router.post("/students/:studentId/unlink-institution",requireStaffRole("ADMIN"),handle(async(req,res)=>res.json(await membership.unlinkStudent(db(),req.staff,req.params.studentId,req.body))));
 const base="/institutions/:id";
+router.patch(base+"/trial",requireStaffRole("ADMIN"),handle(async(req,res)=>res.json(await require("../services/InstitutionTrialService").grantTrial(db(),req.staff,req.params.id,req.body))));
 router.get(base+"/detail",staffOnly,handle(async(req,res)=>res.json(await service.getDetail(db(),req.staff,req.params.id))));
 router.get(base+"/membership-requests",staffOnly,handle(async(req,res)=>res.json(await membership.listMembershipRequests(db(),req.staff,req.params.id,req.query))));
 router.post(base+"/membership-requests/:requestId",requireStaffRole("ADMIN"),handle(async(req,res)=>res.json(await membership.reviewMembershipRequest(db(),req.staff,req.params.id,req.params.requestId,req.body))));

@@ -24,7 +24,7 @@ function dbFor(read={}){
 }
 test("dossier counts only actual linked students, union of assigned and attempted simulations",async()=>{
  const result=await svc.getDetail(dbFor(),admin,"school");
- assert.deepEqual(result.profile,empty);
+ assert.deepEqual(result.profile,{...empty,trial:{status:"NONE",startsAt:null,endsAt:null,remainingDays:0,selectedModuleIds:[],requestedAt:null}});
  assert.deepEqual(result.stats,{totalStudents:2,activeStudents:1,billableStudents:1,participatingStudents:1,totalAttempts:3,totalSimulations:3,assignedSimulations:2,totalTeamMembers:3,activeTeamMembers:2});
  assert.equal(result.institution.id,"school");
 });
@@ -97,14 +97,14 @@ test("assignment requires published catalog entry and unassignment never deletes
 });
 test("all dossier routes enforce staff role guard and reject other roles",async()=>{
  const router=require("../src/routes/StaffInstitutionRoute");
- assert.equal(router.stack.filter(l=>l.route).length,15);
+ assert.equal(router.stack.filter(l=>l.route).length,16);
  for(const layer of router.stack.filter(l=>l.route)){
    const gate=layer.route.stack[0].handle;
    for(const role of ["ADMIN","SALES","AFFILIATE","CONTENT",null]){
      for(const active of [true,false]){
        let passed=false,status;
        await gate({staff:role?{role,active}:null},{status(n){status=n;return this;},json(){return this;}},()=>{passed=true;});
-       const allowed=(layer.route.path.endsWith("/membership-requests/:requestId")||layer.route.path.endsWith("/unlink-institution")||layer.route.path.endsWith("/students/:studentId/status"))?["ADMIN"]:["ADMIN","SALES"];
+       const allowed=(layer.route.path.endsWith("/membership-requests/:requestId")||layer.route.path.endsWith("/unlink-institution")||layer.route.path.endsWith("/students/:studentId/status")||layer.route.path.endsWith("/trial"))?["ADMIN"]:["ADMIN","SALES"];
        assert.equal(passed,active&&allowed.includes(role),layer.route.path);
        if(!passed)assert.equal(status,403);
      }

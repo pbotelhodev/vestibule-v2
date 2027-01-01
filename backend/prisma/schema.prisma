@@ -425,6 +425,10 @@ model InstitutionProfile {
   planStatus InstitutionPlanStatus @default(NOT_CONFIGURED)
   planStartsAt DateTime?
   planEndsAt DateTime?
+  trialStartsAt DateTime?
+  trialEndsAt DateTime?
+  trialSelectedModuleIds String[] @default([])
+  trialRequestedAt DateTime?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   institution Student @relation(fields: [institutionId], references: [id], onDelete: Restrict)
@@ -440,6 +444,8 @@ model InstitutionTeamMember {
   role InstitutionTeamRole
   jobTitle InstitutionJobTitle?
   isMaster Boolean @default(false)
+  mustChangePassword Boolean @default(false)
+  temporaryPasswordExpiresAt DateTime?
   active Boolean @default(true)
   passwordHash String?
   subjects Subject[] @default([])

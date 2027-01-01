@@ -1,9 +1,10 @@
+import RequiredPasswordChange from "./RequiredPasswordChange";
 import { createElement, useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { BookOpen, Building2, ChartNoAxesCombined, ChevronRight, ClipboardCheck, FileText, GraduationCap, Home, LayoutDashboard, LifeBuoy, LogOut, Menu, Palette, RefreshCw, ShieldCheck, UserCircle2, UserCog, Users, X } from "lucide-react";
 import MediaImage from "../../components/ui/MediaImage";
 import logo from "../../assets/vestibule-logo-green.png";
-import { institutionApi, getInstitutionToken, institutionLogout, institutionError, sessionExpiredEvent } from "./institutionAuth";
+import { institutionApi, getInstitutionToken, getInstitutionMe, institutionLogout, institutionError, sessionExpiredEvent } from "./institutionAuth";
 import { initials, institutionMemberDisplayName, institutionMemberLabel, themeVariables } from "./institutionTheme";
 import { Notice, primary, secondary } from "./InstitutionUI";
 import Loading from "../../components/ui/Loading";
@@ -15,6 +16,7 @@ import { InstitutionBranding, InstitutionProfile } from "./InstitutionSettings";
 import { InstitutionAccount } from "./InstitutionAccount";
 import InstitutionReportsHub from "./InstitutionReportsHub";
 import InstitutionSupport from "./InstitutionSupport";
+import {TrialBanner} from "./InstitutionTrial";
 
 const base="/instituicao";
 const supportForSection={equipe:"EQUIPE",estudantes:"TURMAS",vinculos:"VINCULO",simulados:"SIMULADOS",relatorios:"PEDAGOGICO",redacao:"REDACAO",contrato:"CONTRATO",dados:"PERFIL",identidade:"IDENTIDADE",perfil:"PERFIL"};
@@ -42,21 +44,30 @@ function Restricted(){return <div className="grid min-h-72 place-items-center ro
 export default function InstitutionPortal(){
  const navigate=useNavigate(),location=useLocation();
  const [overview,setOverview]=useState(null),[error,setError]=useState(""),[refreshing,setRefreshing]=useState(false),[open,setOpen]=useState(false),[brandOverride,setBrandOverride]=useState({});
+ const [mustChangePassword,setMustChangePassword]=useState(false);
  const request=useRef(0);
  const section=location.pathname.slice(base.length).replace(/^\/+|\/+$/g,"").split("/")[0]||"";
  const refresh=useCallback(async()=>{
   if(!getInstitutionToken())return;
   const seq=++request.current;
-  try{const {data}=await institutionApi.get("/institution/overview");if(seq!==request.current)return;if(!data?.member?.id||!data?.institution?.id||!data?.permissions)throw new Error("A instituição não retornou os dados de acesso esperados.");setOverview(data);setError("");}
+  try{const me=await getInstitutionMe();if(seq!==request.current)return;if(me?.member?.mustChangePassword===true){setOverview(null);setMustChangePassword(true);setError("");return;}setMustChangePassword(false);const {data}=await institutionApi.get("/institution/overview");if(seq!==request.current)return;if(!data?.member?.id||!data?.institution?.id||!data?.permissions)throw new Error("A instituição não retornou os dados de acesso esperados.");setOverview(data);setError("");}
   catch(e){if(seq===request.current)setError(institutionError(e));}
   finally{if(seq===request.current)setRefreshing(false);}
  },[]);
  useEffect(()=>{void refresh();function onFocus(){void refresh();}function onExpired(){navigate("/login?sessao=verificada",{replace:true});}window.addEventListener("focus",onFocus);window.addEventListener(sessionExpiredEvent,onExpired);return()=>{request.current+=1;window.removeEventListener("focus",onFocus);window.removeEventListener(sessionExpiredEvent,onExpired);};},[refresh,navigate]);
+ const trialEnd=overview?.contract?.trial?.status==="ACTIVE"?overview.contract.trial.endsAt:null;
+ useEffect(()=>{
+  if(!trialEnd)return;
+  const endsAt=+new Date(trialEnd);if(!Number.isFinite(endsAt))return;
+  let timer;function schedule(){const delay=endsAt-Date.now();if(delay<=0){void refresh();return;}timer=window.setTimeout(schedule,Math.min(delay+100,86_400_000));}
+  schedule();return()=>window.clearTimeout(timer);
+ },[trialEnd,refresh]);
  useEffect(()=>{document.title=(names[section]||"Instituições")+" | Vestibule";},[section]);
  const closeMenu=useCallback(()=>setOpen(false),[]);
  async function logout(){try{await institutionLogout();}catch{/* Browser session has already been removed. */}finally{navigate("/login?sessao=verificada",{replace:true});}}
  function updateBrand(next){setBrandOverride(old=>({...old,...next}));void refresh();}
  if(!getInstitutionToken())return <Navigate to={"/login?sessao=verificada"} replace/>;
+ if(mustChangePassword)return <RequiredPasswordChange onLogout={logout} onSessionEnd={()=>navigate("/login?sessao=verificada",{replace:true})}/>;
  if(!overview)return <div style={themeVariables("teal")} className="grid min-h-dvh place-items-center bg-slate-50 p-4"><div className="w-full max-w-lg space-y-4">{error?<><Notice>{error}</Notice><div className="flex justify-center gap-2"><button type="button" className={primary} onClick={()=>{setRefreshing(true);void refresh();}} disabled={refreshing}><RefreshCw size={16}/>Tentar novamente</button><button type="button" className={secondary} onClick={logout}>Voltar ao login</button></div></>:<Loading label="Preparando o ambiente institucional…"/>}</div></div>;
  const {institution,member:accountMember}=overview,contract=overview.contract||{},permissions=overview.permissions||{},stats=overview.stats||{};
  const branding={color:institution.brandColor||contract.brandColor||"teal",logoUrl:institution.logoUrl??contract.logoUrl??null,...brandOverride};
@@ -67,6 +78,7 @@ export default function InstitutionPortal(){
   <div className="min-w-0 lg:ml-[260px]"><header className="sticky top-0 z-20 flex min-h-16 items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur sm:px-6 lg:px-8"><div className="flex min-w-0 items-center gap-2.5"><button type="button" onClick={()=>setOpen(true)} className="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200 text-slate-700 lg:hidden" aria-label="Abrir menu"><Menu size={21}/></button><div className="hidden min-w-0 items-center gap-2 text-xs text-slate-500 sm:flex"><Building2 size={15}/><span className="max-w-28 truncate lg:max-w-40">{institution.name}</span><ChevronRight size={13}/><span className="min-w-0 truncate font-semibold text-slate-800">{names[section]||"Ambiente institucional"}</span></div><span className="line-clamp-1 text-sm font-semibold text-slate-800 sm:hidden">{names[section]||"Instituição"}</span></div><div className="flex shrink-0 items-center gap-2 sm:gap-3">{section!=="suporte"&&<Link to={base+"/suporte"+(supportForSection[section]?"?suporte="+supportForSection[section]:"")} title="Suporte desta área" aria-label="Suporte desta área" className={secondary+" !min-h-9 !px-2.5"}><LifeBuoy className="size-4"/></Link>}<button type="button" className={secondary+" !min-h-9 !px-2.5"} title="Atualizar dados" aria-label="Atualizar dados" disabled={refreshing} onClick={()=>{setRefreshing(true);void refresh();}}><RefreshCw className="size-4"/></button><Link to={base+"/perfil"} aria-label="Meu perfil" className="flex min-w-0 items-center gap-2.5"><div className="hidden min-w-0 text-right sm:block"><p className="max-w-28 truncate lg:max-w-40 text-xs font-semibold text-slate-800">{institutionMemberDisplayName(member)}</p><p className="text-[11px] text-[var(--inst-muted)]">{institutionMemberLabel(member)}</p></div><span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-[var(--inst-light)] text-xs font-bold text-[var(--inst-muted)]">{member.avatarUrl?<MediaImage context="institution" api={institutionApi} src={member.avatarUrl} alt={"Foto de "+member.name} className={"h-full w-full "+(member.isMaster?"object-contain":"object-cover")} fallback={initials(member.isMaster?institution.name:member.name)}/>:initials(member.isMaster?institution.name:member.name)}</span></Link></div></header>
   <main className="mx-auto min-h-[calc(100dvh-64px)] w-full min-w-0 max-w-[1540px] px-3 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-8 2xl:px-10">
    {error&&<div className="mb-5"><Notice>{error} <button className="font-semibold underline" type="button" onClick={()=>void refresh()}>Atualizar</button></Notice></div>}
+   <TrialBanner contract={contract} member={member} section={section}/>
    <Routes>
     <Route index element={<InstitutionDashboard {...common}/>}/>
     <Route path="equipe" element={permissions.canManageTeam?<InstitutionTeam {...common}/>:<Restricted/>}/>

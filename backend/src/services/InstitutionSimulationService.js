@@ -3,7 +3,7 @@ const {randomUUID}=require("node:crypto");
 const {normalizeSimulation,normalizeSimulationReferences,validateComplete}=require("./StaffSimulationService");
 const {INSTITUTION_MAX_QUESTIONS}=require("./simulationLimits");
 const {validateSimulationMedia}=require("./LocalMediaService");
-const {simulationSource,activeInstitutionContract}=require("./institutionContract");
+const {simulationSource,activeInstitutionAccess,effectiveInstitutionModules,trialInfo}=require("./institutionContract");
 const {contextFor}=require("./InstitutionPortalAuthService");
 
 const REVIEW_STATES=["DRAFT","PENDING","APPROVED","REJECTED"];
@@ -18,11 +18,12 @@ const draftReview=()=>({reviewStatus:"DRAFT",published:false,submittedAt:null,su
 const nested=questions=>questions.map(({alternatives,...q})=>({...q,alternatives:{create:alternatives}}));
 function guard(actor,adminOnly=false){
  if(!actor?.institution?.id||actor.institution.status!=="ACTIVE"||actor?.member?.active!==true||actor.member.institutionId!==actor.institution.id||!ROLES.includes(actor.member.role)||!actor.member.id||adminOnly&&!leader(actor))throw fail("Você não tem permissão para esta operação.",403);
+ if(trialInfo(actor.contract).status==="EXPIRED"&&(!activeInstitutionAccess(actor.contract)||!["OWN","BOTH"].includes(simulationSource(effectiveInstitutionModules(actor.contract)))))throw fail("O período de teste terminou. Contrate o recurso para acessar os simulados próprios.",403);
  return actor;
 }
 function requireWrite(actor,adminOnly=false){
  guard(actor,adminOnly);
- if(!activeInstitutionContract(actor.contract)||!["OWN","BOTH"].includes(simulationSource(actor.contract.moduleIds)))throw fail(leader(actor)?"O contrato vigente não inclui a criação de simulados próprios.":"A criação de simulados está indisponível no momento.",403);
+ if(!activeInstitutionAccess(actor.contract)||!["OWN","BOTH"].includes(simulationSource(effectiveInstitutionModules(actor.contract))))throw fail(leader(actor)?"O contrato vigente não inclui a criação de simulados próprios.":"A criação de simulados está indisponível no momento.",403);
  if(actor.member.role==="TEACHER"&&!actor.member.subjects?.length)throw fail("Nenhuma matéria vinculada ao professor.",403);
 }
 const teacherScope=actor=>{
@@ -124,7 +125,7 @@ async function listSimulations(db,actor,query={}){
 const BANK_SUBJECTS=new Set(["GERAL","MATEMATICA","PORTUGUES","FISICA","QUIMICA","BIOLOGIA","FILOSOFIA","SOCIOLOGIA","TECNOLOGIA","INGLES","ESPANHOL","HISTORIA","GEOGRAFIA"]);
 function bankWhere(actor,{subject,search,topic,excludeSimulationId}={}){
  requireWrite(actor);
- if(!actor.contract.moduleIds.includes("questoes"))throw fail("O banco de questões não está habilitado.",403);
+ if(!effectiveInstitutionModules(actor.contract).includes("questoes"))throw fail("O banco de questões não está habilitado.",403);
  const assigned=leader(actor)?null:actor.member.subjects??[];
  if(subject&&(!BANK_SUBJECTS.has(subject)||assigned&&!assigned.includes(subject)))throw fail("Matéria não autorizada.",403);
  const source={ownerInstitutionId:actor.institution.id,deletedAt:null,...(excludeSimulationId?{id:{not:excludeSimulationId}}:{}),OR:[{published:true,reviewStatus:"APPROVED"},{createdByInstitutionMemberId:actor.member.id,reviewStatus:{in:["DRAFT","REJECTED","APPROVED"]}}]};

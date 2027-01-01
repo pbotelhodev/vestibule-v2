@@ -1,3 +1,4 @@
+import TemporaryPasswordDisclosure from "./TemporaryPasswordDisclosure";
 import "./StaffPanel.css";
 import BrandLoading from "../../components/ui/Loading";
 import DataSkeleton from "../../components/ui/DataSkeleton";
@@ -1162,6 +1163,7 @@ function InstitutionEditor({ item, lead, staffRole, onSaved, onClose }) {
     [phone, setPhone] = useState(formatPhone(lead?.whatsapp)),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const [temporaryCredentials,setTemporaryCredentials]=useState(null);
   async function submit(e) {
     e.preventDefault();
     if (busy) return;
@@ -1220,6 +1222,7 @@ function InstitutionEditor({ item, lead, staffRole, onSaved, onClose }) {
             "/staff/institutions/" + encodeURIComponent(item.id),
             { ...data, status },
           );
+      if(create&&response.data?.item?.temporaryPassword){setTemporaryCredentials(response.data.item);return;}
       onSaved(
         response.data?.queued
           ? "Solicitação enviada para aprovação. Os dados oficiais serão atualizados somente após a análise."
@@ -1233,6 +1236,7 @@ function InstitutionEditor({ item, lead, staffRole, onSaved, onClose }) {
       setBusy(false);
     }
   }
+  if(temporaryCredentials)return <TemporaryPasswordDisclosure credentials={temporaryCredentials} onDone={()=>{setTemporaryCredentials(null);onSaved("Instituição cadastrada.");}}/>;
   return (
     <FormModal
       title={lead?"Cadastrar a partir da solicitação":create ? "Cadastrar instituição" : "Editar instituição"}

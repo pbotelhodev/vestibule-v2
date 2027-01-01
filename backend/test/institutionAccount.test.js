@@ -28,7 +28,7 @@ test("institution account routes reject teachers and unrelated roles",()=>{
   for(const role of ["ADMIN","MANAGER","TEACHER","STUDENT"]){
    let passed=false,status=200;
    layer.route.stack[0].handle({member:{id:"m",institutionId:"i",active:true,role},institution:{id:"i",status:"ACTIVE"}},{status(code){status=code;return this;},json(){}},()=>{passed=true;});
-   assert.equal(passed,(layer.route.path==="/account/code"?["ADMIN"]:["ADMIN","MANAGER"]).includes(role));assert.equal(status,passed?200:403);
+   assert.equal(passed,(["/account/code","/trial/selection"].includes(layer.route.path)?["ADMIN"]:["ADMIN","MANAGER"]).includes(role));assert.equal(status,passed?200:403);
   }
  }
 });

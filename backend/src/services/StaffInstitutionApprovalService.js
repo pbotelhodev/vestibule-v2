@@ -261,14 +261,14 @@ async function approveInstitutionChange(db,staff,id,input={}){
    if(!same(current,row.before))throw fail("Os dados da instituição mudaram desde a solicitação. Revise ou rejeite a solicitação.",409);
    ensureAssociationChange(record,current);
    const applied=await apply(tx,record,requester);
-   const result=serialize(applied);
+   const {temporaryPassword,temporaryPasswordExpiresAt,...safeItem}=applied.item||{}; const result=serialize(applied.item?{...applied,item:safeItem}:applied);
    const updated=await tx.institutionChangeRequest.update({where:{id:row.id},data:{
      status:"APPROVED",reviewedAt:new Date(),reviewedBy:reviewerId,reason:null,result,
      ...(["CREATE_INSTITUTION","CONVERT_LEAD"].includes(row.action)?{institutionId:applied.item.id}:{}),
      ...(row.action==="CREATE_TEAM"?{resourceId:applied.item.id}:{})
    },select:selectFields});
    await audit(tx,reviewerId,"INSTITUTION_CHANGE_REQUEST_APPROVED",row.id,auditDetails(updated));
-   return {request:(await enrich(tx,[updated]))[0]};
+   return {request:(await enrich(tx,[updated]))[0],...(temporaryPassword?{temporaryPassword,temporaryPasswordExpiresAt}:{})};
  });
 }
 async function rejectInstitutionChange(db,staff,id,input){

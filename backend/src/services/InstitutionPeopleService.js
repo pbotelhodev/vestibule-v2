@@ -292,22 +292,22 @@ async function getPlatformMemberCredentials(db,staff,institutionId,id){
  return {item:publicMember(member)};
 }
 async function setPlatformMemberCredentials(db,staff,institutionId,id,input){
- assertPlatformAdmin(staff);assertId(institutionId);assertId(id);const body=pick(input,["password","subjects"],{requireFields:true});
- const passwordHash=await bcrypt.hash(assertPassword(body.password),12);
+ assertPlatformAdmin(staff);assertId(institutionId);assertId(id);const body=pick(input,["password","subjects","temporary"],{requireFields:true});
+ if(Object.hasOwn(body,"temporary")&&(body.temporary!==true||Object.hasOwn(body,"password")||Object.hasOwn(body,"subjects")))throw fail("Solicitacao de senha temporaria invalida."); const temporary=body.temporary===true?await require("./InstitutionTemporaryPassword").createTemporaryPassword():null; const passwordHash=temporary?null:await bcrypt.hash(assertPassword(body.password),12);
  return transaction(db,async tx=>{
   const liveStaff=await tx.staffAccess.findUnique({where:{studentId:staff.studentId},select:{studentId:true,role:true,roles:true,active:true,removedAt:true,student:{select:{status:true}}}});
   assertPlatformAdmin(liveStaff);if(liveStaff.student?.status!=="ACTIVE")throw fail("Acesso não autorizado.",403);
   const school=await resolveSchool(tx,institutionId);if(!school)throw fail("Instituição indisponível.",404);
   const old=await tx.institutionTeamMember.findFirst({where:{institutionId,id},select:memberSelect});
   if(!old)throw fail("Pessoa não encontrada nesta instituição.",404);
-  if(!old.email)throw fail("Cadastre um e-mail para esta pessoa antes de habilitar o acesso.");
+  if(temporary&&(!old.isMaster||old.role!=="ADMIN"||!old.active))throw fail("A senha temporaria destina-se a conta master ativa.",403); if(!temporary&&old.mustChangePassword===true)throw fail("Gere uma nova senha temporaria para esta conta.",409); if(!old.email)throw fail("Cadastre um e-mail para esta pessoa antes de habilitar o acesso.");
   const email=normalizeEmail(old.email);await duplicateTeamEmail(tx,institutionId,email,id);
   const subjects=subjectsValue(body.subjects??old.subjects??[],old.role);
   if(old.role==="TEACHER"&&!subjects.length)throw fail("Vincule o professor a pelo menos uma matéria.");
-  const item=await tx.institutionTeamMember.update({where:{id,institutionId},data:{email,passwordHash,subjects},select:memberSelect});
+  const item=await tx.institutionTeamMember.update({where:{id,institutionId},data:{email,subjects,...(temporary?temporary.data:{passwordHash})},select:memberSelect});
   await tx.institutionSession.deleteMany({where:{memberId:id}});
-  await tx.staffAudit.create({data:{actorStudentId:staff.studentId,action:"SET_INSTITUTION_MEMBER_CREDENTIAL",targetType:"INSTITUTION_TEAM_MEMBER",targetId:id,details:{institutionId,role:item.role,subjects:item.subjects,hasCredentials:true}}});
-  return {item:publicMember(item)};
+  await tx.staffAudit.create({data:{actorStudentId:staff.studentId,action:"SET_INSTITUTION_MEMBER_CREDENTIAL",targetType:"INSTITUTION_TEAM_MEMBER",targetId:id,details:{institutionId,role:item.role,subjects:item.subjects,hasCredentials:true,temporary:!!temporary}}});
+  return {item:publicMember(item),...(temporary?temporary.secret:{})};
  });
 }
 module.exports={overview,listTeam,teamMemberDetail,updateOwnProfile,createTeamMember,updateTeamMember,listStudents,createStudent,listMemberships,reviewMembership,unlinkStudent,changeStudentStatus,studentDetail,getPlatformMemberCredentials,setPlatformMemberCredentials,subjectsValue,institutionStudentWhere};
